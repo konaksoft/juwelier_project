@@ -6,8 +6,8 @@ from pathlib import Path
 from django.conf import settings
 from django.contrib.auth.decorators import login_required
 from django.db import transaction
-from django.db.models import Q, Sum, Value, DecimalField, CharField, F, Func, Subquery, OuterRef, Count, ExpressionWrapper, Case, When, Exists
-from django.db.models.functions import Coalesce, Cast, Lower, Replace
+from django.db.models import Q, Sum, Value, DecimalField, CharField, F, Func, Subquery, OuterRef, Count, ExpressionWrapper, Case, When, Exists, Max
+from django.db.models.functions import Coalesce, Cast, Lower, Replace, Trim
 from django.http import HttpResponse, JsonResponse
 from django.shortcuts import get_object_or_404, render
 from django.core.exceptions import ValidationError as ValidationError_DjangoCore
@@ -20,6 +20,7 @@ from apps.gold_purchases.models import GoldPurchases, ProductCategory, BarcodeTe
 from apps.helpers.image_resize import process_image
 from apps.products.importers import import_excel_as_products_and_purchases
 from apps.products.models import Products
+from apps.products.mileage import normalize_mileage
 from apps.roles.decorators import role_required
 from apps.definitions.categories.models import Categories
 from apps.settings.models import (
@@ -810,6 +811,8 @@ def gold_purchase_add(request):
             record.labor_mileage = parse_decimal_locale(request.POST.get('labor_mileage'))
             record.piece_labor = parse_decimal_locale(request.POST.get('piece_labor'))
             record.gold_rate = parse_decimal_locale(request.POST.get('gold_rate'))
+            # Hatalı milyem (örn. 1, 0,585, 14) → seçili ayar / standart milyem
+            record.product_mileage = normalize_mileage(record.product_mileage, fallback=record.gold_rate)
             record.buy_price_hs = parse_decimal_locale(request.POST.get('buy_price_hs'))
             record.sale_price_hs = parse_decimal_locale(request.POST.get('sale_price_hs'))
             record.gram = parse_decimal_locale(request.POST.get('gram'), default="0.000")
@@ -2535,6 +2538,9 @@ def backup_import(request):
 # filtresi seçildiğinde hepsi birlikte listelenir.
 HAS_MILEAGE_VALUES = ('995', '999', '1000')
 
+# Pırlanta montür ayarı → milyem (rapor has hesabı için)
+MOUNT_KARAT_MILEAGE = {'8K': '333', '14K': '585', '18K': '750', '22K': '916', '24K': '999'}
+
 
 def _gold_rate_filter_values(gold_rate_param):
     """Ayar filtresi değerini eşleşecek gold_rate/milyem listesine çevirir."""
@@ -2733,11 +2739,56 @@ def _build_detailed_report_rows(store, filters=None, include_cost=True):
         base_qs = base_qs.annotate(_sold_in_range=Exists(sale_proc))
         sold_filter_q = sold_q & Q(_sold_in_range=True)
 
-    gram_expr = Cast(F('product__gram'), DEC18_6)
+    # ── EFEKTİF GRAM / MİLYEM (2026-12-08) ──────────────────────────────
+    # Pırlanta: Products.gram/milyem clean() ile 0'a çekilir; raporda montür
+    # altını (DiamondDetail.mount_gram × mount_karat milyemi) gösterilir.
+    # Altın/Gümüş: product_mileage hatalı girilmişse (örn. 1) ürünün seçili
+    # ayarı (gold_rate) kullanılır; aksi halde "1 M" satırı ve 0 has oluşur.
+    _gold_mounts = (DiamondDetail.MountMetal.GOLD_YELLOW,
+                    DiamondDetail.MountMetal.GOLD_WHITE,
+                    DiamondDetail.MountMetal.GOLD_ROSE)
+    _mount_mileage = Case(
+        *[When(product__diamond_detail__mount_karat=k, then=Value(Decimal(m)))
+          for k, m in MOUNT_KARAT_MILEAGE.items()],
+        default=Value(Decimal('0')),
+        output_field=DEC18_6,
+    )
+    base_qs = base_qs.annotate(
+        _eff_gram=Case(
+            When(product__material_type=MaterialType.DIAMOND,
+                 then=Coalesce(Cast(F('product__diamond_detail__mount_gram'), DEC18_6), zero_dec)),
+            default=Coalesce(Cast(F('product__gram'), DEC18_6), zero_dec),
+            output_field=DEC18_6,
+        ),
+        _eff_mileage=Case(
+            When(Q(product__material_type=MaterialType.DIAMOND)
+                 & (Q(product__diamond_detail__mount_metal__in=_gold_mounts)
+                    | Q(product__diamond_detail__mount_metal__isnull=True)),
+                 then=_mount_mileage),
+            When(product__material_type__in=(MaterialType.DIAMOND, MaterialType.WATCH),
+                 then=zero_dec),
+            When(product__product_mileage__gte=Decimal('100'),
+                 then=Cast(F('product__product_mileage'), DEC18_6)),
+            When(product__gold_rate__gte=Decimal('100'),
+                 then=Cast(F('product__gold_rate'), DEC18_6)),
+            default=Coalesce(Cast(F('product__product_mileage'), DEC18_6), zero_dec),
+            output_field=DEC18_6,
+        ),
+        # Büyük/küçük harf farkı ("Laboratuar" / "LABORATUAR") aynı satırda toplanır
+        _cat_key=Lower(
+            Replace(
+                Replace(
+                    Trim(Coalesce(F('product__jewelry_type'), Value(''))),
+                    Value('İ'), Value('i'),
+                ),
+                Value('I'), Value('ı'),
+            )
+        ),
+    )
+    gram_expr = F('_eff_gram')
     # Has gram = fiziksel gram × milyem / 1000  (saf altın ağırlık eşdeğeri)
     has_gram_expr = ExpressionWrapper(
-        Cast(F('product__gram'), DEC18_6)
-        * Cast(F('product__product_mileage'), DEC18_6)
+        F('_eff_gram') * F('_eff_mileage')
         / Value(Decimal('1000'), output_field=DEC18_6),
         output_field=DEC18_6,
     )
@@ -2794,12 +2845,12 @@ def _build_detailed_report_rows(store, filters=None, include_cost=True):
         base_qs
         .values(
             'cost_currency_key',
-            category=F('product__jewelry_type'),
-            mileage=F('product__product_mileage'),
+            cat_key=F('_cat_key'),
+            mileage=F('_eff_mileage'),
             material_type=F('product__material_type'),
         )
-        .annotate(**annotations)
-        .order_by('category', 'mileage')
+        .annotate(category=Max('product__jewelry_type'), **annotations)
+        .order_by('cat_key', 'mileage')
     )
 
     # ── SATIŞ DURUMU FİLTRESİ (satır seviyesinde, backend'de) ───────────
@@ -2821,7 +2872,7 @@ def _build_detailed_report_rows(store, filters=None, include_cost=True):
         mat = (r['material_type'] or MaterialType.GOLD).upper()
         # Ayar (milyem) yalnızca metal ürünlerde anlamlıdır; Pırlanta/Saat'te
         # Products.clean() milyemi 0'a çeker → "0 M" yerine '—' gösterilir.
-        if mat in (MaterialType.DIAMOND, MaterialType.WATCH):
+        if mat == MaterialType.WATCH or (mat == MaterialType.DIAMOND and not r['mileage']):
             ayar_label = '—'
         else:
             ayar_label = _mileage_to_ayar(r['mileage'])

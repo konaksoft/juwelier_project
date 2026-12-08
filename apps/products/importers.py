@@ -4,6 +4,7 @@ import shutil
 import uuid
 import re
 import unicodedata
+from apps.products.mileage import normalize_mileage
 from decimal import Decimal, InvalidOperation
 from typing import Optional, Dict, Any, Union, IO
 
@@ -164,6 +165,8 @@ def import_excel_as_products_and_purchases(
         sale_hs = _dec(row.get(col_sale_hs)) if col_sale_hs else None
         gram    = _dec(row.get(col_gram))    if col_gram    else None
         milyem  = _dec(row.get(col_milyem))  if col_milyem  else None
+        # 0,585 → 585, 14 (ayar) → 585; "1 M" gibi hatalı milyemleri önler
+        milyem  = normalize_mileage(milyem)
         labor   = _dec(row.get(col_labor))   if col_labor   else None
         profit  = _dec(row.get(col_profit))  if col_profit  else None
 
