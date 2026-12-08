@@ -419,7 +419,13 @@ def get_all(request):
     # FAZ: Ayar (milyem) filtresi
     if mileage_filter:
         try:
-            base_queryset = base_queryset.filter(product__product_mileage=Decimal(mileage_filter))
+            mileage_dec = Decimal(mileage_filter)
+            if mileage_dec >= 990:
+                # 24 Ayar: eski kayıtlar 995, yeni kayıtlar 999 (Feingold) olabilir.
+                base_queryset = base_queryset.filter(
+                    product__product_mileage__in=[Decimal('995'), Decimal('999'), Decimal('1000')])
+            else:
+                base_queryset = base_queryset.filter(product__product_mileage=mileage_dec)
         except (InvalidOperation, TypeError, ValueError):
             pass
 

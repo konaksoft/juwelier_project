@@ -242,7 +242,7 @@ class ProductPaymentService:
             has_price = (mileage / Decimal('1000'))
             mileage_str = str(int(mileage))
             karat_map = {
-                '995': '24 Ayar', '916': '22 Ayar', '875': '21 Ayar',
+                '999': '24 Ayar', '995': '24 Ayar', '916': '22 Ayar', '875': '21 Ayar',
                 '750': '18 Ayar', '585': '14 Ayar', '333': '8 Ayar',
             }
             karat_name = karat_map.get(mileage_str, f"{mileage_str} Milyem")

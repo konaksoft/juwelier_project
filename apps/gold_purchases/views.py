@@ -558,7 +558,7 @@ def get_print_data(request):
             karat_text = "10K"
         elif gold_rate == "333":
             karat_text = "8K"
-        elif gold_rate == "995":
+        elif gold_rate in ("995", "999", "1000"):
             karat_text = "24K"
         else:
             karat_text = f"{gold_rate}"
@@ -1172,7 +1172,7 @@ def get_all(request):
         dt_ = _parse_tr_date(date_to) if date_to else None
         if df: qs = qs.filter(created_on__date__gte=df)
         if dt_: qs = qs.filter(created_on__date__lte=dt_)
-        if gold_rate_param: qs = qs.filter(product__gold_rate=gold_rate_param)
+        if gold_rate_param: qs = qs.filter(product__gold_rate__in=_gold_rate_filter_values(gold_rate_param))
 
         queryset = qs.values(
             'product__id', 'supplier_id', 'id',
@@ -1762,7 +1762,7 @@ def gold_purchases_export(request):
             qs = qs.filter(created_on__date__lte=dt_)
 
         if gold_rate_param:
-            qs = qs.filter(product__gold_rate=gold_rate_param)
+            qs = qs.filter(product__gold_rate__in=_gold_rate_filter_values(gold_rate_param))
 
         if search_value:
             q_basic = (Q(product__name__icontains=search_value) | Q(product__barcode__icontains=search_value))
@@ -2529,6 +2529,23 @@ def backup_import(request):
 # ═══════════════════════════════════════════════════════════════════════════════
 # FAZ 10: Kategori + Ayar Bazlı Detaylı Rapor
 # ═══════════════════════════════════════════════════════════════════════════════
+
+# 24 Ayar (Has) için kabul edilen milyem değerleri. Almanya'da Feingold 999
+# olarak girilir; eski kayıtlar 995 ile kaydedilmiş olabilir. "24 Ayar"
+# filtresi seçildiğinde hepsi birlikte listelenir.
+HAS_MILEAGE_VALUES = ('995', '999', '1000')
+
+
+def _gold_rate_filter_values(gold_rate_param):
+    """Ayar filtresi değerini eşleşecek gold_rate/milyem listesine çevirir."""
+    raw = str(gold_rate_param).strip()
+    try:
+        if int(Decimal(raw)) >= 990:
+            return [Decimal(v) for v in HAS_MILEAGE_VALUES]
+        return [Decimal(raw)]
+    except Exception:
+        return [raw]
+
 
 def _mileage_to_ayar(mileage):
     """product_mileage değerini Türkçe ayar etiketine çevirir. Yakın değerler de doğru eşlenir."""

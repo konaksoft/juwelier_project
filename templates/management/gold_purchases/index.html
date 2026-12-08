@@ -727,8 +727,8 @@
                                             <ul class="nav nav-tabs" id="goldRateTabs" role="tablist">
                                                 <li class="nav-item"><a class="nav-link active" data-gold-rate=""
                                                                         href="#">Tümü</a></li>
-                                                <li class="nav-item"><a class="nav-link" data-gold-rate="995" href="#">24
-                                                    Ayar / 995</a></li>
+                                                <li class="nav-item"><a class="nav-link" data-gold-rate="999" href="#">24
+                                                    Ayar / 999</a></li>
                                                 <li class="nav-item"><a class="nav-link" data-gold-rate="916" href="#">22
                                                     Ayar</a></li>
                                                 <li class="nav-item"><a class="nav-link" data-gold-rate="875" href="#">21
@@ -1244,6 +1244,7 @@
                                             <select class="form-select form-select-sm" id="gold_rate" name="gold_rate"
                                                     required>
                                                 <option value="0" selected>Seçiniz</option>
+                                                <option value="999">24 Ayar / 999</option>
                                                 <option value="995">24 Ayar / 995</option>
                                                 <option value="916">22 Ayar</option>
                                                 <option value="875">21 Ayar</option>
@@ -2291,7 +2292,7 @@
                 salePriceHs = document.getElementById("sale_price_hs"),
                 profitEl = document.getElementById("profit");
 
-            const mileageMapping = {995: 995, 916: 916, 875: 875, 750: 750, 585: 585, 416: 417, 333: 333};
+            const mileageMapping = {999: 999, 995: 995, 916: 916, 875: 875, 750: 750, 585: 585, 416: 417, 333: 333};
 
             function parseLocaleNumber(v) {
                 if (!v) return 0;
@@ -4773,7 +4774,8 @@
             var indEl   = document.getElementById('dia_fx_indicator');
             if (!buyEl || !profEl || !curEl || !saleEl || !saleTlEl) return;
 
-            var _fxCache = null;     // {USD: 33.50, EUR: 36.20, ...}
+            var _fxCache = null;     // {EUR: 1.0, USD: 0.86, ...} — mağaza para birimi bazlı
+            var _fxBase = 'TRY';     // backend'den gelen mağaza birincil para birimi
             var _fxFetching = null;  // pending Promise (dedup)
             var _saleManual = false;
 
@@ -4791,12 +4793,13 @@
                 .then(function (r) { return r.ok ? r.json() : Promise.reject(r); })
                 .then(function (j) {
                     _fxCache = (j && j.rates) || {};
-                    _fxCache.TRY = 1.0;
+                    _fxBase = ((j && j.base) || 'TRY').toUpperCase();
+                    _fxCache[_fxBase] = 1.0;
                     return _fxCache;
                 })
                 .catch(function () {
-                    _fxCache = { USD: 0, EUR: 0, GBP: 0, TRY: 1.0 };
-                    return _fxCache;
+                    // Kur alınamadı: önbelleğe yazma, bir sonraki denemede tekrar çek
+                    return { USD: 0, EUR: 0, GBP: 0, TRY: 0 };
                 })
                 .finally(function () { _fxFetching = null; });
                 return _fxFetching;
@@ -4804,10 +4807,10 @@
 
             function _setIndicator(ccy, rate) {
                 if (!indEl) return;
-                if (ccy === 'TRY') {
-                    indEl.textContent = '(TRY: 1,00)';
+                if (ccy === _fxBase) {
+                    indEl.textContent = '(' + ccy + ': 1,00)';
                 } else if (rate > 0) {
-                    indEl.textContent = '(' + ccy + '/TRY: ' + rate.toFixed(2).replace('.', ',') + ')';
+                    indEl.textContent = '(' + ccy + '/' + _fxBase + ': ' + rate.toFixed(4).replace('.', ',') + ')';
                 } else {
                     indEl.textContent = '(' + ccy + ' kuru bulunamadı — manuel girin)';
                 }
@@ -4824,9 +4827,10 @@
                 var saleTl = buy * (1 + prc / 100);
                 saleTlEl.value = saleTl.toFixed(2);
                 _fetchFx().then(function (rates) {
+                    if (_saleManual) return;
                     var rate = rates[ccy] || 0;
                     _setIndicator(ccy, rate);
-                    if (ccy === 'TRY') {
+                    if (ccy === _fxBase) {
                         saleEl.value = _fmt(saleTl);
                     } else if (rate > 0) {
                         saleEl.value = _fmt(saleTl / rate);
