@@ -2228,6 +2228,11 @@
                                     <span id="netSalesTl" class="text-success">0,00 {{ store_currency_symbol|default:'€' }}</span>
                                 </p>
 
+                                <p class="summary-line summary-line--sales fs-7 text-muted mb-1" id="netSalesVatLine" style="display:none;">
+                                    <span>KDV dahil (×1,19):</span>
+                                    <span id="netSalesVat">0,00</span>
+                                </p>
+
                                 <p class="summary-line summary-line--sales summary-line--hs fs-5">
                                     <strong>Satış:</strong>
                                     <span id="netSalesHs" class="text-success">0.00</span>
@@ -3121,7 +3126,7 @@
             dtOut.clear();
 
             $.getJSON('/process/get-sales', data => {
-                let totSaleTl = 0, totPurTl = 0, totSaleHs = 0, totPurHs = 0;
+                let totSaleTl = 0, totPurTl = 0, totSaleHs = 0, totPurHs = 0, totSaleVat = 0;
                 let hasOrderIn = false, hasCustodyIn = false;
 
                 // FIX 2 (Double-Add Guard): Sepetteki SALE ürünlerinin product_id
@@ -3148,6 +3153,7 @@
                     if (r.transaction_type === 'SALE' || r.transaction_type === 'ORDER_IN') {
                         dtOut.row.add(rowArr);
                         totSaleTl += +r.amount || 0;
+                        totSaleVat += +r.vat_amount || 0;
                         totSaleHs += +r.price_hs || 0;
                         if (r.transaction_type === 'ORDER_IN') hasOrderIn = true;
                         // FIX 2 (Double-Add Guard): Sepetteki SALE ürünlerinin
@@ -3204,6 +3210,10 @@
 
                 // 5. Ekrana Yazdırma (TR formatı)
                 $('#netSalesTl').text(KPMoney.fmtMoney(totSaleTl) + ' ' + STORE_CURRENCY_SYMBOL);
+                // Almanya MwSt: satış toplamına eklenen KDV payı
+                $('#netSalesVat').text('Net ' + KPMoney.fmtMoney(totSaleTl - totSaleVat) + ' + KDV '
+                    + KPMoney.fmtMoney(totSaleVat) + ' ' + STORE_CURRENCY_SYMBOL);
+                $('#netSalesVatLine').toggle(totSaleVat > 0);
                 $('#netSalesHs').text(KPMoney.fmtMoney(totSaleHs, 3) + ' has');
                 $('#netPurchaseTl').text(KPMoney.fmtMoney(totPurTl) + ' ' + STORE_CURRENCY_SYMBOL);
                 $('#netPurchaseHs').text(KPMoney.fmtMoney(totPurHs, 3) + ' has');

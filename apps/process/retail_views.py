@@ -916,6 +916,7 @@ def get_sales(request):
                 'price_hs': float(_dec(p.price_hs or 0, '0.001')),
                 'labor_price': float(labor_val),
                 'labor_vat': float(vat_val),
+                'vat_amount': float(_dec(getattr(p, 'vat_amount', 0) or 0)),
             })
 
         return JsonResponse({"data": data}, safe=False)
@@ -1255,11 +1256,21 @@ def add_process(request):
             return JsonResponse({'error': True, 'error_msg': 'Stokta olan tekil/barkodlu ürün için iade yapılamaz.'},
                                 status=400)
 
+    # Almanya MwSt: satış satırında KDV net tutarın ÜSTÜNE eklenir
+    # (örn. 1000 € → 1190 €). Döviz bozma (para birimi ürünleri) KDV'siz.
+    vat_amount = Decimal('0.00')
+    is_fx_product = getattr(product, 'is_currency', False) or (
+        getattr(getattr(product, 'category', None), 'name', '') == 'Döviz')
+    if record.transaction_type == 'SALE' and not is_fx_product and total_amount > 0:
+        vat_amount = _dec(_dec(total_amount) * _dj_settings.VAT_RATE)
+        total_amount = _dec(total_amount) + vat_amount
+
     record.piece = int(piece) if piece else 0
     record.gram = _dec(gram, '0.001')
     record.unit_price = _dec(unit_price)
     record.price_hs = _dec(price_hs, '0.001')
     record.amount = _dec(total_amount)
+    record.vat_amount = vat_amount
     record.process_mileage = 'CUSTODY' if line_is_custody else '0'
     record.labor_amount = _dec(labor_price)
     record.employee = request.user
