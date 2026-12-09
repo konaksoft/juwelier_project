@@ -4,6 +4,7 @@ fast_views.py'den taşındı — Pavo/Invoice bağımlılığı olmayan saf yard
 """
 import logging
 from decimal import Decimal, ROUND_HALF_UP
+from django.conf import settings as _dj_settings
 
 from django.core.exceptions import ValidationError
 
@@ -267,7 +268,7 @@ def _calculate_and_save_profit(process, operation_type, purchase_amount, sale_am
             cost_amount_eur = _dec(p_cost * qty, '0.01')
             gross_profit_val = (p_sale - p_cost) * qty
             process.gross_profit = _dec(gross_profit_val, '0.01')
-            tax_amount = gross_profit_val * Decimal('0.20')
+            tax_amount = gross_profit_val * _dj_settings.VAT_RATE
             process.net_profit = _dec(gross_profit_val - tax_amount, '0.01')
             process.cost_amount_eur = cost_amount_eur
 

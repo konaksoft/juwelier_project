@@ -155,6 +155,14 @@ class Process(models.Model):
         null=True, blank=True, help_text="Özel matrah kapsamında brüt işçilik toplamı (TL)."
     )
 
+    # Almanya MwSt (2026-12-09): Satış satırında net tutarın ÜSTÜNE eklenen
+    # KDV. amount = net (unit_price × miktar) + vat_amount.
+    vat_amount = models.DecimalField(
+        max_digits=12, decimal_places=2, default=Decimal('0.00'),
+        null=True, blank=True,
+        help_text="Satışta net tutarın üstüne eklenen KDV (settings.VAT_RATE).",
+    )
+
     # ─────────────────────────────────────────────────────────────────
     # UAT BULGU 3 (2026-04-29) — ALIM TARAFINDA İŞÇİLİK MALİYETİ
     # ─────────────────────────────────────────────────────────────────

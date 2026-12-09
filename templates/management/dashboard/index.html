@@ -860,6 +860,7 @@
                             <div class="tab1-hero-icon"><i class="bi bi-gem"></i></div>
                             <div class="tab1-hero-label">Fiziksel Stok HAS</div>
                             <div class="tab1-hero-value" id="tab1-stok-has">0,00 HS</div>
+                            <div class="tab1-hero-sub tab1-has-eur" id="tab1-stok-has-eur"></div>
                             <div class="tab1-hero-sub">
                                 <span id="tab1-stok-gram">0,00 gr</span> toplam gram
                             </div>
@@ -872,6 +873,7 @@
                             <div class="tab1-hero-icon"><i class="bi bi-truck"></i></div>
                             <div class="tab1-hero-label">Tedarikçi Borcu HAS</div>
                             <div class="tab1-hero-value" id="tab1-tedarikci-hs">0,00 HS</div>
+                            <div class="tab1-hero-sub tab1-has-eur" id="tab1-tedarikci-hs-eur"></div>
                             <div class="tab1-hero-sub">
                                 <button type="button" id="tab1-debt-toggle" class="tab1-debt-toggle">
                                     <i class="bi bi-list-ul"></i> Detayları Gör
@@ -886,6 +888,7 @@
                             <div class="tab1-hero-icon"><i class="bi bi-trophy-fill"></i></div>
                             <div class="tab1-hero-label">NET HAS</div>
                             <div class="tab1-hero-value tab1-hero-net-value" id="tab1-net-has">0,00 HS</div>
+                            <div class="tab1-hero-sub tab1-has-eur" id="tab1-net-has-eur"></div>
                             <div class="tab1-hero-sub" id="tab1-net-sub">Stok HAS − Tedarikçi Borcu</div>
                         </div>
                     </div>
@@ -931,7 +934,8 @@
                                 <div class="chart-icon"><i class="bi bi-boxes"></i></div>
                                 <div>
                                     <div class="chart-title">Stok Detayları</div>
-                                    <div class="chart-subtitle">Kategori bazlı gram, has ve adet kırılımı</div>
+                                    <div class="chart-subtitle">Kategori bazlı gram, has ve adet kırılımı
+                                        <span id="tab1-has-rate" style="margin-left:6px;"></span></div>
                                 </div>
                             </div>
                             <div style="display:flex; align-items:center; gap:0.5rem;">
@@ -948,12 +952,13 @@
                                         <th style="text-align:left;">Tür</th>
                                         <th style="text-align:right;">Toplam Gram</th>
                                         <th style="text-align:right;">Has (HS)</th>
+                                        <th style="text-align:right;">Has Değeri (€)</th>
                                         <th style="text-align:right;">Adet</th>
                                         <th style="text-align:right;">Ort. WAC (HS/gr)</th>
                                     </tr>
                                 </thead>
                                 <tbody id="tab1-stok-tbody">
-                                    <tr><td colspan="5" style="padding:1rem; text-align:center; color:var(--text-muted);">
+                                    <tr><td colspan="6" style="padding:1rem; text-align:center; color:var(--text-muted);">
                                         Yükleniyor…
                                     </td></tr>
                                 </tbody>
@@ -962,6 +967,7 @@
                                         <td style="text-align:left;"><b>TOPLAM</b></td>
                                         <td style="text-align:right;"><b id="tab1-stok-tfoot-gram">0,00</b></td>
                                         <td style="text-align:right;"><b id="tab1-stok-tfoot-has">0,00</b></td>
+                                        <td style="text-align:right;"><b id="tab1-stok-tfoot-eur">—</b></td>
                                         <td style="text-align:right;"><b id="tab1-stok-tfoot-pieces">0</b></td>
                                         <td></td>
                                     </tr>
@@ -2913,6 +2919,14 @@
             return n.toLocaleString('tr-TR');
         }
 
+        // Has → € (Kitco has gram fiyatı ile). Fiyat yoksa '—'.
+        let _tab1HasEur = 0;
+        function _tab1FmtEur(hs) {
+            const n = parseFloat(hs);
+            if (!(_tab1HasEur > 0) || !isFinite(n)) return '—';
+            return (n * _tab1HasEur).toLocaleString('de-DE', {minimumFractionDigits: 2, maximumFractionDigits: 2}) + ' €';
+        }
+
         function _tab1SetText(id, text) {
             const el = document.getElementById(id);
             if (el) el.textContent = text;
@@ -2925,6 +2939,14 @@
             const url = forceRefresh ? '/dashboard/assets-v2/?refresh=1' : '/dashboard/assets-v2/';
             fetch(url).then(r => r.json()).then(data => {
                 const sum = data.net_summary || {};
+                _tab1HasEur = parseFloat(data.has_eur_per_gram) || 0;
+                _tab1SetText('tab1-has-rate', _tab1HasEur > 0
+                    ? '· Has: ' + _tab1HasEur.toLocaleString('de-DE', {minimumFractionDigits: 2, maximumFractionDigits: 2})
+                      + ' €/gr' + (data.has_price_source === 'kitco' ? ' (Kitco)' : '')
+                    : '· Has fiyatı yok');
+                _tab1SetText('tab1-stok-has-eur',     _tab1FmtEur(sum.stok_has));
+                _tab1SetText('tab1-tedarikci-hs-eur', _tab1FmtEur(sum.tedarikci_borcu_hs));
+                _tab1SetText('tab1-net-has-eur',      _tab1FmtEur(sum.net_has));
 
                 // ─── 3 Hero Kart ─────────────────────────────────────────
                 _tab1SetText('tab1-stok-has',     _tab1FmtHs(sum.stok_has));
@@ -2985,7 +3007,7 @@
                 const rows = Array.isArray(data.stok_kirilimlari) ? data.stok_kirilimlari : [];
                 if (tbody) {
                     if (rows.length === 0) {
-                        tbody.innerHTML = '<tr><td colspan="5" style="padding:1rem; text-align:center; color:var(--text-muted);">Stok verisi yok</td></tr>';
+                        tbody.innerHTML = '<tr><td colspan="6" style="padding:1rem; text-align:center; color:var(--text-muted);">Stok verisi yok</td></tr>';
                     } else {
                         const _esc = (s) => String(s == null ? '' : s)
                             .replace(/&/g, '&amp;').replace(/</g, '&lt;')
@@ -3009,6 +3031,7 @@
                                 '<td class="tip-cell">' + expander + (_esc(r.tip) || '-') + tipBadge + '</td>' +
                                 '<td class="num">' + gramCell + '</td>' +
                                 '<td class="num">' + _tab1FmtHs(r.has) + '</td>' +
+                                '<td class="num">' + _tab1FmtEur(r.has) + '</td>' +
                                 '<td class="num">' + _tab1FmtPieces(r.pieces) + '</td>' +
                                 '<td class="num">' + wacCell + '</td>' +
                             '</tr>';
@@ -3023,11 +3046,12 @@
                                         '<td style="padding-left:32px; color:var(--text-muted);">↳ ' + _esc(d.product_name) + ' <small style="opacity:.6;">(' + _esc(d.category) + ')</small>' + anomalyMark + '</td>' +
                                         '<td class="num" style="color:var(--text-muted);">' + _tab1FmtGram(d.gram) + '</td>' +
                                         '<td class="num" style="color:var(--text-muted);">' + _tab1FmtHs(d.has) + '</td>' +
+                                        '<td class="num" style="color:var(--text-muted);">' + _tab1FmtEur(d.has) + '</td>' +
                                         '<td class="num" style="color:var(--text-muted);">' + _tab1FmtPieces(d.pieces) + '</td>' +
                                         '<td class="num" style="color:' + (d.is_anomaly ? '#ff5b6e' : 'var(--text-muted)') + ';">' + dWac + '</td>' +
                                     '</tr>';
                                 }).join('');
-                                detailRow = '<tr id="tab1-detail-' + idx + '" style="display:none;"><td colspan="5" style="padding:0;"><table style="width:100%; border-collapse:collapse;"><tbody>' + detailRows + '</tbody></table></td></tr>';
+                                detailRow = '<tr id="tab1-detail-' + idx + '" style="display:none;"><td colspan="6" style="padding:0;"><table style="width:100%; border-collapse:collapse;"><tbody>' + detailRows + '</tbody></table></td></tr>';
                             }
                             return mainRow + detailRow;
                         }).join('');
@@ -3061,6 +3085,7 @@
                         });
                         _tab1SetText('tab1-stok-tfoot-gram',   _tab1FmtGram(totalGram));
                         _tab1SetText('tab1-stok-tfoot-has',    _tab1FmtHs(totalHas));
+                        _tab1SetText('tab1-stok-tfoot-eur',    _tab1FmtEur(totalHas));
                         _tab1SetText('tab1-stok-tfoot-pieces', _tab1FmtPieces(totalPieces));
                     }
                 }

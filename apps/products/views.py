@@ -1333,13 +1333,59 @@ def get_product_details(request):
 # Hiçbir koşulda 500 dönmez — eksik kur 0 olarak yansıtılır + missing listesi.
 # ============================================================================
 
+def _manual_fx_rate(ccy, base):
+    """
+    Kuyumcunun tabeladan girdiği kur: "USDTRY", "USDEUR" gibi adlandırılmış
+    Products kaydının sale_price_eur alanı (1 ccy = X base). Yoksa None.
+    """
+    try:
+        ccy_product = (
+            Products.objects
+            .filter(name__icontains=f'{ccy}{base}', is_active=True, is_deleted=False)
+            .only('sale_price_eur', 'name')
+            .first()
+        )
+        if ccy_product and ccy_product.sale_price_eur and float(ccy_product.sale_price_eur) > 0:
+            return float(ccy_product.sale_price_eur)
+    except Exception:
+        pass
+    return None
+
+
+def _ecb_fx_rate(ccy, base):
+    """
+    ECB senkronizasyonunun yazdığı USD bazlı Rates kayıtlarından çapraz kur
+    türetir: 1 ccy = (USD→base) / (USD→ccy) base. Kur yoksa None.
+    """
+    try:
+        from apps.live_board.tasks import _read_usd_to_currency_rate
+
+        def usd_to(code):
+            if code == 'USD':
+                return Decimal('1')
+            return _read_usd_to_currency_rate(code)
+
+        usd_base = usd_to(base)
+        usd_ccy = usd_to(ccy)
+        if usd_base and usd_ccy and usd_base > 0 and usd_ccy > 0:
+            return float((usd_base / usd_ccy).quantize(Decimal('0.000001')))
+    except Exception:
+        pass
+    return None
+
+
 @login_required(login_url='login')
 def get_fx_rates(request):
     """
-    Saat ve Pırlanta satış ekranı için döviz/TL kurlarını döndürür.
+    Saat ve Pırlanta ekranları için döviz kurlarını MAĞAZANIN BİRİNCİL PARA
+    BİRİMİ (base) cinsinden döndürür: rates[ccy] = 1 ccy kaç base eder.
 
-    Kur kaynağı: "USDTRY", "EURTRY" gibi adlandırılmış Products kayıtlarının
-    sale_price_eur alanı. Eğer ürün yoksa veya 0 ise rate 0 ve missing listede.
+    - base para biriminin kendisi her zaman 1.0'dır (Almanya → EUR = 1.0,
+      Türkiye → TRY = 1.0).
+    - Diğer kurlar için önce kuyumcunun elle girdiği "{ccy}{base}" ürünü
+      (örn. USDTRY, USDEUR) kullanılır; yoksa ve base TRY değilse ECB
+      kurlarından (Rates tablosu) çapraz kur türetilir.
+    - Kur bulunamazsa 0 döner ve missing listesine eklenir.
 
     Args (GET):
         currencies: virgülle ayrılmış kod listesi. Örn: "USD,EUR,GBP,CHF".
@@ -1347,7 +1393,8 @@ def get_fx_rates(request):
 
     Returns:
         JsonResponse: {
-            "rates":   {"USD": 33.50, "EUR": 36.20, ...},
+            "base":    "EUR",
+            "rates":   {"EUR": 1.0, "USD": 0.86, ...},
             "missing": ["GBP"]
         }
     """
@@ -1359,38 +1406,34 @@ def get_fx_rates(request):
     else:
         requested = DEFAULT_CCYS
 
+    try:
+        from apps.settings.currency import get_store_primary_currency
+        base = get_store_primary_currency(getattr(request.user, 'store', None))
+    except Exception:
+        base = 'EUR'
+    base = (base or 'EUR').upper()
+
     rates = {}
     missing = []
 
     for ccy in requested:
-        # TRY her zaman 1.0 (baz para birimi)
-        if ccy == 'TRY':
-            rates['TRY'] = 1.0
+        if ccy == base:
+            rates[ccy] = 1.0
             continue
 
-        try:
-            # "USDTRY", "EURTRY" gibi pattern ile arama
-            ccy_product = (
-                Products.objects
-                .filter(
-                    name__icontains=f'{ccy}TRY',
-                    is_active=True,
-                    is_deleted=False,
-                )
-                .only('sale_price_eur', 'name')
-                .first()
-            )
-            if ccy_product and ccy_product.sale_price_eur and float(ccy_product.sale_price_eur) > 0:
-                rates[ccy] = float(ccy_product.sale_price_eur)
-            else:
-                rates[ccy] = 0.0
-                missing.append(ccy)
-        except Exception:
+        rate = _manual_fx_rate(ccy, base)
+        if rate is None and base != 'TRY':
+            rate = _ecb_fx_rate(ccy, base)
+
+        if rate:
+            rates[ccy] = rate
+        else:
             # Sessizce 0 — endpoint hiçbir koşulda 500 vermez
             rates[ccy] = 0.0
             missing.append(ccy)
 
     return JsonResponse({
+        'base': base,
         'rates': rates,
         'missing': missing,
     })

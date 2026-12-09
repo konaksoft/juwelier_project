@@ -323,6 +323,11 @@ FIRST_DAY_OF_WEEK = 1
 # True kalır (broker UTC kullanır), beat sadece görüntülenirken Berlin saatine
 # çevirir → DST geçişleri otomatik yönetilir.
 CELERY_TIMEZONE = 'Europe/Berlin'
+
+# Almanya KDV (MwSt) oranı — satış, işçilik KDV'si ve net kâr hesabında kullanılır.
+# Fiyatlar KDV DAHİLDİR; bu oran yalnızca KDV payını ayırmak için kullanılır.
+from decimal import Decimal as _Decimal
+VAT_RATE = _Decimal(env_str('VAT_RATE', '0.19'))
 CELERY_ENABLE_UTC = True
 
 # LOCALE_PATHS — proje-spesifik Almanca/İngilizce/Türkçe çevirileri.

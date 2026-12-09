@@ -950,7 +950,10 @@ def get_all(request):
         if gold_rate_param:
             try:
                 val = int(Decimal(str(gold_rate_param)))
-                if val > 0:
+                if val >= 990:
+                    # 24 Ayar / Has: eski 995 ve yeni 999 kayıtları birlikte.
+                    qs = qs.filter(product__product_mileage__in=[995, 999, 1000])
+                elif val > 0:
                     qs = qs.filter(product__product_mileage=val)
             except Exception:
                 pass
