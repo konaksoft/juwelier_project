@@ -7,7 +7,7 @@ from django.db import migrations, models
 class Migration(migrations.Migration):
 
     dependencies = [
-        ("process", "0001_initial"),
+        ("process", "0002_alter_payment_payment_type"),
     ]
 
     operations = [
