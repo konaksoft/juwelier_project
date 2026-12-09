@@ -1,6 +1,7 @@
 import json
 import logging
 from decimal import Decimal, ROUND_HALF_UP
+from django.conf import settings as _dj_settings
 
 from django.contrib.auth.decorators import login_required
 from django.core.exceptions import ValidationError
@@ -677,7 +678,7 @@ def _calculate_and_save_profit(process, operation_type, purchase_amount, sale_am
 
                 process.gross_profit = _dec(gross_profit_val, '0.01')
 
-                tax_amount = gross_profit_val * Decimal('0.20')
+                tax_amount = gross_profit_val * _dj_settings.VAT_RATE
                 process.net_profit = _dec(gross_profit_val - tax_amount, '0.01')
                 process.cost_amount_eur = cost_amount_eur
 
@@ -1240,7 +1241,7 @@ def add_fast_process(request):
 
             if operation_type != 'SALE': labor_net = Decimal('0.00')
             labor_net = _dec(labor_net, '0.01')
-            labor_vat = _dec(labor_net * Decimal('0.20'), '0.01') if (
+            labor_vat = _dec(labor_net * _dj_settings.VAT_RATE, '0.01') if (
                     operation_type == 'SALE' and labor_net > 0) else Decimal('0.00')
 
             # FAZ 18.5: KUYUMCULUK INCLUSIVE FİYATLAMA

@@ -2,6 +2,7 @@ import json
 import logging
 import uuid
 from decimal import Decimal, ROUND_HALF_UP, InvalidOperation
+from django.conf import settings as _dj_settings
 from django.urls import reverse
 from django.contrib.auth.decorators import login_required
 from django.core.exceptions import ValidationError
@@ -893,7 +894,7 @@ def get_sales(request):
             employee=request.user
         ).select_related('product').order_by(order_column)
 
-        vat_rate = Decimal('0.20')
+        vat_rate = _dj_settings.VAT_RATE
         data = []
         for p in qs:
             labor_val = _dec(getattr(p, 'labor_amount', 0) or 0)

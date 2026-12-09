@@ -2,6 +2,7 @@ import json
 import logging
 from datetime import timedelta
 from decimal import Decimal, InvalidOperation
+from django.conf import settings as _dj_settings
 
 from django.contrib.auth.decorators import login_required
 from django.db import transaction as db_transaction
@@ -423,14 +424,14 @@ def create_invoice_from_transaction(request):
     body = _parse_body(request)
 
     txn_id = body.get('transaction_id')
-    vat_rate_raw = body.get('vat_rate', 20)
+    vat_rate_raw = body.get('vat_rate', _dj_settings.VAT_RATE * 100)
     item_desc = body.get('item_description', '')
     auto_send = body.get('auto_send_to_gib', True)
 
     try:
         vat_rate = Decimal(str(vat_rate_raw))
     except (InvalidOperation, ValueError):
-        vat_rate = Decimal('20')
+        vat_rate = _dj_settings.VAT_RATE * 100
 
     if not txn_id:
         return JsonResponse({'result': False, 'msg': 'transaction_id gerekli.'})
