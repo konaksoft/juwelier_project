@@ -117,6 +117,30 @@ class PriceService:
         provider_name: Optional[str] = None,
     ) -> dict:
         """
+        _get_price_raw + Almanya için Kitco yedeği: GOLD_24K için sağlayıcı
+        fiyatı yoksa KitcoPriceCache'ten mağaza para biriminde gram fiyatı.
+        """
+        price = cls._get_price_raw(metal_type, provider_name)
+        if metal_type == 'GOLD_24K' and not provider_name and (price.get('sell_tl') or 0) <= 0:
+            try:
+                from apps.live_board.services.kitco_price import kitco_gold_per_gram
+                from django.conf import settings as _s
+                buy, sell = kitco_gold_per_gram(getattr(_s, 'STORE_PRICE_CURRENCY', 'EUR'))
+                if sell > 0:
+                    price = dict(price, buy_tl=buy, sell_tl=sell,
+                                 buy_hs=Decimal('1'), sell_hs=Decimal('1'),
+                                 spread_eur=sell - buy, provider='kitco', source='kitco')
+            except Exception as exc:
+                logger.warning(f"Kitco has fiyat yedegi basarisiz: {exc}")
+        return price
+
+    @classmethod
+    def _get_price_raw(
+        cls,
+        metal_type: str,
+        provider_name: Optional[str] = None,
+    ) -> dict:
+        """
         Belirli bir metal/doviz tipi icin guncel fiyati dondurur.
 
         Oncelik sirasi:

@@ -277,6 +277,16 @@ def assets_v2_view(request):
     if not payload:
         payload = get_tab1_assets_data(store)
         redis_cache.set(cache_key, payload, timeout=300)  # 5 dk
+    # Has € karşılığı: anlık has gram fiyatı (Kitco yedekli PriceService).
+    # Cache dışında tutulur ki fiyat her istekte güncel olsun.
+    payload = dict(payload)
+    try:
+        _hp = PriceService.get_price('GOLD_24K')
+        payload['has_eur_per_gram'] = float(_hp.get('sell_tl') or 0)
+        payload['has_price_source'] = _hp.get('source') or ''
+    except Exception:
+        payload['has_eur_per_gram'] = 0
+        payload['has_price_source'] = ''
     return JsonResponse(payload)
 
 

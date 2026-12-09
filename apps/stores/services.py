@@ -22,7 +22,11 @@ def compute_store_has_tl(store, use_cache: bool = True):
         base_buy = Decimal(has_prod.buy_price_eur or 0)
         base_sale = Decimal(has_prod.sale_price_eur or 0)
     except Products.DoesNotExist:
-        return Decimal('0'), Decimal('0')
+        base_buy = base_sale = Decimal('0')
+    # Almanya: "Has Altın 24 Ayar" ürünü yoksa/fiyatı boşsa Kitco spot (€/gr)
+    if base_sale <= 0:
+        from apps.live_board.services.kitco_price import kitco_gold_per_gram
+        base_buy, base_sale = kitco_gold_per_gram('EUR')
     return round2(base_buy), round2(base_sale)
 
 def update_store_has_cache_for_all_stores():
