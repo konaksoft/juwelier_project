@@ -123,6 +123,96 @@
             width: 6.5rem;
             height: 2.7rem
         }
+
+        /* ── SAYFA BAŞLIĞI İKONU (Ürün Yönetimi sayfaları, 2026-10-14) ──
+           Barkodsuz Ürünler · Bilezikler · Hurdalar aynı başlık görünümünü
+           paylaşır; ikon sekme çubuğundaki ikonla aynıdır. Renkler modal
+           ikonuyla (`.kp-fm-icon`) aynı token'lardan → açık/koyu tema. */
+        .kp-ph {
+            display: flex;
+            align-items: center;
+            gap: .9rem;
+            min-width: 0;
+        }
+
+        .kp-ph-icon {
+            flex: none;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            width: 44px;
+            height: 44px;
+            border-radius: 12px;
+            background: var(--kp-brand-subtle, var(--bs-primary-light));
+            color: var(--kp-brand, var(--bs-primary));
+            font-size: 1.15rem;
+        }
+
+        .kp-ph-subtitle {
+            margin-top: .25rem;
+            font-size: .85rem;
+            font-weight: 500;
+            color: var(--bs-gray-500);
+        }
+
+        @media (max-width: 575.98px) {
+            .kp-ph-icon {
+                width: 38px;
+                height: 38px;
+                font-size: 1rem;
+            }
+        }
+
+        /* Başlık düğmeleri: sabit genişlik ikon/yazıyı taşırıyordu (2026-10-14). */
+        #kt_app_toolbar .toolbar-btn-size {
+            width: auto !important;
+            min-width: 2.7rem;
+            height: 2.5rem !important;
+            padding: 0 1rem !important;
+            gap: .45rem;
+            font-weight: 600;
+            white-space: nowrap;
+        }
+
+        #kt_app_toolbar .toolbar-btn-size i {
+            font-size: 1rem !important;
+        }
+
+        #kt_app_toolbar .toolbar-btn-size .ms-1 {
+            margin-left: 0 !important;
+        }
+
+        /* Bilezik ekleme modalı (`.kp-form-modal`): solda görsel, sağda alanlar. */
+        #braceletModal .kp-bm-layout {
+            display: grid;
+            grid-template-columns: 170px minmax(0, 1fr);
+            gap: 22px;
+        }
+
+        #braceletModal .kp-bm-media .image-input {
+            margin: 0 !important;
+        }
+
+        #braceletModal .kp-bm-media .image-input-wrapper {
+            border-radius: 12px;
+        }
+
+        #braceletModal .kp-bm-media-hint {
+            margin-top: .6rem;
+            font-size: .78rem;
+            color: var(--bs-gray-500);
+        }
+
+        #braceletModal .kp-fm-section-title i {
+            font-size: .85rem;
+            color: var(--kp-brand, var(--bs-primary));
+        }
+
+        @media (max-width: 575.98px) {
+            #braceletModal .kp-bm-layout {
+                grid-template-columns: minmax(0, 1fr);
+            }
+        }
     </style>
 {% endblock header %}
 
@@ -135,9 +225,13 @@
                 <div class="card custom-toolbar-card">
                     <div class="card-body">
                         <div id="kt_app_toolbar_container" class="app-container container-xxl d-flex flex-stack">
-                            <div class="page-title d-flex flex-column justify-content-center flex-wrap me-3">
-                                <h1 class="page-heading d-flex text-gray-900 fw-bold fs-3 flex-column justify-content-center my-0">
-                                    Bilezik</h1>
+                            <div class="page-title kp-ph me-3">
+                                <span class="kp-ph-icon" aria-hidden="true"><i class="fa-solid fa-circle-notch"></i></span>
+                                <div class="d-flex flex-column">
+                                    <h1 class="page-heading d-flex text-gray-900 fw-bold fs-3 flex-column justify-content-center my-0">
+                                        Bilezikler</h1>
+                                    <div class="kp-ph-subtitle">Ayar bazında bilezik stokları · gram, milyem ve has</div>
+                                </div>
                             </div>
                             <div class="d-flex align-items-center gap-2 gap-lg-3">
                                 <div id="kt_toolbar_container" class="container-xxl d-flex flex-stack flex-wrap"
@@ -168,8 +262,8 @@
                                         <a href="#"
                                            class="btn btn-primary d-flex align-items-center justify-content-center toolbar-btn-size"
                                            data-bs-toggle="modal" data-bs-target="#braceletModal">
-                                            <i class="ki-duotone ki-plus fs-2"></i>
-                                            <span class="d-none d-lg-inline ms-1">Bilezik</span>
+                                            <i class="fa-solid fa-plus"></i>
+                                            <span class="d-none d-lg-inline ms-1">Bilezik Ekle</span>
                                         </a>
                                     </div>
                                 </div>
@@ -261,80 +355,73 @@
         </div>
     </div>
 
-    <div class="modal fade" id="braceletModal" tabindex="-1" aria-hidden="true">
+    <!-- BİLEZİK EKLEME MODALI — ortak `.kp-form-modal` bileşeni (2026-10-14, yalnız
+         sunum). id / name / required / type değerleri, Metronic görsel alanı
+         (data-kt-image-input) ve "Kaydet" metni AYNEN korunur. -->
+    <div class="modal fade kp-form-modal" id="braceletModal" tabindex="-1" aria-hidden="true"
+         aria-labelledby="modalTitle">
         <div class="modal-dialog modal-dialog-centered mw-800px">
             <div class="modal-content">
                 <div class="modal-header">
-                    <h3 class="modal-title" id="modalTitle">Ekle</h3>
-                    <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+                    <div class="kp-fm-icon" aria-hidden="true"><i class="fa-solid fa-circle-notch"></i></div>
+                    <div class="kp-fm-heading">
+                        <h5 class="modal-title" id="modalTitle">Bilezik Ekle</h5>
+                        <p class="kp-fm-subtitle">Aynı ayardaki bilezikler tek stok havuzunda toplanır.</p>
+                    </div>
+                    <button type="button" class="kp-fm-close" data-bs-dismiss="modal" aria-label="Kapat">
+                        <i class="fa-solid fa-xmark"></i>
+                    </button>
                 </div>
                 <div class="modal-body">
                     <form id="braceletForm" enctype="multipart/form-data">
                         {% csrf_token %}
                         <input type="hidden" id="bracelet_id" name="bracelet_id"/>
 
-
-                        <div class="row g-3">
-                            <div class="col-3">
-                                <div class="image-input image-input-empty image-input-outline image-input-placeholder mb-5"
+                        <div class="kp-bm-layout">
+                            <div class="kp-bm-media">
+                                <div class="kp-fm-section-title">
+                                    <i class="fa-solid fa-image"></i>Görsel
+                                </div>
+                                <div class="image-input image-input-empty image-input-outline image-input-placeholder"
                                      data-kt-image-input="true">
-                                    <label class="fs-6 fw-semibold">
-                                        <span>Resim</span>
-                                        <span class="ms-1" data-bs-toggle="tooltip"
-                                              aria-label="Desteklenen dosya tipleri: png, jpg, jpeg, webp."
-                                              data-bs-original-title="Desteklenen dosya tipleri: png, jpg, jpeg, webp."
-                                              data-kt-initialized="1">
-                                            <i class="ki-duotone ki-information fs-7">
-                                                <span class="path1"></span>
-                                                <span class="path2"></span>
-                                                <span class="path3"></span>
-                                            </i>
-                                        </span>
-                                    </label>
                                     <div class="image-input-wrapper w-150px h-150px"></div>
                                     <label class="btn btn-icon btn-circle btn-active-color-primary w-25px h-25px bg-body shadow"
                                            data-kt-image-input-action="change" data-bs-toggle="tooltip"
-                                           aria-label="Change avatar" data-bs-original-title="Change avatar"
+                                           aria-label="Görsel seç" data-bs-original-title="Görsel seç"
                                            data-kt-initialized="1">
-                                        <i class="ki-duotone ki-pencil fs-7">
-                                            <span class="path1"></span>
-                                            <span class="path2"></span>
-                                        </i>
+                                        <i class="fa-solid fa-pen-to-square fs-7"></i>
                                         <input type="file" name="image" accept="image/*">
                                         <input type="hidden" name="avatar_remove">
                                     </label>
                                     <span class="btn btn-icon btn-circle btn-active-color-primary w-25px h-25px bg-body shadow"
                                           data-kt-image-input-action="cancel" data-bs-toggle="tooltip"
-                                          aria-label="Cancel avatar" data-bs-original-title="Cancel avatar"
+                                          aria-label="Vazgeç" data-bs-original-title="Vazgeç"
                                           data-kt-initialized="1">
-                                    <i class="ki-duotone ki-cross fs-2">
-                                        <span class="path1"></span>
-                                        <span class="path2"></span>
-                                    </i>
-                                </span>
+                                        <i class="fa-solid fa-xmark fs-7"></i>
+                                    </span>
                                     <span class="btn btn-icon btn-circle btn-active-color-primary w-25px h-25px bg-body shadow"
                                           data-kt-image-input-action="remove" data-bs-toggle="tooltip"
-                                          aria-label="Remove avatar" data-bs-original-title="Remove avatar"
+                                          aria-label="Görseli kaldır" data-bs-original-title="Görseli kaldır"
                                           data-kt-initialized="1">
-                                    <i class="ki-duotone ki-cross fs-2">
-                                        <span class="path1"></span>
-                                        <span class="path2"></span>
-                                    </i>
-                                </span>
+                                        <i class="fa-solid fa-xmark fs-7"></i>
+                                    </span>
                                 </div>
+                                <div class="kp-bm-media-hint">png, jpg, jpeg, webp · isteğe bağlı</div>
                             </div>
-                            <div class="col-9">
-                                <div class="row g-3">
-                                    <div class="col-6">
-                                        <div class="form-floating">
-                                            <input type="text" class="form-control" id="bracelet_name"
-                                                   name="bracelet_name"
-                                                   required>
-                                            <label for="bracelet_name">Bilezik Adı</label>
-                                        </div>
+
+                            <div>
+                                <div class="kp-fm-section">
+                                    <div class="kp-fm-section-title">
+                                        <i class="fa-solid fa-circle-notch"></i>Bilezik
                                     </div>
-                                    <div class="col-6">
-                                        <div class="form-floating">
+                                    <div class="kp-fm-grid">
+                                        <div class="kp-fm-field">
+                                            <label for="bracelet_name" class="form-label kp-fm-required">Bilezik Adı</label>
+                                            <input type="text" class="form-control" id="bracelet_name"
+                                                   name="bracelet_name" placeholder="Örn. Ajda" required>
+                                        </div>
+                                        <div class="kp-fm-field">
+                                            <label for="bracelet_rate_select" class="form-label">Altın Ayarı</label>
                                             <select class="form-select" id="bracelet_rate_select">
                                                 <option value="" selected>Seçiniz</option>
                                                 <option value="995">Has / 995</option>
@@ -345,50 +432,53 @@
                                                 <option value="416">10 Ayar</option>
                                                 <option value="333">8 Ayar</option>
                                             </select>
-                                            <label for="bracelet_rate_select">Altın Ayarı</label>
                                         </div>
                                     </div>
-                                    <div class="col-6">
-                                        <div class="form-floating">
-                                            <input type="number" class="form-control" id="product_mileage"
-                                                   name="product_mileage" required>
-                                            <label for="product_mileage">Milyem</label>
-                                        </div>
-                                    </div>
-                                    <div class="col-6">
-                                        <div class="form-floating">
-                                            <input type="number" step="0.001" class="form-control" id="total_gram"
-                                                   name="total_gram" required>
-                                            <label for="total_gram">Toplam Gram</label>
-                                        </div>
-                                    </div>
-                                    <div class="col-6">
-                                        <div class="form-floating">
-                                            <input type="number" class="form-control" id="buy_price_hs"
-                                                   name="buy_price_hs"
-                                                   readonly>
-                                            <label for="buy_price_hs">Has (gr başı)</label>
-                                        </div>
-                                    </div>
-                                    <div class="col-12" id="supplierSelectWrapper">
-                                        <div class="form-floating">
-                                            <select class="form-select" id="supplier_id" name="supplier_id">
-                                                <option value="" selected>Tedarikçisiz (Açılış Stoğu)</option>
-                                            </select>
-                                            <label for="supplier_id">Tedarikçi (Opsiyonel)</label>
-                                        </div>
-                                    </div>
+                                </div>
 
+                                <div class="kp-fm-section">
+                                    <div class="kp-fm-section-title">
+                                        <i class="fa-solid fa-scale-balanced"></i>Gram ve has
+                                    </div>
+                                    <div class="kp-fm-grid">
+                                        <div class="kp-fm-field">
+                                            <label for="total_gram" class="form-label kp-fm-required">Toplam Gram</label>
+                                            <div class="input-group">
+                                                <input type="number" step="0.001" class="form-control" id="total_gram"
+                                                       name="total_gram" placeholder="0,000" required>
+                                                <span class="input-group-text">gr</span>
+                                            </div>
+                                        </div>
+                                        <div class="kp-fm-field">
+                                            <label for="product_mileage" class="form-label kp-fm-required">Milyem</label>
+                                            <input type="number" class="form-control" id="product_mileage"
+                                                   name="product_mileage" placeholder="Ayar seçince dolar" required>
+                                        </div>
+                                        <div class="kp-fm-field">
+                                            <label for="buy_price_hs" class="form-label">Has (gr başı)</label>
+                                            <input type="number" class="form-control" id="buy_price_hs"
+                                                   name="buy_price_hs" placeholder="Otomatik hesaplanır" readonly>
+                                        </div>
+                                    </div>
+                                </div>
+
+                                <div class="kp-fm-section" id="supplierSelectWrapper">
+                                    <div class="kp-fm-section-title">
+                                        <i class="fa-solid fa-truck-field"></i>Tedarikçi
+                                    </div>
+                                    <label for="supplier_id" class="form-label">Tedarikçi (Opsiyonel)</label>
+                                    <select class="form-select" id="supplier_id" name="supplier_id">
+                                        <option value="" selected>Tedarikçisiz (Açılış Stoğu)</option>
+                                    </select>
                                 </div>
                             </div>
-
-
                         </div>
                     </form>
                 </div>
-                <div class="modal-footer d-flex justify-content-end flex-nowrap gap-2">
-                    <button type="button" class="btn btn-light" data-bs-dismiss="modal">İptal</button>
-                    <button type="button" id="btnSaveBracelet" class="btn btn-primary">Kaydet</button>
+                <div class="modal-footer">
+                    <span class="kp-fm-hint"><span class="kp-fm-required"></span> zorunlu alan</span>
+                    <button type="button" class="btn kp-fm-btn-ghost" data-bs-dismiss="modal">İptal</button>
+                    <button type="button" id="btnSaveBracelet" class="btn kp-fm-btn-primary">Kaydet</button>
                 </div>
             </div>
         </div>
@@ -1234,7 +1324,7 @@
                 $('#braceletForm')[0].reset();
                 $('#braceletForm').removeClass('was-validated');
                 $('#bracelet_id').val('');
-                $('#modalTitle').text('Ekle');
+                $('#modalTitle').text('Bilezik Ekle');
                 $('#previewImg').attr('src', '').hide();
                 // Tedarikçi alanını tekrar göster (yeni kayıt için)
                 $('#supplierSelectWrapper').show();
