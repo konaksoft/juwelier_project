@@ -12,26 +12,819 @@
    JS akışı (Tab/Enter/Ctrl+Enter, sessionStorage, modal) DEĞİŞMEDİ.
    ============================================================================ #}
 
+{% block header %}
+    <style>
+        /* Hızlı Gider — TR kp-custom.css "6. HIZLI GİDER GİRİŞİ" bileşenleri.
+           DE'de kp-custom.css dosyası yok; kurallar yalnız bu sayfaya alındı
+           (tümü .eq-* kapsamlı). */
+
+
+/* ────────────────────────────────────────────────────────────────────────────
+   6. HIZLI GİDER GİRİŞİ — Sayfa Bileşenleri (FAZ 65)
+   templates/management/banks/expense_quick.html için yeniden tasarım.
+   Tüm renkler CSS değişkenlerine bağlı; dark mode otomatik çalışır.
+   ──────────────────────────────────────────────────────────────────────────── */
+
+/* Birincil giriş kartı — vurgulu üst çizgi */
+.eq-card {
+    border: 1px solid var(--bs-border-color);
+    box-shadow: 0 2px 6px rgba(0, 0, 0, 0.04);
+    background-color: var(--bs-card-bg, var(--bs-body-bg));
+}
+
+.eq-card--input {
+    border-top: 3px solid var(--bs-primary);
+}
+
+.eq-card--pending {
+    border-top: 3px solid var(--bs-warning);
+}
+
+/* Giriş satırı grid
+   2026-09-01: "Gider Tarihi" kolonu eklendi (5 → 6 kolon). Açıklama sütunu
+   1fr olduğu için dar ekranlarda ilk sıkışan odur; kasa/kategori/tutar sabit
+   genişliklerini korur. */
+.eq-input-row {
+    display: grid;
+    grid-template-columns: 190px 200px 150px 150px 1fr 84px;
+    gap: 12px;
+    align-items: end;
+}
+
+@media (max-width: 1399.98px) {
+    .eq-input-row {
+        grid-template-columns: 1fr 1fr 1fr 1fr;
+    }
+
+    .eq-input-row > .eq-col-desc,
+    .eq-input-row > .eq-col-add {
+        grid-column: 1 / -1;
+    }
+}
+
+@media (max-width: 991.98px) {
+    .eq-input-row {
+        grid-template-columns: 1fr 1fr;
+    }
+}
+
+@media (max-width: 575.98px) {
+    .eq-input-row {
+        grid-template-columns: 1fr;
+    }
+}
+
+/* Maaş anahtarı + koşullu personel/dönem alanları (2026-09-01).
+   Kira gideri girecek personele bordro alanları GÖSTERİLMEZ; blok yalnız
+   anahtar açıkken görünür (`hidden` özniteliği JS ile kaldırılır). */
+.eq-kind-row {
+    padding: 10px 12px;
+    border: 1px dashed var(--bs-gray-300);
+    border-radius: 8px;
+    background: var(--bs-gray-100);
+}
+
+.eq-salary-fields {
+    padding: 12px 14px;
+    border: 1px solid var(--bs-warning);
+    border-radius: 8px;
+    background: var(--bs-warning-light, rgba(255, 199, 0, .08));
+}
+
+.eq-salary-fields[hidden] {
+    display: none;
+}
+
+/* Hızlı Gider/Gelir sayfa başlığı — beyaz başlık kartı (2026-10-16).
+   Koyu temada kart zemini (--bs-card-bg) kullanılır; sabit #fff YAZILMAZ. */
+.eq-page-head {
+    margin: 12px 0 16px;
+    padding: 16px 20px;
+    background: var(--bs-card-bg, var(--bs-body-bg));
+    border: 1px solid var(--bs-border-color);
+    border-radius: 12px;
+    box-shadow: 0 2px 6px rgba(0, 0, 0, 0.04);
+}
+
+@media (max-width: 575.98px) {
+    .eq-page-head {
+        padding: 12px 14px;
+    }
+}
+
+/* Döviz kasası para birimi seçimi (2026-10-16). Çipler görünüm katmanıdır;
+   değerin kaynağı gizli #qrCurrency select'idir (Hızlı Gider + Hızlı Gelir). */
+.eq-fx-panel {
+    padding: 12px 14px;
+    border: 1px solid var(--bs-success);
+    border-radius: 8px;
+    background: var(--bs-success-light, rgba(80, 205, 137, .08));
+}
+
+.eq-fx-panel[hidden] {
+    display: none;
+}
+
+.eq-fx-panel__head {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 4px 12px;
+    margin-bottom: 8px;
+}
+
+.eq-fx-chips {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px;
+}
+
+.eq-fx-chips__sep {
+    font-size: .75rem;
+    color: var(--bs-gray-600);
+    margin: 0 2px 0 6px;
+}
+
+.eq-fx-chip {
+    display: inline-flex;
+    flex-direction: column;
+    align-items: flex-start;
+    min-width: 108px;
+    min-height: 44px;
+    padding: 6px 12px;
+    border: 1px solid var(--bs-gray-300);
+    border-radius: 8px;
+    background: var(--bs-body-bg);
+    color: var(--bs-body-color);
+    line-height: 1.25;
+    cursor: pointer;
+    transition: border-color .15s, box-shadow .15s;
+}
+
+.eq-fx-chip:hover {
+    border-color: var(--bs-success);
+}
+
+.eq-fx-chip:focus-visible {
+    outline: 2px solid var(--bs-primary);
+    outline-offset: 2px;
+}
+
+.eq-fx-chip__code {
+    font-weight: 700;
+    font-size: .95rem;
+}
+
+.eq-fx-chip__bal {
+    font-size: .8rem;
+    color: var(--bs-gray-600);
+    font-variant-numeric: tabular-nums;
+}
+
+.eq-fx-chip--other {
+    min-width: 0;
+    min-height: 36px;
+    justify-content: center;
+    padding: 4px 10px;
+}
+
+.eq-fx-chip--other .eq-fx-chip__code {
+    font-weight: 600;
+    font-size: .85rem;
+}
+
+.eq-fx-chip.is-negative .eq-fx-chip__bal {
+    color: var(--bs-danger);
+}
+
+.eq-fx-chip.is-active {
+    border-color: var(--bs-success);
+    background: var(--bs-success);
+    color: #fff;
+    box-shadow: 0 0 0 3px rgba(80, 205, 137, .25);
+}
+
+.eq-fx-chip.is-active .eq-fx-chip__bal {
+    color: rgba(255, 255, 255, .9);
+}
+
+.eq-fx-preview {
+    margin-top: 8px;
+    font-size: .82rem;
+    color: var(--bs-gray-700);
+    font-variant-numeric: tabular-nums;
+}
+
+.eq-fx-preview[hidden] {
+    display: none;
+}
+
+/* Bekleyen satırdaki maaş rozeti */
+.eq-pr-salary {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    padding: 2px 8px;
+    margin-right: 6px;
+    border-radius: 6px;
+    font-size: .78rem;
+    font-weight: 600;
+    background: rgba(255, 199, 0, .14);
+    color: #7a5200;
+    border: 1px solid rgba(255, 199, 0, .55);
+    max-width: 100%;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+[data-bs-theme="dark"] .eq-pr-salary {
+    background: rgba(255, 199, 0, .16);
+    color: #ffd666;
+    border-color: rgba(255, 199, 0, .4);
+}
+
+/* Tema kuralı `i[class^="fa-"]` her FA glifine kendi font-size/color'unu
+   dayatır; kapsayıcıya renk vermek YETMEZ — glifin kendisi hedeflenir. */
+.eq-pr-salary > i {
+    color: inherit;
+    font-size: inherit;
+}
+
+/* Bekleyen liste — satır görünümü */
+/* 2026-10-19: # | Kategori | Açıklama (+maaş/personel) | Tarih | Kasa | Tutar | Sil
+   Tutar defter düzeninde EN SAĞDA; sütun başlığı `.eq-pending-head` (satır DEĞİL). */
+.eq-pending-head,
+.eq-pending-row {
+    display: grid;
+    grid-template-columns: 32px minmax(110px, 1fr) minmax(160px, 1.6fr) 92px minmax(130px, 1fr) 150px 36px;
+    gap: 12px;
+    align-items: center;
+    padding: 10px 14px;
+}
+
+.eq-pending-head {
+    padding-top: 6px;
+    padding-bottom: 6px;
+    font-size: .72rem;
+    font-weight: 700;
+    letter-spacing: .04em;
+    text-transform: uppercase;
+    color: var(--bs-gray-500);
+    border-bottom: 1px solid var(--bs-border-color);
+}
+
+.eq-pending-row {
+    border-bottom: 1px solid var(--bs-border-color);
+    transition: background-color .12s ease;
+}
+
+.eq-pending-row .eq-pr-catcell,
+.eq-pending-row .eq-pr-cashbox {
+    min-width: 0;
+}
+
+.eq-pending-row .eq-pr-sub {
+    margin-top: 4px;
+}
+
+.eq-pending-row .eq-pr-date {
+    color: var(--bs-gray-600);
+    font-size: .82rem;
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+}
+
+.eq-pending-row .eq-pr-cur {
+    font-size: .78rem;
+    font-weight: 600;
+    color: var(--bs-gray-600);
+}
+
+.eq-cashbox-badge__name {
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.eq-cashbox-badge > i {
+    color: inherit;
+    font-size: .8rem;
+}
+
+.eq-pr-cat > i {
+    color: inherit;
+    font-size: .75rem;
+}
+
+.eq-pending-row:last-child {
+    border-bottom: none;
+}
+
+.eq-pending-row:hover {
+    background-color: var(--bs-gray-100);
+}
+
+.eq-pending-row .eq-pr-idx {
+    color: var(--bs-gray-500);
+    font-size: .8rem;
+    font-weight: 600;
+}
+
+.eq-pending-row .eq-pr-amount {
+    text-align: right;
+    font-weight: 700;
+    font-family: ui-monospace, "SF Mono", Menlo, monospace;
+    color: var(--bs-body-color);
+}
+
+.eq-pending-row .eq-pr-desc {
+    min-width: 0;
+    color: var(--bs-gray-700);
+}
+
+.eq-pending-row .eq-pr-desc__text {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.eq-pending-row .eq-pr-del {
+    color: var(--bs-gray-500);
+    cursor: pointer;
+    min-width: 32px;
+    min-height: 32px;
+    padding: 4px 8px;
+    border-radius: 6px;
+    background: transparent;
+    border: 0;
+    transition: background-color .12s ease;
+}
+
+.eq-pending-row .eq-pr-del:hover,
+.eq-pending-row .eq-pr-del:focus-visible {
+    color: var(--bs-danger);
+    background-color: rgba(var(--bs-danger-rgb), 0.1);
+}
+
+/* Dar ekran: kart düzeni — üst satır # · kategori · tutar · sil; altında
+   açıklama, sonra tarih + kasa yan yana. Sütun başlığı gizlenir. */
+@media (max-width: 991.98px) {
+    .eq-pending-head {
+        display: none;
+    }
+
+    .eq-pending-row {
+        grid-template-columns: 24px minmax(0, 1fr) auto 36px;
+        grid-template-areas:
+            "idx cat amt del"
+            ".   desc desc desc"
+            ".   meta meta meta";
+        row-gap: 6px;
+    }
+
+    .eq-pending-row .eq-pr-idx { grid-area: idx; }
+    .eq-pending-row .eq-pr-catcell { grid-area: cat; }
+    .eq-pending-row .eq-pr-amount { grid-area: amt; }
+    .eq-pending-row > .text-end { grid-area: del; }
+    .eq-pending-row .eq-pr-desc { grid-area: desc; }
+
+    .eq-pending-row .eq-pr-date,
+    .eq-pending-row .eq-pr-cashbox {
+        grid-row: 3;
+    }
+
+    .eq-pending-row .eq-pr-date { grid-column: 2; }
+
+    .eq-pending-row .eq-pr-cashbox {
+        grid-column: 3 / -1;
+        justify-self: end;
+    }
+}
+
+/* Kategori pill (mevcut .pr-cat yerine kp-custom altında merkezi tanım) */
+.eq-pr-cat {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 3px 10px;
+    border-radius: 999px;
+    font-size: .8rem;
+    font-weight: 600;
+    background-color: rgba(var(--bs-primary-rgb), 0.1);
+    color: var(--bs-primary);
+    border: 1px solid rgba(var(--bs-primary-rgb), 0.2);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    max-width: 100%;
+}
+
+.eq-pr-cat--empty {
+    background-color: var(--bs-gray-200);
+    color: var(--bs-gray-700);
+    border-color: var(--bs-gray-300);
+}
+
+[data-bs-theme="dark"] .eq-pr-cat {
+    background-color: rgba(var(--bs-primary-rgb), 0.18);
+}
+
+[data-bs-theme="dark"] .eq-pr-cat--empty {
+    background-color: var(--bs-gray-300);
+}
+
+/* Kasa rozetleri (CASH/BANK/POS) */
+.eq-cashbox-badge {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    padding: 3px 9px;
+    border-radius: 6px;
+    font-size: .78rem;
+    font-weight: 600;
+    border: 1px solid transparent;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    max-width: 100%;
+}
+
+.eq-cashbox-badge--CASH {
+    background-color: rgba(var(--bs-success-rgb), 0.12);
+    color: var(--bs-success);
+    border-color: rgba(var(--bs-success-rgb), 0.22);
+}
+
+.eq-cashbox-badge--BANK {
+    background-color: rgba(var(--bs-primary-rgb), 0.12);
+    color: var(--bs-primary);
+    border-color: rgba(var(--bs-primary-rgb), 0.22);
+}
+
+.eq-cashbox-badge--POS {
+    background-color: rgba(var(--bs-info-rgb), 0.12);
+    color: var(--bs-info);
+    border-color: rgba(var(--bs-info-rgb), 0.22);
+}
+
+[data-bs-theme="dark"] .eq-cashbox-badge--CASH {
+    background-color: rgba(var(--bs-success-rgb), 0.2);
+}
+
+[data-bs-theme="dark"] .eq-cashbox-badge--BANK {
+    background-color: rgba(var(--bs-primary-rgb), 0.2);
+}
+
+[data-bs-theme="dark"] .eq-cashbox-badge--POS {
+    background-color: rgba(var(--bs-info-rgb), 0.2);
+}
+
+/* Toplam strip */
+.eq-total-strip {
+    background-color: var(--bs-gray-100);
+    border: 1px solid var(--bs-border-color);
+    border-radius: 10px;
+    padding: 14px 18px;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-top: 14px;
+}
+
+[data-bs-theme="dark"] .eq-total-strip {
+    background-color: var(--bs-gray-200);
+}
+
+.eq-total-strip .eq-ts-label {
+    color: var(--bs-gray-700);
+    font-size: .85rem;
+    font-weight: 700;
+    letter-spacing: .04em;
+    text-transform: uppercase;
+}
+
+.eq-total-strip .eq-ts-value {
+    font-size: 1.5rem;
+    font-weight: 800;
+    font-family: ui-monospace, "SF Mono", Menlo, monospace;
+    color: var(--bs-body-color);
+}
+
+/* Klavye ipucu */
+.eq-keyboard-hint {
+    font-size: .78rem;
+    color: var(--bs-gray-600);
+    line-height: 1.7;
+}
+
+.eq-keyboard-hint kbd {
+    background-color: var(--bs-gray-200);
+    border: 1px solid var(--bs-border-color);
+    border-bottom-width: 2px;
+    border-radius: 4px;
+    padding: 1px 6px;
+    font-size: .72rem;
+    color: var(--bs-gray-800);
+    font-weight: 600;
+}
+
+[data-bs-theme="dark"] .eq-keyboard-hint kbd {
+    background-color: var(--bs-gray-300);
+    color: var(--bs-gray-900);
+}
+
+/* Tutar input — sağa hizalı monospace */
+.eq-amount-input {
+    font-family: ui-monospace, "SF Mono", Menlo, monospace;
+    font-weight: 700;
+    text-align: right;
+}
+
+/* Boş durum */
+.eq-empty-state {
+    padding: 40px 16px;
+    text-align: center;
+    color: var(--bs-gray-500);
+}
+
+.eq-empty-state i {
+    color: var(--bs-gray-400);
+}
+
+/* KPI satırı (customers/detail.html .kpi pattern uyumlu) */
+.eq-kpi {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    padding: 14px 16px;
+    border-radius: 14px;
+    border: 1px solid var(--bs-border-color);
+    background-color: var(--bs-card-bg, var(--bs-body-bg));
+    box-shadow: 0 2px 8px rgba(18, 38, 63, 0.04);
+    transition: transform .18s ease, box-shadow .18s ease;
+    height: 78px;
+}
+
+.eq-kpi:hover {
+    transform: translateY(-2px);
+    box-shadow: 0 6px 16px rgba(18, 38, 63, 0.08);
+}
+
+.eq-kpi__icon {
+    width: 44px;
+    height: 44px;
+    flex-shrink: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    border-radius: 12px;
+    font-size: 18px;
+}
+
+.eq-kpi__body {
+    line-height: 1.2;
+    min-width: 0;
+    flex: 1;
+}
+
+.eq-kpi__label {
+    font-size: .78rem;
+    font-weight: 700;
+    letter-spacing: .03em;
+    color: var(--bs-gray-700);
+    text-transform: uppercase;
+    margin-bottom: 3px;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.eq-kpi__value {
+    font-size: 1.25rem;
+    font-weight: 800;
+    color: var(--bs-body-color);
+    font-family: ui-monospace, "SF Mono", Menlo, monospace;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.eq-kpi__sub {
+    font-size: .72rem;
+    color: var(--bs-gray-500);
+    font-weight: 500;
+    margin-top: 1px;
+}
+
+.eq-kpi--red .eq-kpi__icon {
+    background-color: rgba(var(--bs-danger-rgb), 0.12);
+    color: var(--bs-danger);
+}
+
+.eq-kpi--blue .eq-kpi__icon {
+    background-color: rgba(var(--bs-primary-rgb), 0.12);
+    color: var(--bs-primary);
+}
+
+.eq-kpi--green .eq-kpi__icon {
+    background-color: rgba(var(--bs-success-rgb), 0.12);
+    color: var(--bs-success);
+}
+
+.eq-kpi--warning .eq-kpi__icon {
+    background-color: rgba(var(--bs-warning-rgb), 0.14);
+    color: var(--bs-warning);
+}
+
+[data-bs-theme="dark"] .eq-kpi--red .eq-kpi__icon {
+    background-color: rgba(var(--bs-danger-rgb), 0.2);
+}
+
+[data-bs-theme="dark"] .eq-kpi--blue .eq-kpi__icon {
+    background-color: rgba(var(--bs-primary-rgb), 0.2);
+}
+
+[data-bs-theme="dark"] .eq-kpi--green .eq-kpi__icon {
+    background-color: rgba(var(--bs-success-rgb), 0.2);
+}
+
+[data-bs-theme="dark"] .eq-kpi--warning .eq-kpi__icon {
+    background-color: rgba(var(--bs-warning-rgb), 0.22);
+}
+
+        /* ── DE uyarlaması: giriş satırı DE'de 5 öğe (Gider Tarihi/döviz/maaş yok):
+           Kasa | Kategori | Tutar | Açıklama (en geniş) | Ekle (normal boy düğme).
+           Dört alan tek tip: 42px, beyaz zemin, aynı kenarlık/yarıçap/yazı tipi. ── */
+        .eq-input-row {
+            grid-template-columns: minmax(170px, 1fr) minmax(170px, 1fr) minmax(130px, .8fr) minmax(220px, 2fr) auto;
+            gap: 12px;
+            align-items: end;
+        }
+
+        .eq-input-row .form-label {
+            display: flex;
+            align-items: center;
+            gap: 6px;
+            height: 20px;
+            margin-bottom: 6px !important;
+            font-size: .85rem;
+            font-weight: 600;
+            white-space: nowrap;
+        }
+
+        .eq-input-row .form-label > i {
+            width: 14px;
+            margin: 0 !important;
+            font-size: .85rem;
+            text-align: center;
+        }
+
+        .eq-input-row .form-label .text-muted {
+            margin-left: 0 !important;
+            font-weight: 500;
+        }
+
+        .eq-input-row .form-control,
+        .eq-input-row .form-select {
+            height: 42px;
+            min-height: 42px;
+            padding-top: 0;
+            padding-bottom: 0;
+            font-family: inherit;
+            font-size: .925rem;
+            font-weight: 500;
+            line-height: 40px;
+            color: var(--bs-gray-800);
+            background-color: var(--bs-body-bg);
+            border: 1px solid var(--bs-gray-300);
+            border-radius: 8px;
+            box-shadow: none;
+            transition: border-color .12s ease, box-shadow .12s ease;
+        }
+
+        .eq-input-row .form-control::placeholder {
+            color: var(--bs-gray-500);
+            font-family: inherit;
+        }
+
+        .eq-input-row .form-control:focus,
+        .eq-input-row .form-select:focus {
+            background-color: var(--bs-body-bg);
+            border-color: var(--bs-primary);
+            box-shadow: 0 0 0 3px rgba(var(--bs-primary-rgb), .12);
+        }
+
+        .eq-input-row .eq-amount-input {
+            text-align: right;
+            font-variant-numeric: tabular-nums;
+        }
+
+        /* "Ekle": sabit "." etiket boşluğu yerine alt hizalı normal düğme */
+        .eq-input-row .eq-col-add > .form-label {
+            display: none;
+        }
+
+        .eq-input-row .eq-col-add .btn {
+            width: auto !important;
+            height: 42px;
+            padding: 0 22px;
+            border-radius: 8px;
+            white-space: nowrap;
+        }
+
+        @media (max-width: 1399.98px) {
+            .eq-input-row {
+                grid-template-columns: minmax(150px, 1fr) minmax(150px, 1fr) minmax(120px, .8fr) minmax(180px, 1.6fr) auto;
+            }
+
+            .eq-input-row > .eq-col-desc,
+            .eq-input-row > .eq-col-add {
+                grid-column: auto;
+            }
+        }
+
+        @media (max-width: 991.98px) {
+            .eq-input-row {
+                grid-template-columns: 1fr 1fr;
+            }
+
+            .eq-input-row > .eq-col-desc {
+                grid-column: auto;
+            }
+
+            .eq-input-row > .eq-col-add {
+                grid-column: 1 / -1;
+                justify-self: end;
+            }
+        }
+
+        @media (max-width: 575.98px) {
+            .eq-input-row {
+                grid-template-columns: 1fr;
+            }
+
+            .eq-input-row > .eq-col-add {
+                justify-self: stretch;
+            }
+
+            .eq-input-row .eq-col-add .btn {
+                width: 100% !important;
+            }
+        }
+
+        /* ── DE uyarlaması: bekleyen satır sırası DE JS'inde
+           # | Kategori | Tutar | Açıklama | Kasa | Sil  (başlık satırı yok) ── */
+        .eq-pending-row {
+            grid-template-columns: 32px minmax(110px, 1fr) 150px minmax(160px, 1.6fr) minmax(130px, 1fr) 36px;
+        }
+
+        @media (max-width: 991.98px) {
+            .eq-pending-row {
+                grid-template-columns: 24px minmax(0, 1fr) auto 36px;
+                grid-template-areas: none;
+            }
+
+            .eq-pending-row .eq-pr-amount,
+            .eq-pending-row > .text-end {
+                grid-area: auto;
+            }
+
+            .eq-pending-row .eq-pr-desc {
+                grid-area: auto;
+                grid-column: 2 / 4;
+            }
+
+            .eq-pending-row .eq-pr-cashbox {
+                grid-row: auto;
+                grid-column: 4 / 5;
+                justify-self: end;
+            }
+        }
+    </style>
+{% endblock header %}
+
 {% block body %}
     <div class="app-main flex-column flex-row-fluid" id="kt_app_main">
         <div class="d-flex flex-column flex-column-fluid">
             <div class="container-fluid px-2 px-md-5">
 
                 {% if no_store %}
-                    <div id="kt_app_toolbar" class="app-toolbar py-3 py-lg-6">
+                    <div class="py-3 py-lg-6">
                         <div class="alert alert-warning mb-0">
-                            <i class="bi bi-exclamation-triangle me-2"></i>
+                            <i class="fa-solid fa-triangle-exclamation me-2"></i>
                             Hesabınıza bağlı mağaza bulunamadı. Yöneticiyle iletişime geçin.
                         </div>
                     </div>
                 {% else %}
 
-                    {# ───── Üst Toolbar (kart yok, app-toolbar standardı) ───── #}
-                    <div id="kt_app_toolbar" class="app-toolbar py-3 py-lg-6">
+                    {# ───── Üst Başlık (beyaz başlık kartı, TR düzeni) ───── #}
+                    <div class="eq-page-head">
                         <div class="d-flex justify-content-between align-items-center flex-wrap gap-3 w-100">
                             <div>
                                 <h1 class="page-heading text-dark fw-bold fs-2 my-0 d-flex align-items-center">
-                                    <i class="bi bi-pencil-square me-2 text-warning fs-1"></i>
+                                    <i class="fa-solid fa-pen-to-square me-2 text-warning fs-1"></i>
                                     Hızlı Gider Girişi
                                 </h1>
                                 <div class="text-muted fs-7 fw-semibold mt-1">
@@ -44,15 +837,15 @@
                             <div class="d-flex gap-2 flex-wrap">
                                 <a href="{% url 'bank-management:expense_categories' %}"
                                    class="btn btn-sm btn-light-secondary fw-bold">
-                                    <i class="bi bi-tags me-1"></i> Kategoriler
+                                    <i class="fa-solid fa-tags me-1"></i> Kategoriler
                                 </a>
                                 <a href="{% url 'bank-management:expense_report' %}"
                                    class="btn btn-sm btn-light-info fw-bold">
-                                    <i class="bi bi-graph-up me-1"></i> Rapor
+                                    <i class="fa-solid fa-chart-line me-1"></i> Rapor
                                 </a>
                                 <a href="{% url 'bank-management:index' %}"
                                    class="btn btn-sm btn-light fw-bold">
-                                    <i class="bi bi-arrow-left me-1"></i> Kasalar
+                                    <i class="fa-solid fa-arrow-left me-1"></i> Kasalar
                                 </a>
                             </div>
                         </div>
@@ -63,7 +856,7 @@
                         <div class="col-6 col-md-3">
                             <div class="eq-kpi eq-kpi--red">
                                 <div class="eq-kpi__icon">
-                                    <i class="bi bi-calendar-day"></i>
+                                    <i class="fa-solid fa-calendar-day"></i>
                                 </div>
                                 <div class="eq-kpi__body">
                                     <div class="eq-kpi__label">Bugün Gider</div>
@@ -75,7 +868,7 @@
                         <div class="col-6 col-md-3">
                             <div class="eq-kpi eq-kpi--blue">
                                 <div class="eq-kpi__icon">
-                                    <i class="bi bi-list-check"></i>
+                                    <i class="fa-solid fa-list-check"></i>
                                 </div>
                                 <div class="eq-kpi__body">
                                     <div class="eq-kpi__label">Bugün Satır</div>
@@ -87,7 +880,7 @@
                         <div class="col-6 col-md-3">
                             <div class="eq-kpi eq-kpi--red">
                                 <div class="eq-kpi__icon">
-                                    <i class="bi bi-calendar-month"></i>
+                                    <i class="fa-solid fa-calendar-days"></i>
                                 </div>
                                 <div class="eq-kpi__body">
                                     <div class="eq-kpi__label">Bu Ay Toplam</div>
@@ -99,7 +892,7 @@
                         <div class="col-6 col-md-3">
                             <div class="eq-kpi eq-kpi--warning">
                                 <div class="eq-kpi__icon">
-                                    <i class="bi bi-trophy"></i>
+                                    <i class="fa-solid fa-trophy"></i>
                                 </div>
                                 <div class="eq-kpi__body">
                                     <div class="eq-kpi__label">En Yüksek Kategori</div>
@@ -115,11 +908,11 @@
                         <div class="card-body p-4 p-md-5">
                             <div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-3">
                                 <h3 class="fw-bold fs-5 my-0 d-flex align-items-center">
-                                    <i class="bi bi-plus-circle text-primary me-2"></i>
+                                    <i class="fa-solid fa-circle-plus text-primary me-2"></i>
                                     Yeni Satır
                                 </h3>
                                 <span class="text-muted fs-8">
-                                    <i class="bi bi-info-circle me-1"></i>
+                                    <i class="fa-solid fa-circle-info me-1"></i>
                                     Kasa bir kez seçilir, tarayıcı hatırlar.
                                 </span>
                             </div>
@@ -127,7 +920,7 @@
                             <div class="eq-input-row">
                                 <div class="eq-col-cashbox">
                                     <label class="form-label fw-semibold mb-1 fs-7">
-                                        <i class="bi bi-wallet2 me-1 text-success"></i>Kasa
+                                        <i class="fa-solid fa-wallet me-1 text-success"></i>Kasa
                                     </label>
                                     <select id="qrAccount" class="form-select form-select-solid form-select-sm">
                                         <option value="">— Seçin —</option>
@@ -143,7 +936,7 @@
 
                                 <div class="eq-col-cat">
                                     <label class="form-label fw-semibold mb-1 fs-7">
-                                        <i class="bi bi-tag me-1 text-primary"></i>Kategori
+                                        <i class="fa-solid fa-tag me-1 text-primary"></i>Kategori
                                     </label>
                                     <select id="qrCategory" class="form-select form-select-solid form-select-sm">
                                         <option value="">— Seçin —</option>
@@ -161,7 +954,7 @@
 
                                 <div class="eq-col-amount">
                                     <label class="form-label fw-semibold mb-1 fs-7">
-                                        <i class="bi bi-cash-coin me-1 text-danger"></i>Tutar (TL)
+                                        <i class="fa-solid fa-coins me-1 text-danger"></i>Tutar (TL)
                                     </label>
                                     <input type="text" id="qrAmount" inputmode="decimal"
                                            class="form-control form-control-solid form-control-sm eq-amount-input"
@@ -170,7 +963,7 @@
 
                                 <div class="eq-col-desc">
                                     <label class="form-label fw-semibold mb-1 fs-7">
-                                        <i class="bi bi-pencil me-1 text-muted"></i>Açıklama
+                                        <i class="fa-solid fa-pen-to-square me-1 text-muted"></i>Açıklama
                                         <span class="text-muted fs-8 ms-1">(opsiyonel)</span>
                                     </label>
                                     <input type="text" id="qrDescription" maxlength="200"
@@ -183,7 +976,7 @@
                                     <button type="button" id="btnAddRow"
                                             class="btn btn-primary btn-sm w-100 fw-bold"
                                             title="Satırı bekleyenlere ekle (Enter)">
-                                        <i class="bi bi-plus-lg me-1"></i> Ekle
+                                        <i class="fa-solid fa-plus me-1"></i> Ekle
                                     </button>
                                 </div>
                             </div>
@@ -202,7 +995,7 @@
                         <div class="card-body p-4 p-md-5">
                             <div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-3">
                                 <h3 class="fw-bold fs-5 my-0 d-flex align-items-center">
-                                    <i class="bi bi-list-check text-warning me-2"></i>
+                                    <i class="fa-solid fa-list-check text-warning me-2"></i>
                                     Bekleyen Satırlar
                                     <span id="pendingCountBadge"
                                           class="badge bg-light-primary ms-2">0</span>
@@ -210,11 +1003,11 @@
                                 <div class="d-flex gap-2">
                                     <button type="button" id="btnClearAll"
                                             class="btn btn-sm btn-light-danger fw-bold">
-                                        <i class="bi bi-trash me-1"></i> Temizle
+                                        <i class="fa-solid fa-trash-can me-1"></i> Temizle
                                     </button>
                                     <button type="button" id="btnSaveAll"
                                             class="btn btn-sm btn-success fw-bold" disabled>
-                                        <i class="bi bi-check2-circle me-1"></i>
+                                        <i class="fa-solid fa-circle-check me-1"></i>
                                         Tümünü Kaydet
                                     </button>
                                 </div>
@@ -222,7 +1015,7 @@
 
                             <div id="pendingList">
                                 <div class="eq-empty-state" id="emptyState">
-                                    <i class="bi bi-inbox fs-2x"></i>
+                                    <i class="fa-solid fa-inbox fs-2x"></i>
                                     <div class="mt-2 fw-semibold">Henüz satır eklenmedi.</div>
                                     <div class="fs-8">Yukarıdaki formdan başlayın — Tab + Enter ile saniyeler içinde N satır.</div>
                                 </div>
@@ -230,7 +1023,7 @@
 
                             <div class="eq-total-strip">
                                 <span class="eq-ts-label">
-                                    <i class="bi bi-calculator me-1"></i>Toplam
+                                    <i class="fa-solid fa-calculator me-1"></i>Toplam
                                 </span>
                                 <span class="eq-ts-value" id="totalDisplay">0,00 TL</span>
                             </div>
@@ -244,33 +1037,38 @@
     </div>
 
     {# ───── Yeni Kategori Inline Modal ───── #}
-    <div class="modal fade" id="newCategoryModal" tabindex="-1" aria-hidden="true">
+    <div class="modal fade kp-form-modal" id="newCategoryModal" tabindex="-1"
+         aria-labelledby="newCategoryModalLabel" aria-hidden="true">
         <div class="modal-dialog modal-dialog-centered mw-450px">
             <div class="modal-content">
-                <div class="modal-header py-3">
-                    <h5 class="modal-title fw-bold">
-                        <i class="bi bi-tag-fill text-primary me-2"></i>Yeni Kategori Ekle
-                    </h5>
-                    <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+                <div class="modal-header">
+                    <div class="kp-fm-icon" aria-hidden="true"><i class="fa-solid fa-tag"></i></div>
+                    <div class="kp-fm-heading">
+                        <h5 class="modal-title" id="newCategoryModalLabel">Yeni Kategori Ekle</h5>
+                        <p class="kp-fm-subtitle">Gider satırlarında kullanılacak kategori.</p>
+                    </div>
+                    <button type="button" class="kp-fm-close" data-bs-dismiss="modal" aria-label="Kapat">
+                        <i class="fa-solid fa-xmark"></i>
+                    </button>
                 </div>
-                <div class="modal-body py-4">
-                    <div class="mb-3">
-                        <label class="form-label fw-semibold">Kategori Adı *</label>
+                <div class="modal-body">
+                    <div class="kp-fm-section">
+                        <label for="ncName" class="form-label kp-fm-required">Kategori adı</label>
                         <input type="text" id="ncName" class="form-control form-control-solid"
                                placeholder="Örn: Tamir Bedeli" maxlength="100">
                     </div>
-                    <div class="mb-3">
-                        <label class="form-label fw-semibold">Kısa Kod
-                            <span class="text-muted fs-8">(opsiyonel)</span>
-                        </label>
+                    <div class="kp-fm-section">
+                        <label for="ncShortCode" class="form-label">Kısa kod <span class="kp-fm-opt">isteğe bağlı</span></label>
                         <input type="text" id="ncShortCode" class="form-control form-control-solid"
                                placeholder="TMR" maxlength="10">
+                        <p class="kp-fm-help">Listede kategori adının yanında parantez içinde gösterilir.</p>
                     </div>
                 </div>
-                <div class="modal-footer py-3">
-                    <button type="button" class="btn btn-light btn-sm" data-bs-dismiss="modal">İptal</button>
-                    <button type="button" id="btnSaveNewCategory" class="btn btn-primary btn-sm fw-bold">
-                        <i class="bi bi-check-lg me-1"></i> Kaydet
+                <div class="modal-footer">
+                    <span class="kp-fm-hint">* zorunlu alan</span>
+                    <button type="button" class="btn kp-fm-btn-ghost" data-bs-dismiss="modal">İptal</button>
+                    <button type="button" id="btnSaveNewCategory" class="btn kp-fm-btn-primary">
+                        <i class="fa-solid fa-check"></i>Kaydet
                     </button>
                 </div>
             </div>
