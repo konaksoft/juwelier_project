@@ -49,7 +49,6 @@ INSTALLED_APPS = [
     "apps.definitions.categories",
     "apps.transactions_board",
     "apps.definitions.locations",
-    "apps.masak",
     "apps.definitions.sms_profiles",
     "apps.definitions.email_profiles",
     "apps.definitions.brands",

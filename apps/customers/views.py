@@ -501,7 +501,7 @@ def get_all(request):
     queryset = (
         Customers.objects
         .filter(is_deleted=False, store=user_store)
-        .select_related('masak_declaration')
+        # DE: masak uygulaması kaldırıldı → 'masak_declaration' ilişkisi yok (select_related 500 veriyordu).
         .annotate(
             balance_hs_db=Coalesce(_balance_hs_subquery(), Decimal('0')),
             # FAZ 33.3 — STORED TL bakiye (Σ signed amount_eur)
@@ -521,10 +521,7 @@ def get_all(request):
     elif filter_type == 'creditors':
         queryset = queryset.filter(balance_hs_db__lt=Decimal('0'))
 
-    if masak_filter == 'filled':
-        queryset = queryset.filter(masak_declaration__isnull=False)
-    elif masak_filter == 'missing':
-        queryset = queryset.filter(masak_declaration__isnull=True)
+    # DE: masak_filter yok sayılır (masak_declaration ilişkisi kaldırıldı).
 
     total = queryset.count()
 
@@ -588,9 +585,7 @@ def get_all(request):
             # Yeni semantik alanlar
             'balance_hs': str(bal_hs),
             'balance_eur': str(bal_tl),
-            'masak_declaration__id': (
-                str(c.masak_declaration.id) if getattr(c, 'masak_declaration', None) else None
-            ),
+            'masak_declaration__id': None,  # DE: masak ilişkisi yok; JSON şekli korunur
         })
 
     return JsonResponse({
@@ -1115,7 +1110,7 @@ def get_customer_detail_json(request):
 
         # --- Kimlik görselleri ---
         # Öncelik: MASAK beyan formundaki görseller, sonra müşterinin kendi alanları.
-        masak_decl = getattr(customer, 'masak_declaration', None)
+        masak_decl = None  # DE: masak uygulaması kaldırıldı → beyan yok (has_masak=False)
 
         front_img_url = None
         back_img_url = None

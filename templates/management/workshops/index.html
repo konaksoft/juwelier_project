@@ -160,7 +160,7 @@
                                         <a href="{% url 'workshops:add' %}" class="btn btn-primary toolbar-btn-size"
                                            data-bs-toggle="modal"
                                            data-bs-target="#addWorkshopModal">
-                                            <i class="ki-duotone ki-plus fs-2"></i>
+                                            <i class="fa-solid fa-plus fs-2"></i>
                                             <span class="d-none d-lg-inline ms-1">Ekle</span>
                                         </a>
                                     </div>
@@ -241,129 +241,145 @@
             </div>
         </div>
     </div>
-    <div class="modal fade" id="addWorkshopModal" tabindex="-1" aria-labelledby="addWorkshopModalLabel"
+    <!-- Ekle / Güncelle modalları — .kp-form-modal (components.css), TR düzeni. Yalnız görünüm:
+         tüm id / name / required / form id / buton id'leri aynen korunur. -->
+    <div class="modal fade kp-form-modal" id="addWorkshopModal" tabindex="-1" aria-labelledby="addWorkshopModalLabel"
          aria-hidden="true">
-        <div class="modal-dialog">
+        <div class="modal-dialog modal-dialog-centered">
             <div class="modal-content">
                 <div class="modal-header">
-                    <h5 class="modal-title" id="addWorkshopModalLabel">Yeni</h5>
-                    <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+                    <div class="kp-fm-icon" aria-hidden="true"><i class="fa-solid fa-store"></i></div>
+                    <div class="kp-fm-heading">
+                        <h5 class="modal-title" id="addWorkshopModalLabel">Yeni Atölye</h5>
+                        <p class="kp-fm-subtitle">Tamire gönderdiğiniz atölyenin bilgileri.</p>
+                    </div>
+                    <button type="button" class="kp-fm-close" data-bs-dismiss="modal" aria-label="Kapat">
+                        <i class="fa-solid fa-xmark"></i>
+                    </button>
                 </div>
-                <div class="modal-body">
-                    <form method="POST" id="addForm">
-                        {% csrf_token %}
-                        <input type="hidden" id="workshop_id" name="workshop_id">
-                        <div class="row mb-3">
-                            <div class="col-md-12">
-                                <div>
-                                    <label for="company_name" class="form-label">Atolye Adı</label>
-                                    <input type="text" class="form-control" id="company_name" name="company_name"
-                                           required>
-                                </div>
-                            </div>
+                <form method="POST" id="addForm">
+                    {% csrf_token %}
+                    <input type="hidden" id="workshop_id" name="workshop_id">
+                    <div class="modal-body">
+                        <div class="kp-fm-section">
+                            <div class="kp-fm-section-title">Atölye</div>
+                            <label for="company_name" class="form-label kp-fm-required">Atölye adı</label>
+                            <input type="text" class="form-control" id="company_name" name="company_name"
+                                   required>
                         </div>
-                        <div class="row mb-3">
-                            <div class="col-6">
-                                <div>
-                                    <label for="person_name" class="form-label">Şahıs Adı</label>
+                        <div class="kp-fm-section">
+                            <div class="kp-fm-section-title">Yetkili kişi</div>
+                            <div class="kp-fm-grid">
+                                <div class="kp-fm-field">
+                                    <label for="person_name" class="form-label kp-fm-required">Ad</label>
                                     <input type="text" class="form-control" id="person_name" name="person_name"
                                            required>
                                 </div>
-                            </div>
-                            <div class="col-6">
-                                <div>
-                                    <label for="person_surname" class="form-label">Soyadı</label>
+                                <div class="kp-fm-field">
+                                    <label for="person_surname" class="form-label kp-fm-required">Soyad</label>
                                     <input type="text" class="form-control" id="person_surname" name="person_surname"
                                            required>
                                 </div>
-                            </div>
-                        </div>
-                        <div class="row mb-3">
-                            <div class="col-6">
-                                <div>
-                                    <label for="email" class="form-label">E-posta</label>
-                                    <input type="email" class="form-control" id="email" name="email">
-                                </div>
-                            </div>
-                            <div class="col-6">
-                                <div>
+                                <div class="kp-fm-field">
                                     <label for="phone" class="form-label">Telefon</label>
-                                    <input type="number" maxlength="11" class="form-control" id="phone" name="phone">
+                                    <div class="input-group">
+                                        <span class="input-group-text"><i class="fa-solid fa-phone"></i></span>
+                                        <input type="number" maxlength="11" class="form-control" id="phone" name="phone">
+                                    </div>
+                                </div>
+                                <div class="kp-fm-field">
+                                    <label for="email" class="form-label">E-posta</label>
+                                    <div class="input-group">
+                                        <span class="input-group-text"><i class="fa-solid fa-envelope"></i></span>
+                                        <input type="email" class="form-control" id="email" name="email">
+                                    </div>
                                 </div>
                             </div>
                         </div>
-                        <div class="row">
-                            <div class="col-md-12">
-                                <div>
-                                    <label for="company_address" class="form-label">Adres</label>
-                                    <textarea class="form-control" id="company_address" name="company_address" rows="5"
-                                              placeholder="Buraya yazabilirsiniz..."></textarea>
-                                </div>
-                            </div>
+                        <div class="kp-fm-section">
+                            <div class="kp-fm-section-title">Adres</div>
+                            <label for="company_address" class="form-label">Açık adres <span class="kp-fm-opt">isteğe bağlı</span></label>
+                            <textarea class="form-control" id="company_address" name="company_address" rows="5"
+                                      placeholder="Buraya yazabilirsiniz..."></textarea>
                         </div>
-
-                        <div class="text-end" style="margin-top:1rem">
-                            <button type="submit" id="btnSaveWorkshop" class="btn btn-primary">Kaydet</button>
-                        </div>
-                    </form>
-                </div>
+                    </div>
+                    <div class="modal-footer">
+                        <span class="kp-fm-hint">* zorunlu alan</span>
+                        <button type="button" class="btn kp-fm-btn-ghost" data-bs-dismiss="modal">İptal</button>
+                        <button type="submit" id="btnSaveWorkshop" class="btn kp-fm-btn-primary"><i class="fa-solid fa-check"></i>Kaydet</button>
+                    </div>
+                </form>
             </div>
         </div>
     </div>
-    <div class="modal fade" id="editWorkshopModal" tabindex="-1"
-         aria-labelledby="editWorkshopModalLabel" aria-hidden="true">
-        <div class="modal-dialog">
+
+    <div class="modal fade kp-form-modal" id="editWorkshopModal" tabindex="-1" aria-labelledby="editWorkshopModalLabel"
+         aria-hidden="true">
+        <div class="modal-dialog modal-dialog-centered">
             <div class="modal-content">
                 <div class="modal-header">
-                    <h5 class="modal-title" id="editWorkshopModalLabel">Güncelle</h5>
-                    <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+                    <div class="kp-fm-icon" aria-hidden="true"><i class="fa-solid fa-pen-to-square"></i></div>
+                    <div class="kp-fm-heading">
+                        <h5 class="modal-title" id="editWorkshopModalLabel">Atölye Güncelle</h5>
+                        <p class="kp-fm-subtitle">Atölye ve yetkili bilgilerini düzenleyin.</p>
+                    </div>
+                    <button type="button" class="kp-fm-close" data-bs-dismiss="modal" aria-label="Kapat">
+                        <i class="fa-solid fa-xmark"></i>
+                    </button>
                 </div>
-
-                <div class="modal-body">
-                    <form id="editWorkshopForm" method="POST">
-                        {% csrf_token %}
-                        <input type="hidden" id="edit_workshop_id" name="workshop_id">
-                        <div class="mb-3">
-                            <label for="edit_company_name" class="form-label">Atölye Adı</label>
+                <form id="editWorkshopForm" method="POST">
+                    {% csrf_token %}
+                    <input type="hidden" id="edit_workshop_id" name="workshop_id">
+                    <div class="modal-body">
+                        <div class="kp-fm-section">
+                            <div class="kp-fm-section-title">Atölye</div>
+                            <label for="edit_company_name" class="form-label kp-fm-required">Atölye adı</label>
                             <input type="text" class="form-control" id="edit_company_name"
                                    name="company_name" required>
                         </div>
-                        <div class="row mb-3">
-                            <div class="col-6">
-                                <label for="edit_person_name" class="form-label">Şahıs Adı</label>
-                                <input type="text" class="form-control" id="edit_person_name"
-                                       name="person_name" required>
-                            </div>
-                            <div class="col-6">
-                                <label for="edit_person_surname" class="form-label">Soyadı</label>
-                                <input type="text" class="form-control" id="edit_person_surname"
-                                       name="person_surname" required>
+                        <div class="kp-fm-section">
+                            <div class="kp-fm-section-title">Yetkili kişi</div>
+                            <div class="kp-fm-grid">
+                                <div class="kp-fm-field">
+                                    <label for="edit_person_name" class="form-label kp-fm-required">Ad</label>
+                                    <input type="text" class="form-control" id="edit_person_name"
+                                           name="person_name" required>
+                                </div>
+                                <div class="kp-fm-field">
+                                    <label for="edit_person_surname" class="form-label kp-fm-required">Soyad</label>
+                                    <input type="text" class="form-control" id="edit_person_surname"
+                                           name="person_surname" required>
+                                </div>
+                                <div class="kp-fm-field">
+                                    <label for="edit_phone" class="form-label">Telefon</label>
+                                    <div class="input-group">
+                                        <span class="input-group-text"><i class="fa-solid fa-phone"></i></span>
+                                        <input type="number" maxlength="11" class="form-control"
+                                               id="edit_phone" name="phone">
+                                    </div>
+                                </div>
+                                <div class="kp-fm-field">
+                                    <label for="edit_email" class="form-label">E-posta</label>
+                                    <div class="input-group">
+                                        <span class="input-group-text"><i class="fa-solid fa-envelope"></i></span>
+                                        <input type="email" class="form-control" id="edit_email" name="email">
+                                    </div>
+                                </div>
                             </div>
                         </div>
-                        <div class="row mb-3">
-                            <div class="col-6">
-                                <label for="edit_email" class="form-label">E-posta</label>
-                                <input type="email" class="form-control" id="edit_email" name="email">
-                            </div>
-                            <div class="col-6">
-                                <label for="edit_phone" class="form-label">Telefon</label>
-                                <input type="number" maxlength="11" class="form-control"
-                                       id="edit_phone" name="phone">
-                            </div>
-                        </div>
-                        <div class="mb-3">
-                            <label for="edit_company_address" class="form-label">Adres</label>
+                        <div class="kp-fm-section">
+                            <div class="kp-fm-section-title">Adres</div>
+                            <label for="edit_company_address" class="form-label">Açık adres <span class="kp-fm-opt">isteğe bağlı</span></label>
                             <textarea class="form-control" id="edit_company_address"
                                       name="company_address" rows="5"></textarea>
                         </div>
-
-                        <div class="text-end">
-                            <button type="submit" id="btnUpdateWorkshop"
-                                    class="btn btn-primary">Güncelle
-                            </button>
-                        </div>
-                    </form>
-                </div>
+                    </div>
+                    <div class="modal-footer">
+                        <span class="kp-fm-hint">* zorunlu alan</span>
+                        <button type="button" class="btn kp-fm-btn-ghost" data-bs-dismiss="modal">İptal</button>
+                        <button type="submit" id="btnUpdateWorkshop" class="btn kp-fm-btn-primary"><i class="fa-solid fa-check"></i>Güncelle</button>
+                    </div>
+                </form>
             </div>
         </div>
     </div>

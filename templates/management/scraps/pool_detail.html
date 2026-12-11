@@ -127,29 +127,30 @@
             margin-top: 0.25rem;
         }
 
-        /* Filtre çubuğu */
+        /* Filtre çubuğu — KOMPAKT (problem 2.2): daha az padding, küçük pill, ince bar */
         .pool-filters {
             background: #fff;
             border: 1px solid #e4e6ef;
-            border-radius: 0.75rem;
-            padding: 1rem 1.25rem;
-            margin-bottom: 1rem;
+            border-radius: 0.65rem;
+            padding: 0.6rem 0.85rem;
+            margin-bottom: 0.75rem;
         }
         .pool-quick-filters {
             display: flex;
             flex-wrap: wrap;
-            gap: 0.4rem;
-            margin-bottom: 0.85rem;
-            padding-bottom: 0.85rem;
+            gap: 0.3rem;
+            margin-bottom: 0.55rem;
+            padding-bottom: 0.55rem;
             border-bottom: 1px dashed #e4e6ef;
         }
         .pool-quick-filters .qf-btn {
             border: 1px solid #e4e6ef;
             background: #fff;
             color: #5e6278;
-            padding: 0.35rem 0.85rem;
+            padding: 0.22rem 0.6rem;
             border-radius: 1.25rem;
-            font-size: 0.78rem;
+            font-size: 0.72rem;
+            line-height: 1.3;
             cursor: pointer;
             transition: all .15s;
         }
@@ -163,7 +164,7 @@
         .pool-advanced-filters {
             display: grid;
             grid-template-columns: 1fr 1fr 1.4fr 1.6fr auto auto;
-            gap: 0.6rem;
+            gap: 0.5rem;
             align-items: end;
         }
         @media (max-width: 991px) {
@@ -172,31 +173,34 @@
             }
         }
         .pool-advanced-filters label {
-            font-size: 0.7rem;
+            font-size: 0.66rem;
             color: #7e8299;
             text-transform: uppercase;
             letter-spacing: 0.04em;
             font-weight: 600;
             display: block;
-            margin-bottom: 0.25rem;
+            margin-bottom: 0.15rem;
         }
         .pool-advanced-filters .form-control,
         .pool-advanced-filters .form-select {
-            height: 2.5rem;
-            font-size: 0.85rem;
+            height: 2.2rem;
+            font-size: 0.82rem;
         }
+        .pool-advanced-filters .btn { padding: 0.4rem 0.85rem; font-size: 0.82rem; }
 
         .filter-active-banner {
             background: #fff8e1;
             border: 1px solid #f1c40f;
             border-radius: 0.5rem;
-            padding: 0.65rem 1rem;
-            margin-bottom: 1rem;
+            padding: 0.4rem 0.85rem;
+            margin-bottom: 0.75rem;
             display: flex;
             align-items: center;
             justify-content: space-between;
-            font-size: 0.82rem;
+            gap: 0.75rem;
+            font-size: 0.78rem;
         }
+        .filter-active-banner .btn { padding: 0.25rem 0.6rem; font-size: 0.74rem; }
 
         /* Tablo */
         .pool-ledger-card {
@@ -497,6 +501,628 @@
             text-align: center;
             color: #7e8299;
         }
+
+        /* ── 2026-11-04 İşlem Geçmişi tablo düzeni (YALNIZ SUNUM) ────────────
+           id'ler, sınıflar (.row-expand, .ref-clickable) ve tıklama davranışı
+           aynı. Bakiye sütunu başlığıyla birlikte mono fonta düşüyordu (DataTables
+           className'i <th>'ye de uygular); Ref. No ikonu ayrı satıra kırılıyordu;
+           "İptal" düğmesi açma okundan büyüktü. */
+        #pool_ledger_table .running-balance {
+            font-family: inherit;
+        }
+
+        #pool_ledger_table tbody td.text-end,
+        #pool_ledger_table tbody td.running-balance {
+            font-variant-numeric: tabular-nums;
+            white-space: nowrap;
+        }
+
+        #pool_ledger_table thead th {
+            vertical-align: middle;
+        }
+
+        #pool_ledger_table .ref-mono {
+            display: inline-flex;
+            align-items: center;
+            white-space: nowrap;
+            font-size: 0.78rem;
+        }
+
+        #pool_ledger_table .badge-partial,
+        #pool_ledger_table .badge-consumed,
+        #pool_ledger_table tbody .badge {
+            white-space: nowrap;
+        }
+
+        #pool_ledger_table .btn.row-expand {
+            height: 2rem;
+            padding: 0 .7rem !important;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            gap: .35rem;
+            font-size: 0.8rem;
+            font-weight: 600;
+            white-space: nowrap;
+        }
+
+        #pool_ledger_table .btn.btn-icon.row-expand {
+            width: 2rem;
+            padding: 0 !important;
+        }
+
+        #pool_ledger_table .btn.row-expand i {
+            font-size: 0.8rem;
+            padding: 0;
+        }
+
+        /* ── 2026-11-04 Toplu İptal penceresi (YALNIZ SUNUM) ─────────────────
+           Kısa ekranda SweetAlert gövdesi kendi içinde kayıyor, liste de ayrıca
+           kayıyordu → tabloya ~60px kalıyordu. Artık tek kaydırma: az kayıtta
+           liste tam görünür; 6'dan fazla kayıtta yalnız liste kayar.
+           id'ler (#bulkCancelList, .bc-row-check, #bcSelectAll, #bcSelectNone,
+           #bulk_cancel_confirm_input) ve onay akışı aynı. */
+        .kp-bc-modal {
+            max-height: calc(100vh - 2rem);
+            padding: 0 !important;
+            border-radius: 14px !important;
+            overflow: hidden;
+        }
+        .kp-bc-modal .bc-title {
+            display: flex !important;
+            align-items: center;
+            gap: .8rem;
+            margin: 0;
+            padding: 1.25rem 1.5rem 1rem !important;
+            text-align: left;
+            font-size: 1.15rem;
+            font-weight: 700;
+            color: var(--bs-gray-900);
+            border-bottom: 1px solid var(--bs-gray-200);
+        }
+        .kp-bc-modal .bc-title-ico {
+            flex: none;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            width: 40px;
+            height: 40px;
+            border-radius: 11px;
+            background: var(--bs-danger-light);
+            color: var(--bs-danger);
+            font-size: 1rem;
+        }
+        .kp-bc-modal .bc-title-txt {
+            display: flex;
+            flex-direction: column;
+            line-height: 1.25;
+        }
+        .kp-bc-modal .bc-title-txt small {
+            margin-top: .15rem;
+            font-size: .8rem;
+            font-weight: 500;
+            color: var(--bs-gray-500);
+        }
+        .kp-bc-modal .swal2-html-container {
+            margin: 0 !important;
+            padding: 1.1rem 1.5rem 1.25rem !important;
+            max-height: calc(100vh - 13rem);
+            overflow-y: auto;
+        }
+        .kp-bc-modal .bc-actions {
+            width: 100%;
+            margin: 0 !important;
+            padding: .85rem 1.5rem !important;
+            justify-content: flex-end;
+            gap: .6rem;
+            background: var(--bs-gray-100);
+            border-top: 1px solid var(--bs-gray-200);
+        }
+        .kp-bc-modal .bc-actions .btn {
+            margin: 0;
+            font-weight: 600;
+            padding: .6rem 1.15rem;
+        }
+        .kp-bc-modal .swal2-validation-message {
+            margin: 0 1.5rem .75rem;
+            border-radius: 8px;
+        }
+        .kp-bc-modal .bc-warn {
+            display: flex;
+            gap: .75rem;
+            align-items: flex-start;
+            background: var(--bs-warning-light);
+            border: 0;
+            border-left: 3px solid var(--bs-warning);
+            border-radius: 10px;
+            padding: .8rem 1rem;
+            margin-bottom: 1rem;
+        }
+        .kp-bc-modal .bc-warn-ico {
+            flex: none;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            width: 30px;
+            height: 30px;
+            border-radius: 8px;
+            background: var(--bs-warning);
+            color: #fff;
+            font-size: .8rem;
+        }
+        .kp-bc-modal .bc-warn-kicker {
+            font-size: .68rem;
+            font-weight: 700;
+            text-transform: uppercase;
+            letter-spacing: .05em;
+            color: var(--bs-warning-active, #b08400);
+        }
+        .kp-bc-modal .bc-warn-title {
+            font-size: .92rem;
+            font-weight: 700;
+            color: var(--bs-gray-900);
+            margin-top: .1rem;
+        }
+        .kp-bc-modal .bc-warn-text {
+            font-size: .8rem;
+            color: var(--bs-gray-700);
+            margin-top: .2rem;
+        }
+        .kp-bc-modal .bc-toolbar {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: .5rem;
+            margin-bottom: .6rem;
+        }
+        .kp-bc-modal .bc-count {
+            font-size: .72rem;
+            font-weight: 600;
+        }
+        .kp-bc-modal .bc-list {
+            border: 1px solid var(--bs-gray-200);
+            border-radius: 10px;
+            /* Kaydırılabilir kalır (R19 sözleşmesi); içerik sığdığında çubuk çıkmaz. */
+            overflow-y: auto;
+        }
+        .kp-bc-modal .bc-list-scroll {
+            max-height: 40vh;
+            overflow-y: auto;
+        }
+        .kp-bc-modal .bc-table {
+            width: 100%;
+            border-collapse: collapse;
+            font-size: .82rem;
+        }
+        .kp-bc-modal .bc-table thead th {
+            position: sticky;
+            top: 0;
+            z-index: 1;
+            background: var(--bs-gray-100);
+            border-bottom: 1px solid var(--bs-gray-200);
+            color: var(--bs-gray-600);
+            font-size: .7rem;
+            font-weight: 600;
+            text-transform: uppercase;
+            letter-spacing: .03em;
+            text-align: left;
+            padding: .6rem .6rem;
+            white-space: nowrap;
+        }
+        .kp-bc-modal .bc-table td {
+            padding: .65rem .6rem;
+            border-bottom: 1px solid var(--bs-gray-200);
+            vertical-align: middle;
+            text-align: left;
+            color: var(--bs-gray-800);
+        }
+        .kp-bc-modal .bc-table tbody tr:last-child td {
+            border-bottom: 0;
+        }
+        .kp-bc-modal .bc-table tbody tr:hover td {
+            background: var(--bs-gray-100);
+        }
+        .kp-bc-modal .bc-table .bc-c {
+            width: 2.75rem;
+            text-align: center;
+        }
+        .kp-bc-modal .bc-table .bc-num {
+            text-align: right;
+            white-space: nowrap;
+            font-variant-numeric: tabular-nums;
+        }
+        .kp-bc-modal .bc-table .bc-nw {
+            white-space: nowrap;
+        }
+        .kp-bc-modal .bc-src {
+            color: var(--bs-gray-900);
+            font-weight: 600;
+        }
+        .kp-bc-modal .bc-sub {
+            font-size: .7rem;
+            color: var(--bs-gray-500);
+            white-space: nowrap;
+        }
+        .kp-bc-modal .bc-pay {
+            font-size: .74rem;
+            color: var(--bs-gray-600);
+        }
+        .kp-bc-modal .bc-muted {
+            color: var(--bs-gray-400);
+        }
+        .kp-bc-modal .form-check-input {
+            width: 1.15rem;
+            height: 1.15rem;
+            margin: 0;
+        }
+        .kp-bc-modal #bulkCancelImpact {
+            margin-top: 1rem;
+            border-radius: 10px;
+            background: var(--bs-danger-light);
+            padding: .85rem 1rem;
+            font-size: .8rem;
+            color: var(--bs-gray-800);
+        }
+        .kp-bc-modal #bulkCancelImpact.is-empty {
+            display: flex;
+            align-items: center;
+            gap: .55rem;
+            background: transparent;
+            border: 1px dashed var(--bs-gray-300);
+            color: var(--bs-gray-500);
+        }
+        .kp-bc-modal .bc-impact-head {
+            margin-bottom: .6rem;
+            font-size: .88rem;
+            font-weight: 600;
+            color: var(--bs-gray-900);
+        }
+        .kp-bc-modal .bc-impact-head b {
+            color: var(--bs-danger);
+            font-size: 1rem;
+        }
+        .kp-bc-modal .bc-impact-grid {
+            display: grid;
+            grid-template-columns: repeat(3, minmax(0, 1fr));
+            gap: .75rem;
+        }
+        .kp-bc-modal .bc-impact-item span {
+            display: block;
+            font-size: .68rem;
+            font-weight: 600;
+            text-transform: uppercase;
+            letter-spacing: .03em;
+            color: var(--bs-gray-600);
+        }
+        .kp-bc-modal .bc-impact-item b {
+            display: block;
+            margin-top: .2rem;
+            font-size: 1rem;
+            color: var(--bs-danger);
+            font-variant-numeric: tabular-nums;
+        }
+        .kp-bc-modal .bc-impact-accounts {
+            margin-top: .6rem;
+            font-size: .74rem;
+            color: var(--bs-gray-600);
+        }
+        .kp-bc-modal .bc-confirm {
+            margin-top: 1rem;
+        }
+        .kp-bc-modal .bc-confirm label {
+            display: block;
+            margin-bottom: .4rem;
+            font-size: .8rem;
+            color: var(--bs-gray-700);
+        }
+        .kp-bc-modal .bc-confirm label b {
+            color: var(--bs-danger);
+        }
+        .kp-bc-modal #bulk_cancel_confirm_input {
+            text-transform: uppercase;
+            letter-spacing: .08em;
+            text-align: center;
+            font-weight: 600;
+            background: var(--bs-gray-100);
+            border-color: var(--bs-gray-100);
+        }
+        .kp-bc-modal #bulk_cancel_confirm_input:focus {
+            border-color: var(--bs-danger);
+            background: var(--bs-body-bg);
+        }
+        .kp-bc-modal .bc-audit {
+            margin-top: .9rem;
+            font-size: .72rem;
+            color: var(--bs-gray-500);
+        }
+        .kp-bc-modal .bc-audit i {
+            color: var(--bs-success);
+            margin-right: .35rem;
+        }
+
+        @media (max-width: 575.98px) {
+            .kp-bc-modal .swal2-html-container {
+                padding: .9rem .9rem 1rem !important;
+            }
+            .kp-bc-modal .bc-impact-grid {
+                grid-template-columns: repeat(2, minmax(0, 1fr));
+            }
+            .kp-bc-modal .bc-list {
+                overflow-x: auto;
+            }
+        }
+
+        /* ══ 2026-11-05 HAVUZ DETAYI — PROJE GENELİ TASARIM DİLİ (YALNIZ SUNUM) ══
+           Barkodsuz Ürünler / Mağaza ekranlarıyla aynı kalıp: ikon kutulu sayfa
+           başlığı, gölgeli beyaz kartlar, ikonlu metrik kutuları, hap (pill)
+           filtre çipleri, düz (solid) form alanları. Renkler Bootstrap/Metronic
+           değişkenlerinden → açık ve koyu temada aynı kural çalışır.
+           JS'in okuduğu id/sınıflar (#metric_*, .pool-metric .value, .qf-btn
+           [data-qf], #f_*, #btn_apply_filters, #btn_clear_filters,
+           #filter_banner, #btn_bulk_cancel, #pool_ledger_table) aynı. */
+        .pool-page-wrap {
+            padding: 1.25rem 1.5rem 2rem;
+            max-width: 1440px;
+        }
+        .pool-breadcrumb {
+            font-size: .8rem;
+            font-weight: 500;
+            color: var(--bs-gray-500);
+            margin-bottom: .9rem;
+        }
+        .pool-breadcrumb a { color: var(--bs-gray-600); }
+        .pool-breadcrumb a:hover { color: var(--bs-primary); text-decoration: none; }
+        .pool-breadcrumb .sep { color: var(--bs-gray-400); }
+
+        .pool-hero,
+        .pool-filters,
+        .pool-ledger-card {
+            background: var(--bs-body-bg);
+            border: 0;
+            border-radius: 12px;
+            box-shadow: 0 1px 2px rgba(16, 24, 40, .04), 0 6px 18px rgba(16, 24, 40, .05);
+        }
+        .pool-hero {
+            position: static;
+            padding: 1.25rem 1.5rem 1.5rem;
+            margin-bottom: 1.25rem;
+        }
+        .pool-hero-title {
+            margin-bottom: 1.25rem;
+            gap: 1rem;
+        }
+        .pd-ph {
+            display: flex;
+            align-items: center;
+            gap: .9rem;
+            min-width: 0;
+        }
+        .pd-ph-icon,
+        .pd-card-icon {
+            flex: none;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            border-radius: 12px;
+            background: var(--kp-brand-subtle, var(--bs-primary-light));
+            color: var(--kp-brand, var(--bs-primary));
+        }
+        .pd-ph-icon { width: 44px; height: 44px; font-size: 1.15rem; }
+        .pd-card-icon { width: 36px; height: 36px; font-size: .95rem; border-radius: 10px; }
+        .pool-hero-title h1 {
+            font-size: 1.35rem;
+            font-weight: 700;
+            color: var(--bs-gray-900);
+            margin: 0;
+            line-height: 1.2;
+        }
+        .pd-h1-suffix {
+            font-size: 1rem;
+            font-weight: 500;
+            color: var(--bs-gray-500);
+            margin-left: .35rem;
+        }
+        .pd-ph-subtitle {
+            margin-top: .2rem;
+            font-size: .82rem;
+            font-weight: 500;
+            color: var(--bs-gray-500);
+        }
+        .pool-hero-title .pool-meta {
+            flex-wrap: wrap;
+            gap: .45rem;
+        }
+        .pool-hero-title .pool-meta .badge {
+            font-size: .75rem;
+            font-weight: 600;
+            padding: .45rem .65rem;
+        }
+        .pool-hero-title .pool-meta .badge.badge-light {
+            background: var(--bs-gray-100);
+            color: var(--bs-gray-700);
+        }
+        #btn_bulk_cancel {
+            height: 2.25rem;
+            padding: 0 .9rem !important;
+            display: inline-flex;
+            align-items: center;
+            gap: .4rem;
+            font-weight: 600;
+            white-space: nowrap;
+        }
+        #btn_bulk_cancel .badge {
+            margin-left: .15rem !important;
+        }
+
+        /* Metrik kutuları: sol renk çizgisi yerine renkli ikon çipi */
+        .pool-metric-grid { gap: 1rem; }
+        .pool-metric {
+            background: var(--bs-gray-100);
+            border: 0;
+            border-left: 0;
+            border-radius: 10px;
+            padding: 1rem 1.1rem;
+            --pd-accent: var(--bs-primary);
+            --pd-accent-bg: var(--bs-primary-light);
+        }
+        .pool-metric.metric-wac   { --pd-accent: var(--bs-warning); --pd-accent-bg: var(--bs-warning-light); }
+        .pool-metric.metric-value { --pd-accent: var(--bs-success); --pd-accent-bg: var(--bs-success-light); }
+        .pool-metric.metric-count { --pd-accent: var(--bs-info);    --pd-accent-bg: var(--bs-info-light); }
+        .pool-metric .label {
+            font-size: .72rem;
+            color: var(--bs-gray-600);
+            margin-bottom: .6rem;
+            gap: .5rem;
+        }
+        .pool-metric .label > i:first-child {
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            width: 28px;
+            height: 28px;
+            border-radius: 8px;
+            background: var(--pd-accent-bg);
+            color: var(--pd-accent);
+            font-size: .8rem;
+        }
+        .pool-metric .value {
+            font-size: 1.6rem;
+            color: var(--bs-gray-900);
+            font-variant-numeric: tabular-nums;
+        }
+        .pool-metric .unit { color: var(--bs-gray-500); }
+        .pool-metric .sub {
+            font-size: .74rem;
+            color: var(--bs-gray-500);
+            margin-top: .35rem;
+        }
+        .pool-metric .sub b { color: var(--bs-gray-700); }
+
+        /* Filtre kartı */
+        .pool-filters {
+            padding: 1rem 1.25rem;
+            margin-bottom: 1.25rem;
+        }
+        .pool-quick-filters {
+            align-items: center;
+            gap: .4rem;
+            margin-bottom: .9rem;
+            padding-bottom: .9rem;
+            border-bottom: 1px dashed var(--bs-gray-300);
+        }
+        .pd-qf-label {
+            font-size: .72rem;
+            font-weight: 600;
+            text-transform: uppercase;
+            letter-spacing: .04em;
+            color: var(--bs-gray-500);
+            margin-right: .35rem;
+        }
+        .pool-quick-filters .qf-btn {
+            border: 1px solid var(--bs-gray-300);
+            background: transparent;
+            color: var(--bs-gray-700);
+            padding: .38rem .85rem;
+            border-radius: 999px;
+            font-size: .8rem;
+            font-weight: 600;
+            line-height: 1.2;
+            white-space: nowrap;
+        }
+        .pool-quick-filters .qf-btn:hover {
+            background: transparent;
+            border-color: var(--bs-primary);
+            color: var(--bs-primary);
+        }
+        .pool-quick-filters .qf-btn.active {
+            background: var(--bs-primary);
+            border-color: var(--bs-primary);
+            color: #fff;
+        }
+        .pool-advanced-filters {
+            gap: .75rem;
+        }
+        .pool-advanced-filters label {
+            font-size: .7rem;
+            color: var(--bs-gray-600);
+            margin-bottom: .35rem;
+        }
+        /* Seçim kutusu metni kesiliyordu (sabit yükseklik + Metronic dolgusu). */
+        .pool-advanced-filters .form-control,
+        .pool-advanced-filters .form-select {
+            height: 2.6rem;
+            padding-top: 0;
+            padding-bottom: 0;
+            font-size: .85rem;
+            line-height: 2.6rem;
+            background-color: var(--bs-gray-100);
+            border-color: var(--bs-gray-100);
+            color: var(--bs-gray-800);
+        }
+        .pool-advanced-filters .form-control:focus,
+        .pool-advanced-filters .form-select:focus {
+            background-color: var(--bs-gray-200);
+            border-color: var(--bs-gray-200);
+        }
+        .pool-advanced-filters .btn {
+            height: 2.6rem;
+            padding: 0 1.1rem;
+            font-size: .85rem;
+            font-weight: 600;
+            white-space: nowrap;
+        }
+        .filter-active-banner {
+            margin: .9rem 0 0;
+            padding: .55rem .9rem;
+            background: var(--bs-warning-light);
+            border: 0;
+            border-left: 3px solid var(--bs-warning);
+            border-radius: 8px;
+            font-size: .8rem;
+            color: var(--bs-gray-800);
+        }
+
+        /* İşlem Geçmişi kartı */
+        .pool-ledger-card {
+            padding: 1.25rem 1.5rem;
+        }
+        .pd-card-head {
+            display: flex;
+            align-items: center;
+            gap: .75rem;
+            margin-bottom: 1rem;
+        }
+        .pd-card-title {
+            margin: 0;
+            font-size: 1.05rem;
+            font-weight: 700;
+            color: var(--bs-gray-900);
+        }
+        .pd-card-sub {
+            font-size: .78rem;
+            color: var(--bs-gray-500);
+            margin-top: .1rem;
+        }
+        #pool_ledger_table thead th {
+            color: var(--bs-gray-600);
+            font-size: .72rem;
+            border-bottom: 1px solid var(--bs-gray-200) !important;
+        }
+        #pool_ledger_table tbody td {
+            color: var(--bs-gray-800);
+        }
+        #pool_ledger_table tbody tr:hover > td {
+            background: var(--bs-gray-100);
+        }
+        #pool_ledger_table .running-balance {
+            color: var(--bs-gray-900);
+        }
+
+        @media (max-width: 767.98px) {
+            .pool-page-wrap { padding: 1rem .75rem 5.5rem; }
+            .pool-hero, .pool-filters, .pool-ledger-card { padding: 1rem; }
+            .pd-ph-icon { width: 38px; height: 38px; font-size: 1rem; }
+        }
     </style>
 {% endblock header %}
 
@@ -515,12 +1141,18 @@
     <!-- ═══ Hero Header (Sticky) ═══ -->
     <div class="pool-hero">
         <div class="pool-hero-title">
-            <h1>
-                {{ pool_name }}
-                <span class="text-muted fw-normal" style="font-size:1rem;margin-left:0.5rem;">
-                    Havuzu
+            <div class="pd-ph">
+                <span class="pd-ph-icon" aria-hidden="true">
+                    <i class="fa-solid {% if view_material_type == 'SILVER' %}fa-coins{% else %}fa-layer-group{% endif %}"></i>
                 </span>
-            </h1>
+                <div class="min-w-0">
+                    <h1>
+                        {{ pool_name }}
+                        <span class="pd-h1-suffix">Havuzu</span>
+                    </h1>
+                    <div class="pd-ph-subtitle">Anlık stok, ortalama maliyet ve değiştirilemez işlem geçmişi</div>
+                </div>
+            </div>
             <div class="pool-meta">
                 {% if is_active %}
                     <span class="badge badge-light-success">Aktif</span>
@@ -542,7 +1174,7 @@
                 {% if active_purchase_count > 0 %}
                 <button type="button" id="btn_bulk_cancel"
                         class="btn btn-sm btn-light-danger ms-2"
-                        title="Bu havuzdaki tüm aktif {{ active_purchase_count }} alış kaydını tek seferde iptal eder. Audit trail korunur (REVERSAL satırları yazılır).">
+                        title="Bu havuzdaki tüm aktif {{ active_purchase_count }} alış kaydını tek seferde iptal eder. Bu sayı FİLTREDEN BAĞIMSIZDIR; Dönüşüm ve sistem hareketleri dahil değildir. Kayıtlar silinmez; her iptal için ters kayıt yazılır.">
                     <i class="fa-solid fa-broom me-1"></i>
                     Tüm Aktif İşlemleri İptal Et
                     <span class="badge badge-circle badge-danger ms-1" style="font-size:0.7rem;">{{ active_purchase_count }}</span>
@@ -565,7 +1197,7 @@
             <div class="pool-metric metric-wac">
                 <div class="label">
                     <i class="fa-solid fa-tag"></i>
-                    WAC (Hs/gr)
+                    Birim Maliyet (Hs/gr)
                     <span title="Ağırlıklı Ortalama Maliyet — tüm aktif girişlerin gram-ağırlıklı ortalaması. İptal edilen işlemler bu hesabı otomatik günceller."
                           style="cursor:help;color:#a1a5b7;">
                         <i class="fa-solid fa-circle-info" style="font-size:0.7rem;"></i>
@@ -574,7 +1206,7 @@
                 <div class="value" id="metric_wac">
                     {{ wac_hs }}
                 </div>
-                <div class="sub">Birim Has cinsinden</div>
+                <div class="sub">Birim HAS cinsinden</div>
             </div>
             <div class="pool-metric metric-value">
                 <div class="label">
@@ -584,7 +1216,7 @@
                 <div class="value" id="metric_total_value">
                     {{ total_value_hs }}<span class="unit">Hs</span>
                 </div>
-                <div class="sub">Gram × WAC</div>
+                <div class="sub">Gram × Birim Maliyet</div>
             </div>
             <div class="pool-metric metric-count">
                 <div class="label">
@@ -594,7 +1226,11 @@
                 <div class="value">
                     {{ ledger_count }}
                 </div>
-                <div class="sub">Son: {{ last_activity_date }}</div>
+                <div class="sub">
+                    Aktif alış: <b>{{ active_purchase_count }}</b> ·
+                    Filtrede: <b id="metric_filtered_count">—</b>
+                </div>
+                <div class="sub" style="margin-top:2px;">Son: {{ last_activity_date }}</div>
             </div>
         </div>
     </div>
@@ -609,7 +1245,7 @@
         <p>Havuzda aktif stok bulunmuyor. Son işlem tarihi: <b>{{ last_activity_date }}</b></p>
         <small>
             <i class="fa-solid fa-shield-halved me-1 text-success"></i>
-            Audit trail dokunulmaz: tüm geçmiş kayıtlar saklanmaktadır.
+            Geçmiş kayıtlar silinmez; tamamı saklanmaktadır.
             Geçmişi görmek için yukarıdaki <b>"Tüketilmişi Göster"</b> butonunu açın
             veya <b>"Tüm Geçmişi Göster"</b> ile tarih filtresini genişletin.
         </small>
@@ -619,10 +1255,7 @@
     <!-- ═══ Filtre Çubuğu ═══ -->
     <div class="pool-filters">
         <div class="pool-quick-filters">
-            <span style="font-size:0.72rem;color:#7e8299;text-transform:uppercase;letter-spacing:0.04em;
-                         font-weight:600;align-self:center;margin-right:0.5rem;">
-                Hızlı Filtreler:
-            </span>
+            <span class="pd-qf-label">Hızlı Filtreler</span>
             <button type="button" class="qf-btn" data-qf="all">Tümü</button>
             <button type="button" class="qf-btn" data-qf="in">
                 <i class="fa-solid fa-arrow-down me-1"></i>Sadece Girişler
@@ -703,17 +1336,20 @@
 
     <!-- ═══ İşlem Geçmişi Tablosu ═══ -->
     <div class="pool-ledger-card">
-        <h5 class="mb-3" style="font-size:0.95rem;color:#181c32;">
-            <i class="fa-solid fa-clock-rotate-left me-1 text-muted"></i>
-            İşlem Geçmişi (Append-Only StockLedger)
-        </h5>
+        <div class="pd-card-head">
+            <span class="pd-card-icon" aria-hidden="true"><i class="fa-solid fa-clock-rotate-left"></i></span>
+            <div>
+                <h5 class="pd-card-title">İşlem Geçmişi</h5>
+                <div class="pd-card-sub">Kayıtlar değiştirilmez — iptaller ters kayıtla yazılır</div>
+            </div>
+        </div>
         <div class="table-responsive">
             <table id="pool_ledger_table" class="table align-middle table-row-dashed gy-3">
                 <thead>
                 <tr>
                     <th style="width:30px;"></th>
                     <th title="İşlemin gerçekleşme tarihi">Tarih</th>
-                    <th title="StockLedger reason kodu">İşlem Tipi</th>
+                    <th title="Hareketin sistemdeki kayıt tipi">İşlem Tipi</th>
                     <th title="Tedarikçi, müşteri veya kaynak etiketi">Tedarikçi / Kaynak</th>
                     <th class="text-end" title="Bu işlemdeki gram (giriş +, çıkış -)">Gram (±)</th>
                     <th class="text-end" title="O işlemin birim Has maliyeti">Birim (Hs/gr)</th>
@@ -874,9 +1510,12 @@
             banner.style.display = 'none';
             return;
         }
+        // Kapsam netleştirme (problem 2.1): kullanıcı "üstte 9, altta 2"
+        // çelişkisini yaşamasın — filtreli/toplam/aktif-alış birlikte gösterilir.
         document.getElementById('filter_banner_text').innerHTML =
             '<b>Filtre aktif:</b> ' + escapeHtml(txt) +
-            ' &nbsp;·&nbsp; ' + visibleCount + ' / ' + totalCount + ' işlem';
+            ' &nbsp;·&nbsp; Filtrede <b>' + visibleCount + '</b> / Havuzda <b>' + totalCount + '</b> işlem' +
+            ' &nbsp;·&nbsp; <b>' + ACTIVE_PURCHASE_COUNT + '</b> aktif alış';
         banner.style.display = 'flex';
     }
 
@@ -912,7 +1551,11 @@
                     });
                 },
                 dataSrc: function (json) {
-                    updateFilterBanner(json.recordsFiltered || 0, json.recordsTotal || 0);
+                    const filtered = json.recordsFiltered || 0;
+                    updateFilterBanner(filtered, json.recordsTotal || 0);
+                    // "Filtrede" metriğini (İşlem Sayısı kartı) güncelle.
+                    const mfc = document.getElementById('metric_filtered_count');
+                    if (mfc) mfc.textContent = filtered;
                     return json.data || [];
                 }
             },
@@ -958,16 +1601,21 @@
                         else if (row.source_kind === 'initial') icon = 'fa-flag';
                         else if (row.source_kind === 'adjustment') icon = 'fa-pen';
                         else if (row.source_kind === 'conversion') icon = 'fa-shuffle';
-                        // FAZ 19 / Bulgu B — İşçilik milyem badge
+                        // FAZ 19 / Bulgu B — İşçilik milyem badge (soft, okunaklı)
                         let iscilikBadge = '';
                         if (row.iscilik_milyem) {
                             iscilikBadge = ' <span class="badge badge-light-warning ms-1" ' +
-                                'title="İşçilik milyemi (raporlama amaçlı; WAC\'a dahil değildir)">' +
+                                'style="font-size:0.68rem;" ' +
+                                'title="İşçilik milyemi (raporlama amaçlı; birim maliyete dahil değildir)">' +
                                 '<i class="fa-solid fa-screwdriver-wrench me-1"></i>' +
-                                'İşç: ' + escapeHtml(row.iscilik_milyem) + '</span>';
+                                'İşçilik: ' + escapeHtml(row.iscilik_milyem) + '</span>';
                         }
-                        return '<i class="fa-solid ' + icon + ' me-1 text-muted"></i>' +
-                               escapeHtml(d) + iscilikBadge;
+                        // İki satırlı düzen: üst = ikon + kaynak adı (koyu, uzun adlarda
+                        // ellipsis + tooltip); alt = işçilik + not. (problem 2.3)
+                        const nameHtml = '<span class="fw-semibold text-gray-800 d-inline-block text-truncate align-middle" ' +
+                            'style="max-width:190px;" title="' + escapeHtml(d) + '">' + escapeHtml(d) + '</span>';
+                        return '<div><i class="fa-solid ' + icon + ' me-1 text-muted"></i>' +
+                               nameHtml + iscilikBadge + '</div>';
                     }
                 },
                 {
@@ -1014,7 +1662,7 @@
                     data: null,
                     render: function (_d, _t, row) {
                         if (row.is_cancellation) {
-                            return '<span class="badge badge-light-warning">REVERSAL</span>';
+                            return '<span class="badge badge-light-warning">Ters Kayıt</span>';
                         }
                         if (row.is_cancelled) {
                             return '<span class="badge badge-light-danger">İptal Edildi</span>';
@@ -1470,7 +2118,7 @@
             html += '<div class="alert alert-warning" style="font-size:0.85rem;">' +
                     '<i class="fa-solid fa-circle-info me-1"></i>' +
                     'Bu kayıt için Process bilgisi bulunmadı (legacy/tedarikçisiz işlem). ' +
-                    'StockLedger satırları aşağıda listelenmektedir.</div>';
+                    'Hareket kayıtları aşağıda listelenmektedir.</div>';
         }
 
         // Ledger satırları
@@ -1515,8 +2163,8 @@
         // Alt bilgi notu
         html += '<div class="alert alert-info mt-3" style="font-size:0.8rem;">' +
                 '<i class="fa-solid fa-shield-halved me-1"></i>' +
-                '<b>Append-Only Audit Trail:</b> Yukarıdaki kayıtlar değiştirilemez. ' +
-                'Bir işlem iptal edildiğinde orijinal satır dokunulmaz; sisteme ayrı bir REVERSAL ' +
+                '<b>Kayıtlar değiştirilmez:</b> Yukarıdaki satırlar düzenlenemez. ' +
+                'Bir işlem iptal edildiğinde orijinal satır korunur; sisteme ayrı bir ters kayıt ' +
                 'satırı eklenir.</div>';
 
         return html;
