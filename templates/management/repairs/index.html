@@ -13,7 +13,7 @@
         }
 
         .image-input-placeholder {
-            background-image: url('/static/management/media/svg/files/blank-image.svg') !important;
+            background-image: var(--kp-fm-placeholder-img, url('/static/management/media/svg/files/blank-image.svg')) !important;
         }
 
         .custom-toolbar-card {
@@ -66,8 +66,17 @@
         #tableToolbar .dataTables_filter input { height: 2.4rem; border-radius: .45rem; }
 
         .toolbar-btn-size {
-            padding: 0; display: inline-flex; align-items: center; justify-content: center;
-            box-sizing: border-box; width: 6.5rem; height: 2.7rem;
+            display: inline-flex; align-items: center; justify-content: center; gap: .4rem;
+            box-sizing: border-box; width: auto; min-width: 2.7rem; padding: 0 .9rem; height: 2.7rem;
+        }
+        /* Tamir Yönetimi header (yalnız bu sayfa scope) */
+        /* fs-2 toolbar ikonlarını metinle hizalı makul boyuta indir (taşma/binme yok) */
+        #kt_toolbar_container .toolbar-btn-size i { font-size: 1.05rem !important; line-height: 1; }
+        /* Sağ aksiyon bloğu: dar ekranda düzgün alt satıra geçsin, sağa yaslı kalsın */
+        #kt_toolbar_container > .d-flex.align-items-center { flex-wrap: wrap; justify-content: flex-end; row-gap: .5rem; }
+        @media (max-width: 991.98px) {
+            /* metin gizli (ikon-only): sabit geniş bloklar yerine kompakt kare-ish */
+            .toolbar-btn-size { width: auto !important; min-width: 2.7rem; padding: 0 .8rem !important; }
         }
         .mini-stat {
             display: inline-flex;
@@ -129,6 +138,41 @@
                                     transform: translate(30%, -30%) !important;
                                     z-index: 5;
                                 }
+        /* Kaydet'e basınca (was-validated) GEÇERLİ alanlar yeşil
+           çerçeve + tik almasın; yalnız EKSİK alanların kırmızısı kalsın. */
+        .was-validated .form-control:valid {
+            border-color: var(--bs-gray-300);
+            background-image: none;
+            padding-right: 1rem;
+        }
+        .was-validated .form-select:valid {
+            border-color: var(--bs-gray-300);
+        }
+        .was-validated .form-select:valid:not([multiple]):not([size]),
+        .was-validated .form-select:valid:not([multiple])[size="1"] {
+            --bs-form-select-bg-icon: none;
+            padding-right: 3rem;
+            background-position: right 1rem center;
+            background-size: 16px 12px;
+        }
+        .was-validated .form-control:valid:focus,
+        .was-validated .form-select:valid:focus {
+            border-color: var(--bs-gray-400);
+            box-shadow: none;
+        }
+        .was-validated .form-check-input:valid {
+            border-color: var(--bs-gray-300);
+        }
+        .was-validated .form-check-input:valid:checked {
+            background-color: #1b84ff;
+            border-color: #1b84ff;
+        }
+        .was-validated .form-check-input:valid:focus {
+            box-shadow: none;
+        }
+        .was-validated .form-check-input:valid ~ .form-check-label {
+            color: inherit;
+        }
     </style>
 {% endblock header %}
 {% block body %}
@@ -140,8 +184,8 @@
                     <div class="card-body">
                         <div id="kt_app_toolbar_container" class="app-container container-xxl d-flex flex-stack">
                             <div class="page-title d-flex flex-column justify-content-center flex-wrap me-3">
-                                <h1 class="page-heading d-flex text-gray-900 fw-bold fs-3 flex-column justify-content-center my-0">
-                                    Tamir Yönetimi</h1>
+                                <h1 class="page-heading d-flex align-items-center text-gray-900 fw-bold fs-3 my-0">
+                                    <i class="fa-solid fa-screwdriver-wrench text-primary me-2"></i>Tamir Yönetimi</h1>
                             </div>
                             <div class="d-flex align-items-center gap-2 gap-lg-3">
                                 <div id="kt_toolbar_container"
@@ -185,7 +229,7 @@
                                             <div class="menu-item px-3"><a href="#" class="menu-link px-3" data-kt-export="pdf">Dışa Aktar PDF</a></div>
                                         </div>
                                         <a href="#" class="btn btn-primary toolbar-btn-size" data-bs-toggle="modal" data-bs-target="#addModal">
-                                            <i class="ki-duotone ki-plus fs-2"></i>
+                                            <i class="fa-solid fa-plus fs-2"></i>
                                             <span class="d-none d-lg-inline ms-1">Ekle</span>
                                         </a>
                                     </div>
@@ -272,172 +316,163 @@
             </div> </div>
     </div>
 
-    <div class="modal fade" id="addModal" tabindex="-1" aria-hidden="true" data-bs-focus="false">
+    <div class="modal fade kp-form-modal" id="addModal" tabindex="-1" aria-hidden="true" data-bs-focus="false">
         <div class="modal-dialog modal-dialog-centered mw-800px">
-            <div class="modal-content" style="padding: 25px;">
+            <div class="modal-content">
                 <div class="modal-header">
-                    <h3 class="modal-title">Yeni </h3>
-                    <div class="btn btn-icon btn-sm btn-active-light-primary ms-2" data-bs-dismiss="modal" aria-label="Kapat">
-                        <i class="ki-duotone ki-cross fs-1"><span class="path1"></span><span class="path2"></span></i>
+                    <div class="kp-fm-icon" aria-hidden="true"><i class="fa-solid fa-screwdriver-wrench"></i></div>
+                    <div class="kp-fm-heading">
+                        <h3 class="modal-title">Yeni Tamir</h3>
+                        <p class="kp-fm-subtitle">Atölyeye gönderilen ürünü ve gramını kaydedin.</p>
                     </div>
+                    <button type="button" class="kp-fm-close" data-bs-dismiss="modal" aria-label="Kapat">
+                        <i class="fa-solid fa-xmark"></i>
+                    </button>
                 </div>
                 <form id="add-form" method="post" autocomplete="off" data-toggle="validator" enctype="multipart/form-data" role="form">
                     {% csrf_token %}
                     <input type="hidden" id="record_id" name="record_id" value="">
-                    <div class="row">
-                        <div class="col-3 mb-3">
-                                <div class="image-input image-input-empty image-input-outline image-input-placeholder mb-5"
+                    <div class="modal-body">
+                        <div class="kp-fm-layout">
+                            <div class="kp-fm-photo">
+                                <label class="form-label">Ürün fotoğrafı <span class="kp-fm-opt">isteğe bağlı</span></label>
+                                <div class="image-input image-input-empty image-input-outline image-input-placeholder"
                                      data-kt-image-input="true">
-                                    <label class="fs-6 fw-semibold">
-                                        <span>Resim</span>
-                                        <span class="ms-1" data-bs-toggle="tooltip"
-                                              aria-label="Desteklenen dosya tipleri: png, jpg, jpeg, webp."
-                                              data-bs-original-title="Desteklenen dosya tipleri: png, jpg, jpeg, webp."
-                                              data-kt-initialized="1">
-                                            <i class="ki-duotone ki-information fs-7">
-                                                <span class="path1"></span>
-                                                <span class="path2"></span>
-                                                <span class="path3"></span>
-                                            </i>
-                                        </span>
-                                    </label>
-                                    <div class="image-input-wrapper w-150px h-150px"></div>
+                                    <div class="image-input-wrapper"></div>
                                     <label class="btn btn-icon btn-circle btn-active-color-primary w-25px h-25px bg-body shadow"
                                            data-kt-image-input-action="change" data-bs-toggle="tooltip"
-                                           aria-label="Change avatar" data-bs-original-title="Change avatar"
+                                           aria-label="Fotoğraf seç" data-bs-original-title="Fotoğraf seç"
                                            data-kt-initialized="1">
-                                        <i class="ki-duotone ki-pencil fs-7">
-                                            <span class="path1"></span>
-                                            <span class="path2"></span>
-                                        </i>
+                                        <i class="fa-solid fa-pen-to-square fs-7"></i>
                                         <input type="file" name="image" accept="image/*">
                                         <input type="hidden" name="avatar_remove">
                                     </label>
                                     <span class="btn btn-icon btn-circle btn-active-color-primary w-25px h-25px bg-body shadow"
                                           data-kt-image-input-action="cancel" data-bs-toggle="tooltip"
-                                          aria-label="Cancel avatar" data-bs-original-title="Cancel avatar"
+                                          aria-label="Vazgeç" data-bs-original-title="Vazgeç"
                                           data-kt-initialized="1">
-                                    <i class="ki-duotone ki-cross fs-2">
-                                        <span class="path1"></span>
-                                        <span class="path2"></span>
-                                    </i>
-                                </span>
+                                        <i class="fa-solid fa-xmark fs-2"></i>
+                                    </span>
                                     <span class="btn btn-icon btn-circle btn-active-color-primary w-25px h-25px bg-body shadow"
                                           data-kt-image-input-action="remove" data-bs-toggle="tooltip"
-                                          aria-label="Remove avatar" data-bs-original-title="Remove avatar"
+                                          aria-label="Kaldır" data-bs-original-title="Kaldır"
                                           data-kt-initialized="1">
-                                    <i class="ki-duotone ki-cross fs-2">
-                                        <span class="path1"></span>
-                                        <span class="path2"></span>
-                                    </i>
-                                </span>
+                                        <i class="fa-solid fa-xmark fs-2"></i>
+                                    </span>
                                 </div>
-                        </div>
-                        <div class="col-md-9">
-                            <div class="row">
-                                <div class="col-6">
-                                    <div class="form-floating mb-3">
-                                        <select class="form-select" id="workshop_id" name="workshop_id" data-control="select2" required>
-                                            <option value="">Seçiniz</option>
-                                            {% for workshop in workshops %}
-                                                <option value="{{ workshop.id }}">{{ workshop.company_name }}</option>
-                                            {% endfor %}
-                                        </select>
-                                        <label for="workshop_id">Atolye</label>
-                                    </div>
-                                </div>
-                                <div class="col-6">
-                                    <div class="form-floating mb-3">
-                                        <select class="form-select" name="product_type" id="product_type" multiple required>
+                                <p class="kp-fm-help">PNG, JPG, JPEG veya WEBP</p>
+                            </div>
 
-                                            <option value="" disabled>Seçiniz</option>
-                                            <option value="Alyans">Alyans</option>
-                                            <option value="Bileklik">Bileklik</option>
-                                            <option value="Bilezik">Bilezik</option>
-                                            <option value="Broş">Broş</option>
-                                            <option value="Düğün Seti">Düğün Seti</option>
-                                            <option value="Gerdanlık">Gerdanlık</option>
-                                            <option value="Hızma">Hızma</option>
-                                            <option value="İnci Set">İnci Set</option>
-                                            <option value="Kelepçe Bilezik">Kelepçe Bilezik</option>
-                                            <option value="Koleksiyon">Koleksiyon</option>
-                                            <option value="Kolye">Kolye</option>
-                                            <option value="Kolye Ucu">Kolye Ucu</option>
-                                            <option value="Küpe">Küpe</option>
-                                            <option value="Mini Set">Mini Set</option>
-                                            <option value="Saat">Saat</option>
-                                            <option value="Takı">Takı</option>
-                                            <option value="Yüzük">Yüzük</option>
-                                            <option value="Zincir">Zincir</option>
-                                        </select>
-                                        <label for="product_type">Ürün Türü</label>
-                                    </div>
-                                </div>
-                                <div class="col-6">
-                                    <div class="d-flex align-items-center gap-2 mb-1">
-                                        <div class="form-floating flex-grow-1">
-                                            <select class="form-select" id="customer_id" name="customer_id" data-control="select2" required>
+                            <div>
+                                <div class="kp-fm-section">
+                                    <div class="kp-fm-section-title">Müşteri ve atölye</div>
+                                    <div class="kp-fm-grid">
+                                        <div class="kp-fm-field kp-fm-full">
+                                            <label for="customer_id" class="form-label kp-fm-required">Müşteri</label>
+                                            <div class="kp-fm-add-row">
+                                                <div class="kp-fm-grow">
+                                                    <select class="form-select" id="customer_id" name="customer_id" data-control="select2" required>
+                                                        <option value="">Seçiniz</option>
+                                                        {% for customer in customers %}
+                                                            <option value="{{ customer.id }}">{{ customer.first_name }} {{ customer.last_name }}</option>
+                                                        {% endfor %}
+                                                    </select>
+                                                </div>
+                                                <button type="button" class="kp-fm-add" data-bs-toggle="modal" data-bs-target="#addCustomerModal" title="Yeni Müşteri Ekle" aria-label="Yeni Müşteri Ekle">
+                                                    <i class="fa-solid fa-plus"></i>
+                                                </button>
+                                            </div>
+                                            <div id="phoneVerificationAlert" class="kp-fm-verify d-none align-items-center">
+                                                <i class="fa-solid fa-triangle-exclamation"></i>
+                                                <span>Telefon doğrulanmamış. İsteğe bağlı.</span>
+                                                <button type="button" onclick="initiatePhoneVerification()">Doğrula</button>
+                                            </div>
+                                        </div>
+                                        <div class="kp-fm-field">
+                                            <label for="workshop_id" class="form-label kp-fm-required">Atölye</label>
+                                            <select class="form-select" id="workshop_id" name="workshop_id" data-control="select2" required>
                                                 <option value="">Seçiniz</option>
-                                                {% for customer in customers %}
-                                                    <option value="{{ customer.id }}">{{ customer.first_name }} {{ customer.last_name }}</option>
+                                                {% for workshop in workshops %}
+                                                    <option value="{{ workshop.id }}">{{ workshop.company_name }}</option>
                                                 {% endfor %}
                                             </select>
-                                            <label for="customer_id">Müşteri</label>
                                         </div>
-                                        <button type="button" class="btn btn-icon btn-light-primary" data-bs-toggle="modal" data-bs-target="#addCustomerModal" style="height: calc(3.5rem + 2px); width: 45px;" title="Yeni Müşteri Ekle">
-                                            <i class="ki-duotone ki-plus fs-2"></i>
-                                        </button>
-                                    </div>
-                                    <div id="phoneVerificationAlert" class="d-none align-items-center justify-content-between p-2 mb-3 rounded" style="background-color: #fff5f8; border: 1px dashed #f1416c;">
-                                        <div class="d-flex align-items-center">
-                                            <i class="fa-solid fa-triangle-exclamation text-danger me-2"></i>
-                                            <span class="text-danger fs-8 fw-semibold">Telefon doğrulanmamış. (İsteğe Bağlı)</span>
+                                        <div class="kp-fm-field">
+                                            <label for="product_type" class="form-label kp-fm-required">Ürün türü</label>
+                                            <select class="form-select" name="product_type" id="product_type" multiple required>
+                                                <option value="" disabled>Seçiniz</option>
+                                                <option value="Alyans">Alyans</option>
+                                                <option value="Bileklik">Bileklik</option>
+                                                <option value="Bilezik">Bilezik</option>
+                                                <option value="Broş">Broş</option>
+                                                <option value="Düğün Seti">Düğün Seti</option>
+                                                <option value="Gerdanlık">Gerdanlık</option>
+                                                <option value="Hızma">Hızma</option>
+                                                <option value="İnci Set">İnci Set</option>
+                                                <option value="Kelepçe Bilezik">Kelepçe Bilezik</option>
+                                                <option value="Koleksiyon">Koleksiyon</option>
+                                                <option value="Kolye">Kolye</option>
+                                                <option value="Kolye Ucu">Kolye Ucu</option>
+                                                <option value="Küpe">Küpe</option>
+                                                <option value="Mini Set">Mini Set</option>
+                                                <option value="Saat">Saat</option>
+                                                <option value="Takı">Takı</option>
+                                                <option value="Yüzük">Yüzük</option>
+                                                <option value="Zincir">Zincir</option>
+                                            </select>
                                         </div>
-                                        <button type="button" class="btn btn-sm btn-danger px-2 py-1 fs-8" onclick="initiatePhoneVerification()">Doğrula</button>
                                     </div>
                                 </div>
 
-                                <div class="col-6">
-                                    <div class="form-floating mb-3">
-                                        <input type="text" step="1" class="form-control" id="gram" name="gram" required>
-                                        <label for="gram">Toplam Gram</label>
+                                <div class="kp-fm-section">
+                                    <div class="kp-fm-section-title">Gram ve fiyat</div>
+                                    <div class="kp-fm-grid">
+                                        <div class="kp-fm-field">
+                                            <label for="gram" class="form-label kp-fm-required">Toplam Gram</label>
+                                            <div class="input-group">
+                                                <input type="text" step="1" class="form-control kp-fm-num" id="gram" name="gram" required>
+                                                <span class="input-group-text">gr</span>
+                                            </div>
+                                        </div>
+                                        <div class="kp-fm-field">
+                                            <label for="price" class="form-label kp-fm-required">Toplam Fiyat</label>
+                                            <div class="input-group">
+                                                <input type="text" step="1" class="form-control kp-fm-num" id="price" name="price" required>
+                                                <span class="input-group-text">₺</span>
+                                            </div>
+                                        </div>
                                     </div>
                                 </div>
-                                <div class="col-6">
-                                    <div class="form-floating mb-3">
-                                        <input type="text" step="1" class="form-control" id="price" name="price" required>
-                                        <label for="price">Toplam Fiyat</label>
-                                    </div>
-                                </div>
-                                <div class="col-12">
-                                    <div class="form-floating mb-3">
-                                        <textarea class="form-control" placeholder=" " id="product_description" name="product_description" style="height: 120px"></textarea>
-                                        <label for="product_description" class="custom-desc-label">Tamir</label>
-                                    </div>
+
+                                <div class="kp-fm-section">
+                                    <label for="product_description" class="form-label">Tamir açıklaması</label>
+                                    <textarea class="form-control" placeholder="Örn. klips değişimi, parlatma" id="product_description" name="product_description" rows="3"></textarea>
                                 </div>
                             </div>
                         </div>
-                    </div> <div class="row">
-                        <div class="col-12">
-                            <div class="mt-3">
-                                <div class="ms-auto mt-3 mt-md-0 d-flex justify-content-end flex-nowrap gap-2">
-                                    <a href="#" class="btn btn-light-danger" data-bs-dismiss="modal">İptal</a>
-                                    <button type="button" id="btnSave" class="btn btn-light-success">Kaydet</button>
-                                </div>
-                            </div>
-                        </div>
+                    </div>
+                    <div class="modal-footer">
+                        <span class="kp-fm-hint">* zorunlu alan</span>
+                        <button type="button" class="btn kp-fm-btn-ghost" data-bs-dismiss="modal">İptal</button>
+                        <button type="button" id="btnSave" class="btn kp-fm-btn-primary"><i class="fa-solid fa-check"></i>Kaydet</button>
                     </div>
                 </form>
             </div>
         </div>
     </div>
 
-    <div class="modal fade" id="statusModal" tabindex="-2" aria-labelledby="statusModalLabel" aria-hidden="true">
-        <div class="modal-dialog modal-dialog-centered">
+    <div class="modal fade kp-form-modal" id="statusModal" tabindex="-2" aria-labelledby="statusModalLabel" aria-hidden="true">
+        <div class="modal-dialog modal-dialog-centered kp-st-dialog">
             <div class="modal-content">
-                <div class="modal-header bg-primary text-white">
-                    <h5 class="modal-title" id="statusModalLabel">Durum Değiştir</h5>
-                    <button type="button" class="btn-close text-white" data-bs-dismiss="modal" aria-label="Kapat"></button>
+                <div class="modal-header">
+                    <div class="kp-fm-icon" aria-hidden="true"><i class="fa-solid fa-retweet"></i></div>
+                    <div class="kp-fm-heading">
+                        <h5 class="modal-title" id="statusModalLabel">Durum Değiştir</h5>
+                        <p class="kp-fm-subtitle" id="statusModalSubtitle">Tamir kaydının yeni durumunu seçin.</p>
+                    </div>
+                    <button type="button" class="kp-fm-close" data-bs-dismiss="modal" aria-label="Kapat">
+                        <i class="fa-solid fa-xmark"></i>
+                    </button>
                 </div>
                 <form id="statusUpdateForm" method="post">
                     {% csrf_token %}
@@ -446,17 +481,37 @@
                         <input type="hidden" name="status" id="status">
                         <input type="hidden" name="mode" id="mode" value="single">
                         <input type="hidden" name="ids" id="ids">
-                        <p class="fw-semibold">Bu tamir kaydının yeni durumunu seçin:</p>
-                        <div class="d-flex flex-wrap gap-2">
-                            <button type="button" class="btn btn-outline-secondary status-btn" data-status="store">Mağazada Beklemede</button>
-                            <button type="button" class="btn btn-outline-warning status-btn" data-status="workshop">Atölyede Tamirde</button>
-                            <button type="button" class="btn btn-outline-primary status-btn" data-status="ready_for_pickup">Teslimata Hazır</button>
-                            <button type="button" class="btn btn-outline-success status-btn" data-status="delivered">Müşteriye Teslim Edildi</button>
+                        <div class="kp-st-list" role="group" aria-label="Yeni durum">
+                            <button type="button" class="kp-st-option status-btn" data-status="store">
+                                <span class="kp-st-dot" aria-hidden="true"></span>
+                                <span class="kp-st-text"><b>Mağazada Beklemede</b><small>Ürün mağazada, atölyeye henüz gönderilmedi.</small></span>
+                                <span class="kp-st-tag">Mevcut</span>
+                                <i class="fa-solid fa-circle-check kp-st-check" aria-hidden="true"></i>
+                            </button>
+                            <button type="button" class="kp-st-option status-btn" data-status="workshop">
+                                <span class="kp-st-dot" aria-hidden="true"></span>
+                                <span class="kp-st-text"><b>Atölyede Tamirde</b><small>Ürün tamir için atölyede.</small></span>
+                                <span class="kp-st-tag">Mevcut</span>
+                                <i class="fa-solid fa-circle-check kp-st-check" aria-hidden="true"></i>
+                            </button>
+                            <button type="button" class="kp-st-option status-btn" data-status="ready_for_pickup">
+                                <span class="kp-st-dot" aria-hidden="true"></span>
+                                <span class="kp-st-text"><b>Teslimata Hazır</b><small>Tamir bitti, müşteri teslim alabilir.</small></span>
+                                <span class="kp-st-tag">Mevcut</span>
+                                <i class="fa-solid fa-circle-check kp-st-check" aria-hidden="true"></i>
+                            </button>
+                            <button type="button" class="kp-st-option status-btn" data-status="delivered">
+                                <span class="kp-st-dot" aria-hidden="true"></span>
+                                <span class="kp-st-text"><b>Müşteriye Teslim Edildi</b><small>Ürün müşteriye teslim edildi.</small></span>
+                                <span class="kp-st-tag">Mevcut</span>
+                                <i class="fa-solid fa-circle-check kp-st-check" aria-hidden="true"></i>
+                            </button>
                         </div>
+                        <p class="kp-fm-help"><i class="fa-solid fa-circle-info me-1"></i>Durum yalnız ileri alınabilir; önceki adımlar seçilemez.</p>
                     </div>
-                    <div class="modal-footer d-flex justify-content-between">
-                        <button type="button" class="btn btn-secondary btn-lg" data-bs-dismiss="modal">İptal</button>
-                        <button type="button" id="btnSaveStatus" class="btn btn-success btn-lg">Durumu Güncelle</button>
+                    <div class="modal-footer">
+                        <button type="button" class="btn kp-fm-btn-ghost me-auto" data-bs-dismiss="modal">İptal</button>
+                        <button type="button" id="btnSaveStatus" class="btn kp-fm-btn-primary"><i class="fa-solid fa-check"></i>Durumu Güncelle</button>
                     </div>
                 </form>
             </div>
@@ -555,12 +610,17 @@
         </div>
     </div>
 
-    <div class="modal fade" id="repairDetailsModal" tabindex="-1" aria-labelledby="repairDetailsModalLabel" aria-hidden="true">
+    <div class="modal fade kp-form-modal" id="repairDetailsModal" tabindex="-1" aria-labelledby="repairDetailsModalLabel" aria-hidden="true">
         <div class="modal-dialog modal-lg modal-sm modal-dialog-centered modal-fullscreen-md-down">
             <div class="modal-content">
-                <div class="modal-header bg-primary text-white">
-                    <h5 class="modal-title" id="repairDetailsModalLabel">Tamir Detayları Bilgi Fişi</h5>
-                    <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal" aria-label="Kapat"></button>
+                <div class="modal-header">
+                    <div class="kp-fm-icon" aria-hidden="true"><i class="fa-solid fa-screwdriver-wrench"></i></div>
+                    <div class="kp-fm-heading">
+                        <h5 class="modal-title" id="repairDetailsModalLabel">Tamir Detayları Bilgi Fişi</h5>
+                    </div>
+                    <button type="button" class="kp-fm-close" data-bs-dismiss="modal" aria-label="Kapat">
+                        <i class="fa-solid fa-xmark"></i>
+                    </button>
                 </div>
                 <div class="modal-body">
                     <div id="repairPrintableArea">
@@ -1000,7 +1060,7 @@
             $('#product_type').val(null).trigger('change');
             $('#add-form').removeClass('was-validated');
             $('#record_id').val('');
-            $("#addModal .modal-title").text("Yeni");
+            $("#addModal .modal-title").text("Yeni Tamir");
 
             // Kilitlenmeyi (hayalet backdrop) önlemek için gölge ve body kilidini zorla temizle
             setTimeout(() => {
