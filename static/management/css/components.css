@@ -1,0 +1,1414 @@
+/* ============================================================================
+ * KUYUM PLUS DESIGN SYSTEM V1.0 — COMPONENTS.CSS (KATMAN ③)
+ * FAZ 0 (2026-08-08) — BİLEŞEN KATMANI SÖZLEŞMESİ
+ *
+ * Referans doküman: context/active/design-system-audit-and-roadmap.md
+ *
+ * ⚠ BU DOSYA FAZ 0'DA BİLİNÇLİ OLARAK KURAL İÇERMEZ.
+ *
+ * NEDEN BOŞ:
+ *   Projenin paylaşılan bileşenleri `.kp-card` (kp-custom.css:1586) ve
+ *   `.kp-badge` (kp-custom.css:1718) ZATEN VAR ve doğru tasarlanmış durumda.
+ *   Onları buraya TAŞIMAK, kp-custom.css'ten ÖNCE yüklenen bir dosyaya
+ *   taşımak demektir — yani CASCADE SIRASINI değiştirir. Denetimde bu
+ *   projede özgüllük savaşlarının ne kadar kırılgan olduğu belgelendi
+ *   (~4.000 `!important`); sırayı değiştirmek "sıfır görsel değişiklik"
+ *   garantisini bozabilirdi.
+ *
+ *   Aynı kuralları burada YENİDEN TANIMLAMAK da yanlış olurdu: kp-custom.css
+ *   sonra yüklendiği için buradaki tanım sessizce ezilir, ölü kod olur ve
+ *   bir sonraki geliştiriciyi yanıltır (bu tam olarak denetimde
+ *   base.html:184-196 `.btn-submit` için tespit edilen anti-paterndir).
+ *
+ * DOLAYISIYLA FAZ 0'IN TESLİMATI: katman SLOT'unun açılması ve yükleme
+ * sırasına doğru yerden bağlanmasıdır — içeriği değil.
+ *
+ * ---------------------------------------------------------------------------
+ * FAZ 1+ İÇİN SÖZLEŞME (bu dosyaya kural yazacak kişi için)
+ * ---------------------------------------------------------------------------
+ *
+ * 1) HAM DEĞER YAZMA. Renk/radius/gölge/spacing için YALNIZ tokens.css
+ *    token'ları kullanılır:
+ *        ✗  background: #f8fafc;
+ *        ✓  background: var(--kp-bg-page);
+ *
+ * 2) `!important` YALNIZ Metronic'in kendi `!important` kuralını ezmek
+ *    zorunlu olduğunda. Metronic bazı state kurallarında
+ *    (`:hover`/`:checked`/`:active`) sistematik olarak `!important`
+ *    kullanır — yazmadan ÖNCE hedef seçicinin gövdesini oku ve doğrula.
+ *    (Ayrıntı: audit raporu §9.6 ve proje hafızası
+ *    "metronic important override pitfall".)
+ *
+ * 3) TEMA KURALI: bileşen kuralı asla `[data-theme]` / `@media
+ *    (prefers-color-scheme)` bloğunun İÇİNE yazılmaz. Bileşen token'la
+ *    stillenir; tema yalnızca token'ı yeniden tanımlar (bkz. tokens.css sonu).
+ *
+ * 4) HENÜZ TAŞINMAYAN ADAYLAR (denetimde tespit edilen tekrarlar):
+ *
+ *      .kp-report-table   ← 7+ bağımsız A4/PDF rapor iskeleti
+ *                           (gold_purchases/detailed_report_pdf.html:27-85 ile
+ *                            process/profit_report_pdf.html:26-85 neredeyse
+ *                            satır satır aynı)
+ *      .kp-modal          ← _partials/tx_result_modal.html (.kptr-*, ~720 satır,
+ *                           varsayılan KOYU #131E31) ve ws_tx_result_modal.html
+ *                           (.wstr-*, ~477 satır, varsayılan AÇIK #FFFFFF) —
+ *                           aynı kavram, TERS tema varsayımıyla iki kez yazılmış.
+ *                           Birleştirmeden önce hangi varsayılanın doğru olduğu
+ *                           KARARA bağlanmalı; bu bir tasarım kararıdır,
+ *                           mekanik bir refactor değil.
+ * ========================================================================== */
+
+
+/* ============================================================================
+ * ROZET (BADGE) — FAZ 1A'da eklendi (2026-08-08)
+ *
+ * NEDEN BURAYA TAŞINDI:
+ *   `.kp-badge`'in yalnız ÖLÇÜ tanımı kp-custom.css:1718'de duruyordu ve
+ *   **hiçbir şablon onu kullanmıyordu** (denetim bulgusu: 0 tüketici). Sıfır
+ *   tüketici = taşımak sıfır risk. Renk tarafı hiç yoktu; yorumu "Renk
+ *   Metronic .badge-light-* class'larından gelir" diyordu — yani bileşen
+ *   rengini dışarıdan, HOST SAYFANIN EZEBİLECEĞİ utility sınıflarından
+ *   alıyordu.
+ *
+ *   FAZ 1A'da bunun somut zararı ölçüldü: `customers/index.html` sayfa geneli
+ *   `.bg-light-primary{...!important}` yazıyor ve global Process X-Ray
+ *   modalının rozet renklerini değiştiriyordu (#E9F3FF → #E1F0FF, #FFEEF3 →
+ *   #F8E1E1 — tarayıcıda computed style ile doğrulandı).
+ *
+ *   Bu yüzden rozet artık RENGİNİ KENDİ TAŞIR: token'a bağlı, kapalı devre.
+ *   Hiçbir host sayfa utility override'ı bu bileşene sızamaz.
+ *
+ * KONTRAST: her varyant açık zemin + koyu "ink" metin ile WCAG AA (≥4.5:1)
+ * hedefler; Metronik'in `bg-light-*` + `text-*` ikilisi 1.5-2.5:1 üretiyordu
+ * (kp-custom.css BÖLÜM 2 bunu zaten belgeliyor).
+ *
+ * ÖLÇÜ px cinsinden — rem tuzağı için bkz. tokens.css RADIUS bloğu.
+ * ========================================================================== */
+
+.kp-badge {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    font-size: 11px;
+    font-weight: 600;
+    line-height: 1.25;
+    padding: 3px 8px;
+    border-radius: var(--kp-radius-sm);
+    border: 1px solid transparent;
+    white-space: nowrap;
+}
+
+.kp-badge > i { font-size: 10px; }
+
+.kp-badge--success {
+    background-color: var(--kp-success-subtle);
+    color: var(--kp-success-ink);
+    border-color: var(--kp-green-500);
+}
+
+.kp-badge--danger {
+    background-color: var(--kp-danger-subtle);
+    color: var(--kp-danger-ink);
+    border-color: var(--kp-red-500);
+}
+
+.kp-badge--warning {
+    background-color: var(--kp-warning-subtle);
+    color: var(--kp-warning-ink);
+    border-color: var(--kp-amber-500);
+}
+
+.kp-badge--info {
+    background-color: var(--kp-info-subtle);
+    color: var(--kp-info-ink);
+    border-color: var(--kp-blue-500);
+}
+
+.kp-badge--neutral {
+    background-color: var(--kp-bg-muted);
+    color: var(--kp-text-secondary);
+    border-color: var(--kp-border);
+}
+
+/* MARKA rozeti — yalnız marka vurgusu içindir, "uyarı" DEĞİLDİR.
+   Uyarı için --warning kullanın (bkz. colors.css durum bloğu). */
+.kp-badge--brand {
+    background-color: var(--kp-brand-subtle);
+    color: var(--kp-brand-ink);
+    border-color: var(--kp-brand-border);
+}
+
+/* Kenarlık rengi tam doygun tondan geliyor; %25 opaklığa çekerek
+   rozeti "çerçeveli" değil "yumuşak" gösteriyoruz. color-mix desteklenmeyen
+   tarayıcıda yukarıdaki düz renk geçerli kalır (progressive enhancement). */
+@supports (border-color: color-mix(in srgb, red 25%, transparent)) {
+    .kp-badge--success { border-color: color-mix(in srgb, var(--kp-green-500) 25%, transparent); }
+    .kp-badge--danger  { border-color: color-mix(in srgb, var(--kp-red-500)   25%, transparent); }
+    .kp-badge--warning { border-color: color-mix(in srgb, var(--kp-amber-500) 25%, transparent); }
+    .kp-badge--info    { border-color: color-mix(in srgb, var(--kp-blue-500)  25%, transparent); }
+}
+
+
+/* ============================================================================
+ * FORM MODALI (.kp-form-modal) — 2026-09-25
+ *
+ * İlk tüketiciler: repairs/index.html #addModal (Yeni Tamir) ve
+ * workshops/index.html #addWorkshopModal / #editWorkshopModal.
+ *
+ * YALNIZ GÖRÜNÜM: Bu bileşen hiçbir id / name / form davranışını değiştirmez.
+ * Tüm kurallar `.kp-form-modal` kapsamında; bu sınıfı taşımayan hiçbir modal
+ * etkilenmez. Renk/ölçü değerleri tokens.css'ten gelir.
+ *
+ * Yapı:
+ *   .modal.kp-form-modal
+ *     .modal-header  → .kp-fm-icon + .kp-fm-heading(.modal-title + .kp-fm-subtitle) + .kp-fm-close
+ *     .modal-body    → .kp-fm-section(.kp-fm-section-title + .kp-fm-grid ...)
+ *     .modal-footer  → .kp-fm-hint + .kp-fm-btn-ghost + .kp-fm-btn-primary
+ * ========================================================================== */
+
+.kp-form-modal {
+    /* Bileşene özel token'lar — gece modunda aşağıdaki blok yeniden tanımlar */
+    --kp-fm-focus: var(--kp-focus-ring-brand);
+    --kp-fm-btn-bg: var(--kp-navy-800);
+    --kp-fm-btn-hover: var(--kp-navy-600);
+    --kp-fm-btn-text: var(--kp-text-inverse);
+    --kp-fm-placeholder-img: url('/static/management/media/svg/files/blank-image.svg');
+}
+
+.kp-form-modal .modal-content {
+    border: 0;
+    border-radius: var(--kp-radius-xl);
+    box-shadow: var(--kp-shadow-modal);
+    overflow: hidden;
+    padding: 0;
+    background: var(--kp-bg-surface);
+}
+
+/* ---- Başlık ---- */
+.kp-form-modal .modal-header {
+    display: flex;
+    align-items: flex-start;
+    gap: 14px;
+    padding: 20px 24px 16px;
+    border-bottom: 1px solid var(--kp-border);
+}
+.kp-form-modal .kp-fm-icon {
+    flex: none;
+    width: 40px;
+    height: 40px;
+    border-radius: var(--kp-radius-lg);
+    background: var(--kp-brand-subtle);
+    border: 1px solid var(--kp-brand-border);
+    color: var(--kp-brand-ink);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 16px;
+}
+.kp-form-modal .kp-fm-heading { flex: 1; min-width: 0; }
+.kp-form-modal .modal-title {
+    margin: 0;
+    font-size: 17px;
+    font-weight: 600;
+    line-height: 1.3;
+    color: var(--kp-text-primary);
+}
+.kp-form-modal .kp-fm-subtitle {
+    margin: 2px 0 0;
+    font-size: 13px;
+    color: var(--kp-text-secondary);
+}
+.kp-form-modal .kp-fm-close {
+    flex: none;
+    width: 32px;
+    height: 32px;
+    border: 0;
+    border-radius: var(--kp-radius-md);
+    background: transparent;
+    color: var(--kp-text-tertiary);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 18px;
+    cursor: pointer;
+}
+.kp-form-modal .kp-fm-close:hover { background: var(--kp-bg-muted); color: var(--kp-text-primary); }
+
+/* ---- Gövde / bölümler ---- */
+.kp-form-modal .modal-body { padding: 20px 24px 12px; }
+.kp-form-modal .kp-fm-section + .kp-fm-section { margin-top: 22px; }
+.kp-form-modal .kp-fm-section-title {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    margin-bottom: 12px;
+    font-size: 11px;
+    font-weight: 600;
+    letter-spacing: .07em;
+    text-transform: uppercase;
+    color: var(--kp-text-tertiary);
+}
+.kp-form-modal .kp-fm-section-title::after {
+    content: "";
+    flex: 1;
+    height: 1px;
+    background: var(--kp-border);
+}
+.kp-form-modal .kp-fm-grid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 12px 14px;
+}
+.kp-form-modal .kp-fm-grid > .kp-fm-full { grid-column: 1 / -1; }
+.kp-form-modal .kp-fm-field { min-width: 0; }
+
+/* ---- Etiket ve kontroller ---- */
+.kp-form-modal .form-label {
+    display: block;
+    margin-bottom: 6px;
+    font-size: 13px;
+    font-weight: 500;
+    color: var(--kp-text-primary);
+}
+.kp-form-modal .kp-fm-required::after { content: "*"; color: var(--kp-danger); margin-left: 2px; }
+.kp-form-modal .kp-fm-opt { color: var(--kp-text-tertiary); font-weight: 400; font-size: 12px; margin-left: 4px; }
+.kp-form-modal .kp-fm-help { margin: 6px 0 0; font-size: 12px; color: var(--kp-text-secondary); }
+
+.kp-form-modal .form-control,
+.kp-form-modal .form-select {
+    min-height: 42px;
+    padding: 9px 12px;
+    font-size: 14px;
+    color: var(--kp-text-primary);
+    background-color: var(--kp-bg-surface);
+    border: 1px solid var(--kp-border-strong);
+    border-radius: var(--kp-radius-md);
+    box-shadow: none;
+}
+.kp-form-modal .form-select { padding-right: 34px; }
+.kp-form-modal textarea.form-control { min-height: 84px; resize: vertical; line-height: 1.5; }
+.kp-form-modal .form-control::placeholder { color: var(--kp-text-tertiary); }
+.kp-form-modal .form-control:focus,
+.kp-form-modal .form-select:focus {
+    border-color: var(--kp-brand);
+    box-shadow: 0 0 0 3px var(--kp-fm-focus);
+}
+.kp-form-modal .kp-fm-num { text-align: right; font-variant-numeric: tabular-nums; }
+
+/* Birim / ikon eki (gr, ₺, zarf) */
+.kp-form-modal .input-group-text {
+    min-height: 42px;
+    padding: 0 12px;
+    font-size: 13px;
+    font-weight: 500;
+    color: var(--kp-text-tertiary);
+    background: var(--kp-bg-page);
+    border: 1px solid var(--kp-border-strong);
+    border-radius: var(--kp-radius-md);
+}
+.kp-form-modal .input-group > .form-control:not(:last-child),
+.kp-form-modal .input-group > .input-group-text:not(:last-child) {
+    border-top-right-radius: 0;
+    border-bottom-right-radius: 0;
+}
+.kp-form-modal .input-group > .form-control:not(:first-child),
+.kp-form-modal .input-group > .input-group-text:not(:first-child) {
+    border-top-left-radius: 0;
+    border-bottom-left-radius: 0;
+}
+.kp-form-modal .input-group > .form-control:not(:first-child) { border-left: 0; }
+.kp-form-modal .input-group > .input-group-text:not(:first-child) { border-left: 0; }
+
+/* Select2 — modal içindeki seçim kutuları aynı çizgiyi alsın */
+.kp-form-modal .select2-container .select2-selection {
+    min-height: 42px;
+    border: 1px solid var(--kp-border-strong);
+    border-radius: var(--kp-radius-md);
+    background-color: var(--kp-bg-surface);
+    box-shadow: none;
+}
+.kp-form-modal .select2-container--focus .select2-selection,
+.kp-form-modal .select2-container--open .select2-selection {
+    border-color: var(--kp-brand);
+    box-shadow: 0 0 0 3px var(--kp-fm-focus);
+}
+/* kp-custom.css çipi `var(--bs-gray-200/300)`, `var(--bs-body-color)` ile !important
+   boyuyor; o değişkenleri çipin KENDİSİNDE yeniden tanımlamak !important'sız yeter. */
+.kp-form-modal .select2-container .select2-selection__choice {
+    --bs-gray-200: var(--kp-brand-subtle);
+    --bs-gray-300: var(--kp-brand-border);
+    --bs-body-color: var(--kp-brand-ink);
+    background: var(--kp-brand-subtle);
+    border: 1px solid var(--kp-brand-border);
+    color: var(--kp-brand-ink);
+    border-radius: var(--kp-radius-sm);
+    font-size: 12px;
+    font-weight: 500;
+}
+
+/* Müşteri + yeni müşteri butonu */
+.kp-form-modal .kp-fm-add-row { display: flex; gap: 8px; align-items: stretch; }
+.kp-form-modal .kp-fm-add-row > .kp-fm-grow { flex: 1; min-width: 0; }
+.kp-form-modal .kp-fm-add {
+    flex: none;
+    width: 42px;
+    min-height: 42px;
+    border-radius: var(--kp-radius-md);
+    border: 1px dashed var(--kp-brand-border);
+    background: var(--kp-brand-subtle);
+    color: var(--kp-brand-ink);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 15px;
+    cursor: pointer;
+}
+.kp-form-modal .kp-fm-add:hover { border-style: solid; }
+
+/* Telefon doğrulama uyarısı (d-none / d-flex JS tarafından yönetilir) */
+.kp-form-modal .kp-fm-verify {
+    align-items: center;
+    gap: 10px;
+    margin-top: 8px;
+    padding: 8px 10px;
+    border-radius: var(--kp-radius-md);
+    background: var(--kp-warning-subtle);
+    color: var(--kp-warning-ink);
+    font-size: 12px;
+}
+.kp-form-modal .kp-fm-verify > span { flex: 1; }
+.kp-form-modal .kp-fm-verify button {
+    border: 0;
+    background: transparent;
+    padding: 2px;
+    color: var(--kp-warning-ink);
+    font-size: 12px;
+    font-weight: 600;
+    text-decoration: underline;
+    text-underline-offset: 2px;
+    cursor: pointer;
+}
+
+/* Gram: Giden · Gelen · Fark (Fark = Gelen − Giden; arada işlem işareti YOK —
+   "Giden − Gelen = Fark" düzeni ters işaret okutuyordu). */
+.kp-form-modal .kp-fm-gram {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 10px;
+    align-items: end;
+    margin-bottom: 12px;
+}
+.kp-form-modal .kp-fm-diff .form-control,
+.kp-form-modal .kp-fm-diff .form-control:focus {
+    text-align: right;
+    font-weight: 600;
+    font-variant-numeric: tabular-nums;
+    background: var(--kp-bg-muted);
+    border-color: transparent;
+    box-shadow: none;
+    color: var(--kp-text-secondary);
+}
+.kp-form-modal .kp-fm-diff[data-state="neg"] .form-control {
+    background: var(--kp-danger-subtle);
+    color: var(--kp-danger-ink);
+}
+.kp-form-modal .kp-fm-diff[data-state="pos"] .form-control {
+    background: var(--kp-success-subtle);
+    color: var(--kp-success-ink);
+}
+
+/* Üç seçenekli düğme (gizli <select>'i sürer) */
+.kp-form-modal .kp-fm-vis-row {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px 16px;
+}
+.kp-form-modal .kp-fm-seg {
+    display: inline-grid;
+    grid-auto-flow: column;
+    grid-auto-columns: 1fr;
+    gap: 3px;
+    padding: 3px;
+    max-width: 100%;
+    background: var(--kp-bg-muted);
+    border-radius: var(--kp-radius-md);
+}
+.kp-form-modal .kp-fm-seg button {
+    border: 0;
+    background: transparent;
+    padding: 7px 14px;
+    border-radius: var(--kp-radius-sm);
+    font-size: 13px;
+    font-weight: 500;
+    color: var(--kp-text-secondary);
+    white-space: nowrap;
+    cursor: pointer;
+}
+.kp-form-modal .kp-fm-seg button[aria-pressed="true"] {
+    background: var(--kp-bg-surface);
+    color: var(--kp-text-primary);
+    box-shadow: var(--kp-shadow-sm);
+}
+
+/* Fotoğraf alanı (Metronic image-input yapısı korunur) */
+.kp-form-modal .kp-fm-layout {
+    display: grid;
+    grid-template-columns: 168px minmax(0, 1fr);
+    gap: 24px;
+}
+.kp-form-modal .kp-fm-photo .image-input {
+    display: block;
+    width: 100%;
+    border-radius: var(--kp-radius-lg);
+    background-color: var(--kp-bg-page);
+    background-size: 56px auto;
+    background-position: center;
+    background-repeat: no-repeat;
+}
+.kp-form-modal .kp-fm-photo .image-input .image-input-wrapper {
+    width: 100%;
+    height: auto;
+    aspect-ratio: 1;
+    max-width: 100%;
+    border: 1.5px dashed var(--kp-border-strong);
+    border-radius: var(--kp-radius-lg);
+    box-shadow: none;
+}
+.kp-form-modal .kp-fm-photo .image-input:not(.image-input-empty) .image-input-wrapper { border-style: solid; }
+/* Varsayılan görsel sayfanın kendi <style>'unda `.kp-form-modal .image-input-placeholder`
+   ile token'dan okunur (gece modunda token değişir) — burada !important gerekmez. */
+
+/* ---- Alt çubuk ---- */
+.kp-form-modal .modal-footer {
+    display: flex;
+    align-items: center;
+    justify-content: flex-end;
+    gap: 10px;
+    margin: 0;
+    padding: 14px 24px;
+    border-top: 1px solid var(--kp-border);
+    background: var(--kp-bg-page);
+}
+.kp-form-modal .modal-footer > * { margin: 0; }
+.kp-form-modal .modal-footer > .kp-fm-hint { margin-right: auto; font-size: 12px; color: var(--kp-text-tertiary); }
+.kp-form-modal .kp-fm-btn-ghost,
+.kp-form-modal .kp-fm-btn-primary {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    padding: 10px 18px;
+    font-size: 14px;
+    font-weight: 600;
+    border-radius: var(--kp-radius-md);
+}
+.kp-form-modal .kp-fm-btn-ghost {
+    background: transparent;
+    color: var(--kp-text-secondary);
+    border: 1px solid var(--kp-border-strong);
+}
+.kp-form-modal .kp-fm-btn-ghost:hover { background: var(--kp-bg-surface); color: var(--kp-text-primary); }
+.kp-form-modal .kp-fm-btn-primary {
+    background: var(--kp-fm-btn-bg);
+    color: var(--kp-fm-btn-text);
+    border: 1px solid var(--kp-fm-btn-bg);
+}
+.kp-form-modal .kp-fm-btn-primary:hover,
+.kp-form-modal .kp-fm-btn-primary:focus { background: var(--kp-fm-btn-hover); border-color: var(--kp-fm-btn-hover); color: var(--kp-fm-btn-text); }
+.kp-form-modal .kp-fm-btn-primary:disabled { opacity: .6; }
+.kp-form-modal .kp-fm-btn-ghost i,
+.kp-form-modal .kp-fm-btn-primary i { color: inherit; font-size: 13px; padding: 0; }
+
+/* ---- Mobil ---- */
+@media (max-width: 640px) {
+    .kp-form-modal .kp-fm-layout { grid-template-columns: minmax(0, 1fr); }
+    .kp-form-modal .kp-fm-photo { max-width: 168px; }
+}
+@media (max-width: 560px) {
+    .kp-form-modal .kp-fm-grid { grid-template-columns: minmax(0, 1fr); }
+    .kp-form-modal .kp-fm-gram { grid-template-columns: minmax(0, 1fr); }
+    .kp-form-modal .modal-header,
+    .kp-form-modal .modal-body,
+    .kp-form-modal .modal-footer { padding-left: 16px; padding-right: 16px; }
+    .kp-form-modal .kp-fm-hint { display: none; }
+}
+
+/* ---- Gece modu (Metronic `data-bs-theme="dark"`) ----
+ * tokens.css kuralına uygun: bileşen kuralı yazılmaz, yalnız token yeniden
+ * tanımlanır. Global koyu tema kararı henüz alınmadığı için (tokens.css sonu)
+ * yeniden tanım `.kp-form-modal` KAPSAMINDA — başka hiçbir ekranı etkilemez.
+ * Yüzey/kenarlık/metin değerleri Metronic'in kendi koyu paletinden
+ * (style.bundle.css [data-bs-theme=dark]: body-bg #15171C, gray-100 #1B1C22,
+ * border #26272F, gray-300 #363843, gray-600 #808290, gray-700 #9A9CAE). */
+[data-bs-theme="dark"] .kp-form-modal {
+    --kp-bg-surface:      var(--kp-dark-900);
+    --kp-bg-page:         var(--kp-dark-950);
+    --kp-bg-muted:        var(--kp-dark-850);
+    --kp-text-primary:    var(--kp-dark-50);
+    --kp-text-secondary:  var(--kp-dark-400);
+    --kp-text-tertiary:   var(--kp-dark-500);
+    --kp-border:          var(--kp-dark-800);
+    --kp-border-strong:   var(--kp-dark-700);
+
+    --kp-brand-subtle:    var(--kp-dark-brand-subtle);
+    --kp-brand-border:    var(--kp-dark-brand-border);
+    --kp-brand-ink:       var(--kp-gold-300);
+
+    --kp-danger:          var(--kp-red-400);
+    --kp-danger-subtle:   var(--kp-dark-danger-subtle);
+    --kp-danger-ink:      var(--kp-red-300);
+    --kp-success-subtle:  var(--kp-dark-success-subtle);
+    --kp-success-ink:     var(--kp-green-300);
+    --kp-warning-subtle:  var(--kp-dark-warning-subtle);
+    --kp-warning-ink:     var(--kp-amber-300);
+
+    --kp-shadow-sm:       var(--kp-dark-shadow-sm);
+    --kp-shadow-modal:    var(--kp-dark-shadow-modal);
+
+    /* Lacivert buton koyu zeminde kayboluyor → marka altını, üstünde lacivert metin */
+    --kp-fm-focus:        var(--kp-dark-focus-ring-brand);
+    --kp-fm-btn-bg:       var(--kp-gold-500);
+    --kp-fm-btn-hover:    var(--kp-gold-400);
+    --kp-fm-btn-text:     var(--kp-navy-950);
+    --kp-fm-placeholder-img: url('/static/management/media/svg/files/blank-image-dark.svg');
+}
+
+/* ---- Tehlike varyantı (.kp-fm-danger) — masak/index.html #addBlacklistModal ----
+ * Kara listeye ekleme geri alınması zor bir işlem: ikon ve ana buton kırmızı.
+ * Gece modu bloğundan SONRA durur (aynı özgüllük → sıra kazanır). */
+.kp-form-modal.kp-fm-danger,
+[data-bs-theme="dark"] .kp-form-modal.kp-fm-danger {
+    --kp-fm-btn-bg:    var(--kp-red-500);
+    --kp-fm-btn-hover: var(--kp-red-700);
+    --kp-fm-btn-text:  #fff;
+    --kp-fm-focus:     rgba(220, 38, 38, .22);
+}
+[data-bs-theme="dark"] .kp-form-modal.kp-fm-danger { --kp-fm-btn-hover: var(--kp-red-400); }
+.kp-form-modal.kp-fm-danger .kp-fm-icon {
+    background: var(--kp-danger-subtle);
+    border-color: transparent;
+    color: var(--kp-danger-ink);
+}
+
+/* ---- Bilgi şeridi (.kp-fm-notice) — form üstü kısa uyarı ---- */
+.kp-form-modal .kp-fm-notice {
+    display: flex;
+    align-items: flex-start;
+    gap: 10px;
+    margin-bottom: 18px;
+    padding: 10px 12px;
+    border-radius: var(--kp-radius-md);
+    background: var(--kp-warning-subtle);
+    color: var(--kp-warning-ink);
+    font-size: 13px;
+    line-height: 1.45;
+}
+.kp-form-modal .kp-fm-notice > i { margin-top: 2px; color: inherit; font-size: 14px; }
+.kp-form-modal .kp-fm-notice strong { color: inherit; font-weight: 600; }
+/* Metronic'in `[data-kt-indicator=on] > .indicator-label { display:none }`
+   kuralı (0,2,0) bu kuraldan (0,3,0) zayıftı → Kaydet'e basılınca
+   "Kaydet" ile "Lütfen bekleyin…" yan yana görünüyordu. `:not()` ile
+   kural yalnız indicator KAPALIYKEN uygulanır (2026-09-30). */
+.kp-form-modal .kp-fm-btn-primary:not([data-kt-indicator="on"]) .indicator-label { display: inline-flex; align-items: center; gap: 8px; }
+
+/* ---- Detay görünümü (.kp-fd-*) — repairs/index.html #repairDetailsModal ---- */
+.kp-form-modal .kp-fm-subtitle .kp-fd-code {
+    color: var(--kp-text-primary);
+    font-weight: 600;
+    font-variant-numeric: tabular-nums;
+    margin-right: 6px;
+}
+.kp-form-modal .kp-fd-status {
+    display: inline-block;
+    vertical-align: 1px;
+    padding: 2px 8px;
+    border-radius: var(--kp-radius-pill);
+    font-size: 11px;
+    font-weight: 600;
+    background: var(--kp-bg-muted);
+    color: var(--kp-text-secondary);
+}
+.kp-form-modal .kp-fd-status[data-status="workshop"]         { background: var(--kp-warning-subtle); color: var(--kp-warning-ink); }
+.kp-form-modal .kp-fd-status[data-status="ready_for_pickup"] { background: var(--kp-success-subtle); color: var(--kp-success-ink); }
+.kp-form-modal .kp-fd-status[data-status="delivered"]        { background: var(--kp-brand-subtle);   color: var(--kp-brand-ink); }
+
+/* Süreç adımları */
+.kp-form-modal .kp-fd-steps {
+    list-style: none;
+    margin: 0 0 22px;
+    padding: 0;
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 8px;
+}
+.kp-form-modal .kp-fd-steps li {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    padding-top: 18px;
+    min-width: 0;
+}
+.kp-form-modal .kp-fd-steps li::before {          /* bağlantı çizgisi */
+    content: "";
+    position: absolute;
+    top: 5px;
+    left: 14px;
+    right: -8px;
+    height: 2px;
+    background: var(--kp-border);
+}
+.kp-form-modal .kp-fd-steps li:last-child::before { display: none; }
+.kp-form-modal .kp-fd-steps li.is-done::before { background: var(--kp-brand); }
+.kp-form-modal .kp-fd-dot {
+    position: absolute;
+    top: 0;
+    left: 0;
+    width: 12px;
+    height: 12px;
+    border-radius: 50%;
+    background: var(--kp-bg-surface);
+    border: 2px solid var(--kp-border-strong);
+}
+.kp-form-modal .kp-fd-steps li.is-done .kp-fd-dot { background: var(--kp-brand); border-color: var(--kp-brand); }
+.kp-form-modal .kp-fd-steps li.is-current .kp-fd-dot {
+    border-color: var(--kp-brand);
+    box-shadow: 0 0 0 4px var(--kp-fm-focus);
+}
+.kp-form-modal .kp-fd-steps b { font-size: 12px; font-weight: 600; color: var(--kp-text-tertiary); }
+.kp-form-modal .kp-fd-steps li.is-done b,
+.kp-form-modal .kp-fd-steps li.is-current b { color: var(--kp-text-primary); }
+.kp-form-modal .kp-fd-steps small {
+    font-size: 11px;
+    color: var(--kp-text-tertiary);
+    font-variant-numeric: tabular-nums;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+/* Fotoğraf + bilgi listesi */
+.kp-form-modal .kp-fd-top { display: grid; grid-template-columns: minmax(0, 1fr); gap: 20px; }
+.kp-form-modal .kp-fd-top.has-photo { grid-template-columns: 140px minmax(0, 1fr); }
+.kp-form-modal .kp-fd-photo {
+    display: block;
+    align-self: start;
+    aspect-ratio: 1;
+    max-width: 100%;
+    border-radius: var(--kp-radius-lg);
+    overflow: hidden;
+    border: 1px solid var(--kp-border);
+    background: var(--kp-bg-page);
+}
+.kp-form-modal .kp-fd-photo[hidden] { display: none; }
+.kp-form-modal .kp-fd-photo img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.kp-form-modal .kp-fd-dl {
+    margin: 0;
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 12px 16px;
+}
+.kp-form-modal .kp-fd-dl > div { min-width: 0; }
+.kp-form-modal .kp-fd-dl dt {
+    margin: 0 0 2px;
+    font-size: 12px;
+    font-weight: 500;
+    color: var(--kp-text-tertiary);
+}
+.kp-form-modal .kp-fd-dl dd {
+    margin: 0;
+    font-size: 14px;
+    font-weight: 500;
+    color: var(--kp-text-primary);
+    overflow-wrap: anywhere;
+}
+.kp-form-modal .kp-fd-dl a { color: var(--kp-text-primary); text-decoration: underline; text-decoration-color: var(--kp-border-strong); text-underline-offset: 3px; }
+.kp-form-modal .kp-fd-dl a:hover { color: var(--kp-brand-ink); text-decoration-color: currentColor; }
+.kp-form-modal .kp-fd-dl a:not([href]) { text-decoration: none; }
+
+/* Gram / fiyat kutucukları */
+.kp-form-modal .kp-fd-stats {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 10px;
+}
+.kp-form-modal .kp-fd-stat {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    padding: 10px 12px;
+    border-radius: var(--kp-radius-lg);
+    background: var(--kp-bg-page);
+    border: 1px solid var(--kp-border);
+    min-width: 0;
+}
+.kp-form-modal .kp-fd-stat > span { font-size: 12px; font-weight: 500; color: var(--kp-text-tertiary); }
+.kp-form-modal .kp-fd-stat > strong {
+    font-size: 16px;
+    font-weight: 600;
+    color: var(--kp-text-primary);
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+}
+.kp-form-modal .kp-fd-stat > small {
+    font-size: 11px;
+    color: var(--kp-text-tertiary);
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+.kp-form-modal .kp-fd-diff[data-state="neg"] { background: var(--kp-danger-subtle); border-color: transparent; }
+.kp-form-modal .kp-fd-diff[data-state="neg"] > strong { color: var(--kp-danger-ink); }
+.kp-form-modal .kp-fd-diff[data-state="pos"] { background: var(--kp-success-subtle); border-color: transparent; }
+.kp-form-modal .kp-fd-diff[data-state="pos"] > strong { color: var(--kp-success-ink); }
+
+.kp-form-modal .kp-fd-note {
+    margin: 0;
+    white-space: pre-line;
+    color: var(--kp-text-primary);
+    line-height: 1.55;
+}
+.kp-form-modal .modal-footer a.btn { text-decoration: none; }
+.kp-form-modal .modal-footer .btn[hidden] { display: none; }
+
+@media (max-width: 640px) {
+    .kp-form-modal .kp-fd-steps { grid-template-columns: repeat(2, minmax(0, 1fr)); row-gap: 14px; }
+    .kp-form-modal .kp-fd-steps li::before { display: none; }
+    .kp-form-modal .kp-fd-stats { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .kp-form-modal .kp-fd-top.has-photo { grid-template-columns: 96px minmax(0, 1fr); }
+    .kp-form-modal .kp-fd-dl { grid-template-columns: minmax(0, 1fr); }
+    .kp-form-modal .modal-footer { flex-wrap: wrap; }
+}
+
+/* ---- Fiş önizleme (.kp-fr-*) — repairs/index.html #repairReceiptModal ---- */
+.kp-form-modal .kp-fr-dialog { max-width: 480px; }
+.kp-form-modal .kp-fr-body {
+    padding: 0;
+    background: var(--kp-bg-page);
+}
+.kp-form-modal .kp-fr-frame {
+    display: block;
+    width: 100%;
+    height: 70vh;
+    border: 0;
+    background: var(--kp-white);   /* fiş kâğıdı: gece modunda da beyaz kalır */
+}
+.kp-form-modal .kp-fr-loading {
+    padding: 48px 16px;
+    text-align: center;
+    font-size: 13px;
+    color: var(--kp-text-tertiary);
+}
+
+/* ---- Durum seçimi (.kp-st-*) — repairs/index.html #statusModal ----
+ * Durum JS'i `.status-btn` üzerinde `active` (seçili / açılışta mevcut) ve
+ * `disabled` (geri adım kilidi) sınıflarını yönetir; bu blok yalnız onları boyar.
+ * `data-current` açılışta işaretlenir (yalnız görünüm betiği). */
+.kp-form-modal.modal .kp-st-dialog { max-width: 520px; }
+.kp-form-modal .kp-st-list { display: flex; flex-direction: column; gap: 8px; }
+.kp-form-modal .kp-st-option {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    width: 100%;
+    padding: 12px 14px;
+    text-align: left;
+    background: var(--kp-bg-surface);
+    border: 1px solid var(--kp-border-strong);
+    border-radius: var(--kp-radius-lg);
+    color: var(--kp-text-primary);
+    cursor: pointer;
+    transition: border-color .15s, background-color .15s, box-shadow .15s;
+}
+.kp-form-modal .kp-st-option:hover:not(:disabled) { border-color: var(--kp-brand); }
+.kp-form-modal .kp-st-option:focus-visible { outline: 0; box-shadow: 0 0 0 3px var(--kp-fm-focus); }
+.kp-form-modal .kp-st-dot {
+    flex: none;
+    width: 10px;
+    height: 10px;
+    border-radius: 50%;
+    background: var(--kp-text-tertiary);
+}
+.kp-form-modal .kp-st-option[data-status="workshop"] .kp-st-dot         { background: var(--kp-warning); }
+.kp-form-modal .kp-st-option[data-status="ready_for_pickup"] .kp-st-dot { background: var(--kp-success); }
+.kp-form-modal .kp-st-option[data-status="delivered"] .kp-st-dot        { background: var(--kp-brand); }
+.kp-form-modal .kp-st-text { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 1px; }
+.kp-form-modal .kp-st-text b { font-size: 14px; font-weight: 600; }
+.kp-form-modal .kp-st-text small { font-size: 12px; color: var(--kp-text-secondary); }
+.kp-form-modal .kp-st-tag {
+    display: none;
+    flex: none;
+    padding: 2px 8px;
+    border-radius: var(--kp-radius-pill);
+    font-size: 11px;
+    font-weight: 600;
+    background: var(--kp-bg-muted);
+    color: var(--kp-text-secondary);
+}
+.kp-form-modal .kp-st-option[data-current] .kp-st-tag { display: inline-block; }
+.kp-form-modal .kp-st-check { flex: none; font-size: 18px; color: var(--kp-brand); visibility: hidden; }
+
+/* Seçili */
+.kp-form-modal .kp-st-option.active {
+    border-color: var(--kp-brand);
+    background: var(--kp-brand-subtle);
+    box-shadow: 0 0 0 1px var(--kp-brand) inset;
+}
+.kp-form-modal .kp-st-option.active .kp-st-check { visibility: visible; }
+
+/* Kilitli (geri adım) */
+.kp-form-modal .kp-st-option:disabled,
+.kp-form-modal .kp-st-option.disabled {
+    cursor: not-allowed;
+    opacity: .45;
+    background: var(--kp-bg-page);
+    border-color: var(--kp-border);
+    box-shadow: none;
+}
+.kp-form-modal .kp-st-option:disabled .kp-st-check { visibility: hidden; }
+.kp-form-modal .kp-st-list + .kp-fm-help { margin-top: 12px; }
+
+/* ============================================================================
+ * MASAK SONUÇ DİYALOĞU (.kp-masak-dialog) — 2026-09-28, "B · Merkez odaklı"
+ *
+ * Tüketici: static/management/js/kp_masak_risk_ui.js (KPMasakRiskUI.render).
+ * SweetAlert2 11.4.8 üzerine kurulur — Swal'ın DAVRANIŞI (Promise, odak
+ * tuzağı, allowOutsideClick) korunur; yalnız görünüm bu bileşene aittir
+ * (`buttonsStyling: false` + `customClass`).
+ *
+ * YALNIZ GÖRÜNÜM. Tüm kurallar `.kp-masak-dialog` kapsamında; bu sınıfı
+ * taşımayan hiçbir Swal etkilenmez. Renkler tokens.css'ten gelir.
+ *
+ * Yapı (Swal popup'ı içinde):
+ *   .swal2-popup.kp-masak-dialog.kp-masak-dialog--{danger|review|name}
+ *     .swal2-html-container
+ *       .kp-md-halo > .kp-md-icon      büyük yuvarlak durum ikonu
+ *       .kp-md-eyebrow · .kp-md-title · .kp-md-lead
+ *       .kp-md-card > .kp-md-line(span + b)   liste kaydı satırları
+ *       .kp-md-hint                    (ops.) ne yapılırsa netleşir
+ *     .swal2-actions  → eşit genişlikte: ikincil (solda) + ana (sağda)
+ *     .swal2-footer   → yasal not
+ *
+ * `` YOK (tasarım sistemi kuralı, tests/test_design_system_faz0.py).
+ * Swal/Metronic'in global kuralları seçici ÖZGÜLLÜĞÜYLE (0,3,0) aşılır:
+ *   • plugins.bundle.css `.swal2-container .swal2-html-container
+ *     {max-height:200px; overflow:auto}` (0,2,0) gövdeyi 200px'te KESİYORDU.
+ *   • Metronic `.swal2-popup .swal2-html-container` (0,2,0) yazı boyutu/rengi.
+ * TEK İSTİSNA — genişlik: kp-custom.css `.swal2-popup {width:auto}`
+ * yalnız `` ile aşılabilir; o kural kp-custom.css (8.D.3)'tedir.
+ * ========================================================================== */
+
+.kp-masak-dialog {
+    --kp-md-accent:    var(--kp-warning);
+    --kp-md-subtle:    var(--kp-warning-subtle);
+    --kp-md-ink:       var(--kp-warning-ink);
+    --kp-md-on-accent: var(--kp-navy-950);       /* amber üstünde beyaz ≈ 2:1 — okunmuyor */
+    --kp-md-btn-bg:    var(--kp-navy-800);
+    --kp-md-btn-hover: var(--kp-navy-600);
+    --kp-md-btn-text:  var(--kp-text-inverse);
+    --kp-md-danger-text: var(--kp-text-inverse);
+}
+.kp-masak-dialog--danger {
+    --kp-md-accent:    var(--kp-danger);
+    --kp-md-subtle:    var(--kp-danger-subtle);
+    --kp-md-ink:       var(--kp-danger-ink);
+    --kp-md-on-accent: var(--kp-text-inverse);
+}
+
+/* ---- Kabuk ---- */
+.swal2-container .swal2-popup.kp-masak-dialog {
+    padding: 20px 28px 20px;   /* +8px üst boşluk .kp-md-content'te (halka gölgesi) */
+    border-radius: var(--kp-radius-xl);
+    box-shadow: var(--kp-shadow-modal);
+    background: var(--kp-bg-surface);
+    color: var(--kp-text-primary);
+    font-family: inherit;
+    text-align: center;
+}
+.swal2-popup.kp-masak-dialog .swal2-html-container {
+    margin: 0;
+    padding: 0;
+    max-height: none;
+    overflow: visible;
+    text-align: center;
+    font-size: 14px;
+    font-weight: 400;
+    line-height: 1.5;
+    color: var(--kp-text-primary);
+}
+
+/* ---- Tek sarmalayıcı ----
+ * JS içeriği `.kp-md-content` içine koyar: POS retail_index.html'deki
+ * `.swal2-html-container > div {width:100%; display:block; margin:0}` (hepsi
+ * !important) yalnız bu sarmalayıcıya dokunsun. Aynı sayfanın
+ * `overflow-x:hidden` kuralı halkanın 8px dış gölgesini kırpıyordu → üst boşluk. */
+.kp-masak-dialog .kp-md-content { padding-top: 8px; }
+
+/* ---- Durum ikonu ---- */
+.kp-masak-dialog .kp-md-halo {
+    width: 84px;
+    height: 84px;
+    margin: 0 auto 14px;
+    border-radius: 50%;
+    background: var(--kp-md-subtle);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    box-shadow: 0 0 0 8px color-mix(in srgb, var(--kp-md-subtle) 45%, transparent);
+}
+.kp-masak-dialog .kp-md-icon {
+    width: 52px;
+    height: 52px;
+    border-radius: 50%;
+    background: var(--kp-md-accent);
+    color: var(--kp-md-on-accent);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 22px;
+}
+
+/* ---- Metin ---- */
+.kp-masak-dialog .kp-md-eyebrow {
+    font-size: 11px;
+    font-weight: 700;
+    letter-spacing: .06em;
+    text-transform: uppercase;
+    color: var(--kp-md-ink);
+}
+.kp-masak-dialog .kp-md-title {
+    margin: 4px 0 8px;
+    font-size: 20px;
+    font-weight: 700;
+    line-height: 1.3;
+    letter-spacing: -.01em;
+    color: var(--kp-text-primary);
+}
+.kp-masak-dialog .kp-md-lead {
+    margin: 0 auto 16px;
+    max-width: 380px;
+    color: var(--kp-text-secondary);
+}
+.kp-masak-dialog .kp-md-lead:last-child { margin-bottom: 0; }
+
+/* ---- Liste kaydı kartı ---- */
+.kp-masak-dialog .kp-md-card {
+    text-align: left;
+    background: var(--kp-bg-page);
+    border: 1px solid var(--kp-border);
+    border-radius: var(--kp-radius-lg);
+    padding: 4px 14px;
+}
+.kp-masak-dialog .kp-md-line {
+    display: flex;
+    justify-content: space-between;
+    align-items: baseline;
+    gap: 12px;
+    padding: 9px 0;
+    font-size: 13px;
+}
+.kp-masak-dialog .kp-md-line + .kp-md-line { border-top: 1px dashed var(--kp-border); }
+.kp-masak-dialog .kp-md-line > span { flex: none; color: var(--kp-text-secondary); }
+.kp-masak-dialog .kp-md-line > b {
+    min-width: 0;
+    font-weight: 600;
+    text-align: right;
+    color: var(--kp-text-primary);
+    overflow-wrap: anywhere;
+}
+/* Uzun değer (ör. "Değerlendirme: …") → etiket üstte, metin altta */
+.kp-masak-dialog .kp-md-line--stack { flex-direction: column; gap: 2px; }
+.kp-masak-dialog .kp-md-line--stack > b { text-align: left; font-weight: 500; }
+.kp-masak-dialog .kp-md-line--plain > b { text-align: left; font-weight: 500; white-space: pre-line; }
+
+.kp-masak-dialog .kp-md-hint {
+    display: flex;
+    gap: 10px;
+    align-items: flex-start;
+    margin-top: 14px;
+    padding: 12px 14px;
+    border-radius: var(--kp-radius-lg);
+    background: var(--kp-md-subtle);
+    color: var(--kp-md-ink);
+    font-size: 13px;
+    font-weight: 500;
+    text-align: left;
+}
+.kp-masak-dialog .kp-md-hint i { margin-top: 3px; }
+
+/* ---- GİB boş yanıt (2026-12-11, static/js/kp_gib_empty_notice.js) ----
+ * "Elle doldurunuz" kartı: etiket + eksik alan çipleri. */
+.kp-masak-dialog .kp-md-card--fields { padding: 12px 14px; }
+.kp-masak-dialog .kp-md-card-label {
+    font-size: 12px;
+    font-weight: 700;
+    color: var(--kp-text-secondary);
+    margin-bottom: 8px;
+}
+.kp-md-chips { display: flex; flex-wrap: wrap; gap: 6px; }
+.kp-md-chip {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 5px 10px;
+    border-radius: 2rem;
+    font-size: 12.5px;
+    font-weight: 600;
+    line-height: 1.2;
+    background: var(--kp-bg-surface);
+    color: var(--kp-text-primary);
+    border: 1px solid var(--kp-border);
+}
+.kp-masak-dialog .kp-md-chip i,
+.kp-gib-inline .kp-md-chip i { font-size: 10px; line-height: 1; padding: 0; color: var(--kp-text-tertiary); }
+.kp-masak-dialog .kp-md-hint b { font-weight: 700; }
+
+/* Hızlı müşteri modalı satır içi kutusu (#qcErrorText içine yazılır). */
+.kp-gib-inline { display: flex; flex-direction: column; gap: 6px; text-align: left; }
+.kp-gib-inline__title { font-weight: 700; font-size: 13px; }
+.kp-gib-inline__text { font-size: 12.5px; opacity: .9; }
+.kp-gib-inline .kp-md-chips { margin: 2px 0; }
+.kp-gib-inline .kp-md-chip { background: transparent; color: inherit; border-color: currentColor; font-size: 12px; padding: 3px 9px; }
+.kp-gib-inline .kp-md-chip i { color: inherit; opacity: .7; font-size: 9px; }
+.kp-gib-inline__credit {
+    display: flex;
+    gap: 8px;
+    align-items: flex-start;
+    margin-top: 2px;
+    padding: 8px 10px;
+    border-radius: var(--kp-radius-lg);
+    background: color-mix(in srgb, var(--kp-warning) 16%, transparent);
+    color: var(--kp-warning-ink);
+    font-size: 12.5px;
+    font-weight: 600;
+}
+.kp-gib-inline .kp-gib-inline__credit i { margin-top: 2px; font-size: 12px; line-height: 1; padding: 0; color: inherit; }
+[data-bs-theme="dark"] .kp-gib-inline__credit { color: var(--kp-amber-100); }
+[data-bs-theme="dark"] .kp-md-chip { background: var(--kp-dark-850); color: var(--kp-dark-50); border-color: var(--kp-dark-800); }
+
+/* ---- Aksiyonlar: eşit genişlikte butonlar ----
+ * Swal `.swal2-actions`'a SATIR İÇİ `display:flex` yazar; grid'e zorlamak
+ * `!important` isterdi. Flex ile çalışılır: her buton `flex: 1 1 0` → eşit pay.
+ * Tek buton kaldığında (iptal gizli, Swal `display:none` verir) o buton
+ * kendiliğinden tam genişliğe yayılır. */
+.swal2-popup.kp-masak-dialog .swal2-actions {
+    flex-wrap: nowrap;
+    gap: 10px;
+    width: 100%;
+    margin: 18px 0 0;
+    padding: 0;
+}
+.kp-masak-dialog .kp-md-btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    flex: 1 1 0;
+    min-width: 0;
+    margin: 0;
+    padding: 12px 14px;
+    font-size: 14px;
+    font-weight: 600;
+    line-height: 1.2;
+    border-radius: var(--kp-radius-lg);
+    border: 1px solid transparent;
+    cursor: pointer;
+    transition: background-color .15s ease, color .15s ease;
+}
+.kp-masak-dialog .kp-md-btn:focus-visible {
+    outline: 3px solid var(--kp-focus-ring-brand);
+    outline-offset: 2px;
+}
+.kp-masak-dialog .kp-md-btn--ghost { background: var(--kp-bg-muted); color: var(--kp-text-primary); }
+.kp-masak-dialog .kp-md-btn--ghost:hover { background: var(--kp-border); }
+.kp-masak-dialog .kp-md-btn--primary { background: var(--kp-md-btn-bg); color: var(--kp-md-btn-text); }
+.kp-masak-dialog .kp-md-btn--primary:hover { background: var(--kp-md-btn-hover); }
+.kp-masak-dialog .kp-md-btn--danger { background: var(--kp-danger); color: var(--kp-md-danger-text); }
+.kp-masak-dialog .kp-md-btn--danger:hover { background: var(--kp-danger-ink); }
+
+/* Metronic `i[class*=" fa-"] {color: var(--bs-text-muted); font-size: 1.6rem}`
+ * (0,1,1) bileşen ikonlarını gri + iri yapıyordu (2026-10-26 ölçüm: 20.8px,
+ * rgb(153,161,183)). İkon, kapsayıcının rengini/boyutunu izler. */
+.kp-masak-dialog .kp-md-icon i,
+.kp-masak-dialog .kp-md-btn i {
+    color: inherit;
+    font-size: inherit;
+    line-height: 1;
+    padding: 0;
+}
+
+/* Yıkıcı ama ana olmayan eylem (ör. "Taslağı İptal Et"): yumuşak kırmızı zemin. */
+.kp-masak-dialog .kp-md-btn--danger-soft {
+    background: var(--kp-danger-subtle);
+    color: var(--kp-danger-ink);
+    border-color: color-mix(in srgb, var(--kp-danger) 30%, transparent);
+}
+.kp-masak-dialog .kp-md-btn--danger-soft:hover { background: var(--kp-danger); color: var(--kp-md-danger-text); }
+
+/* ---- --stack: 3 eylemli diyalog (2026-10-26, Toptan taslak fiş) ----
+ * Üç eşit-genişlik buton 440px'e sığmıyor, uzun etiket iki satıra kırılıyordu.
+ * Alt alta, tam genişlik; ana eylem (confirm) en üstte, Vazgeç en altta.
+ * Swal DOM sırası (reverseButtons yok): confirm, deny, cancel. */
+.swal2-popup.kp-masak-dialog--stack .swal2-actions { flex-direction: column; gap: 8px; }
+.kp-masak-dialog--stack .kp-md-btn { flex: none; width: 100%; }
+.swal2-popup.kp-masak-dialog--stack .swal2-confirm { order: 0; }
+.swal2-popup.kp-masak-dialog--stack .swal2-deny    { order: 1; }
+.swal2-popup.kp-masak-dialog--stack .swal2-cancel  { order: 2; }
+
+/* ---- Yasal not (Swal footer) ---- */
+.swal2-popup.kp-masak-dialog .swal2-footer {
+    justify-content: center;
+    gap: 6px;
+    margin: 14px 0 0;
+    padding: 0;
+    border: 0;
+    font-size: 11.5px;
+    color: var(--kp-text-tertiary);
+}
+
+/* ---- Mobil ---- */
+@media (max-width: 480px) {
+    .swal2-container .swal2-popup.kp-masak-dialog { padding: 14px 18px 16px; }
+    .swal2-popup.kp-masak-dialog .swal2-actions { flex-direction: column; }
+    .kp-masak-dialog .kp-md-btn { flex: none; width: 100%; }
+    .swal2-popup.kp-masak-dialog .swal2-confirm { order: -1; }   /* ana eylem başparmak altında, üstte */
+    .kp-masak-dialog .kp-md-title { font-size: 18px; }
+}
+
+/* ---- Gece modu (Metronic `data-bs-theme="dark"`) — yalnız token yeniden tanımı ---- */
+[data-bs-theme="dark"] .kp-masak-dialog {
+    --kp-bg-surface:      var(--kp-dark-900);
+    --kp-bg-page:         var(--kp-dark-950);
+    --kp-bg-muted:        var(--kp-dark-850);
+    --kp-text-primary:    var(--kp-dark-50);
+    --kp-text-secondary:  var(--kp-dark-400);
+    --kp-text-tertiary:   var(--kp-dark-500);
+    --kp-border:          var(--kp-dark-800);
+    --kp-danger:          var(--kp-red-400);
+    --kp-danger-subtle:   var(--kp-dark-danger-subtle);
+    --kp-danger-ink:      var(--kp-red-300);
+    --kp-warning-subtle:  var(--kp-dark-warning-subtle);
+    --kp-warning-ink:     var(--kp-amber-300);
+    --kp-shadow-modal:    var(--kp-dark-shadow-modal);
+    --kp-focus-ring-brand: var(--kp-dark-focus-ring-brand);
+    --kp-md-btn-bg:       var(--kp-gold-500);
+    --kp-md-btn-hover:    var(--kp-gold-400);
+    --kp-md-btn-text:     var(--kp-navy-950);
+    /* red-400 zemin + beyaz ≈ 2.8:1 — koyu yazı/ikon ≈ 7:1 */
+    --kp-md-danger-text:  var(--kp-navy-950);
+}
+[data-bs-theme="dark"] .kp-masak-dialog--danger { --kp-md-on-accent: var(--kp-navy-950); }
+/* ============================================================================
+ * MASAK SONUÇ BİLDİRİMİ (.kp-masak-toast) — 2026-09-28
+ * Swal toast'ı (`toast: true`) üzerine kurulur; içerik `.kp-mt-*` yapısıdır,
+ * alt çizgi Swal'ın kendi zamanlayıcı çubuğudur (fare üstündeyken durur).
+ * ========================================================================== */
+.kp-masak-toast {
+    --kp-mt-accent: var(--kp-info);    --kp-mt-subtle: var(--kp-info-subtle);    --kp-mt-ink: var(--kp-info-ink);
+}
+.kp-masak-toast--success { --kp-mt-accent: var(--kp-success); --kp-mt-subtle: var(--kp-success-subtle); --kp-mt-ink: var(--kp-success-ink); }
+.kp-masak-toast--warning { --kp-mt-accent: var(--kp-warning); --kp-mt-subtle: var(--kp-warning-subtle); --kp-mt-ink: var(--kp-warning-ink); }
+
+.swal2-popup.swal2-toast.kp-masak-toast {
+    grid-template-columns: 0 minmax(0, 1fr) 0;
+    padding: 12px 14px 14px;
+    background: var(--kp-bg-surface);
+    color: var(--kp-text-primary);
+    border: 1px solid var(--kp-border);
+    border-radius: var(--kp-radius-lg);
+    box-shadow: var(--kp-shadow-modal);
+    font-family: inherit;
+}
+.swal2-popup.swal2-toast.kp-masak-toast .swal2-html-container {
+    margin: 0;
+    padding: 0;
+    font-size: 13px;
+    line-height: 1.4;
+    text-align: left;
+    color: var(--kp-text-primary);
+    max-height: none;
+    overflow: visible;
+}
+.kp-masak-toast .kp-mt-row { display: flex; gap: 12px; align-items: flex-start; }
+.kp-masak-toast .kp-mt-icon {
+    flex: none;
+    width: 32px;
+    height: 32px;
+    border-radius: var(--kp-radius-md);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    background: var(--kp-mt-subtle);
+    color: var(--kp-mt-ink);
+    font-size: 14px;
+}
+.kp-masak-toast .kp-mt-title { display: block; font-size: 14px; font-weight: 600; color: var(--kp-text-primary); }
+.kp-masak-toast .kp-mt-detail { display: block; margin-top: 2px; font-size: 12.5px; color: var(--kp-text-secondary); }
+.swal2-popup.swal2-toast.kp-masak-toast .swal2-timer-progress-bar { background: var(--kp-mt-accent); opacity: .7; height: 3px; }
+/* Kapat (×) — 2026-10-16. Toast ızgarasında 3. sütun 0 genişlikte; buton
+ * ızgaradan çıkarılıp sağ üst köşeye sabitlenir, metin altına girmesin diye
+ * içerik sağdan boşluk alır.
+ * DİKKAT: Swal butona `grid-column: 3/3; grid-row: 1/99` verir. Mutlak konumlu
+ * bir ızgara öğesi POPUP'a değil o ızgara ALANINA göre konumlanır — 0 genişlikli
+ * 3. sütun metnin hemen sağında olduğu için `right: 8px` çarpıyı yazının
+ * ÜSTÜNE çekiyordu. `grid-area: auto` ile kapsayıcı yeniden popup olur. */
+.swal2-popup.swal2-toast.kp-masak-toast { position: relative; padding-right: 40px; }
+.swal2-popup.swal2-toast.kp-masak-toast .kp-mt-close {
+    grid-area: auto;
+    position: absolute;
+    top: 8px;
+    right: 8px;
+    width: 26px;
+    height: 26px;
+    margin: 0;
+    padding: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    border: 0;
+    border-radius: var(--kp-radius-md);
+    background: transparent;
+    color: var(--kp-text-secondary);
+    font-size: 14px;
+    box-shadow: none;
+    cursor: pointer;
+}
+.swal2-popup.swal2-toast.kp-masak-toast .kp-mt-close:hover { background: var(--kp-mt-subtle); color: var(--kp-text-primary); }
+.swal2-popup.swal2-toast.kp-masak-toast .kp-mt-close:focus-visible { outline: 2px solid var(--kp-mt-accent); outline-offset: 1px; }
+
+[data-bs-theme="dark"] .kp-masak-toast {
+    --kp-bg-surface:      var(--kp-dark-900);
+    --kp-border:          var(--kp-dark-800);
+    --kp-text-primary:    var(--kp-dark-50);
+    --kp-text-secondary:  var(--kp-dark-400);
+    --kp-success-subtle:  var(--kp-dark-success-subtle);
+    --kp-success-ink:     var(--kp-green-300);
+    --kp-warning-subtle:  var(--kp-dark-warning-subtle);
+    --kp-warning-ink:     var(--kp-amber-300);
+    --kp-info-subtle:     var(--kp-dark-info-subtle);
+    --kp-info-ink:        var(--kp-blue-300);
+    --kp-shadow-modal:    var(--kp-dark-shadow-modal);
+}
+
+
+/* ═══════════════════════════════════════════════════════════════════════
+   HURDA MODAL KİTİ (.hpd-swal / .hpd-sw-*) — 2026-11-09
+   SweetAlert2 pencereleri (Stoğa Al, Atölyeye Gönder, kayıt seçimi, atölye
+   fişi detay/iptal). Hurda ana ekranı ve Havuz Detayı ORTAK kullanır.
+   Yalnız `.hpd-swal` popup sınıfı ve `.hpd-sw-*` / `.hpd-pk*` altında geçerli;
+   başka bir SweetAlert penceresini etkilemez.
+   ═══════════════════════════════════════════════════════════════════════ */
+.hpd-swal.swal2-popup { padding: 1.5rem 1.6rem 1.35rem; border-radius: .9rem; text-align: left; }
+/* Tema paketi .swal2-html-container'a max-height:200px + scroll veriyor;
+   bu modallarda içerik kesilmesin (uzun kayıt listesi kendi içinde kayar). */
+.hpd-swal .swal2-html-container { margin: 0; padding: 0; text-align: left;
+                                  max-height: none; overflow: visible; }
+.hpd-swal .swal2-actions { justify-content: flex-end; width: 100%; margin: 1.25rem 0 0;
+                           padding: 0; }
+.hpd-swal .swal2-actions .btn { min-width: 7.5rem; font-weight: 600; }
+.hpd-swal .swal2-close { top: .6rem; right: .6rem; font-size: 1.6rem; }
+.hpd-swal .swal2-validation-message { margin: .9rem 0 0; border-radius: .5rem; font-size: .85rem; }
+.hpd-sw-head { display: flex; align-items: center; gap: .9rem; padding-bottom: 1rem;
+               margin-bottom: 1.1rem; border-bottom: 1px solid var(--bs-border-color, #eff2f5); }
+.hpd-sw-ico { flex: 0 0 auto; width: 2.75rem; height: 2.75rem; border-radius: .7rem;
+              display: inline-flex; align-items: center; justify-content: center; font-size: 1.15rem; }
+.hpd-sw-ico.tone-primary { background: var(--bs-primary-light); color: var(--bs-primary); }
+.hpd-sw-ico.tone-warning { background: var(--bs-warning-light); color: var(--bs-warning); }
+.hpd-sw-ico.tone-danger { background: var(--bs-danger-light); color: var(--bs-danger); }
+.hpd-sw-pick { display: flex; flex-direction: column; gap: .5rem; max-height: 18rem;
+               overflow-y: auto; padding: 2px; }
+.hpd-sw-pick label { margin: 0; cursor: pointer; display: block; }
+.hpd-sw-pick input { position: absolute; opacity: 0; pointer-events: none; }
+.hpd-pk { display: flex; align-items: center; gap: .85rem; padding: .75rem .9rem;
+          border: 1px solid var(--bs-border-color, #e4e6ef); border-radius: .7rem;
+          transition: border-color .15s, background .15s, box-shadow .15s; }
+.hpd-pk:hover { border-color: var(--bs-gray-400); }
+.hpd-pk-dot { flex: 0 0 auto; width: 1.1rem; height: 1.1rem; border-radius: 50%;
+              border: 2px solid var(--bs-gray-400); position: relative; }
+.hpd-pk-main { flex: 1 1 auto; min-width: 0; display: flex; flex-direction: column; }
+.hpd-pk-name { font-weight: 700; color: var(--bs-gray-900); font-size: .95rem;
+               white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.hpd-pk-date { font-size: .78rem; color: var(--bs-gray-500); }
+.hpd-pk-tags { flex: 0 0 auto; display: flex; flex-wrap: wrap; justify-content: flex-end;
+               align-items: center; gap: .3rem; max-width: 55%; }
+.hpd-pk-tags b { font-size: .92rem; color: var(--bs-gray-900); margin-right: .15rem; }
+.hpd-pk-tags em { font-style: normal; font-size: .74rem; font-weight: 600; padding: .15rem .45rem;
+                  border-radius: .4rem; background: var(--bs-gray-100); color: var(--bs-gray-600);
+                  white-space: nowrap; }
+.hpd-pk-tags em.is-has { background: var(--bs-success-light); color: var(--bs-success); }
+.hpd-sw-pick input:checked + .hpd-pk { border-color: var(--bs-primary);
+    background: var(--bs-primary-light); box-shadow: 0 0 0 1px var(--bs-primary) inset; }
+.hpd-sw-pick input:checked + .hpd-pk .hpd-pk-dot { border-color: var(--bs-primary); }
+.hpd-sw-pick input:checked + .hpd-pk .hpd-pk-dot::after { content: ''; position: absolute; inset: 3px;
+    border-radius: 50%; background: var(--bs-primary); }
+.hpd-sw-pick input:focus-visible + .hpd-pk { outline: 2px solid var(--bs-primary); outline-offset: 1px; }
+input[name=hpdPick]:checked + .hpd-pk { border-color: var(--bs-danger); background: var(--bs-danger-light);
+    box-shadow: 0 0 0 1px var(--bs-danger) inset; }
+input[name=hpdPick]:checked + .hpd-pk .hpd-pk-dot { border-color: var(--bs-danger); }
+input[name=hpdPick]:checked + .hpd-pk .hpd-pk-dot::after { background: var(--bs-danger); }
+.hpd-sw-title { font-size: 1.2rem; font-weight: 700; color: var(--bs-gray-900); line-height: 1.2; }
+.hpd-sw-sub { font-size: .85rem; color: var(--bs-gray-500); margin-top: .15rem; }
+.hpd-sw-chips { display: grid; grid-template-columns: repeat(auto-fit, minmax(100px, 1fr));
+                gap: .5rem; margin-bottom: 1.1rem; }
+.hpd-sw-chip { background: var(--bs-gray-100); border-radius: .6rem; padding: .55rem .75rem; }
+.hpd-sw-chip span { display: block; font-size: .7rem; font-weight: 600; text-transform: uppercase;
+                    letter-spacing: .03em; color: var(--bs-gray-500); }
+.hpd-sw-chip b { font-size: .95rem; color: var(--bs-gray-900); white-space: nowrap; }
+.hpd-sw-chip.is-accent { background: var(--bs-success-light); }
+.hpd-sw-chip.is-accent b { color: var(--bs-success); }
+.hpd-sw-label { display: block; font-size: .8rem; font-weight: 600; color: var(--bs-gray-700);
+                margin: 0 0 .4rem; }
+.hpd-sw-body select + .hpd-sw-label { margin-top: 1rem; }
+.hpd-sw-body .form-control, .hpd-sw-body .form-select { font-size: .95rem; }
+.hpd-sw-list { max-height: 9.5rem; overflow-y: auto; margin: -.35rem 0 1.1rem;
+               border: 1px solid var(--bs-border-color, #eff2f5); border-radius: .6rem; }
+.hpd-sw-li { display: grid; grid-template-columns: 1fr auto auto; gap: .9rem; align-items: center;
+             padding: .45rem .75rem; font-size: .85rem; }
+.hpd-sw-li + .hpd-sw-li { border-top: 1px dashed var(--bs-border-color, #eff2f5); }
+.hpd-sw-seg { display: grid; grid-template-columns: repeat(2, 1fr); gap: .5rem; }
+.hpd-sw-seg label { margin: 0; cursor: pointer; }
+.hpd-sw-seg input { position: absolute; opacity: 0; pointer-events: none; }
+.hpd-sw-seg span { display: flex; align-items: center; gap: .5rem; padding: .6rem .8rem;
+                   border: 1px solid var(--bs-border-color, #e4e6ef); border-radius: .6rem;
+                   font-size: .875rem; font-weight: 600; color: var(--bs-gray-700);
+                   transition: border-color .15s, background .15s; }
+.hpd-sw-seg span i { color: var(--bs-gray-500); width: 1rem; text-align: center; }
+.hpd-sw-seg input:checked + span { border-color: var(--bs-warning); background: var(--bs-warning-light);
+                                   color: var(--bs-gray-900); }
+.hpd-sw-seg input:checked + span i { color: var(--bs-warning); }
+.hpd-sw-seg input:focus-visible + span { outline: 2px solid var(--bs-warning); outline-offset: 1px; }
+.hpd-sw-res { display: grid; grid-template-columns: 1fr 1fr; gap: .5rem; margin-top: 1rem; }
+.hpd-sw-res > div { border: 1px dashed var(--bs-border-color, #e4e6ef); border-radius: .6rem;
+                    padding: .55rem .75rem; display: flex; justify-content: space-between;
+                    align-items: baseline; gap: .5rem; }
+.hpd-sw-res span { font-size: .8rem; color: var(--bs-gray-600); }
+.hpd-sw-res b { font-size: .95rem; color: var(--bs-gray-900); }
+.hpd-sw-res.has-fire .is-fire { border-color: var(--bs-warning); background: var(--bs-warning-light); }
+.hpd-sw-res.has-fire .is-fire b { color: var(--bs-warning); }
+.hpd-sw-warn { margin-top: .75rem; padding: .55rem .75rem; border-radius: .5rem; font-size: .82rem;
+               background: var(--bs-danger-light); color: var(--bs-danger); }
+.hpd-sw-warn i, .hpd-sw-note i { margin-right: .45rem; }
+.hpd-sw-note { margin-top: 1rem; font-size: .8rem; line-height: 1.45; color: var(--bs-gray-600); }
+.hpd-sw-note i { color: var(--bs-primary); }
+@media (max-width: 480px) {
+    .hpd-sw-seg { grid-template-columns: 1fr; }
+    .hpd-pk { flex-wrap: wrap; }
+    .hpd-pk-tags { max-width: 100%; justify-content: flex-start; padding-left: 1.95rem; }
+    .hpd-sw-res { grid-template-columns: 1fr; }
+}
+.hpd-sw-ico.tone-info { background: var(--bs-info-light); color: var(--bs-info); }
+.hpd-sw-ico.tone-dark { background: var(--bs-gray-100); color: var(--bs-gray-700); }
+/* Kalem tablosu (atölye fişi detayı vb.) */
+.hpd-sw-table { width: 100%; border-collapse: separate; border-spacing: 0; font-size: .85rem;
+                border: 1px solid var(--bs-border-color, #eff2f5); border-radius: .6rem; overflow: hidden; }
+.hpd-sw-table th { font-size: .7rem; font-weight: 700; text-transform: uppercase; letter-spacing: .03em;
+                   color: var(--bs-gray-500); background: var(--bs-gray-100); padding: .55rem .75rem; }
+.hpd-sw-table td { padding: .55rem .75rem; border-top: 1px dashed var(--bs-border-color, #eff2f5);
+                   color: var(--bs-gray-800); }
+.hpd-sw-table .num { text-align: right; white-space: nowrap; }
+.hpd-sw-table tfoot td { font-weight: 700; background: var(--bs-gray-100); border-top: 1px solid
+                         var(--bs-border-color, #eff2f5); }
+.hpd-sw-badge { display: inline-flex; align-items: center; gap: .35rem; font-size: .75rem; font-weight: 700;
+                padding: .25rem .6rem; border-radius: 2rem; }
+.hpd-sw-body .form-control.hpd-sw-input { font-size: .95rem; }
