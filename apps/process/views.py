@@ -784,6 +784,38 @@ def _visible_processes(user):
 
 
 @login_required(login_url='login')
+@role_required('ACCOUNTS_EMPLOYEE_DETAIL_VIEW')
+def product_breakdown(request):
+    """Personel detayındaki ürün kırılımı: seçili aralıkta ürün bazında satış ve alış/iade."""
+    rows = _visible_processes(request.user).filter(
+        is_deleted=False, is_status='COMPLETED', product__isnull=False,
+        transaction_type__in=['SALE', 'PURCHASE', 'RETURN'],
+    )
+    employee_id = request.GET.get('employee_id', '')
+    if not employee_id.isdigit():
+        return JsonResponse({'result': True, 'data': []})
+    rows = rows.filter(employee_id=employee_id)
+    for param, lookup in (('date_from', 'date__date__gte'), ('date_to', 'date__date__lte')):
+        try:
+            rows = rows.filter(**{lookup: datetime.strptime(request.GET.get(param, ''), '%d/%m/%Y').date()})
+        except ValueError:
+            pass
+
+    sale = Q(transaction_type='SALE')
+    rows = rows.values('product__name').annotate(
+        sale_qty=Sum('piece', filter=sale), sale_amount=Sum('amount', filter=sale),
+        buy_qty=Sum('piece', filter=~sale), buy_amount=Sum('amount', filter=~sale),
+    ).order_by('product__name')
+    return JsonResponse({'result': True, 'data': [{
+        'product': r['product__name'] or '-',
+        'sale_qty': r['sale_qty'] or 0,
+        'sale_amount': float(r['sale_amount'] or 0),
+        'buy_qty': r['buy_qty'] or 0,
+        'buy_amount': float(r['buy_amount'] or 0),
+    } for r in rows]})
+
+
+@login_required(login_url='login')
 def process_detail_page(request, process_no: str):
     _ENTRY_SET = {"PURCHASE", "STOCK_IN", "RETURN", "ORDER_IN"}
     _PROC_TYPE_LABELS = {

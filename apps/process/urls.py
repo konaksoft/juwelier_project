@@ -10,6 +10,7 @@ app_name = 'process'
 
 urlpatterns = [
     path('index', process_index, name='index'),
+    path('product-breakdown', product_breakdown, name='product-breakdown'),
 
     path("ops/detail/", ops_detail, name="ops_detail"),
     path("ops/cancel-row/", cancel_row, name="cancel_row"),

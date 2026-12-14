@@ -101,7 +101,7 @@
                     <div class="tab-content">
                         <div class="tab-pane fade show active" id="earningsTab" role="tabpanel">
                             <div class="card mb-5 mb-xl-10">
-                                <div class="card-header bg-info text-white">
+                                <div class="card-header align-items-center">
                                     <h3 class="fw-bold m-0">Kazanç Özeti</h3>
                                 </div>
                                 <div class="card-body">
@@ -419,18 +419,6 @@
         $('#date_from').val(todayStr);
         $('#date_to').val(todayStr);
 
-        function refreshKPIs() {
-            $.getJSON('/dashboard/employee-kpis', {
-                employee_id: '{{ employee.id }}'
-            }, function (res) {
-                if (res && res.result) {
-                    $('#kpi_daily').text(res.daily_earnings + ' €');
-                    $('#kpi_weekly').text(res.weekly_earnings + ' €');
-                    $('#kpi_monthly').text(res.monthly_earnings + ' €');
-                }
-            });
-        }
-
         // Ürün kırılımı tablosu
         function loadProductBreakdown() {
             $.getJSON('/process/product-breakdown', {
@@ -444,7 +432,7 @@
                     res.data.forEach(function (r) {
                         tbody.append(`
             <tr>
-              <td>${r.product}</td>
+              <td>${$('<i>').text(r.product).html()}</td>
               <td class="text-end">${r.sale_qty}</td>
               <td class="text-end">${r.sale_amount.toLocaleString('tr-TR', {minimumFractionDigits: 2})} €</td>
               <td class="text-end">${r.buy_qty}</td>
@@ -564,7 +552,6 @@
                 document.querySelector('[data-kt-docs-table-filter="filter"]').addEventListener('click', function () {
                     dt.ajax.reload();
                     loadProductBreakdown();
-                    refreshKPIs();
                 });
                 document.querySelector('[data-kt-docs-table-filter="reset"]').addEventListener('click', function () {
                     $('#date_from').val(todayStr);
@@ -572,7 +559,6 @@
                     $('input[name="customerFilter"][value="all"]').prop('checked', true);
                     dt.ajax.reload();
                     loadProductBreakdown();
-                    refreshKPIs();
                 });
             }
 
@@ -583,7 +569,6 @@
                     // İlk yüklemede özetleri çek
                     setTimeout(function () {
                         loadProductBreakdown();
-                        refreshKPIs();
                     }, 100);
                 }
             }
