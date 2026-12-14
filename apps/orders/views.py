@@ -238,6 +238,7 @@ def api_orders_delete(request):
     return JsonResponse({"result": True, "deleted": n})
 
 
+@login_required(login_url="login")
 @require_POST
 def api_order_set_paid(request):
     """
