@@ -9,8 +9,6 @@
         :root {
             --w: {{ label_w|default:"72" }}mm;
             --pad: 2mm;
-            /* Tüm standart metinler için ortak boyut */
-            --fs: 14px;
         }
 
         @page {
@@ -25,13 +23,7 @@
 
         body {
             box-sizing: border-box;
-            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Arial, "Helvetica Neue", Helvetica, sans-serif;
-            font-size: var(--fs);
-            font-weight: 700; /* TÜM YAZILAR KALIN OLDU */
-            line-height: 1.4;
-            color: #000;
-            -webkit-print-color-adjust: exact;
-            print-color-adjust: exact;
+            font-family: var(--kp-receipt-font-family);
             background: #fff;
         }
 
@@ -47,27 +39,7 @@
         }
 
         .brand {
-            font-weight: 900; /* Başlıklar ekstra kalın */
-            font-size: 20px;  /* Başlıklar daha büyük */
-            letter-spacing: .5px;
             margin-bottom: 4px;
-        }
-
-        /* Solukluk efekti termal yazıcılar için kaldırıldı, tam siyah yapıldı */
-        .muted {
-            opacity: 1;
-        }
-
-        /* Küçük yazılar iptal edildi, hepsi standart boyutla aynı yapıldı */
-        .small, .tiny {
-            font-size: var(--fs);
-            word-break: break-word;
-            white-space: normal;
-        }
-
-        .mono {
-            font-family: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
-            letter-spacing: .2px;
         }
 
         .kline {
@@ -79,32 +51,18 @@
         }
 
         .kline .k {
-            color: #000;
             flex: 0 0 auto;
-            font-weight: 700;
         }
 
         .kline .v {
-            font-weight: 700;
             flex: 1 1 auto;
             text-align: right;
             word-break: break-word;
         }
 
-        hr {
-            border: 0;
-            border-top: 2px dashed #000; /* Çizgiler de biraz daha belirginleştirildi */
-            margin: 8px 0;
-        }
-
         table {
             width: 100%;
             border-collapse: collapse;
-        }
-
-        th, td {
-            padding: 2px 0;
-            page-break-inside: avoid;
         }
 
         .r {
@@ -169,17 +127,18 @@
             }
         }
     </style>
+    {% include 'management/_partials/receipt_typography.html' %}
     <script src="https://cdn.jsdelivr.net/npm/html2canvas@1.4.1/dist/html2canvas.min.js"></script>
 </head>
 <body>
-<div class="ticket" id="kpTicketRoot">
+<div class="ticket kp-receipt is-uniform" id="kpTicketRoot">
     <div class="center">
         {% if store_meta.company_title or store_meta.branch_title %}
             <div class="brand">{{ store_meta.company_title|default:"" }}</div>
             {% if store_meta.branch_title %}
                 <div class="tiny muted">{{ store_meta.branch_title }}</div>
             {% endif %}
-            <div class="tiny muted">Kuyum Plus • Tamir Alındı Fişi</div>
+            <div class="tiny muted">Tamir Alındı Fişi</div>
         {% else %}
             <div class="brand">TAMİR ALINDI FİŞİ</div>
         {% endif %}
@@ -232,7 +191,7 @@
     </div>
     <div class="kline">
         <div class="k">Öngörü Fiyat</div>
-        <div class="v">{{ product.price }} TL</div>
+        <div class="v">{% if product.price != "0,00" %}{{ product.price }} €{% else %}Belirlenmedi{% endif %}</div>
     </div>
 
     {% if workshop_name %}
