@@ -64,7 +64,6 @@ def get_all(request):
         data.append({
             'id': product.id,
             'product__name': product.name,
-            'gold_dry': product.gold_dry,
             'stock_pieces': snapshot_data['total_stock_pieces'],
             'stock_weight': float(snapshot_data['total_stock_weight']),
             'created_on': created_on,

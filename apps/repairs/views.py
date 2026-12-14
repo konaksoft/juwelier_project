@@ -430,6 +430,8 @@ def get_workshop_product(request):
         order_direction = request.GET.get("order[0][dir]", "asc")
         store = request.user.store
         record_id = request.GET.get("record_id", "")
+        if not record_id:
+            return JsonResponse({"draw": draw, "recordsFiltered": 0, "recordsTotal": 0, "data": []})
 
         if order_direction == "desc":
             order_column = f"-{order_column}"

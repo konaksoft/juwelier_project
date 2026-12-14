@@ -6,6 +6,7 @@ from django.shortcuts import get_object_or_404
 from django.shortcuts import render
 from django.urls import reverse
 from django.utils import timezone
+from django.views.decorators.http import require_POST
 
 from apps.repairs.models import Repairs
 from apps.roles.decorators import role_required
@@ -24,6 +25,7 @@ def workshops_view(request):
 
 @login_required
 @role_required('WORKSHOPS_ADD_WORKSHOP')
+@require_POST
 def add_workshop(request):
     workshop_id = request.POST.get('workshop_id')
 
@@ -48,7 +50,7 @@ def add_workshop(request):
         record.save()
         return JsonResponse({'result': True, 'workshop_id': record.id})
     except Exception as e:
-        return JsonResponse({'result': False, 'error': e})
+        return JsonResponse({'result': False, 'error': str(e)})
 
 
 @login_required(login_url='login')

@@ -11,6 +11,7 @@ from apps.definitions.categories.models import Categories
 from decimal import Decimal
 
 from django.contrib.auth.decorators import login_required
+from django.views.decorators.http import require_POST
 from django.core.exceptions import ValidationError
 from django.db import transaction
 from django.db.models import IntegerField, Sum, DecimalField, F, Q
@@ -929,6 +930,7 @@ def get_parities(request):
 
 @transaction.atomic
 @login_required
+@require_POST
 def open_binding(request):
     sup = get_object_or_404(scope_to_store(Suppliers.objects.all(), request.user), id=request.POST['supplier_id'])
     # Parite ürünleri (döviz, Has Altın) hangi mağazada tanımlı olursa olsun ortaktır.
@@ -1015,6 +1017,7 @@ def open_binding(request):
 
 @transaction.atomic
 @login_required
+@require_POST
 def convert_debt(request):
     """
     Borç/Alacak çeviri (C…)

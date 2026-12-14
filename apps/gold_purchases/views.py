@@ -1480,7 +1480,7 @@ def gold_purchases_import_excel(request):
 
 @login_required(login_url='login')
 def print_barcode(request):
-    product_ids = request.GET.get('ids', '').split(',')
+    product_ids = [pid.strip() for pid in request.GET.get('ids', '').split(',') if pid.strip()]
 
     # Seçilen ürünleri getir
     products = scope_to_store(

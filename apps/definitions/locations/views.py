@@ -2,10 +2,6 @@ from django.shortcuts import render
 from django.http import JsonResponse
 from .models import *
 
-def location_selector_view(request):
-    """Ana sayfa: Dropdownları gösterir"""
-    return render(request, 'management/definitions/locations/selector.html')
-
 def get_cities(request):
     """
     Tüm şehirleri plaka koduna veya isme göre sıralayıp döner.

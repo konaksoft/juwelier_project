@@ -1,6 +1,6 @@
 import io
 from django.shortcuts import render, redirect
-from django.db.models import Sum, Q, Count, Case, When, Value, DecimalField, IntegerField
+from django.db.models import Sum, Q, F, Count, Case, When, Value, DecimalField, IntegerField
 from django.db.models.functions import Coalesce
 from django.http import JsonResponse
 from django.contrib import messages
@@ -157,13 +157,13 @@ def get_summary_data(request):
     from apps.dashboard.services import get_dashboard_summary
 
     store = request.user.store
-    store_id = store.id
+    store_id = store.id if store else None
     today = _local_today()
 
     # Statik sayılar: Redis cache (5 dk)
     counts_key = f"dashboard_counts:{store_id}"
-    counts = redis_cache.get(counts_key)
-    if not counts:
+    counts = redis_cache.get(counts_key) if store else defaultdict(int)
+    if counts is None:
         counts = {
             'total_customers': Customers.objects.filter(store=store_id).count(),
             'total_employees': Users.objects.filter(role__name="Personel", store=store_id).count(),
@@ -172,8 +172,9 @@ def get_summary_data(request):
         }
         redis_cache.set(counts_key, counts, timeout=300)
 
-    # Günlük KPI: DailyStoreReport rollup'tan (tek sorgu veya cache)
-    kpi = get_dashboard_summary(store, today)
+    # Günlük KPI: DailyStoreReport rollup'tan (tek sorgu veya cache).
+    # Mağazası olmayan platform kullanıcısında tüm değerler 0 döner.
+    kpi = get_dashboard_summary(store, today) if store else defaultdict(int)
 
     return JsonResponse({
         'total_customers': counts['total_customers'],
@@ -2125,7 +2126,8 @@ def api_dashboard_kpi(request):
     today = _local_today()
 
     # ── 1. Bugünkü KPI'lar (rollup'tan, < 5ms) ──
-    kpi = get_dashboard_summary(store, today)
+    # Mağazası olmayan platform kullanıcısında tüm değerler 0 döner.
+    kpi = get_dashboard_summary(store, today) if store else defaultdict(int)
 
     # ── 2. Haftalık trend (son 7 gün) ──
     week_start = today - timedelta(days=6)
@@ -2162,7 +2164,7 @@ def api_dashboard_kpi(request):
             is_cancelled=False,
         )
         .count()
-    )
+    ) if store else 0
 
     # ── 5. Bugünkü personel mini-listesi ──
     today_employees = get_employee_performance(store, today, today)

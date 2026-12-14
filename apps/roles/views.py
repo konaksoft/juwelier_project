@@ -107,7 +107,7 @@ def add_role(request):
         except Exception as e:
             return JsonResponse({'error': True, 'error_msg': str(e)})
 
-    return render(request, 'management/roles/add.html')
+    return redirect('roles:index')
 
 
 @login_required

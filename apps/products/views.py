@@ -1139,7 +1139,7 @@ def get_product_details(request):
 
     # Mağaza config'i (margin/chamber/manual-has kaldırıldı; geriye uyumluluk için)
     try:
-        config = user_store.config
+        config = user_store.config if user_store else None
     except ObjectDoesNotExist:
         config = None
     store_margin_percent = Decimal('0.00')

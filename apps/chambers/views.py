@@ -2,6 +2,7 @@ import json
 from decimal import Decimal
 from functools import wraps
 
+from django.contrib import messages
 from django.contrib.auth.hashers import make_password
 from django.db import transaction
 from django.contrib.auth.decorators import login_required
@@ -35,6 +36,11 @@ def chamber_president_required(view_func):
     def _wrapped(request, *args, **kwargs):
         user = request.user
         if user.is_superuser:
+            chamber = _get_user_chamber(user)
+            if not chamber:
+                messages.error(request, 'Panelini açmak için önce aktif bir dernek tanımlayın.')
+                return redirect('chambers:index')
+            request.president_chamber = chamber
             return view_func(request, *args, **kwargs)
 
         role = getattr(user, 'role', None)

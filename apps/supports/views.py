@@ -6,7 +6,7 @@ from django.contrib.auth.decorators import login_required, user_passes_test
 from django.db import transaction
 from django.db.models import Q
 from django.http import JsonResponse
-from django.shortcuts import render, get_object_or_404
+from django.shortcuts import redirect, render, get_object_or_404
 
 from apps.stores.access import scope_selection_or_404
 from apps.accounts.models import *
@@ -143,10 +143,6 @@ def supports_detail(request, id):
 
 @login_required()
 def add_supports(request):
-    context = {
-        'title': 'Talep Ekle',
-    }
-
     if request.method == 'POST':
         category_val = request.POST.get('category')
         title = request.POST.get('title')
@@ -176,7 +172,7 @@ def add_supports(request):
         except Exception as e:
             return JsonResponse({'error': True, 'error_msg': str(e)})
 
-    return render(request, 'your_template_path.html', context)
+    return redirect('supports:index')
 
 
 def get_customer_code():

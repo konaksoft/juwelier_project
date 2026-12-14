@@ -1,4 +1,4 @@
-from django.shortcuts import render
+from django.shortcuts import redirect, render
 from django.contrib.auth.decorators import login_required
 from django.http import HttpResponseForbidden
 from apps.process.models import Process
@@ -61,11 +61,8 @@ def _get_common_context(request):
 @login_required
 @role_required('TRANSACTIONS_BOARD_FAST_INDEX_VIEW')
 def fast_index_view(request):
-    context, error = _get_common_context(request)
-    if error: return HttpResponseForbidden(error)
-
-    context['title'] = 'Hızlı İşlem'
-    return render(request, 'management/transactions_board/fast_index.html', context)
+    # Hızlı işlem ekranı bu sürümde yok; eski bağlantılar perakende ekranına gider.
+    return redirect('transactions-board:retail-index')
 
 
 @login_required
