@@ -1216,7 +1216,7 @@ def process_receipt_view(request, process_no: str):
 
     store = first.store
     store_meta = {
-        "name": getattr(store, "name", None),
+        "name": getattr(store, "title", None),
         "id": getattr(store, "id", None),
         "code": getattr(store, "code", None),
         "phone": getattr(store, "phone", None),
