@@ -13,7 +13,7 @@ from django.core import signing
 from django.core.cache import cache
 from django.core.exceptions import ValidationError
 from django.db.models import Max, Q, Sum, OuterRef, Subquery, F
-from django.http import HttpResponse, JsonResponse
+from django.http import Http404, HttpResponse, JsonResponse
 from django.shortcuts import render
 from django.utils import timezone
 
@@ -766,6 +766,17 @@ def whatsapp_phone(raw):
     return digits
 
 
+def _visible_processes(user):
+    """Kullanıcının detayını açabileceği işlemler: kendi mağazası; platform yönetimi için tümü."""
+    from apps.stores.views import _can_view_all_stores  # döngüsel import'u önlemek için burada
+
+    if _can_view_all_stores(user):
+        return Process.objects.all()
+    if not user.store_id:
+        return Process.objects.none()
+    return Process.objects.filter(store_id=user.store_id)
+
+
 @login_required(login_url='login')
 def process_detail_page(request, process_no: str):
     _ENTRY_SET = {"PURCHASE", "STOCK_IN", "RETURN", "ORDER_IN"}
@@ -781,7 +792,7 @@ def process_detail_page(request, process_no: str):
         'CANCELED':     ('bg-light-danger text-danger',   'İPTAL'),
     }
 
-    qs = (Process.objects
+    qs = (_visible_processes(request.user)
           .filter(process_no=process_no, is_deleted=False)
           .select_related("product", "product__category", "employee", "customer", "store")
           .order_by("date"))
@@ -1243,7 +1254,7 @@ def process_detail_view(request, process_no):
     FAZ 3 REFACTORED: Maliyet bilgisi artik StockSnapshot.weighted_avg_cost_hs
     uzerinden dinamik cekilir. Eski Inventories Subquery kaldirildi.
     """
-    processes = Process.objects.filter(
+    processes = _visible_processes(request.user).filter(
         process_no=process_no,
         is_deleted=False
     ).select_related(
@@ -1251,7 +1262,7 @@ def process_detail_view(request, process_no):
     ).order_by('date')
 
     if not processes.exists():
-        return render(request, '404.html', {'message': 'İşlem bulunamadı.'})
+        raise Http404('İşlem bulunamadı.')
 
     first_proc = processes.first()
     customer = first_proc.customer
@@ -1754,7 +1765,7 @@ def process_detail_modal_json(request, process_no):
     GET /process/detail-modal-json/<process_no>/
     """
     try:
-        qs = (Process.objects
+        qs = (_visible_processes(request.user)
               .filter(process_no=process_no, is_deleted=False)
               .select_related('customer', 'product', 'product__category', 'employee', 'store')
               .order_by('date'))
