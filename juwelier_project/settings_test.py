@@ -68,12 +68,10 @@ INSTALLED_APPS = [
     "apps.bracelets",
     "django_celery_beat",
     "apps.crm.leads",
-    "apps.invoices",
     "rest_framework",
     "rest_framework.authtoken",
     "apps.testimonials",
     "apps.orders",
-    "apps.pavo",
     "apps.crm.proposals",
     "apps.crm.devices",
     "apps.backups",
@@ -82,6 +80,7 @@ INSTALLED_APPS = [
     "apps.chambers",
     "apps.banking",
     "apps.stock_management.apps.StockManagementConfig",
+    "apps.store_transfers.apps.StoreTransfersConfig",
 ]
 
 REST_FRAMEWORK = {
@@ -118,7 +117,6 @@ TEMPLATES = [
                 "django.contrib.auth.context_processors.auth",
                 "django.contrib.messages.context_processors.messages",
                 "apps.roles.context_processors.get_user_permissions",
-                "apps.pavo.context_processors.pavo_terminal",
                 "apps.supports.context_processors.support_notifications",
             ]
         },
