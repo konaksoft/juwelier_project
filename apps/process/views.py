@@ -1341,7 +1341,7 @@ def process_detail_view(request, process_no):
             else:
                 quantity_str = f"{int(p.piece or 0)} adet"
 
-            currency = p.product.currency or "TL"
+            currency = p.product.currency or "€"
             category_name = p.product.category.name if p.product.category else "Kategorisiz"
 
             # --- FAZ 3: ANLIK (CANLI) FİYAT PriceService'DEN ---
@@ -1364,8 +1364,8 @@ def process_detail_view(request, process_no):
 
         else:
             product_name = "Nakit İşlem"
-            quantity_str = f"{p.amount} TL/Döviz"
-            currency = "TL"
+            quantity_str = f"{p.amount} €/Döviz"
+            currency = "€"
             category_name = "-"
             anlik_maliyet_tl = Decimal('0.00')
             anlik_satis_tl = Decimal('0.00')
@@ -1622,7 +1622,7 @@ def _build_xray_item_payload(p, ENTRY_SET):
     elif piece_val > 0 and gram_val > Decimal('0'):
         qty_display = f"{piece_val} adet × {gram_val:.3f} gr".replace('.', ',')
     else:
-        cur_safe = (getattr(prod, 'currency', None) if prod is not None else None) or 'TL'
+        cur_safe = (getattr(prod, 'currency', None) if prod is not None else None) or '€'
         qty_display = f"{getattr(p, 'amount', 0) or 0} {cur_safe}"
 
     # ─── Tarihsel WAC ───
@@ -1706,12 +1706,12 @@ def _build_xray_item_payload(p, ENTRY_SET):
     except Exception:
         tx_label = getattr(p, 'transaction_type', '') or '—'
 
-    currency_safe = 'TL'
+    currency_safe = '€'
     if prod is not None:
         try:
-            currency_safe = getattr(prod, 'currency', None) or 'TL'
+            currency_safe = getattr(prod, 'currency', None) or '€'
         except Exception:
-            currency_safe = 'TL'
+            currency_safe = '€'
 
     return {
         'transaction_type': getattr(p, 'transaction_type', '') or '',
@@ -1783,7 +1783,7 @@ def process_detail_modal_json(request, process_no):
                     'employee': None,
                     'qty': {'piece': 0, 'gram': 0.0, 'display': '— (veri okuma hatası)'},
                     'financials': {
-                        'unit_price': 0, 'currency': 'TL', 'sale_price_eur': 0, 'sale_total_hs': 0,
+                        'unit_price': 0, 'currency': '€', 'sale_price_eur': 0, 'sale_total_hs': 0,
                         'historical_wac_hs': None, 'historical_wac_source': 'UNAVAILABLE',
                         'cost_total_hs': None, 'gross_profit_hs': None, 'profit_margin_pct': None,
                         'recorded_profit_tl': 0, 'hs_rate_sale_eur': 0,
