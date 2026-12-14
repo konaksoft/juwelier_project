@@ -21,7 +21,7 @@ from apps.settings.models import StoreConfiguration
 
 # Yardımcı Modüller
 from apps.process.notifications import trigger_transaction_notifications, fmt_tl
-from apps.process.views import get_own_process_no, update_product_stock
+from apps.process.views import own_process_no_or_new, update_product_stock
 from apps.banking.services import (
     PaymentBankAccountValidator,
     POSCommissionService,
@@ -1133,7 +1133,7 @@ def add_fast_process(request):
     if request.method != "POST":
         return JsonResponse({'error': True, 'error_msg': 'Geçersiz istek.'}, status=405)
 
-    process_no = get_own_process_no(request)
+    process_no = own_process_no_or_new(request.POST.get('process_no'), request.user)
 
     try:
         with transaction.atomic():

@@ -4,6 +4,7 @@ from decimal import Decimal, InvalidOperation, ROUND_HALF_UP
 from django.db import transaction
 from django.http import JsonResponse
 from django.utils import timezone
+from apps.stores.access import scope_products, scope_to_store
 from apps.products.models import Products
 from apps.process.models import Process
 from apps.definitions.categories.models import Categories
@@ -19,7 +20,9 @@ from django.shortcuts import get_object_or_404
 from django.utils import timezone
 
 from apps.process.models import Process
-from apps.process.views import _visible_processes, generate_process_no, update_product_stock
+from apps.process.views import (
+    _visible_processes, generate_process_no, own_process_no_or_new, update_product_stock,
+)
 
 # --- FAZ 3: StockService ve StockSnapshot entegrasyonu ---
 from apps.stock_management.services.stock_service import StockService
@@ -277,11 +280,12 @@ def add_scrap_to_wholesale_process(request):
     if request.method != 'POST':
         return JsonResponse({'result': False, 'error_msg': 'Geçersiz istek'}, status=405)
 
+    process_no = own_process_no_or_new(request.POST.get('wholesale_process_no'), request.user)
+
     try:
         store = request.user.store
 
         # Form verileri bölümüne ekleyin
-        process_no = request.POST.get('wholesale_process_no') or generate_process_no()
         product_id = request.POST.get('product_id')
         name = request.POST.get('scrap_name')
 
@@ -553,11 +557,12 @@ def add_bracelet_to_wholesale_process(request):
     if request.method != 'POST':
         return JsonResponse({'result': False, 'error_msg': 'Geçersiz istek'}, status=405)
 
+    process_no = own_process_no_or_new(request.POST.get('wholesale_process_no'), request.user)
+
     try:
         store = request.user.store
 
         # Form Verileri
-        process_no = request.POST.get('wholesale_process_no') or generate_process_no()
         name = request.POST.get('bracelet_name') or "Bilezik"
 
         gram = parse_decimal_locale(request.POST.get('gram'), default="0", places=3)
@@ -925,9 +930,12 @@ def get_parities(request):
 @transaction.atomic
 @login_required
 def open_binding(request):
-    sup = get_object_or_404(Suppliers, id=request.POST['supplier_id'])
-    p_from = get_object_or_404(Products, id=request.POST['from_product_id'])
-    p_to = get_object_or_404(Products, id=request.POST['to_product_id'])
+    sup = get_object_or_404(scope_to_store(Suppliers.objects.all(), request.user), id=request.POST['supplier_id'])
+    # Parite ürünleri (döviz, Has Altın) hangi mağazada tanımlı olursa olsun ortaktır.
+    products = (scope_products(Products.objects.all(), request.user)
+                | Products.objects.filter(name__in=[*RAW_CODES, 'Has Altın 24 Ayar']))
+    p_from = get_object_or_404(products, id=request.POST['from_product_id'])
+    p_to = get_object_or_404(products, id=request.POST['to_product_id'])
 
     qty_from = to_dec(request.POST.get('ob_from_amount'))
     rate_f = to_dec(request.POST.get('from_rate'))
@@ -1011,7 +1019,7 @@ def convert_debt(request):
     """
     Borç/Alacak çeviri (C…)
     """
-    s = get_object_or_404(Suppliers, id=request.POST['supplier_id'])
+    s = get_object_or_404(scope_to_store(Suppliers.objects.all(), request.user), id=request.POST['supplier_id'])
 
     f_cur = request.POST['from_currency'].upper()
     t_cur = request.POST['to_currency'].upper()
@@ -1138,13 +1146,14 @@ def add_wholesale_cash_item(request):
     if request.method != 'POST':
         return JsonResponse({'error': True, 'error_msg': 'Geçersiz istek.'}, status=400)
 
+    process_no = own_process_no_or_new(request.POST.get('wholesale_process_no'), request.user)
+
     try:
         from apps.banking.models import BankAccount
         from apps.banking.bank_views import get_bank_balance_qs
 
         store = request.user.store
 
-        process_no = request.POST.get('wholesale_process_no') or generate_process_no()
         bank_account_id = request.POST.get('bank_account_id')
         amount = to_decimal(request.POST.get('amount'))
         currency = (request.POST.get('currency') or 'TRY').strip().upper()
@@ -1219,11 +1228,12 @@ def add_wholesale_process(request):
     if request.method != 'POST':
         return JsonResponse({'error': True, 'error_msg': 'Geçersiz istek.'}, status=400)
 
+    process_no = own_process_no_or_new(request.POST.get('wholesale_process_no'), request.user)
+
     try:
         store = request.user.store
 
         # --- VERİ ALIMI ---
-        process_no = request.POST.get('wholesale_process_no') or generate_process_no()
         product_id = request.POST.get('product_id')
 
         # Helper fonksiyon ile güvenli dönüşüm
@@ -1241,7 +1251,7 @@ def add_wholesale_process(request):
         if not product_id:
             return JsonResponse({'error': True, 'error_msg': 'Ürün seçilmedi.'}, status=400)
 
-        product = Products.objects.get(id=product_id)
+        product = scope_products(Products.objects.all(), request.user).get(id=product_id)
 
         # ------------------------------------------------------------------
         # ONARIM FAZI 3 / ADIM 1 — WATCH/DIAMOND PIECE FALLBACK (Toptan)
@@ -1374,7 +1384,9 @@ def complete_process_wholesale(request):
         if not supplier_id:
             return JsonResponse({'error': True, 'error_msg': 'Tedarikçi seçilmedi.'}, status=400)
 
-        supplier = get_object_or_404(Suppliers, pk=supplier_id)
+        supplier = scope_to_store(Suppliers.objects.all(), request.user).filter(pk=supplier_id).first()
+        if not supplier:
+            return JsonResponse({'error': True, 'error_msg': 'Tedarikçi bulunamadı.'}, status=404)
 
         # 1. İşlenecek satırları bul ve kilitle
         if proc_no == 'ALL':
@@ -1745,7 +1757,7 @@ def supplier_cash_payment(request):
     if amount <= 0:
         return JsonResponse({'error': True, 'error_msg': 'Tutar 0 veya negatif olamaz.'})
 
-    supplier = get_object_or_404(Suppliers, pk=supplier_id)
+    supplier = get_object_or_404(scope_to_store(Suppliers.objects.all(), request.user), pk=supplier_id)
 
     # Kasa kontrolü (opsiyonel — belirtilmemişse otomatik bul)
     ba = None
@@ -1831,7 +1843,7 @@ def add_scrap_multi_to_wholesale_process(request):
         return JsonResponse({'result': False, 'error_msg': 'En az bir satır girilmelidir'}, status=400)
 
     store = request.user.store
-    process_no = body.get('wholesale_process_no') or generate_process_no()
+    process_no = own_process_no_or_new(body.get('wholesale_process_no'), request.user)
 
     # Kategori
     category = Categories.objects.filter(name__icontains='Hurda').first()

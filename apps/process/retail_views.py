@@ -28,7 +28,7 @@ from apps.settings.models import StoreConfiguration
 
 # --- PROCESS VE PAVO YARDIMCILARI ---
 from apps.process.notifications import trigger_transaction_notifications, fmt_tl
-from apps.process.views import get_own_process_no, update_product_stock
+from apps.process.views import own_process_no_or_new, update_product_stock
 from apps.process.fast_views import (
     _calculate_and_save_profit,
     _build_currency_extra,
@@ -441,7 +441,7 @@ def add_scrap_to_process(request):
         return JsonResponse({'error': True, 'error_msg': 'Geçersiz istek.'}, status=400)
 
     store = request.user.store
-    process_no = get_own_process_no(request)
+    process_no = own_process_no_or_new(request.POST.get('process_no'), request.user)
 
     # UI'dan gönderilen mevcut ürün id'sini alıyoruz
     product_id = request.POST.get('product_id')
@@ -711,7 +711,7 @@ def add_bracelet_to_retail_process(request):
     if request.method != 'POST':
         return JsonResponse({'result': False, 'error_msg': 'Geçersiz istek'}, status=405)
 
-    process_no = get_own_process_no(request)
+    process_no = own_process_no_or_new(request.POST.get('process_no'), request.user)
 
     try:
         store = request.user.store
@@ -985,7 +985,7 @@ def add_process(request):
         return JsonResponse({'error': True, 'error_msg': 'Geçersiz istek.'}, status=400)
 
     store = request.user.store
-    process_no = get_own_process_no(request)
+    process_no = own_process_no_or_new(request.POST.get('process_no'), request.user)
 
     record_id = request.POST.get('record_id')
     product_id = request.POST.get('product_id')
