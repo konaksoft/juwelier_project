@@ -103,6 +103,37 @@ def _accepted_cashbox_currencies(payment_currency: str, store) -> tuple:
     return tuple(dict.fromkeys((get_store_primary_currency(store), 'TRY')))
 
 
+@dataclass
+class PaymentQuote:
+    amount_base: Decimal        # mağazanın ana para birimindeki karşılık
+    fx_rate: Optional[Decimal]  # ana para ödemesinde None
+    payment_type: str
+    reconciliation_status: str
+    label: str                  # açıklamalarda görünen para birimi
+
+
+def quote_payment(*, amount, currency, store, bank_account) -> PaymentQuote:
+    """Müşteriye para ödemesinde kasayı doğrular ve tutarın ana para karşılığını bulur."""
+    code = normalize_payment_currency(currency, store)
+    if code not in ('TRY', 'USD', 'EUR', 'GBP'):
+        raise InvalidLedgerStateError(f'Desteklenmeyen para birimi: {currency}')
+    if Decimal(amount) <= 0:
+        raise InvalidLedgerStateError('Ödeme tutarı pozitif olmalıdır.')
+    payment_type = CollectionService._validate_cashbox_compatibility(
+        bank_account=bank_account, payment_currency=code, store=store)
+    rate = None
+    if code != 'TRY':
+        rate = get_current_fx_rate(code, store)
+        if not rate or rate <= 0:
+            raise InvalidLedgerStateError(f'{code} kuru servisi yanıt vermedi.')
+    return PaymentQuote(
+        amount_base=_q_tl(Decimal(amount) * (rate or 1)), fx_rate=rate,
+        payment_type=payment_type,
+        reconciliation_status='NOT_REQUIRED' if payment_type == 'CASH' else 'PENDING',
+        label=(bank_account.currency or 'TRY').upper(),
+    )
+
+
 # ════════════════════════════════════════════════════════════════════════════
 # SONUÇ DTO
 # ════════════════════════════════════════════════════════════════════════════

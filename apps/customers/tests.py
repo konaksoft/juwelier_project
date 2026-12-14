@@ -22,7 +22,8 @@ class CollectionCurrencyTests(TwoStoreTestCase):
             customer=self.customer, store=self.store_a, transaction_type=CustomerLedger.DEBT,
             amount_hs=Decimal('10'), amount_eur=Decimal('1000'), exchange_rate_eur=Decimal('100'),
             is_approved=True)
-        for target in ('apps.customers.services.collection.get_current_has_rate',
+        for target in ('apps.customers.views.get_current_has_rate',
+                       'apps.customers.services.collection.get_current_has_rate',
                        'apps.customers.cari_views.get_current_has_rate'):
             patcher = patch(target, return_value=Decimal('100'))
             patcher.start()
@@ -104,3 +105,39 @@ class CollectionCurrencyTests(TwoStoreTestCase):
         self.assertContains(self.client.get(ledger), '<option value="TRY">EUR (Nakit/Banka)</option>')
         for url in (detail, ledger):
             self.assertNotContains(self.client.get(url), '<option value="EUR"')
+
+    def _pay(self, register, currency, amount, **extra):
+        CustomerLedger.objects.create(
+            customer=self.customer, store=self.store_a, transaction_type=CustomerLedger.CREDIT,
+            amount_hs=Decimal('15'), amount_eur=Decimal('1500'), exchange_rate_eur=Decimal('100'),
+            is_approved=True)
+        with patch('apps.customers.services.collection.get_current_fx_rate', return_value=Decimal('2')):
+            response = self.client.post(reverse('customers:save_debt_collection'), {
+                'customer_id': self.customer.id, 'currency_type': currency, 'amount': amount,
+                'exchange_rate': '2', 'direction': 'payment_to_customer',
+                'bank_account_id': register.id, **extra}).json()
+        return response, Customers.objects.get(pk=self.customer.pk).balance_hs
+
+    def test_dollar_payment_is_not_taken_as_gold(self):
+        register = self._register('USD')
+        response, balance = self._pay(register, 'USD', '100')
+        self.assertTrue(response['result'], response)
+        self.assertEqual(balance, Decimal('-3'))  # 100 USD x 2 = 200, / 100 = 2 gr Has
+        self.assertEqual(register.get_balance(), Decimal('-100'))
+        payment = Payment.objects.get(bank_account=register)
+        self.assertEqual((payment.amount, payment.currency_amount), (Decimal('200'), Decimal('100')))
+
+    def test_dollar_payment_needs_a_dollar_register(self):
+        response, balance = self._pay(self._register('EUR'), 'USD', '100')
+        self.assertFalse(response['result'])
+        self.assertEqual(balance, Decimal('-5'))
+
+    def test_euro_and_gold_payments_stay_the_same(self):
+        for currency, amount in (('TL', '200'), ('HS', '2')):
+            with self.subTest(currency=currency):
+                CustomerLedger.objects.filter(customer=self.customer).exclude(
+                    transaction_type=CustomerLedger.DEBT, amount_hs=Decimal('10')).delete()
+                register = self._register('EUR')
+                response, balance = self._pay(register, currency, amount, exchange_rate='100')
+                self.assertTrue(response['result'], response)
+                self.assertEqual((balance, register.get_balance()), (Decimal('-3'), Decimal('-200')))

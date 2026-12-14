@@ -33,6 +33,7 @@ from django.db.models.functions import Coalesce
 # --- FAZ 14 UI: Bakiye SSOT (CustomerLedger Subquery) + anlık has kuru ---
 from apps.banking.exchange_rate_service import get_current_has_rate
 from apps.banking.models import BankAccount, CashboxLedger
+from apps.customers.services.collection import normalize_payment_currency, quote_payment
 from apps.customers.services.ledger import LedgerService
 from apps.customers.services.audit import extract_audit_context
 from django.core.exceptions import ValidationError
@@ -1252,7 +1253,8 @@ def _resolve_default_cash_account(store, request):
     return cash_account
 
 
-def _create_payment_with_clean(*, process_no, amount, bank_account, is_output, reference):
+def _create_payment_with_clean(*, process_no, amount, bank_account, is_output, reference,
+                               currency_amount=None, exchange_rate=None):
     """Payment'ı clean() validasyonu tetiklenerek oluşturur.
 
     FAZ 36 — payment_type, bank_account.account_type'tan türetilir.
@@ -1276,6 +1278,8 @@ def _create_payment_with_clean(*, process_no, amount, bank_account, is_output, r
         reference=reference,
         bank_account=bank_account,
         reconciliation_status=recon_status,
+        currency_amount=currency_amount,
+        exchange_rate=exchange_rate,
     )
     payment.clean()  # FAZ 14 Step 5 validasyonu (bank_account zorunluluğu)
     payment.save()
@@ -1295,18 +1299,19 @@ def _write_cashbox_movement(*, payment, bank_account, store, direction, audit, d
     )
     currency = (bank_account.currency or 'TRY').upper()
 
+    amount = payment.currency_amount or payment.amount
     prior_balance = bank_account.get_balance(currency=currency)
-    delta = payment.amount if direction == 'collection' else -payment.amount
+    delta = amount if direction == 'collection' else -amount
     new_balance = (prior_balance + delta).quantize(Decimal('0.01'))
 
     return CashboxLedger.objects.create(
         cashbox=bank_account,
         store=store,
         movement_type=movement_type,
-        amount=payment.amount,
+        amount=amount,
         currency=currency,
         amount_eur_equivalent=payment.amount,
-        exchange_rate=None,
+        exchange_rate=payment.exchange_rate,
         balance_snapshot=new_balance,
         related_payment=payment,
         process_no=payment.process_no,
@@ -1571,9 +1576,29 @@ def save_debt_collection(request):
 
         amount_eur = Decimal('0')
         amount_hs = Decimal('0')
+        fx_rate = fx_amount = None
+        if currency_type != 'HS' and normalize_payment_currency(currency_type, store) == 'TRY':
+            currency_type = 'TL'
         currency_label = get_store_primary_currency(store) if currency_type == 'TL' else currency_type
 
-        if currency_type == 'TL':
+        if currency_type in ('USD', 'EUR', 'GBP'):
+            if selected_processes_raw not in ('', '[]') or direction != 'payment_to_customer':
+                return JsonResponse({
+                    'result': False,
+                    'error_msg': 'Döviz yalnız müşteriye ödemede, işlem seçmeden kullanılabilir.'})
+            quote = quote_payment(
+                amount=amount_val, currency=currency_type, store=store, bank_account=bank_account)
+            fx_rate, fx_amount, amount_eur = quote.fx_rate, amount_val, quote.amount_base
+            # Formdaki kur dövizin kurudur; Has karşılığı için Has kuru gerekir.
+            rate_val = LedgerService.get_effective_rate_tl(customer) or Decimal('0')
+            if rate_val <= 0:
+                rate_val = get_current_has_rate(store) or Decimal('0')
+            if rate_val <= 0:
+                return JsonResponse({'result': False, 'error_msg': 'Has kuru alınamadı.'})
+            amount_hs = amount_eur / rate_val
+        elif currency_type not in ('TL', 'HS'):
+            return JsonResponse({'result': False, 'error_msg': 'Geçersiz para birimi.'})
+        elif currency_type == 'TL':
             amount_eur = amount_val
             if rate_val > 0:
                 amount_hs = amount_eur / rate_val
@@ -1762,6 +1787,8 @@ def save_debt_collection(request):
                 bank_account=bank_account,
                 is_output=(direction == 'payment_to_customer'),
                 reference=ref_text[:99],
+                currency_amount=fx_amount,
+                exchange_rate=fx_rate,
             )
             # FAZ 14 Bug 4 fix: CashboxLedger.
             _write_cashbox_movement(
