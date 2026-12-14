@@ -826,12 +826,14 @@ def get_all(request):
             ad['date_joined'] = ad['date_joined'].strftime('%d-%m-%Y')
         return queryset
 
-    queryset = Users.objects.filter(is_deleted=False).filter(is_staff=True).values(
+    # Yalnızca isteği yapanın düzenleyebileceği hesaplar listelenir.
+    queryset = manageable_users(
+        Users.objects.filter(is_deleted=False, is_staff=True), request.user,
+    ).values(
         'id', 'avatar', 'date_joined', 'first_name', 'username',
         'mobile_phone', 'is_superuser', 'is_staff', 'role__name',
         'is_active',
-        'last_name', 'email',
-        'customer_number')
+        'last_name', 'email')
 
     if type and type != 'all':
         queryset = queryset.filter(type=type)
@@ -855,10 +857,11 @@ def get_all(request):
 
     if search_value:
         queryset = queryset.filter(
-            Q(company_name__icontains=search_value) |
-            Q(tax_number__icontains=search_value) |
-            Q(tax__icontains=search_value) |
-            Q(customer_number__icontains=search_value)
+            Q(username__icontains=search_value) |
+            Q(first_name__icontains=search_value) |
+            Q(last_name__icontains=search_value) |
+            Q(email__icontains=search_value) |
+            Q(mobile_phone__icontains=search_value)
         )
 
     count = queryset.count()

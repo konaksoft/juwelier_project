@@ -132,3 +132,17 @@ class UserManagementTests(TestCase):
             response = self.client.post(reverse('stores:store-personnel-change-role'), data)
             self.assertEqual(response.status_code, status)
             self.assertEqual(Users.objects.get(pk=self.staff.pk).role_id == self.manager_role.pk, status == 200)
+
+    def test_user_table(self):
+        params = {'draw': 1, 'start': 0, 'length': 25, 'search[value]': '',
+                  'order[0][column]': 0, 'order[0][dir]': 'asc', 'columns[0][data]': 'username'}
+
+        def names(actor, **extra):
+            self.client.force_login(Users.objects.get(pk=actor.pk))
+            data = self.client.get(reverse('accounts:get-all'), {**params, **extra}).json()['data']
+            return [row['username'] for row in data]
+
+        self.assertEqual(names(self.admin), ['baskan', 'konasoft', 'super'])
+        self.assertEqual(names(self.admin, **{'search[value]': 'KONA'}), ['konasoft'])
+        self.assertEqual(names(self.staff), [])
+        self.assertEqual(names(self.president), ['baskan'])
