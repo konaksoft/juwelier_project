@@ -9,6 +9,7 @@ from django.shortcuts import get_object_or_404, render
 from django.utils import timezone
 from django.views.decorators.csrf import csrf_exempt
 
+from apps.stores.access import scope_to_store
 from apps.whatsapp.models import WhatsAppConversation, WhatsAppChatMessage
 from apps.whatsapp.services import get_or_create_conversation  # services'ta var
 from apps.whatsapp.services import send_whatsapp_template_guarded, MessageType
@@ -24,7 +25,8 @@ def dashboard(request):
 
 @login_required(login_url="login")
 def conversation_detail(request, pk: int):
-    conv = get_object_or_404(WhatsAppConversation.objects.select_related("store"), pk=pk)
+    conv = get_object_or_404(
+        scope_to_store(WhatsAppConversation.objects.select_related("store"), request.user), pk=pk)
     # mağaza sahibi kendi sohbetini açtıysa okunmamış sayacı sıfırla
     if getattr(request.user, "store_id", None) == conv.store_id and conv.unread_count:
         conv.unread_count = 0
