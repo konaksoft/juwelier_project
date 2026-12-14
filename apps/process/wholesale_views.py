@@ -19,7 +19,7 @@ from django.shortcuts import get_object_or_404
 from django.utils import timezone
 
 from apps.process.models import Process
-from apps.process.views import generate_process_no, update_product_stock
+from apps.process.views import _visible_processes, generate_process_no, update_product_stock
 
 # --- FAZ 3: StockService ve StockSnapshot entegrasyonu ---
 from apps.stock_management.services.stock_service import StockService
@@ -825,13 +825,13 @@ def get_process_details(request):
         return JsonResponse({'result': False, 'error_msg': 'İşlem numarası belirtilmedi.'}, status=400)
 
     try:
-        processes = Process.objects.filter(process_no=process_no).values(
+        processes = _visible_processes(request.user).filter(process_no=process_no).values(
             'id', 'product__name', 'gram', 'piece', 'process_mileage',
             'transaction_type', 'employee__first_name', 'employee__last_name',
             'process_type', 'unit_price', 'amount', 'date', 'price_hs',
             'customer__first_name', 'customer__last_name', 'customer__phone'
         )
-        all_processes = Process.objects.filter(process_no=process_no)
+        all_processes = _visible_processes(request.user).filter(process_no=process_no)
 
         if not processes.exists():
             return JsonResponse({'result': False, 'error_msg': 'İşlem bulunamadı.'}, status=404)

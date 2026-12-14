@@ -1152,7 +1152,7 @@ def public_process_detail(request, token: str):
 @login_required(login_url="login")
 @role_required("PROCESS_PROCESS_INDEX")
 def process_receipt_view(request, process_no: str):
-    rows = (Process.objects
+    rows = (_visible_processes(request.user)
             .filter(process_no=process_no, is_deleted=False)
             .select_related("product", "employee", "customer", "store")
             .order_by("date"))

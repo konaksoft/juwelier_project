@@ -1,4 +1,4 @@
-"""Mağaza izolasyonu: işlem detayı ve detay penceresi yalnız kendi mağazasında açılır."""
+"""Mağaza izolasyonu: işlem detayı, fişi ve özet penceresi yalnız kendi mağazasında açılır."""
 from decimal import Decimal
 
 from django.contrib.auth import get_user_model
@@ -6,7 +6,8 @@ from django.test import TestCase
 from django.urls import reverse
 
 from apps.process.models import Process
-from apps.roles.models import Roles
+from apps.roles.decorators import MAIN_PAGE_TO_ABC_MAP
+from apps.roles.models import Permission, RoleDetail, Roles
 from apps.stores.models import Company, Stores
 
 
@@ -52,3 +53,24 @@ class ProcessDetailIsolationTests(TestCase):
     def test_users_without_store_see_nothing(self):
         self._login('baskan', 'CHAMBER', is_staff=True)
         self._assert_status('P1', 404)
+
+
+class ProcessReceiptIsolationTests(ProcessDetailIsolationTests):
+    """Aynı kurallar işlem fişi ve işlem özeti penceresi için."""
+
+    @classmethod
+    def setUpTestData(cls):
+        super().setUpTestData()
+        permission = Permission.objects.get_or_create(code='PROCESS_PROCESS_INDEX', defaults={'name': 'İşlemler'})[0]
+        menu = Permission.objects.get_or_create(
+            code=MAIN_PAGE_TO_ABC_MAP.get('PROCESS_PROCESS_INDEX', 'PROCESS_PROCESS_INDEX'),
+            defaults={'name': 'İşlemler'})[0]
+        for role in cls.roles.values():
+            for item in {permission, menu}:
+                RoleDetail.objects.create(role=role, permission=item, status=True)
+
+    def _assert_status(self, process_no, status):
+        for url in (reverse('process:process-receipt', args=[process_no]),
+                    reverse('process:get-process-details') + f'?process_no={process_no}'):
+            with self.subTest(url=url):
+                self.assertEqual(self.client.get(url).status_code, status)
