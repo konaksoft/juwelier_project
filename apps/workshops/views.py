@@ -134,7 +134,7 @@ def get_all(request):
 @login_required()
 @role_required('WORKSHOPS_WORKSHOP_DETAIL')
 def workshop_detail(request, record_id):
-    workshop = get_object_or_404(Workshops, id=record_id)
+    workshop = get_object_or_404(Workshops, id=record_id, store=request.user.store)
 
     context = {
         'title': 'Atolyeler',
