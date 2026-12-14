@@ -1,6 +1,7 @@
 {% extends 'management/transactions_board/base.html' %}
 {% load static %}
 {% block header %}
+    <link href="{% static 'management/css/kp-pos-shell.css' %}?v=20261214a" rel="stylesheet" type="text/css"/>
 
     <style>
         .perakende-container {
@@ -1934,181 +1935,1062 @@
             display: block !important;
         }
 
-        /* ══ DE: Türk versiyonu görünümü (yalnız görsel katman, 2026-12-11) ══
-           İskelet, id/class ve JS aynen korunur; aşağıdaki kurallar yalnızca
-           bu sayfanın renk/çerçeve/tipografi yüzeyini TR POS ekranına yaklaştırır. */
-        .quick-nav {
-            background: rgba(26, 37, 58, .95);
-            border-bottom: 1px solid #2F4468;
-            padding: 8px 16px;
-            justify-content: center;
+        /* ══ DE: Türk versiyonu POS yerleşimi (2026-12-14) ══
+           Üst bar + sol ikon şeridi (kp-pos-shell.css), solda ürün kartları, sağda
+           giriş formu / sepet / özet / ödeme. id, name, onclick ve JS aynıdır. */
+        .retail-pos-page {
+            --rx-line: #2F4468;
+            --rx-panel: rgba(26, 37, 58, .95);
+            --rx-ink: #E3EAF2;
+            --rx-dim: #A9B6C8;
+            --rx-gold: #FFD700;
+            padding: 10px 13px !important;
+            overflow-x: hidden !important;
+            overflow-y: auto !important;
+            height: auto !important;
+            max-height: none !important;
         }
 
-        .quick-nav .rt-tabs {
-            display: inline-flex;
-            align-items: center;
-            padding: 4px;
-            background: rgba(255, 255, 255, .024);
-            border: 1px solid #2F4468;
-            border-radius: 12px;
+        .retail-pos-page .rtx-grid {
+            display: grid;
+            grid-template-columns: minmax(0, 43fr) minmax(0, 57fr);
+            gap: 10px;
+            min-height: 100%;
         }
 
-        .quick-nav .rt-tabs a {
-            flex: 0 0 auto;
+        .retail-pos-page .rtx-left,
+        .retail-pos-page .rtx-right {
             min-width: 0;
-            height: 38px;
-            line-height: 38px;
-            padding: 0 22px;
-            background: transparent;
-            color: #A9B6C8;
-            font-size: .88rem;
-            font-weight: 600;
-            border-radius: 9px;
+            display: flex;
+            flex-direction: column;
+            gap: 10px;
         }
 
-        .quick-nav .rt-tabs a:hover {
-            background: rgba(255, 255, 255, .06);
-            color: #E3EAF2;
-        }
-
-        .quick-nav .rt-tabs a.active {
-            background: #FFD700;
-            color: #10192A;
-            font-weight: 700;
-        }
-
-        .perakende-container .retail-card {
-            background: rgba(26, 37, 58, .95);
+        .retail-pos-page .retail-card,
+        .retail-pos-page .retail-card.summary {
+            background: var(--rx-panel);
             border: 1px solid rgba(255, 255, 255, .06);
             border-radius: 12px;
             box-shadow: none;
+            backdrop-filter: none;
+            padding: 10px 12px !important;
+            margin: 0 !important;
+            min-height: 0;
+            height: auto !important;
+            max-height: none;
+            overflow: visible;
+            color: var(--rx-ink);
         }
 
-        .perakende-container .retail-card.summary {
-            background: rgba(26, 37, 58, .95);
-            border-color: rgba(255, 255, 255, .06);
-        }
-
-        .perakende-container .retail-h5 {
-            text-transform: uppercase;
-            letter-spacing: .8px;
+        .retail-pos-page .retail-h5 {
+            background: none;
+            padding: 0;
+            margin: 0;
+            font-size: 12px;
             font-weight: 800;
-            color: #E3EAF2;
+            letter-spacing: .8px;
+            text-transform: uppercase;
+            color: var(--rx-ink);
+            -webkit-text-fill-color: currentColor;
+            white-space: nowrap;
         }
 
-        .perakende-container .retail-h5 i {
-            color: #FFD700;
+        .retail-pos-page .retail-h5 i {
+            color: var(--rx-gold);
+            font-size: 14px !important;
         }
 
-        .perakende-container .form-label {
-            color: #A9B6C8 !important;
-            font-weight: 600;
+        .retail-pos-page .form-label {
+            color: var(--rx-dim) !important;
+            font-size: 12px !important;
+            font-weight: 600 !important;
             letter-spacing: .2px;
+            margin-bottom: 4px;
         }
 
-        .perakende-container .form-control:not(.total_amount),
-        .perakende-container .form-select {
+        .retail-pos-page .form-control,
+        .retail-pos-page .form-select {
+            height: 38px !important;
+            min-height: 38px;
+            padding: 5px 10px !important;
+            font-size: 13px !important;
+            font-weight: 600;
+            line-height: 1.3 !important;
             background-color: rgba(255, 255, 255, .04);
-            border: 1px solid #2F4468;
+            border: 1px solid var(--rx-line);
             border-radius: 10px;
-            color: #E3EAF2;
+            color: var(--rx-ink);
+            box-shadow: none;
         }
 
-        .perakende-container .form-control:not(.total_amount):focus,
-        .perakende-container .form-select:focus {
+        .retail-pos-page .form-control:focus,
+        .retail-pos-page .form-select:focus {
             border-color: rgba(255, 215, 0, .55);
             box-shadow: 0 0 0 3px rgba(255, 215, 0, .12);
         }
 
-        .perakende-container .ops-table thead th {
-            color: #A9B6C8;
-            text-transform: uppercase;
-            letter-spacing: .5px;
-            font-weight: 700;
+        .retail-pos-page .form-select option {
+            background: #1A253A;
+            color: var(--rx-ink);
         }
 
-        .perakende-container .category-item,
-        .perakende-container .product-item {
-            background: rgba(26, 37, 58, .95);
+        /* ── Ürünler: arama, yatay kategori şeridi, kart ızgarası ── */
+        .retail-pos-page .rtx-products {
+            display: flex;
+            flex-direction: column;
+            gap: 10px;
+            max-height: 100%;
+        }
+
+        .retail-pos-page .rtx-head {
+            display: flex;
+            align-items: center;
+            gap: 14px;
+        }
+
+        .retail-pos-page .rtx-search {
+            position: relative;
+            flex: 1 1 auto;
+        }
+
+        .retail-pos-page .rtx-search > i {
+            position: absolute;
+            left: 12px;
+            top: 50%;
+            transform: translateY(-50%);
+            font-size: 13px !important;
+            padding: 0;
+            color: var(--rx-dim);
+            z-index: 2;
+            pointer-events: none;
+        }
+
+        .retail-pos-page .rtx-search .form-control {
+            max-width: none;
+            width: 100%;
+            padding-left: 34px !important;
+        }
+
+        .retail-pos-page #categoryList {
+            display: flex;
+            flex: 0 0 auto;
+            gap: 6px;
+            max-height: none;
+            overflow-x: auto;
+            overflow-y: hidden;
+            padding-bottom: 6px;
+            scrollbar-width: thin;
+            scrollbar-color: rgba(255, 215, 0, .35) transparent;
+        }
+
+        .retail-pos-page .category-item {
+            width: auto;
+            flex: 0 0 auto;
+            height: 30px;
+            padding: 0 13px;
+            margin: 0;
+            border-radius: 999px;
+            border: 1px solid var(--rx-line);
+            background: rgba(255, 255, 255, .03);
+            box-shadow: none;
             backdrop-filter: none;
-            border: 1px solid #2F4468;
+            color: var(--rx-ink);
+            font-size: 12px;
+            font-weight: 600;
+            line-height: 1;
+            white-space: nowrap;
         }
 
-        .perakende-container .category-item:hover,
-        .perakende-container .product-item:hover {
+        .retail-pos-page .category-item:hover {
+            transform: none;
+            box-shadow: none;
             border-color: rgba(255, 215, 0, .45);
         }
 
-        .perakende-container .category-item.selected {
-            background: #FFD700;
+        .retail-pos-page .category-item.selected {
+            background: var(--rx-gold);
             border-color: #FFB400;
             color: #10192A;
-        }
-
-        .perakende-container #btnSavePrk {
-            background: linear-gradient(135deg, #FFD700 0%, #FFB400 100%);
-            color: #0F1B2B;
-            border-radius: 10px;
             font-weight: 700;
+            box-shadow: none;
         }
 
-        .perakende-container .payment-label {
-            color: #A9B6C8;
-            font-weight: 600;
+        .retail-pos-page #productList {
+            max-height: none;
+            min-height: 0;
+            overflow-y: auto;
+            overflow-x: hidden;
+            padding: 0 2px 0 0;
         }
 
-        .perakende-container .payment-label-grand {
-            color: #A9B6C8;
-            text-transform: uppercase;
-            letter-spacing: .8px;
-            font-size: .85rem;
-            font-weight: 800;
-            text-shadow: none;
+        .retail-pos-page #productList > p {
+            margin: 18px 0;
+            text-align: center;
+            font-size: 13px;
+            color: var(--rx-dim);
         }
 
-        .perakende-container #payment_grand_total_tl.total_amount2--grand {
-            background: none !important;
-            border: 0 !important;
-            box-shadow: none !important;
-            padding: 0 !important;
-            color: #FFD700;
-            font-size: 1.9rem !important;
-            font-weight: 800;
-            line-height: 1.1;
+        .retail-pos-page .product-list {
+            display: grid;
+            grid-template-columns: repeat(auto-fill, minmax(122px, 1fr));
+            gap: 8px;
         }
 
-        .perakende-container .payment-action-btn {
-            border-radius: 12px;
-            min-height: 64px;
-            display: flex;
+        .retail-pos-page .product-item {
             flex-direction: column;
+            justify-content: flex-start;
+            gap: 5px;
+            min-height: 121px;
+            margin: 0;
+            padding: 10px 8px;
+            border: 1px solid var(--rx-line);
+            border-radius: 12px;
+            background: var(--rx-panel);
+            backdrop-filter: none;
+            text-align: center;
+        }
+
+        .retail-pos-page .product-item::before {
+            content: '\f3a5';
+            font-family: 'Font Awesome 6 Free', 'Font Awesome 5 Free';
+            font-weight: 900;
+            font-size: 17px;
+            flex: 0 0 44px;
+            width: 44px;
+            height: 44px;
+            display: flex;
             align-items: center;
             justify-content: center;
-            gap: .2rem;
-            font-weight: 700;
-            border: 1px solid rgba(255, 255, 255, .08);
+            color: var(--rx-dim);
+            border: 1px solid rgba(255, 215, 0, .45);
+            border-radius: 10px;
+            background: rgba(255, 255, 255, .03);
         }
 
-        .perakende-container .payment-action-btn i {
-            font-size: 1.15rem;
+        .retail-pos-page .product-item:hover {
+            transform: translateY(-1px);
+            border-color: rgba(255, 215, 0, .45);
+            box-shadow: 0 4px 12px rgba(0, 0, 0, .3);
+        }
+
+        .retail-pos-page .product-name {
+            width: 100%;
+            text-align: center;
+            font-size: 12.5px;
+            font-weight: 700;
+            line-height: 1.25;
+            white-space: normal;
+            display: -webkit-box;
+            -webkit-line-clamp: 2;
+            -webkit-box-orient: vertical;
+            overflow: hidden;
+        }
+
+        .retail-pos-page .product-item .stock-info {
+            margin-top: auto;
+            padding: 0;
+            border: 0;
+            background: none;
+            box-shadow: none;
+            font-size: 11.5px;
+            font-weight: 700;
+            color: var(--rx-gold);
+        }
+
+        .retail-pos-page .product-item .stock-info[style*="color"] {
+            color: #F87171 !important;
+        }
+
+        /* ── Giriş formu ── */
+        .retail-pos-page #add-form {
+            display: grid;
+            grid-template-columns: minmax(150px, 31%) minmax(0, 1fr);
+            gap: 10px;
+        }
+
+        .retail-pos-page .operation-buttons {
+            grid-column: 1 / -1;
+            display: grid;
+            grid-template-columns: repeat(3, minmax(0, 1fr));
+            gap: 8px;
             margin: 0;
         }
 
-        .perakende-container #btnManualPayment {
-            background: linear-gradient(135deg, #6366F1 0%, #4F46E5 100%) !important;
-            border: 1px solid rgba(255, 255, 255, .08) !important;
-            color: #fff !important;
+        .retail-pos-page .operation-buttons button {
+            height: 41px;
+            padding: 0 10px !important;
+            font-size: 14px !important;
+            border-radius: 10px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 7px;
+        }
+
+        .retail-pos-page .operation-buttons button i {
+            font-size: 14px !important;
+            margin: 0;
+            color: inherit;
+        }
+
+        .retail-pos-page .rtx-picked {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            min-width: 0;
+            padding: 8px 10px;
+            border: 1px solid rgba(255, 255, 255, .06);
+            border-radius: 10px;
+            background: rgba(255, 255, 255, .025);
+        }
+
+        .retail-pos-page .rtx-picked-thumb {
+            flex: 0 0 36px;
+            width: 36px;
+            height: 36px;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            border-radius: 9px;
+            border: 1px solid var(--rx-line);
+            background: rgba(255, 255, 255, .04);
+        }
+
+        .retail-pos-page .rtx-picked-thumb i {
+            font-size: 15px !important;
+            color: var(--rx-dim);
+        }
+
+        .retail-pos-page #retail_title {
+            min-width: 0;
+            display: block;
+            white-space: normal;
+            overflow-wrap: anywhere;
+            text-transform: none;
+            letter-spacing: .1px;
+            font-size: 13px;
+            line-height: 1.3;
+        }
+
+        .retail-pos-page #retail_title i {
+            display: none;
+        }
+
+        .retail-pos-page .rtx-fields {
+            display: grid;
+            grid-template-columns: repeat(12, minmax(0, 1fr));
+            gap: 8px 10px;
+            align-items: end;
+        }
+
+        /* Panelleri JS inline display ile açıp kapatır; açıkken çocukları ızgaraya katılır. */
+        .retail-pos-page #metalPricePanel,
+        .retail-pos-page #foreignPricePanel,
+        .retail-pos-page .ekle-row {
+            display: contents;
+        }
+
+        .retail-pos-page .rtx-fields [class*="col-"] {
+            grid-column: span 4;
+            width: auto;
+            max-width: none;
+            margin: 0;
+            padding: 0;
+        }
+
+        .retail-pos-page .rtx-fields .mb-3 {
+            margin: 0 !important;
+        }
+
+        .retail-pos-page .rtx-fields #retailUnitPriceCol.col-lg-12 {
+            grid-column: span 8;
+        }
+
+        .retail-pos-page #foreignPricePanel > .col-12.mb-2 {
+            grid-column: 1 / -1;
+        }
+
+        .retail-pos-page #foreignPricePanel > .col-lg-3 {
+            grid-column: span 3;
+        }
+
+        .retail-pos-page .rtx-fields > .ekle-row > :nth-child(3) {
+            grid-column: span 8;
+        }
+
+        .retail-pos-page #foreignPricePanel:not([style*="none"]) ~ .ekle-row > :nth-child(3) {
+            grid-column: span 5;
+        }
+
+        .retail-pos-page #foreignPricePanel:not([style*="none"]) ~ .ekle-row > :nth-child(4) {
+            grid-column: span 3;
+        }
+
+        .retail-pos-page .quantity .d-flex {
+            height: 38px;
+            border: 1px solid var(--rx-line);
+            border-radius: 10px;
+            background: rgba(255, 255, 255, .04);
+            overflow: hidden;
+        }
+
+        .retail-pos-page .quantity .btn {
+            flex: 0 0 34px;
+            width: 34px;
+            height: 36px;
+            margin: 0;
+            padding: 0 !important;
+            border: 0;
+            border-radius: 0;
+            background: rgba(255, 255, 255, .04);
+            color: var(--rx-gold);
+            font-size: 17px;
+            font-weight: 700;
+            box-shadow: none;
+        }
+
+        .retail-pos-page .quantity .input-box {
+            flex: 1 1 auto;
+            min-width: 0;
+            width: auto;
+            max-width: none;
+            height: 36px !important;
+            min-height: 36px;
+            margin: 0 !important;
+            border: 0 !important;
+            border-radius: 0;
+            background: transparent;
+            text-align: center;
+        }
+
+        .retail-pos-page #total_price {
+            height: 40px !important;
+            border: 1px solid rgba(255, 215, 0, .45);
+            background: rgba(255, 215, 0, .07);
+            text-align: right;
+            font-size: 16px !important;
+            font-weight: 800;
+            color: #fff;
+        }
+
+        .retail-pos-page .ekle-row .form-label.invisible {
+            display: none;
+        }
+
+        .retail-pos-page #btnSavePrk {
+            width: 100%;
+            height: 40px;
+            padding: 0 12px;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            gap: 7px;
+            border: 0;
+            border-radius: 10px;
+            background: linear-gradient(135deg, #FFD700 0%, #FFB400 100%);
+            color: #0F1B2B;
+            font-size: 14px !important;
+            font-weight: 700;
+            box-shadow: none;
+        }
+
+        .retail-pos-page #btnSavePrk i {
+            font-size: 13px !important;
+            color: inherit;
+            margin: 0;
+        }
+
+        /* ── Sepet ── */
+        .retail-pos-page .rtx-basket {
+            flex: 1 1 130px;
+            min-height: 130px !important;
+            display: flex;
+            flex-direction: column;
+            gap: 6px;
+        }
+
+        .retail-pos-page .rtx-basket-body {
+            flex: 1 1 auto;
+            min-height: 0;
+            overflow: auto;
+            display: flex;
+            flex-direction: column;
+            gap: 8px;
+        }
+
+        .retail-pos-page .rtx-basket-label {
+            display: inline-flex;
+            align-items: center;
+            gap: 5px;
+            padding: 2px 9px;
+            margin-bottom: 4px;
+            border-radius: 999px;
+            border: 1px solid rgba(34, 197, 94, .35);
+            background: rgba(34, 197, 94, .1);
+            color: #86EFAC;
+            font-size: 11px;
+            font-weight: 700;
+        }
+
+        .retail-pos-page .rtx-basket-part--out .rtx-basket-label {
+            border-color: rgba(255, 215, 0, .35);
+            background: rgba(255, 215, 0, .1);
+            color: #FFE169;
+        }
+
+        .retail-pos-page .rtx-basket-label i {
+            font-size: 10px !important;
+            padding: 0;
+            color: inherit;
+        }
+
+        .retail-pos-page .ops-table {
+            margin: 0 !important;
+            border-collapse: separate !important;
+            border-spacing: 0 4px;
+        }
+
+        .retail-pos-page .ops-table thead,
+        .retail-pos-page .ops-table thead th {
+            position: static;
+            background: transparent;
+        }
+
+        .retail-pos-page .ops-table thead th {
+            padding: 0 8px 2px !important;
+            border: 0 !important;
+            color: var(--rx-dim) !important;
+            font-size: 10.5px !important;
+            font-weight: 700;
+            letter-spacing: .4px;
+            text-transform: uppercase;
+        }
+
+        .retail-pos-page .ops-table thead th::after,
+        .retail-pos-page .ops-table thead th::before {
+            display: none;
+        }
+
+        .retail-pos-page .ops-table tbody td {
+            padding: 7px 8px !important;
+            border: 0 !important;
+            background: rgba(255, 255, 255, .04) !important;
+            color: var(--rx-ink);
+            font-size: 12.5px !important;
+            font-weight: 600;
+            vertical-align: middle;
+        }
+
+        .retail-pos-page .ops-table th:first-child,
+        .retail-pos-page .ops-table td:first-child {
+            text-align: left !important;
+            width: 26%;
+            max-width: none;
+            white-space: normal;
+        }
+
+        .retail-pos-page .ops-table tbody td:first-child {
+            border-left: 3px solid #22C55E !important;
+            border-radius: 8px 0 0 8px;
+        }
+
+        .retail-pos-page .rtx-basket-part--out .ops-table tbody td:first-child {
+            border-left-color: var(--rx-gold) !important;
+        }
+
+        .retail-pos-page .ops-table tbody td:last-child {
+            border-radius: 0 8px 8px 0;
+        }
+
+        .retail-pos-page .rtx-basket .btn-icon i {
+            font-size: 13px !important;
+            color: #F87171;
+        }
+
+        /* Boş taraf ve tek sayfalık sayfalama gizlenir; ikisi de boşken ipucu görünür. */
+        .retail-pos-page .rtx-basket-part:has(.dataTables_empty, .dt-empty),
+        .retail-pos-page .rtx-basket-part .dataTables_wrapper:has(.previous.disabled):has(.next.disabled) > .row:last-child,
+        .retail-pos-page .rtx-basket-part .dataTables_wrapper > .row:first-child:not(:has(table)) {
+            display: none;
+        }
+
+        .retail-pos-page .rtx-basket-part .dataTables_paginate {
+            padding: 0;
+            margin: 2px 0 0;
+        }
+
+        .retail-pos-page .rtx-basket-hint {
+            display: none;
+            flex: 1 1 auto;
+            align-items: center;
+            justify-content: center;
+            gap: 8px;
+            min-height: 60px;
+            border: 1px dashed var(--rx-line);
+            border-radius: 10px;
+            color: var(--rx-dim);
+            font-size: 12.5px;
+            font-weight: 600;
+        }
+
+        .retail-pos-page .rtx-basket-hint i {
+            font-size: 17px !important;
+            color: var(--rx-dim);
+        }
+
+        .retail-pos-page .rtx-basket-part--in:has(.dataTables_empty, .dt-empty) ~ .rtx-basket-part--out:has(.dataTables_empty, .dt-empty) ~ .rtx-basket-hint {
+            display: flex;
+        }
+
+        /* ── Müşteri / Özet / Genel toplam ── */
+        .retail-pos-page .rtx-bottom {
+            display: grid;
+            grid-template-columns: minmax(0, 33fr) minmax(0, 39fr) minmax(0, 28fr);
+            gap: 8px;
+            margin-bottom: 10px;
+        }
+
+        .retail-pos-page .rtx-customer {
+            display: flex;
+            flex-direction: column;
+            gap: 8px;
+        }
+
+        .retail-pos-page .customer-select-row {
+            display: flex;
+            flex-direction: column-reverse;
+            gap: 7px;
+            margin: 0 !important;
+        }
+
+        .retail-pos-page .customer-select-row > div {
+            width: 100%;
+            max-width: none;
+            flex: 0 0 auto;
+            margin: 0 !important;
+            padding: 0;
+        }
+
+        .retail-pos-page .customer-action-btns-col {
+            gap: 6px !important;
+        }
+
+        .retail-pos-page .customer-action-btns-col .btn-footer {
+            height: 30px;
+            padding: 0;
+            border: 1px solid var(--rx-line);
+            border-radius: 9px;
+            background: rgba(255, 255, 255, .04);
+            box-shadow: none;
+        }
+
+        .retail-pos-page .customer-action-btns-col .btn-footer i {
+            font-size: 13px !important;
+            color: var(--rx-dim);
+        }
+
+        .retail-pos-page .select2-container {
+            width: 100% !important;
+        }
+
+        .retail-pos-page .select2-container .select2-selection--single {
+            height: 38px !important;
+            display: flex;
+            align-items: center;
+            padding: 0 10px !important;
+            border: 1px solid var(--rx-line) !important;
+            border-left: 3px solid var(--rx-gold) !important;
+            border-radius: 10px !important;
+            background: rgba(15, 24, 39, .6) !important;
+            font-size: 12.5px !important;
+        }
+
+        .retail-pos-page .select2-container .select2-selection__rendered {
+            padding: 0 !important;
+            line-height: 1.2 !important;
+            color: var(--rx-ink) !important;
+        }
+
+        .retail-pos-page #verifySummary {
+            margin: 0 !important;
+        }
+
+        .retail-pos-page #verifySummary > .col-12 {
+            margin: 0;
+            padding: 0;
+        }
+
+        .retail-pos-page #verifySummary .retail-card {
+            padding: 5px 9px !important;
+            border-radius: 9px !important;
+            background: rgba(255, 255, 255, .025) !important;
+        }
+
+        .retail-pos-page #verifySummary .retail-card > .d-flex {
+            margin: 0 !important;
+            padding: 2px 0;
+        }
+
+        .retail-pos-page #verifySummary .retail-card > .d-flex > div:first-child {
+            display: flex;
+            align-items: baseline;
+            gap: 6px;
+            min-width: 0;
+            font-size: 11px;
+        }
+
+        .retail-pos-page #verifySummary .small {
+            min-width: 0;
+            overflow: hidden;
+            text-overflow: ellipsis;
+            white-space: nowrap;
+            font-size: 11px;
+            color: var(--rx-dim) !important;
+        }
+
+        .retail-pos-page #verifySummary .badge {
+            font-size: 9.5px;
+        }
+
+        .retail-pos-page .rtx-cash {
+            gap: 5px;
+            margin-top: auto;
+            padding: 0;
+        }
+
+        .retail-pos-page .rtx-cash .custom-button {
+            flex: 1 1 0;
+            min-width: 0;
+            min-height: 28px;
+            margin: 0;
+            padding: 3px 4px !important;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            text-align: center;
+            border: 1px solid var(--rx-line);
+            border-radius: 9px;
+            background: rgba(255, 255, 255, .04);
+            box-shadow: none;
+            color: var(--rx-ink);
+            font-size: 11px !important;
+            font-weight: 700;
+            line-height: 1.15;
+        }
+
+        .retail-pos-page .rtx-cash .hidden-checkbox:checked + .custom-button {
+            background: linear-gradient(135deg, #FFD700 0%, #FFB400 100%);
+            border-color: transparent;
+            color: #0F1B2B;
+        }
+
+        .retail-pos-page .rtx-summary {
+            display: flex;
+            flex-direction: column;
+            gap: 8px;
+        }
+
+        .retail-pos-page .summary-grid {
+            display: grid;
+            grid-template-columns: minmax(0, 1fr) auto;
+            gap: 0 12px;
+            align-items: center;
+            width: 100%;
+        }
+
+        .retail-pos-page .summary-grid .summary-line {
+            margin: 0 !important;
+            padding: 3.5px 0;
+            font-size: 12.5px !important;
+            text-align: left;
+            white-space: nowrap;
+        }
+
+        .retail-pos-page .summary-line strong {
+            color: var(--rx-dim);
+            font-weight: 600;
+        }
+
+        .retail-pos-page .summary-grid .summary-line--tl {
+            display: flex;
+            justify-content: space-between;
+            gap: 8px;
+            grid-column: 1 !important;
+        }
+
+        .retail-pos-page .summary-grid .summary-line--hs {
+            display: block;
+            text-align: right;
+            min-width: 72px;
+            grid-column: 2 !important;
+        }
+
+        .retail-pos-page .summary-line--hs strong {
+            display: none;
+        }
+
+        .retail-pos-page .summary-grid .summary-line--purchase { grid-row: 1 !important; }
+        .retail-pos-page .summary-grid .summary-line--sales { grid-row: 2 !important; }
+        .retail-pos-page .summary-grid .summary-line--diff { grid-row: 4 !important; }
+
+        .retail-pos-page .summary-grid #netSalesVatLine {
+            grid-row: 3 !important;
+            grid-column: 1 / -1 !important;
+            font-size: 11px !important;
+            color: var(--rx-dim) !important;
+            white-space: normal;
+            line-height: 1.3;
+        }
+
+        .retail-pos-page .summary-line span {
+            font-weight: 800;
+        }
+
+        .retail-pos-page .summary-line .text-danger {
+            color: #F43F5E !important;
+        }
+
+        .retail-pos-page .rtx-summary .total_amount2 {
+            display: inline !important;
+            margin: 0;
+            padding: 0 !important;
+            border: 0 !important;
+            background: none !important;
+            box-shadow: none !important;
+            font-size: 12.5px !important;
+            font-weight: 800;
+        }
+
+        .retail-pos-page .rtx-goods {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 8px;
+            margin-top: auto;
+            padding-top: 8px;
+            border-top: 1px solid var(--rx-line);
+        }
+
+        .retail-pos-page .rtx-goods .payment-label {
+            color: var(--rx-dim);
+            font-size: 12.5px;
+            font-weight: 600;
+        }
+
+        .retail-pos-page .rtx-goods .total_amount2 {
+            color: var(--rx-gold);
+        }
+
+        .retail-pos-page .rtx-grand {
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            border-color: rgba(255, 215, 0, .16) !important;
+            background: linear-gradient(135deg, rgba(38, 44, 54, .95), rgba(44, 46, 48, .95)) !important;
+        }
+
+        .retail-pos-page .rtx-grand .payment-totals {
+            align-items: center;
+            gap: 4px;
+            min-width: 0;
+        }
+
+        .retail-pos-page .payment-label-grand {
+            color: var(--rx-dim);
+            font-size: 11px;
+            font-weight: 800;
+            letter-spacing: 1px;
+            text-transform: uppercase;
+            text-shadow: none;
+        }
+
+        .retail-pos-page .rtx-grand-value {
+            display: flex;
+            align-items: baseline;
+            gap: 5px;
+            color: var(--rx-gold);
+            font-weight: 800;
+        }
+
+        .retail-pos-page .total_amount2--grand {
+            margin: 0;
+            padding: 0 !important;
+            border: 0 !important;
+            background: none !important;
+            box-shadow: none !important;
+            color: var(--rx-gold);
+            font-size: clamp(20px, 2.1vw, 32px) !important;
+            font-weight: 800;
+            line-height: 1.15;
+        }
+
+        .retail-pos-page .rtx-grand-cur {
+            font-size: 16px;
+        }
+
+        /* ── Ödeme düğmeleri ── */
+        .retail-pos-page .payment-btn-grid {
+            display: grid;
+            grid-template-columns: repeat(4, minmax(0, 1fr));
+            gap: 10px;
+            margin: 0;
+        }
+
+        .retail-pos-page .payment-btn-grid > button {
+            width: auto !important;
+            height: 76px;
+            padding: 4px 8px !important;
+            display: flex !important;
+            flex-direction: row !important;
+            align-items: center;
+            justify-content: center;
+            gap: 8px;
+            border: 1px solid rgba(255, 215, 0, .2) !important;
             border-radius: 12px !important;
+            box-shadow: 0 4px 15px rgba(0, 0, 0, .2);
+            font-size: 14px !important;
             font-weight: 700 !important;
-            min-height: 40px;
+            color: #fff !important;
+            letter-spacing: 0 !important;
+            line-height: 1.2;
         }
 
-        .perakende-container .vr {
-            border-left-color: #2F4468 !important;
+        .retail-pos-page .payment-btn-grid > button span {
+            font-size: inherit;
         }
 
-        .perakende-container .payment-totals hr.my-2 {
-            border-top-color: #2F4468;
+        .retail-pos-page .payment-btn-grid > button i {
+            margin: 0;
+            padding: 0;
+            font-size: 16px !important;
+            color: rgba(255, 255, 255, .85) !important;
+        }
+
+        .retail-pos-page #btnManualPayment {
+            background: linear-gradient(135deg, #6366F1 0%, #4F46E5 100%) !important;
+        }
+
+        @media (min-width: 992px) {
+            .retail-pos-page .rtx-left {
+                height: calc(100dvh - 124px);
+            }
+        }
+
+        @media (min-width: 992px) and (max-width: 1199.98px) {
+            .retail-pos-page .rtx-grid {
+                grid-template-columns: minmax(0, 46fr) minmax(0, 54fr);
+            }
+
+            .retail-pos-page #add-form {
+                grid-template-columns: minmax(0, 1fr);
+                gap: 8px;
+            }
+
+            .retail-pos-page .rtx-picked {
+                padding: 3px 8px;
+            }
+
+            .retail-pos-page .rtx-right {
+                gap: 7px;
+            }
+
+            .retail-pos-page .rtx-right .retail-card {
+                padding: 8px 10px !important;
+            }
+
+            .retail-pos-page .operation-buttons button {
+                height: 36px;
+            }
+
+            .retail-pos-page .rtx-basket {
+                flex-basis: 96px;
+                min-height: 96px !important;
+            }
+
+            .retail-pos-page .rtx-basket-hint {
+                min-height: 44px;
+            }
+
+            /* Sepette satır varken liste okunur kalsın; ödeme düğmeleri altta sabit durur. */
+            .retail-pos-page .rtx-basket:has(tbody .btn-icon) {
+                min-height: 176px !important;
+            }
+
+            .retail-pos-page .rtx-customer {
+                gap: 6px;
+            }
+
+            .retail-pos-page .rtx-bottom {
+                margin-bottom: 7px;
+            }
+
+            .retail-pos-page .rtx-picked-thumb {
+                flex-basis: 28px;
+                width: 28px;
+                height: 28px;
+            }
+
+            .retail-pos-page .rtx-bottom {
+                grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+            }
+
+            .retail-pos-page .rtx-customer {
+                grid-row: 1 / span 2;
+            }
+
+            .retail-pos-page .rtx-grand {
+                padding: 6px 10px !important;
+            }
+
+            .retail-pos-page .payment-btn-grid {
+                gap: 6px;
+                position: sticky;
+                bottom: -10px;
+                z-index: 5;
+                padding: 4px 0 10px;
+                background: #18243A;
+            }
+
+            .retail-pos-page .payment-btn-grid > button {
+                height: 48px;
+                gap: 5px;
+                font-size: 12.5px !important;
+            }
+        }
+
+        @media (max-width: 991.98px) {
+            .retail-pos-page .rtx-grid {
+                grid-template-columns: minmax(0, 1fr);
+            }
+
+            .retail-pos-page #productList {
+                max-height: 46vh;
+            }
+
+            .retail-pos-page .rtx-basket,
+            .retail-pos-page .rtx-basket-body {
+                flex: 0 0 auto;
+                overflow: visible;
+            }
+        }
+
+        @media (max-width: 767.98px) {
+            .retail-pos-page #add-form,
+            .retail-pos-page .rtx-bottom {
+                grid-template-columns: minmax(0, 1fr);
+            }
+
+            .retail-pos-page .rtx-grand {
+                min-height: 74px;
+            }
+
+            .retail-pos-page .payment-btn-grid {
+                grid-template-columns: repeat(2, minmax(0, 1fr));
+            }
+
+            .retail-pos-page .payment-btn-grid > button {
+                height: 56px;
+            }
         }
 
         #verifyModal .modal-title,
@@ -2118,98 +3000,35 @@
             letter-spacing: 1px;
             font-weight: 700;
         }
-
     </style>
 
 {% endblock header %}
 
 {% block body %}
-    <nav class="quick-nav">
-        <div class="rt-tabs">
-            <a href="{% url 'accounts:profile' %}">Anasayfa</a>
-            <a href="{% url 'transactions-board:retail-index' %}" class="active">Perakende İşlem</a>
-            <a href="{% url 'transactions-board:wholesale-index' %}">Toptan İşlem</a>
-            <a href="{% url 'transactions-board:operations-index' %}">İşlemler</a>
-        </div>
-    </nav>
-
-    <div class="perakende-container">
-        <div class="row">
-            <div class="col-lg-6 col-md-12 col-12">
-                <div class="row height-response-table">
-                    <div class="col-md-6 col-6">
-                        <div class="retail-card h-100">
-                            <h5 class="retail-h5"><i class="fa-solid fa-layer-group"></i> Kategoriler</h5>
-                            <ul id="categoryList" class="product-max"></ul>
-                        </div>
-                    </div>
-                    <div class="col-md-6 col-6">
-                        <div class="retail-card h-100">
-                            <div class="row mb-2 align-items-center product-header-row">
-                                <div class="col-md-7 col-6">
-                                    <h5 class="retail-h5"><i class="fa-solid fa-gem"></i> Ürünler</h5>
-                                </div>
-                                <div class="col-md-5 col-6 d-flex justify-content-end">
-                                    <input type="text" id="productSearch"
+    {% include 'management/transactions_board/_pos_topbar.html' %}
+    <div class="fi-shell">
+    {% include 'management/transactions_board/_pos_icon_rail.html' %}
+    <div class="fi-shell-main">
+    <div class="perakende-container retail-pos-page">
+        <div class="rtx-grid">
+            <section class="rtx-left">
+                <div class="retail-card rtx-products">
+                    <div class="rtx-head">
+                        <h5 class="retail-h5"><i class="fa-solid fa-gem"></i> Ürünler</h5>
+                        <div class="rtx-search">
+                            <i class="fa-solid fa-magnifying-glass" aria-hidden="true"></i>
+                            <input type="text" id="productSearch"
                                            placeholder="Ara"
                                            class="form-control product-search-input">
-                                </div>
-                            </div>
-                            <div class="row">
-                                <div class="productList product-max" id="productList"></div>
-                            </div>
                         </div>
                     </div>
+                    <ul id="categoryList" class="rtx-cats"></ul>
+                    <div class="productList" id="productList"></div>
                 </div>
-                <div class="row height-table-left">
-                    <div class="col-md-12 col-12">
-                        <div class="retail-card">
-                            <h5 class="retail-h5"><i class="fa-solid fa-arrow-down"></i>Giriş</h5>
-                            <div class="table-responsive table-mobile">
-                                <table id="purchase_process_table" class="table ops-table">
-                                    <thead>
-                                    <tr>
-                                        <th>Ürün</th>
-                                        <th>Gram</th>
-                                        <th>Adet</th>
-                                        <th>Birim Fiyat</th>
-                                        <th>Satış Has</th>
-                                        <th>Toplam</th>
-                                        <th>İşlem</th>
-                                    </tr>
-                                    </thead>
-                                    <tbody></tbody>
-                                </table>
-                            </div>
-                        </div>
-                    </div>
-                    <div class="col-md-12 col-12">
-                        <div class="retail-card">
-                            <h5 class="retail-h5"><i class="fa-solid fa-arrow-up"></i>Çıkış</h5>
-                            <div class="table-responsive table-mobile">
-                                <table id="sale_process_table" class="table ops-table">
-                                    <thead>
-                                    <tr>
-                                        <th>Ürün</th>
-                                        <th>Gram</th>
-                                        <th>Adet</th>
-                                        <th>Birim Fiyat</th>
-                                        <th>Satış Has</th>
-                                        <th>Toplam</th>
-                                        <th>İşlem</th>
-                                    </tr>
-                                    </thead>
-                                    <tbody></tbody>
-                                </table>
-                            </div>
-                        </div>
-                    </div>
-                </div>
-            </div>
-            <div class="col-lg-6 col-md-12 col-12">
-                <div class="row height-table-right">
-                    <div class="col-lg-12 col-md-6 col-12">
-                        <div class="retail-card summary">
+            </section>
+
+            <section class="rtx-right">
+                <div class="retail-card summary rtx-entry">
                             <form id="add-form" method="post" autocomplete="off" data-toggle="validator"
                                   enctype="multipart/form-data"
                                   role="form">
@@ -2217,34 +3036,6 @@
 
                                 <input type="hidden" id="product_id" name="product_id"/>
                                 <input type="hidden" id="record_id" name="record_id"/>
-                                <div class="row mb-5">
-                                    <div class="col-md-4 col-4">
-                                        <h5 class="retail-h5" id="retail_title">
-                                            <i class="bi bi-box-seam"></i> Ürün
-                                        </h5>
-                                    </div>
-                                    <div class="col-md-5 col-5"></div>
-
-                                    <div class="col-md-3 col-3">
-                                        <div class="footer-buttons footer-buttons-order">
-                                            <input type="checkbox" id="scrapCheckbox" name="scrap"
-                                                   class="hidden-checkbox">
-                                            <label for="scrapCheckbox" class="custom-button">
-                                                <i class="fas fa-shopping-cart"></i> Hurda/Bilezik Giriş
-                                            </label>
-                                            <input type="checkbox" id="orderCheckbox" name="order"
-                                                   class="hidden-checkbox">
-                                            <label for="orderCheckbox" class="custom-button">
-                                                <i class="fas fa-shopping-cart"></i> Sipariş
-                                            </label>
-                                            {# FAZ 69 (2026-05-09): Emanet butonu kaldırıldı. #}
-                                            {# Emanet işlemleri ana "Emanet Yönetimi" modülünden yürütülür; #}
-                                            {# perakende sepet üzerinden emanet açılması append-only kuralları #}
-                                            {# ve custody ledger izolasyonu nedeniyle artık desteklenmiyor. #}
-                                        </div>
-                                    </div>
-
-                                </div>
                                 <div class="operation-buttons">
                                     <button type="button" class="btn btn-outline-primary op-btn-satis active"
                                             onclick="selectRetailOperationType(this,'SALE')">
@@ -2260,12 +3051,17 @@
                                     </button>
                                 </div>
                                 <input type="hidden" id="operationType" name="operationType" value="SALE"/>
-
-                                <!-- ─────────────────────────────────────────────────────────── -->
-                                <!-- FAZ S3 (PIVOT 2026-04-23): METAL FİYAT PANELİ (Altın/Gümüş) -->
-                                <!-- Mevcut akış DOKUNULMADI; sadece wrapper id'si #metalPricePanel -->
-                                <!-- WATCH/DIAMOND ürün açıldığında JS bu paneli gizler.           -->
-                                <!-- ─────────────────────────────────────────────────────────── -->
+                                <div class="rtx-picked">
+                                    <span class="rtx-picked-thumb" aria-hidden="true"><i class="fa-solid fa-box"></i></span>
+                                    <h5 class="retail-h5" id="retail_title">
+                                            <i class="bi bi-box-seam"></i> Ürün
+                                        </h5>
+                                    <input type="checkbox" id="scrapCheckbox" name="scrap"
+                                                   class="hidden-checkbox">
+                                    <input type="checkbox" id="orderCheckbox" name="order"
+                                                   class="hidden-checkbox">
+                                </div>
+                                <div class="rtx-fields">
                                 <div class="row" id="metalPricePanel">
                                     <div class="col-lg-4 col-md-4 col-4" id="retailUnitPriceCol">
                                         <div class="mb-3">
@@ -2285,14 +3081,6 @@
                                     </div>
                                     <input type="hidden" id="labor_price" name="labor_price" value="0"/>
                                 </div>
-
-                                <!-- ─────────────────────────────────────────────────────────── -->
-                                <!-- FAZ S3 (PIVOT 2026-04-23): DÖVİZ FİYAT PANELİ (Saat/Pırlanta)-->
-                                <!-- Default GİZLİ (display:none). WATCH/DIAMOND seçilince açılır.-->
-                                <!-- Formül: fx_unit_price × fx_daily_rate = fx_unit_price_tl    -->
-                                <!--         fx_unit_price_tl × piece     = fx_total_tl          -->
-                                <!-- Form submit'te hidden #unit_price ve #total_price doldurulur. -->
-                                <!-- ─────────────────────────────────────────────────────────── -->
                                 <div class="row" id="foreignPricePanel" style="display: none;">
                                     <div class="col-12 mb-2">
                                         <small class="text-muted">
@@ -2391,64 +3179,58 @@
                                     </div>
 
                                 </div>
+                                </div>
                             </form>
-                        </div>
-                    </div>
-
                 </div>
-                <div class="row height-total-right">
-                    <div class="col-md-12 col-12">
-                        <div class="retail-card summary">
-                            <div class="summary-grid">
-                                <p class="summary-line summary-line--purchase summary-line--tl fs-5">
-                                    <strong>Alış :</strong>
-                                    <span id="netPurchaseTl" class="text-danger">0,00 {{ store_currency_symbol|default:'€' }}</span>
-                                </p>
 
-                                <p class="summary-line summary-line--purchase summary-line--hs fs-5">
-                                    <strong>Alış:</strong>
-                                    <span id="netPurchaseHs" class="text-danger">0.00</span>
-                                </p>
-
-                                <p class="summary-line summary-line--sales summary-line--tl fs-5">
-                                    <strong>Satış:</strong>
-                                    <span id="netSalesTl" class="text-success">0,00 {{ store_currency_symbol|default:'€' }}</span>
-                                </p>
-
-                                <p class="summary-line summary-line--sales fs-7 text-muted mb-1" id="netSalesVatLine" style="display:none;">
-                                    <span>KDV dahil (×1,19):</span>
-                                    <span id="netSalesVat">0,00</span>
-                                </p>
-
-                                <p class="summary-line summary-line--sales summary-line--hs fs-5">
-                                    <strong>Satış:</strong>
-                                    <span id="netSalesHs" class="text-success">0.00</span>
-                                </p>
-
-                                <p class="summary-line summary-line--diff summary-line--tl fs-5">
-                                    <strong>Fark:</strong>
-                                    <span id="netTotalTl" class="total_amount2 text-danger">0,00 {{ store_currency_symbol|default:'€' }}</span>
-                                </p>
-
-                                <p class="summary-line summary-line--diff summary-line--hs fs-5">
-                                    <strong>Fark:</strong>
-                                    <span id="netTotalHs" class="total_amount2 text-danger">0.00</span>
-                                </p>
-                            </div>
-
+                <div class="retail-card rtx-basket">
+                    <h5 class="retail-h5"><i class="fa-solid fa-basket-shopping"></i> Sepet</h5>
+                    <div class="rtx-basket-body">
+                        <div class="rtx-basket-part rtx-basket-part--in">
+                            <div class="rtx-basket-label"><i class="fa-solid fa-arrow-down"></i> Giriş</div>
+                                <table id="purchase_process_table" class="table ops-table">
+                                    <thead>
+                                    <tr>
+                                        <th>Ürün</th>
+                                        <th>Gram</th>
+                                        <th>Adet</th>
+                                        <th>Birim Fiyat</th>
+                                        <th>Satış Has</th>
+                                        <th>Toplam</th>
+                                        <th>İşlem</th>
+                                    </tr>
+                                    </thead>
+                                    <tbody></tbody>
+                                </table>
                         </div>
+                        <div class="rtx-basket-part rtx-basket-part--out">
+                            <div class="rtx-basket-label"><i class="fa-solid fa-arrow-up"></i> Çıkış</div>
+                                <table id="sale_process_table" class="table ops-table">
+                                    <thead>
+                                    <tr>
+                                        <th>Ürün</th>
+                                        <th>Gram</th>
+                                        <th>Adet</th>
+                                        <th>Birim Fiyat</th>
+                                        <th>Satış Has</th>
+                                        <th>Toplam</th>
+                                        <th>İşlem</th>
+                                    </tr>
+                                    </thead>
+                                    <tbody></tbody>
+                                </table>
+                        </div>
+                        <div class="rtx-basket-hint"><i class="fa-solid fa-plus" aria-hidden="true"></i> Sepete ürün ekleyin</div>
                     </div>
                 </div>
-                <div class="row height-total-right">
-                    <div class="col-lg-12 col-md-6 col-12">
-                        <div class="retail-card summary">
+
+                <div class="rtx-pay">
                             <form id="payment-form" method="post" autocomplete="off" data-toggle="validator"
                                   enctype="multipart/form-data" role="form">
                                 {% csrf_token %}
-                                <div class="row g-3 ">
-                                    <div class="col-md-6 col-5 customer-left-col">
+                                <div class="rtx-bottom">
+                                    <div class="retail-card customer-left-col rtx-customer">
                                         <h5 class="retail-h5"><i class="fa-solid fa-user"></i> Müşteri</h5>
-
                                         <div class="row g-1 mb-3 customer-select-row align-items-center">
                                             <div class="col-12 col-lg-6 mb-1 mb-lg-0 customer-input-col">
                                                 <select id="customer_id" name="customer_id" class="form-select"
@@ -2474,7 +3256,6 @@
                                                 </button>
                                             </div>
                                         </div>
-
                                         <div class="row g-2 mb-3" id="verifySummary">
                                             <div class="col-12">
                                                 <div class="p-2 rounded retail-card"
@@ -2511,7 +3292,7 @@
                                                 </div>
                                             </div>
                                         </div>
-                                        <div class="col-md-12 col-12 d-flex justify-content-around align-items-center mt-5">
+                                        <div class="col-md-12 col-12 d-flex justify-content-around align-items-center rtx-cash">
                                             <input type="hidden" id="cash_status" value="">
 
 
@@ -2531,71 +3312,92 @@
 
                                         </div>
                                     </div>
-                                    <div class="col-md-1 col-1 d-flex align-items-stretch justify-content-center">
-                                        <div class="vr h-100"
-                                             style="border-left: 2px solid rgba(255, 215, 0, .2);"></div>
-                                    </div>
-                                    <div class="col-md-5 col-6">
-                                        <div class="payment-totals d-flex flex-column gap-2">
+                                    <div class="retail-card rtx-summary">
+                                        <h5 class="retail-h5"><i class="fa-solid fa-receipt"></i> Özet</h5>
+                                        <div class="summary-grid">
+                                <p class="summary-line summary-line--purchase summary-line--tl fs-5">
+                                    <strong>Alış :</strong>
+                                    <span id="netPurchaseTl" class="text-danger">0,00 {{ store_currency_symbol|default:'€' }}</span>
+                                </p>
 
-                                            <div class="d-flex align-items-center justify-content-between">
-                                                <span class="payment-label">Altın / Mal Bedeli</span>
-                                                <span id="payment_amount_eur"
+                                <p class="summary-line summary-line--purchase summary-line--hs fs-5">
+                                    <strong>Alış:</strong>
+                                    <span id="netPurchaseHs" class="text-danger">0.00</span>
+                                </p>
+
+                                <p class="summary-line summary-line--sales summary-line--tl fs-5">
+                                    <strong>Satış:</strong>
+                                    <span id="netSalesTl" class="text-success">0,00 {{ store_currency_symbol|default:'€' }}</span>
+                                </p>
+
+                                <p class="summary-line summary-line--sales fs-7 text-muted mb-1" id="netSalesVatLine" style="display:none;">
+                                    <span>KDV dahil (×1,19):</span>
+                                    <span id="netSalesVat">0,00</span>
+                                </p>
+
+                                <p class="summary-line summary-line--sales summary-line--hs fs-5">
+                                    <strong>Satış:</strong>
+                                    <span id="netSalesHs" class="text-success">0.00</span>
+                                </p>
+
+                                <p class="summary-line summary-line--diff summary-line--tl fs-5">
+                                    <strong>Fark:</strong>
+                                    <span id="netTotalTl" class="total_amount2 text-danger">0,00 {{ store_currency_symbol|default:'€' }}</span>
+                                </p>
+
+                                <p class="summary-line summary-line--diff summary-line--hs fs-5">
+                                    <strong>Fark:</strong>
+                                    <span id="netTotalHs" class="total_amount2 text-danger">0.00</span>
+                                </p>
+                            </div>
+                                        <div class="rtx-goods">
+                                            <span class="payment-label">Altın / Mal Bedeli</span>
+                                            <span id="payment_amount_eur"
                                                       class="total_amount2 d-inline-block">0.00</span>
-                                            </div>
-
-                                            <hr class="my-2" style="border-color: rgba(255, 215, 0, .3);">
-
-                                            <div class="d-flex align-items-center justify-content-between">
-                                                <strong class="payment-label-grand">Genel Toplam</strong>
+                                        </div>
+                                    </div>
+                                    <div class="retail-card rtx-grand">
+                                        <div class="payment-totals d-flex flex-column">
+                                            <strong class="payment-label-grand">Genel Toplam</strong>
+                                            <div class="rtx-grand-value">
                                                 <span id="payment_grand_total_tl"
                                                       class="total_amount2 total_amount2--grand d-inline-block">0.00</span>
+                                                <span class="rtx-grand-cur" aria-hidden="true">{{ store_currency_symbol|default:'€' }}</span>
                                             </div>
-
-                                            <!-- Toplam Has artık ekranda gösterilmiyor, ama JS bozulmasın diye gizli duruyor -->
+                                            <!-- Toplam Has ekranda gösterilmiyor, JS okuduğu için gizli duruyor -->
                                             <span id="payment_amount_hs" class="d-none">0.00</span>
                                         </div>
-
-                                        <!-- YENİ ÖDEME BUTONLARI BAŞLANGICI -->
-                                        <div class="payment-btn-grid mt-2">
+                                    </div>
+                                </div>
+                                <div class="payment-btn-grid">
                                             <button id="btnSavePayment" type="button"
                                                     class="btn-footer payment-action-btn"
                                                     style="background: linear-gradient(135deg, #28a745 0%, #218838 100%); color: #fff;">
                                                 <i class="fa-solid fa-money-bill-wave"></i> <span>Nakit</span>
                                             </button>
-
                                             <button id="btnCardDirectRetail" type="button"
                                                     class="btn-footer payment-action-btn"
                                                     style="background: linear-gradient(135deg, #0d6efd 0%, #0a58ca 100%); color: #fff;">
                                                 <i class="fa-solid fa-credit-card"></i> <span>Kart</span>
                                             </button>
-
                                             <button id="btnTransferDirectRetail" type="button"
                                                     class="btn-footer payment-action-btn"
                                                     style="background: linear-gradient(135deg, #4a5568 0%, #2d3748 100%); color: #e2e8f0;">
                                                 <i class="fa-solid fa-building-columns"></i> <span>Havale</span>
                                             </button>
-                                        </div>
-                                        <!-- YENİ ÖDEME BUTONLARI BİTİŞİ -->
-                                        <!-- Gelişmiş / Çoklu Ödeme — tam genişlik buton -->
-                                        <div class="row mt-2">
-                                            <div class="col-12">
-                                                <button class="btn w-100 rounded-pill d-flex align-items-center justify-content-center gap-2"
+                                            <button class="btn w-100 rounded-pill d-flex align-items-center justify-content-center gap-2"
                                                         type="button" id="btnManualPayment"
                                                         style="background: rgba(99,102,241,0.12); border: 1px solid rgba(99,102,241,0.30); color: #a5b4fc; font-size: .82rem; padding: 7px 0; letter-spacing: .3px;">
                                                     <i class="bi bi-pie-chart-fill" style="font-size:.85rem;"></i>
                                                     <span>Gelişmiş / Çoklu Ödeme</span>
                                                 </button>
-                                            </div>
-                                        </div>
-                                    </div>
                                 </div>
                             </form>
-                        </div>
-                    </div>
                 </div>
-            </div>
+            </section>
         </div>
+    </div>
+    </div>
     </div>
 
     <div class="modal fade" id="verifyModal" tabindex="-1" aria-hidden="true">
