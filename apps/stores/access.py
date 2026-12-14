@@ -29,7 +29,10 @@ def scope_selection_or_404(queryset, user, field='store'):
 
 
 def scope_products(queryset, user):
-    """İşlemde kullanılabilecek ürünler: kendi mağazası ve tüm mağazalarda ortak (mağazasız) ürünler."""
+    """İşlemde kullanılabilecek ürünler: kendi mağazası ve ortak ürünler.
+
+    Ortak: mağazasız ya da korumalı (döviz, ziynet) ürün. İşlem ekranlarındaki ürün listesiyle aynı kural.
+    """
     if can_view_all_stores(user):
         return queryset
-    return queryset.filter(Q(store_id=user.store_id) | Q(store__isnull=True))
+    return queryset.filter(Q(store_id=user.store_id) | Q(store__isnull=True) | Q(is_protected=True))

@@ -20,6 +20,9 @@ class SaleIsolationTests(TwoStoreTestCase):
         cls.own, cls.foreign, cls.shared = (
             Products.objects.create(name=f'U{n}', store=s, category=category)
             for n, s in enumerate((cls.store_a, cls.store_b, None)))
+        # Korumalı ürün (döviz, ziynet) başka mağazada tanımlı olsa da ortaktır
+        cls.protected = Products.objects.create(
+            name='Çeyrek', store=cls.store_b, category=category, is_protected=True)
         cls.customers = []
         for store in (cls.store_a, cls.store_b):
             customer = Customers.objects.create(first_name='A', last_name='B')
@@ -44,7 +47,7 @@ class SaleIsolationTests(TwoStoreTestCase):
             with self.subTest(data=data):
                 self.assertEqual(self.client.post(url, self._line(**data)).status_code, 404)
                 self.assertEqual(self._rows(), before)
-        for product in (self.own, self.shared):
+        for product in (self.own, self.shared, self.protected):
             with self.subTest(product=product.name):
                 data = self._line(product_id=product.pk, customer_id=self.customers[0].pk)
                 response = self.client.post(url, data)
@@ -52,7 +55,7 @@ class SaleIsolationTests(TwoStoreTestCase):
                 # Aynı işleme ikinci satır eklenebilmeli
                 data['process_no'] = response.json()['process_no']
                 self.assertTrue(self.client.post(url, data).json().get('result'))
-        self.assertEqual(Process.objects.filter(store=self.store_a).count(), 4)
+        self.assertEqual(Process.objects.filter(store=self.store_a).count(), 6)
 
     def test_scrap_bracelet_and_fast_reject_foreign_process_no(self):
         before = self._rows()
