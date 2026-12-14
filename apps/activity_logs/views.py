@@ -4,6 +4,7 @@ from django.contrib.auth.decorators import login_required
 from django.core.mail import send_mail
 from django.http import JsonResponse
 from django.shortcuts import render
+from apps.stores.access import scope_selection_or_404, scope_to_store
 from apps.activity_logs.models import ActivityLogs
 from django.utils import timezone
 from django.http import JsonResponse
@@ -42,7 +43,8 @@ from django.core.files.base import ContentFile
 def activity_logs_view(request):
     context = {
         'title': 'Aktivite Logları',
-        'ActivityLogs': ActivityLogs.objects.filter(is_deleted=False),
+        'ActivityLogs': scope_to_store(
+            ActivityLogs.objects.filter(is_deleted=False), request.user, 'created_by__store'),
     }
     write_log(request, 'Aktivite Logları', ' Görüntülendi.')
     return render(request, 'management/activity_logs/index.html', context)
@@ -92,7 +94,9 @@ def get_all(request):
     if order == 'desc':
         order_column = '-' + order_column
 
-    queryset = ActivityLogs.objects.filter(is_deleted=False).values(
+    queryset = scope_to_store(
+        ActivityLogs.objects.filter(is_deleted=False), request.user, 'created_by__store'
+    ).values(
         'created_by__first_name', 'created_on', 'description', 'id', 'ip_address', 'title'
     )
 
@@ -127,8 +131,9 @@ def get_all(request):
 def delete(request):
     if request.method == 'POST':
         ids = request.POST.getlist('ids[]')
+        records = scope_selection_or_404(
+            ActivityLogs.objects.filter(id__in=ids), request.user, 'created_by__store')
         try:
-            records = ActivityLogs.objects.filter(id__in=ids)
             for record in records:
                 record.is_deleted = True
                 record.save()
@@ -144,8 +149,9 @@ def change_status(request):
     if request.method == 'POST':
         ids = request.POST.getlist('ids[]')
         print(ids)
+        records = scope_selection_or_404(
+            ActivityLogs.objects.filter(id__in=ids), request.user, 'created_by__store')
         try:
-            records = ActivityLogs.objects.filter(id__in=ids)
             for record in records:
                 record.is_active = not record.is_active
                 record.save()
