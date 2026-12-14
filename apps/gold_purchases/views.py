@@ -15,7 +15,7 @@ from django.utils import timezone
 from django.views.decorators.http import require_http_methods
 
 # Modeller ve diğer importlar
-from apps.stores.access import scope_selection_or_404
+from apps.stores.access import scope_selection_or_404, scope_to_store
 from apps.activity_logs.views import write_log
 from apps.gold_purchases.models import GoldPurchases, ProductCategory, BarcodeTemplate
 from apps.helpers.image_resize import process_image
@@ -412,6 +412,13 @@ def _resolve_diamond_stone_rows(p, max_rows=None):
     return rows
 
 
+def _check_supplier_or_404(request):
+    """Formdaki tedarikçi başka mağazanınsa kayıt yapılmaz."""
+    supplier_id = request.POST.get('supplier_id')
+    if supplier_id:
+        get_object_or_404(scope_to_store(Suppliers.objects.all(), request.user), id=supplier_id)
+
+
 @login_required
 def get_print_data(request):
     ids_param = request.GET.get('ids', '')
@@ -421,7 +428,8 @@ def get_print_data(request):
     product_ids = ids_param.split(',')
     # Pırlanta etiketinde 4C fallback'i için DiamondStone kayıtları gereklidir;
     # N+1 önlemek için prefetch_related ile eager-load.
-    records = GoldPurchases.objects.filter(id__in=product_ids).select_related(
+    records = scope_to_store(
+        GoldPurchases.objects.filter(id__in=product_ids), request.user).select_related(
         'product', 'product__diamond_detail', 'product__watch_detail', 'store', 'supplier'
     ).prefetch_related('product__diamond_detail__stones')
 
@@ -752,6 +760,7 @@ def get_print_data(request):
 def gold_purchase_add(request):
     record_id = request.POST.get('gold_purchase_id')
     store = request.user.store
+    _check_supplier_or_404(request)
     # Kategori kontrolü (Hata almamak için try-except veya get_or_create kullanılabilir)
     try:
         category = Categories.objects.get(name='Barkodlu Ürünler', is_deleted=False)
@@ -1467,11 +1476,13 @@ def gold_purchases_import_excel(request):
         }, status=500)
 
 
+@login_required(login_url='login')
 def print_barcode(request):
     product_ids = request.GET.get('ids', '').split(',')
 
     # Seçilen ürünleri getir
-    products = GoldPurchases.objects.filter(id__in=product_ids).select_related('product')
+    products = scope_to_store(
+        GoldPurchases.objects.filter(id__in=product_ids), request.user).select_related('product')
 
     # Mağaza etiket ayarından RFID Modunu oku (varsayılan True — mevcut müşteriler korunur)
     rfid_mode = True
@@ -1536,8 +1547,8 @@ def print_barcode_normal(request):
 
         product_ids = [pid.strip() for pid in ids_param.split(',') if pid.strip()]
 
-        records = GoldPurchases.objects.filter(
-            id__in=product_ids
+        records = scope_to_store(
+            GoldPurchases.objects.filter(id__in=product_ids), request.user
         ).select_related(
             'product', 'product__store', 'product__diamond_detail', 'product__watch_detail', 'supplier'
         ).prefetch_related('product__diamond_detail__stones')
@@ -2255,6 +2266,7 @@ def template_save(request):
     import json  # Lokal import — extra_data parse için
 
     store = request.user.store
+    _check_supplier_or_404(request)
     template_name = (request.POST.get('template_name') or '').strip()
 
     if not template_name:
@@ -3216,6 +3228,7 @@ def multi_material_product_add(request):
     başarısız olursa her şey geri alınır.
     """
     store = request.user.store
+    _check_supplier_or_404(request)
 
     # ---- 1. material_type kontrolü ----
     mat_type = (request.POST.get('material_type') or '').upper()
@@ -3753,6 +3766,7 @@ def multi_material_product_update(request):
         material_type — kayıtlı tiple EŞLEŞMEK ZORUNDA.
     """
     store = request.user.store
+    _check_supplier_or_404(request)
 
     # ---- 1. Kayıt çözümleme (MULTI-TENANT: store zorunlu) ----
     gp_id = (request.POST.get('gold_purchase_id') or '').strip()
