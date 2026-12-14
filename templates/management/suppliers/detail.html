@@ -3,6 +3,7 @@
 
 {% block header %}
     <link href="{% static 'management/plugins/custom/datatables/datatables.bundle.css' %}" rel="stylesheet"/>
+    <link href="{% static 'management/css/kp-detail.css' %}?v=20261214a" rel="stylesheet" type="text/css"/>
     <style>
         /* ════════════════════════════════════════════════════════════════ */
         /* FAZ 32 — STANDART METRONIC LIGHT THEME (2026-05-01)              */
@@ -848,198 +849,154 @@
             opacity: 0.55;
             cursor: not-allowed;
         }
+
+        /* ── Türk versiyonundaki yerleşim: başlık, özet şeridi, iki kolon ── */
+        .supplier-detail-container.kp-cd { padding: 16px; }
+        .kp-cd .kp-card { border-radius: 10px; border-color: var(--kp-cd-line); box-shadow: none; padding: 18px 24px; margin-bottom: 16px; }
+        .kp-cd .kp-cd__avatar { width: 68px; height: 68px; border-radius: 14px; font-size: 22px; background: #eef4ff; color: #2563eb; }
+        .kp-cd .kp-cd__name { font-size: 24px; margin-bottom: 8px; }
+        .kp-cd .sd-strip { grid-template-columns: 1.1fr 1.3fr .9fr 1fr; padding: 18px 24px; }
+        .kp-cd .sd-grid { display: grid; grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr); gap: 16px; }
+        .kp-cd .sd-grid > .kp-card { margin-bottom: 0; }
+        .kp-cd .sd-grid + .mb-6, .kp-cd .sd-after { margin: 16px 0 !important; }
+        .kp-cd .analitik-section-title { font-size: 15px; font-weight: 700; color: var(--kp-cd-ink); text-transform: none; letter-spacing: 0; }
+        .kp-cd .analitik-stat-cell, .kp-cd .balance-card, .kp-cd .kpi-card, .kp-cd .bank-card { box-shadow: none; border-radius: 9px; border: 1px solid var(--kp-cd-line); background: #fff; }
+        .kp-cd .analitik-stat-cell.warn { background: #fffbeb; border-color: #fde68a; }
+        .kp-cd .card-title { font-size: 17px; color: var(--kp-cd-ink); }
+        .kp-cd .kp-cd__tabs + .tab-content { background: var(--kp-cd-surface); border: 1px solid var(--kp-cd-line); border-radius: 10px; padding: 18px 24px; margin-bottom: 16px; }
+        .kp-cd .sd-pay { background: #fff8e6; border-color: #f7dfa5; color: #92600a; }
+        .kp-cd .sd-pay:hover { background: #fef1cd; border-color: #efcd7a; color: #7c5108; }
+        #adjustmentModal .adj-mode-card { padding-left: 2.75rem; }
+        @media (max-width: 1199.98px) {
+            .kp-cd .sd-strip { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+        }
+        @media (max-width: 991.98px) { .kp-cd .sd-grid { grid-template-columns: minmax(0, 1fr); } }
+        @media (max-width: 575.98px) { .kp-cd .sd-strip { grid-template-columns: minmax(0, 1fr); } }
     </style>
 {% endblock header %}
 
 {% block body %}
-    <div class="supplier-detail-container">
+    <div class="supplier-detail-container kp-cd">
 
-        <div class="kp-card">
-            <div class="d-flex flex-column flex-md-row justify-content-between align-items-md-center gap-4">
-
-                <div class="d-flex align-items-center">
-                    <div class="symbol symbol-70px me-5">
-                        <div class="symbol-label"
-                             style="background: rgba(255, 215, 0, 0.1); border: 1px solid rgba(255, 215, 0, 0.2);">
-                            <i class="bi bi-gem fs-1 text-gold"></i>
-                        </div>
-                    </div>
-                    <div>
-                        <h1 class="text-gray-900 fw-bolder mb-1">{{ record.company_name }}</h1>
-                        <div class="d-flex flex-wrap gap-3 fs-7 fw-bold text-muted">
-                            <span class="d-flex align-items-center"><i
-                                    class="bi bi-geo-alt me-1"></i> {{ record.city.name|default:"-" }}</span>
-                            <span class="d-flex align-items-center"><i
-                                    class="bi bi-telephone me-1"></i> {{ record.phone|default:"-" }}</span>
-                            {% if record.is_active %}
-                                <span class="badge badge-light-success border border-success border-opacity-25">AKTİF ÇALIŞILIYOR</span>
-                            {% else %}
-                                <span class="badge badge-light-danger border border-danger border-opacity-25">PASİF</span>
+        <!-- 1) Üst kimlik şeridi -->
+        <div class="kp-cd__panel">
+            <div class="kp-cd__hero align-items-center">
+                <div class="kp-cd__avatar">{{ record.company_name|slice:":2"|upper }}</div>
+                <div class="kp-cd__ident">
+                    <h1 class="kp-cd__name">{{ record.company_name }}</h1>
+                    <div class="kp-cd__chips">
+                        {% if record.is_active %}
+                            <span class="kp-cd__chip kp-cd__chip--ok"><span class="kp-cd__dot"></span>AKTİF ÇALIŞILIYOR</span>
+                        {% else %}
+                            <span class="kp-cd__chip kp-cd__chip--off"><span class="kp-cd__dot"></span>PASİF</span>
+                        {% endif %}
+                        <span class="kp-cd__meta-item"><i class="fa-solid fa-location-dot"></i>{{ record.city.name|default:"-" }}</span>
+                        <span class="kp-cd__meta-item"><i class="fa-solid fa-phone"></i>{{ record.phone|default:"-" }}</span>
+                        <span class="kp-cd__meta-item"><i class="fa-solid fa-user-tie"></i>Plasiyer / Çantacı: <b>{{ record.person_name|default:"Belirtilmemiş" }} {{ record.person_surname|default_if_none:"" }}</b>
+                            {% if record.phone %}
+                                <a href="tel:{{ record.phone }}" title="Ara"><i class="fa-solid fa-phone-volume"></i></a>
                             {% endif %}
-                        </div>
+                        </span>
                     </div>
                 </div>
-
-                <div class="plasiyer-box">
-                    <div class="symbol symbol-40px symbol-circle">
-                        <span class="symbol-label bg-light-primary text-primary fw-bold">P</span>
-                    </div>
-                    <div>
-                        <div class="fs-8 text-muted fw-bold text-uppercase">Plasiyer / Çantacı</div>
-                        <div class="fs-6 fw-bolder text-gray-900">{{ record.person_name|default:"Belirtilmemiş" }} {{ record.person_surname }}</div>
-                    </div>
-                    {% if record.phone %}
-                        <a href="tel:{{ record.phone }}" class="btn btn-icon btn-sm btn-active-color-primary"
-                           title="Ara">
-                            <i class="bi bi-telephone-fill fs-5"></i>
-                        </a>
-                    {% endif %}
-                </div>
-
-                <div class="d-flex gap-2 flex-wrap align-items-center">
-                    <!-- ════════════════════════════════════════════════════ -->
-                    <!-- FAZ 52 — Açılış Carisi Gir (tek seferlik aksiyon)    -->
-                    <!-- ════════════════════════════════════════════════════ -->
+                <div class="kp-cd__hero-acts">
+                    <!-- FAZ 52 — Açılış Carisi Gir (tek seferlik aksiyon) -->
                     <button type="button"
                             id="openingBalanceBtn"
-                            class="btn btn-sm opening-balance-cta d-flex align-items-center"
+                            class="kp-cd__btn kp-cd__btn--quiet"
                             onclick="showOpeningBalanceModal()"
-                            title="Programa geçişte tedarikçiyle olan tarihsel borç/alacak kalemlerini stok hareketsiz olarak gir (tek seferlik)"
-                            style="padding: 0.55rem 1rem;">
-                        <i class="bi bi-flag fs-5 me-2"></i>
-                        <span class="fs-7">Açılış Carisi Gir</span>
-                    </button>
-
-                    <!-- ════════════════════════════════════════════════════ -->
-                    <!-- FAZ 11 / UX-06 — Primary Aksiyon: Cariyi Düzelt      -->
-                    <!-- Sayfada en belirgin aksiyon — esnaf gözünün hemen   -->
-                    <!-- bu butona gitmesi hedeflenir.                        -->
-                    <!-- ════════════════════════════════════════════════════ -->
-                    <button type="button"
-                            class="btn btn-warning fw-bolder primary-cta-button d-flex align-items-center"
-                            onclick="showAdjustmentModal()"
-                            title="Tedarikçi carisini sıfırla veya belirli bir tutara eşitle (Mutabakat Düzeltmesi)"
-                            style="box-shadow: 0 6px 20px rgba(255, 180, 0, 0.35); padding: 0.65rem 1.25rem;">
-                        <i class="bi bi-sliders2 fs-4 me-2"></i>
-                        <span class="fs-6">Cariyi Düzelt</span>
+                            title="Programa geçişte tedarikçiyle olan tarihsel borç/alacak kalemlerini stok hareketsiz olarak gir (tek seferlik)">
+                        <i class="fa-solid fa-flag"></i>
+                        <span>Açılış Carisi Gir</span>
                     </button>
                     <a href="{% url 'suppliers:download-report' record.id %}" target="_blank"
-                       class="btn btn-sm btn-secondary d-flex align-items-center">
-                        <i class="bi bi-file-earmark-pdf-fill me-2 text-dark"></i> <span
-                            class="text-dark">Rapor İndir</span>
+                       class="kp-cd__btn kp-cd__btn--quiet">
+                        <i class="fa-solid fa-file-pdf"></i> Rapor İndir
                     </a>
-                    <button class="btn btn-sm btn-secondary d-flex align-items-center" onclick="showBankModal()">
-                        <i class="bi bi-bank me-2"></i> Hesap Bilgileri
+                    <button type="button" class="kp-cd__btn kp-cd__btn--quiet" onclick="showBankModal()">
+                        <i class="fa-solid fa-building-columns"></i> Hesap Bilgileri
                     </button>
-                    <a href="{% url 'suppliers:index' %}" class="btn btn-sm btn-light-warning">
-                        <i class="bi bi-arrow-return-left me-1"></i> Listeye Dön
+                    <!-- FAZ 11 / UX-06 — Primary Aksiyon: Cariyi Düzelt -->
+                    <button type="button"
+                            class="kp-cd__btn sd-pay"
+                            onclick="showAdjustmentModal()"
+                            title="Tedarikçi carisini sıfırla veya belirli bir tutara eşitle (Mutabakat Düzeltmesi)">
+                        <i class="fa-solid fa-sliders"></i> Cariyi Düzelt
+                    </button>
+                    <a href="{% url 'suppliers:index' %}" class="kp-cd__btn kp-cd__btn--quiet">
+                        <i class="fa-solid fa-arrow-left"></i> Listeye Dön
                     </a>
                 </div>
             </div>
         </div>
 
-        <!-- ════════════════════════════════════════════════════════════════ -->
-        <!-- FAZ 2 / KARAR-01 — KARAR ŞERİDİ (Decision Strip) (2026-04-29)    -->
-        <!-- Esnafın sayfayı açar açmaz cevap istediği üç soruyu karşılar:    -->
-        <!--   1. Net Pozisyon: kim kime borçlu, ne kadar (HS dominant)        -->
-        <!--   2. Açık Döviz: HG, TRY, USD vb. açık bakiyeler kompakt pill     -->
-        <!--   3. Son Hareket: "12 gün önce" relative + (Faz 4) açık pozisyon  -->
-        <!-- Server-side render — ilk paint'te flicker yok.                   -->
-        <!-- ════════════════════════════════════════════════════════════════ -->
-        <div class="kp-card karar-strip mb-4">
-            <div class="row g-4 align-items-stretch">
-
-                <!-- ─── Sol: Net Pozisyon (HS Dominant) ─── -->
-                <div class="col-12 col-md-5">
-                    <div class="karar-net-block
-                                {% if karar_dominant_direction == 'RECEIVABLE' %}karar-net-receivable
-                                {% elif karar_dominant_direction == 'PAYABLE' %}karar-net-payable
-                                {% else %}karar-net-balanced{% endif %}">
-                        <div class="d-flex align-items-center justify-content-between mb-2 flex-wrap gap-2">
-                            <span class="karar-net-label">
-                                <i class="bi bi-cash-coin me-1"></i> Net Pozisyon
+        <!-- 2) Özet şeridi: net pozisyon, açık döviz, işlem sayısı, son hareket -->
+        <div class="kp-cd__panel kp-cd__grid sd-strip">
+            <div class="kp-cd__bal kp-cd__bal--{% if karar_dominant_direction == 'RECEIVABLE' %}credit{% elif karar_dominant_direction == 'PAYABLE' %}debt{% else %}zero{% endif %} kp-cd__bal--gold">
+                <div class="kp-cd__bal-ic"><i class="fa-solid fa-scale-balanced"></i></div>
+                <div class="kp-cd__bal-body">
+                    <div class="kp-cd__bal-label">Net Pozisyon</div>
+                    <div class="kp-cd__bal-val">{{ karar_hs_abs|floatformat:3 }} HS</div>
+                    <div class="kp-cd__bal-dir">
+                        {% if karar_dominant_direction == 'RECEIVABLE' %}Biz Alacaklıyız
+                        {% elif karar_dominant_direction == 'PAYABLE' %}Biz Borçluyuz
+                        {% else %}Dengede{% endif %}
+                    </div>
+                    <div class="kp-cd__bal-note">Has Altın karşılığı (24 ayar gram)</div>
+                </div>
+            </div>
+            <div class="kp-cd__bal kp-cd__bal--zero kp-cd__bal--usd">
+                <div class="kp-cd__bal-ic"><i class="fa-solid fa-globe"></i></div>
+                <div class="kp-cd__bal-body">
+                    <div class="kp-cd__bal-label">Açık Döviz Pozisyonları</div>
+                    <div class="d-flex flex-wrap gap-2">
+                        {% for p in karar_currency_pills %}
+                            <span class="karar-pill {% if p.direction == 'RECEIVABLE' %}karar-pill-receivable{% else %}karar-pill-payable{% endif %}"
+                                  title="{% if p.direction == 'RECEIVABLE' %}Biz alacaklıyız{% else %}Biz borçluyuz{% endif %}">
+                                <span class="karar-pill-currency">{{ p.currency }}</span>
+                                <span class="karar-pill-amount">
+                                    {% if p.direction == 'RECEIVABLE' %}↑{% else %}↓{% endif %}
+                                    {{ p.abs_net|floatformat:2 }}
+                                </span>
                             </span>
-                            <span class="karar-net-direction-badge">
-                                {% if karar_dominant_direction == 'RECEIVABLE' %}
-                                    <i class="bi bi-arrow-down-right"></i> Biz Alacaklıyız
-                                {% elif karar_dominant_direction == 'PAYABLE' %}
-                                    <i class="bi bi-arrow-up-left"></i> Biz Borçluyuz
-                                {% else %}
-                                    <i class="bi bi-check2-circle"></i> Dengede
-                                {% endif %}
+                        {% empty %}
+                            <span class="text-muted fs-9 fst-italic align-self-center">
+                                HS dışında açık döviz bakiyesi yok.
                             </span>
-                        </div>
-                        <div class="karar-net-value">
-                            {{ karar_hs_abs|floatformat:3 }}<span class="karar-net-unit">HS</span>
-                        </div>
-                        <div class="karar-net-sub">Has Altın karşılığı (24 ayar gram)</div>
+                        {% endfor %}
                     </div>
                 </div>
-
-                <!-- ─── Orta: Currency Pills (HS dışı açık döviz pozisyonları) ─── -->
-                <div class="col-12 col-md-5">
-                    <div class="karar-pills-block">
-                        <div class="karar-net-label mb-2">
-                            <i class="bi bi-globe me-1"></i> Açık Döviz Pozisyonları
-                        </div>
-                        <div class="d-flex flex-wrap gap-2">
-                            {% for p in karar_currency_pills %}
-                                <span class="karar-pill {% if p.direction == 'RECEIVABLE' %}karar-pill-receivable{% else %}karar-pill-payable{% endif %}"
-                                      title="{% if p.direction == 'RECEIVABLE' %}Biz alacaklıyız{% else %}Biz borçluyuz{% endif %}">
-                                    <span class="karar-pill-currency">{{ p.currency }}</span>
-                                    <span class="karar-pill-amount">
-                                        {% if p.direction == 'RECEIVABLE' %}↑{% else %}↓{% endif %}
-                                        {{ p.abs_net|floatformat:2 }}
-                                    </span>
-                                </span>
-                            {% empty %}
-                                <span class="text-muted fs-9 fst-italic align-self-center">
-                                    HS dışında açık döviz bakiyesi yok.
-                                </span>
-                            {% endfor %}
-                        </div>
-                    </div>
+            </div>
+            <div class="kp-cd__bal kp-cd__bal--zero kp-cd__bal--try">
+                <div class="kp-cd__bal-ic"><i class="fa-solid fa-receipt"></i></div>
+                <div class="kp-cd__bal-body">
+                    <div class="kp-cd__bal-label">Toplam İşlem</div>
+                    <div class="kp-cd__bal-val">{{ kpi_total_tx }}</div>
+                    <div class="kp-cd__bal-note">Adet Kayıt</div>
                 </div>
-
-                <!-- ─── Sağ: Son Hareket + Açık Pozisyon Uyarısı (Faz 4 placeholder) ─── -->
-                <div class="col-12 col-md-2">
-                    <div class="karar-side-block d-flex flex-column justify-content-between gap-2">
-                        <div>
-                            <div class="karar-net-label">
-                                <i class="bi bi-clock-history me-1"></i> Son Hareket
-                            </div>
-                            {% if karar_relative_last %}
-                                <div class="karar-relative-date">{{ karar_relative_last }}</div>
-                            {% else %}
-                                <div class="karar-relative-date-empty">İşlem yok</div>
-                            {% endif %}
+            </div>
+            <div class="kp-cd__bal kp-cd__bal--zero kp-cd__bal--eur">
+                <div class="kp-cd__bal-ic"><i class="fa-solid fa-clock-rotate-left"></i></div>
+                <div class="kp-cd__bal-body">
+                    <div class="kp-cd__bal-label">Son Hareket</div>
+                    <div class="kp-cd__bal-val">{% if kpi_last_date %}{{ kpi_last_date|date:"d.m.Y" }}{% else %}-{% endif %}</div>
+                    <div class="kp-cd__bal-note">{% if kpi_last_date %}{{ kpi_last_date|time:"H:i" }}{% else %}İşlem Yok{% endif %}{% if karar_relative_last %} · {{ karar_relative_last }}{% endif %}</div>
+                    {% if karar_open_positions and karar_open_positions > 0 %}
+                        <div class="karar-open-badge mt-1"
+                             title="Bu tedarikçide kapatılmamış açıktan bağlama pozisyonu var">
+                            <i class="fa-solid fa-triangle-exclamation"></i>
+                            {{ karar_open_positions }} Açık Pozisyon
                         </div>
-                        {% if karar_open_positions and karar_open_positions > 0 %}
-                            <div class="karar-open-badge"
-                                 title="Bu tedarikçide kapatılmamış açıktan bağlama pozisyonu var">
-                                <i class="bi bi-exclamation-triangle-fill"></i>
-                                {{ karar_open_positions }} Açık Pozisyon
-                            </div>
-                        {% endif %}
-                    </div>
+                    {% endif %}
                 </div>
             </div>
         </div>
 
-        <!-- ════════════════════════════════════════════════════════════════ -->
-        <!-- FAZ 2 / KARAR-02 — ANALİTİK PANEL (2026-04-29)                   -->
-        <!-- Karar Şeridi'nin altında, esnafın bu tedarikçiyle olan iş        -->
-        <!-- ilişkisini "trend" olarak okuduğu panel. 2 kolon:                 -->
-        <!--   Sol: İş Bağlamı — son 30/90 gün hacim, ortalama milyem,         -->
-        <!--         bu ay top kategori, iade oranı uyarısı                    -->
-        <!--   Sağ: İletişim & İlişki — telefon (tel:), e-posta (mailto:),     -->
-        <!--         vergi, lokasyon + Faz 3 için sabit not placeholder        -->
-        <!-- ════════════════════════════════════════════════════════════════ -->
-        <div class="kp-card analitik-panel mb-4">
-            <div class="row g-4">
+        <!-- 3) İş bağlamı + iletişim -->
+        <div class="sd-grid">
 
                 <!-- ─── Sol: İş Bağlamı ─── -->
-                <div class="col-12 col-lg-7">
+                <div class="kp-card">
                     <div class="analitik-section-title">
                         <i class="bi bi-graph-up text-gold"></i> İş Bağlamı
                     </div>
@@ -1113,7 +1070,7 @@
                 </div>
 
                 <!-- ─── Sağ: İletişim & İlişki ─── -->
-                <div class="col-12 col-lg-5">
+                <div class="kp-card">
                     <div class="analitik-section-title">
                         <i class="bi bi-person-lines-fill text-gold"></i> İletişim & İlişki
                     </div>
@@ -1198,7 +1155,6 @@
                         </div>
                     </div>
                 </div>
-            </div>
         </div>
 
         <!-- ════════════════════════════════════════════════════════════════ -->
@@ -1208,41 +1164,8 @@
         <!-- Analiz" collapsible panelinde gizlendi. Esnaf önce bilmek       -->
         <!-- istediği iki şeyi görür: Kaç işlem var, son ne zaman temas etmiş.-->
         <!-- ════════════════════════════════════════════════════════════════ -->
-        <div class="row g-4 mb-3">
-            <div class="col-12 col-md-6">
-                <div class="kpi-card">
-                    <div class="kpi-icon" style="background: rgba(255, 215, 0, 0.1); color: #FFD700;">
-                        <i class="bi bi-receipt"></i>
-                    </div>
-                    <div class="kpi-label">Toplam İşlem</div>
-                    <div class="kpi-value text-gray-900">{{ kpi_total_tx }}</div>
-                    <div class="kpi-sub text-muted">Adet Kayıt</div>
-                </div>
-            </div>
-
-            <div class="col-12 col-md-6">
-                <div class="kpi-card">
-                    <div class="kpi-icon" style="background: rgba(57, 136, 255, 0.1); color: #3988ff;">
-                        <i class="bi bi-clock-history"></i>
-                    </div>
-                    <div class="kpi-label">Son Hareket</div>
-                    <!-- FAZ 11 / SYNC-04: Standart TR format (gg.aa.yyyy) -->
-                    <div class="kpi-value text-gray-900 fs-3 mt-1">
-                        {% if kpi_last_date %}
-                            {{ kpi_last_date|date:"d.m.Y" }}
-                        {% else %}
-                            -
-                        {% endif %}
-                    </div>
-                    <div class="kpi-sub text-gray-900 opacity-50">
-                        {% if kpi_last_date %}{{ kpi_last_date|time:"H:i" }}{% else %}İşlem Yok{% endif %}
-                    </div>
-                </div>
-            </div>
-        </div>
-
         <!-- Detaylı Analiz — varsayılan kapalı, isteyen açar -->
-        <div class="mb-6">
+        <div class="sd-after">
             <button class="btn btn-sm btn-link text-muted text-decoration-none p-0 fw-bold"
                     type="button" data-bs-toggle="collapse" data-bs-target="#detailedAnalysis"
                     aria-expanded="false" title="İşlem hacmi ve iade oranı gibi analitik veriler">
@@ -1335,36 +1258,36 @@
             <div id="balanceContainer" class="d-none"></div>
         </div>
 
-        <div class="kp-card px-0 pt-0 pb-2">
-            <div class="px-6 pt-4 border-bottom">
-                <ul class="nav nav-line-tabs nav-stretch fs-6 border-0">
+        <div>
+            <div class="kp-cd__panel kp-cd__tabs">
+                <ul class="nav">
                     <li class="nav-item">
                         <a class="nav-link active" data-bs-toggle="tab" href="#tab_history">
-                            <i class="bi bi-list-columns-reverse me-2"></i> İşlem Geçmişi
+                            <i class="fa-solid fa-list"></i> İşlem Geçmişi
                         </a>
                     </li>
                     <li class="nav-item">
                         <a class="nav-link" data-bs-toggle="tab" href="#tab_products">
-                            <i class="bi bi-pie-chart me-2"></i> Ürün Analizi
+                            <i class="fa-solid fa-chart-pie"></i> Ürün Analizi
                         </a>
                     </li>
                     <!-- FAZ 2 / KARAR-03 — Notlar Sekmesi Placeholder (Faz 3'te aktive) -->
                     <li class="nav-item">
                         <a class="nav-link" data-bs-toggle="tab" href="#tab_notes">
-                            <i class="bi bi-sticky me-2"></i> Notlar
+                            <i class="fa-solid fa-note-sticky"></i> Notlar
                             <span class="badge bg-secondary bg-opacity-25 text-muted ms-1"
                                   style="font-size: 0.6rem;">Yakında</span>
                         </a>
                     </li>
                     <li class="nav-item">
                         <a class="nav-link" data-bs-toggle="tab" href="#tab_banks">
-                            <i class="bi bi-credit-card-2-front me-2"></i> Banka Hesapları
+                            <i class="fa-solid fa-credit-card"></i> Banka Hesapları
                         </a>
                     </li>
                 </ul>
             </div>
 
-            <div class="tab-content px-6 py-6">
+            <div class="tab-content">
 
                 <div class="tab-pane fade show active" id="tab_history">
                     <!-- ════════════════════════════════════════════════════════════════ -->
@@ -1470,7 +1393,7 @@
                                 <th class="text-end">Miktar</th>
                                 <th class="text-end">Birim Fiyat</th>
                                 <th class="text-end">Toplam (HS)</th>
-                                <th class="text-end">Toplam (TL)</th>
+                                <th class="text-end">Toplam (Euro)</th>
                             </tr>
                             </thead>
                             <tbody></tbody>
@@ -1622,7 +1545,7 @@
 
     </div>
 
-    <div class="modal fade" id="bankModal" tabindex="-1" aria-hidden="true">
+    <div class="modal fade kp-cd-modal" id="bankModal" tabindex="-1" aria-hidden="true">
         <div class="modal-dialog modal-dialog-centered">
             <div class="modal-content">
                 <div class="modal-header border-0 pb-0">
@@ -1643,7 +1566,7 @@
     <!--   GET /suppliers/process-detail?supplier_id=X&process_no=Y         -->
     <!-- İçerik dinamik render edilir (showProcessDetail fonksiyonu).       -->
     <!-- ══════════════════════════════════════════════════════════════════ -->
-    <div class="modal fade" id="processDetailModal" tabindex="-1" aria-hidden="true">
+    <div class="modal fade kp-cd-modal" id="processDetailModal" tabindex="-1" aria-hidden="true">
         <div class="modal-dialog modal-dialog-centered modal-xl modal-dialog-scrollable">
             <div class="modal-content">
 
@@ -1694,7 +1617,7 @@
                                             <th class="text-end">Gram</th>
                                             <th class="text-end">Milyem</th>
                                             <th class="text-end">HS</th>
-                                            <th class="text-end">Tutar (₺)</th>
+                                            <th class="text-end">Tutar (€)</th>
                                             <th>Çalışan</th>
                                         </tr>
                                     </thead>
@@ -1718,7 +1641,7 @@
                                             <th>Yön</th>
                                             <th>Birim</th>
                                             <th class="text-end">Tutar (Güncel)</th>
-                                            <th class="text-end">Don. Kur (TL)</th>
+                                            <th class="text-end">Don. Kur (€)</th>
                                             <th>Açıklama</th>
                                             <th>Durum</th>
                                         </tr>
@@ -1769,7 +1692,7 @@
     <!-- Immutable Ledger uyumlu — backend POST /suppliers/adjustment/create -->
     <!-- 3 mod: ALL / BY_CURRENCY / CUSTOM. FAZ 52'de modern light theme.    -->
     <!-- ══════════════════════════════════════════════════════════════════ -->
-    <div class="modal fade" id="adjustmentModal" tabindex="-1" aria-hidden="true">
+    <div class="modal fade kp-cd-modal" id="adjustmentModal" tabindex="-1" aria-hidden="true">
         <div class="modal-dialog modal-dialog-centered modal-lg modal-dialog-scrollable">
             <div class="modal-content kp-modal-content">
 
@@ -1937,7 +1860,7 @@
     <!-- Multi-currency: her satır currency + yön + tutar (+ opsiyonel kur). -->
     <!-- 'OB-' prefix sayesinde FIFO setoff'tan muaf, tarihsel denge kalemi. -->
     <!-- ══════════════════════════════════════════════════════════════════ -->
-    <div class="modal fade" id="openingBalanceModal" tabindex="-1" aria-hidden="true">
+    <div class="modal fade kp-cd-modal" id="openingBalanceModal" tabindex="-1" aria-hidden="true">
         <div class="modal-dialog modal-dialog-centered modal-lg modal-dialog-scrollable">
             <div class="modal-content kp-modal-content">
 
@@ -2301,7 +2224,7 @@
                     {
                         data: 'amount_paid_tl',
                         className: 'text-end',
-                        render: d => d > 0 ? `<span class="text-gray-900 fw-bolder">${fmt(d, 2)}</span> <span class="text-muted fs-9">₺</span>` : '-'
+                        render: d => d > 0 ? `<span class="text-gray-900 fw-bolder">${fmt(d, 2)}</span> <span class="text-muted fs-9">€</span>` : '-'
                     }
                 ],
                 language: {
@@ -2593,15 +2516,15 @@
                         <div class="col-md-12 ob-rate-group" style="display:none;">
                             <label class="form-label fs-9 fw-bolder text-gray-700 mb-1">
                                 <i class="bi bi-currency-exchange me-1"></i>
-                                Açılış Anındaki TL Kuru
-                                <span class="text-muted fw-normal">(opsiyonel — 1 birim = X ₺)</span>
+                                Açılış Anındaki Euro Kuru
+                                <span class="text-muted fw-normal">(opsiyonel — 1 birim = X €)</span>
                             </label>
                             <input type="text"
                                    class="form-control form-control-sm ob-rate"
                                    placeholder="Örn: 32,50"
                                    inputmode="decimal">
                             <div class="form-text text-muted fs-9">
-                                Doluysa raporlamada tarihsel TL eşdeğer hesabı yapılır.
+                                Doluysa raporlamada tarihsel Euro eşdeğer hesabı yapılır.
                                 HS/HG (gram) için boş bırakılabilir.
                             </div>
                         </div>
