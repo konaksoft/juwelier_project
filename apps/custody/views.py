@@ -28,6 +28,7 @@ from django.utils import timezone
 from django.contrib.auth.decorators import login_required
 from django.views.decorators.http import require_POST, require_GET
 
+from apps.stores.access import scope_products, scope_to_store
 from apps.roles.decorators import role_required
 from apps.custody.models import CustomerCustodyLedger
 from apps.customers.models import Customers
@@ -191,7 +192,7 @@ def add_custody(request):
     """
     try:
         store = request.user.store
-        cust = Customers.objects.get(id=request.POST.get('customer_id'))
+        cust = scope_to_store(Customers.objects.all(), request.user).get(id=request.POST.get('customer_id'))
         custody_id = request.POST.get('custody_id')
         ctype = request.POST.get('custody_type') or CustomerCustodyLedger.CUSTODY_IN
 
@@ -216,7 +217,7 @@ def add_custody(request):
                 return JsonResponse({'result': False,
                                      'error_msg': 'Ziynet ürünü seçilmelidir.'})
             try:
-                product = Products.objects.get(id=prod_id)
+                product = scope_products(Products.objects.all(), request.user).get(id=prod_id)
             except Products.DoesNotExist:
                 return JsonResponse({'result': False,
                                      'error_msg': 'Seçilen ürün bulunamadı.'})
