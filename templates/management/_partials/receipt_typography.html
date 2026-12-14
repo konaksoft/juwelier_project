@@ -1,0 +1,193 @@
+{% comment %}
+Fiş yazı tipi, boyutu ve kalınlığı: işlem ve tamir fişleri buradan alır.
+Kurallar yalnız .kp-receipt içinde geçerlidir. is-58mm: dar kağıt, is-uniform: tek boy yazı.
+{% endcomment %}<style>
+
+    :root {
+        --kp-receipt-font-family: -apple-system, BlinkMacSystemFont, "Segoe UI",
+                                  Roboto, Arial, "Helvetica Neue", Helvetica, sans-serif;
+        --kp-receipt-font-mono: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+
+        --kp-receipt-font-xs:   12px;
+        --kp-receipt-font-sm:   13px;
+        --kp-receipt-font-base: 14px;
+        --kp-receipt-font-md:   15px;
+        --kp-receipt-font-lg:   20px;
+        --kp-receipt-font-xl:   22px;
+
+        --kp-receipt-weight-normal:   600;
+        --kp-receipt-weight-medium:   700;
+        --kp-receipt-weight-semibold: 800;
+        --kp-receipt-weight-bold:     900;
+
+        --kp-receipt-line-height: 1.4;
+        --kp-receipt-ink: #000;
+        --kp-receipt-brand-tracking: .5px;
+        --kp-receipt-mono-tracking: .2px;
+
+        --kp-receipt-rule-width: 2px;
+        --kp-receipt-rule-style: dashed;
+        --kp-receipt-rule-gap: 8px;
+        --kp-receipt-cell-pad-y: 2px;
+    }
+
+    .kp-receipt.is-58mm,
+    .kp-receipt.is-dense {
+        --kp-receipt-font-xs:   11px;
+        --kp-receipt-font-sm:   12px;
+        --kp-receipt-font-base: 13px;
+        --kp-receipt-font-md:   14px;
+        --kp-receipt-font-lg:   17px;
+        --kp-receipt-font-xl:   19px;
+    }
+
+    .kp-receipt.is-uniform {
+        --kp-receipt-font-xs: var(--kp-receipt-font-base);
+        --kp-receipt-font-sm: var(--kp-receipt-font-base);
+        --kp-receipt-weight-normal: var(--kp-receipt-weight-medium);
+    }
+
+    .kp-receipt {
+        font-family: var(--kp-receipt-font-family);
+        font-size: var(--kp-receipt-font-base);
+        font-weight: var(--kp-receipt-weight-medium);
+        line-height: var(--kp-receipt-line-height);
+        color: var(--kp-receipt-ink);
+
+        -webkit-print-color-adjust: exact;
+        print-color-adjust: exact;
+
+        overflow-wrap: break-word;
+    }
+
+    .kp-receipt .kp-receipt__business-name,
+    .kp-receipt .brand {
+        font-size: var(--kp-receipt-font-lg);
+        font-weight: var(--kp-receipt-weight-bold);
+        letter-spacing: var(--kp-receipt-brand-tracking);
+    }
+
+    .kp-receipt .kp-receipt__subtitle {
+        font-size: var(--kp-receipt-font-sm);
+        font-weight: var(--kp-receipt-weight-medium);
+    }
+
+    .kp-receipt .kp-receipt__section-title,
+    .kp-receipt .bar,
+    .kp-receipt .sec {
+        font-size: var(--kp-receipt-font-md);
+        font-weight: var(--kp-receipt-weight-bold);
+        letter-spacing: .3px;
+    }
+
+    .kp-receipt .kp-receipt__meta-label,
+    .kp-receipt .kline .k {
+        font-size: var(--kp-receipt-font-base);
+        font-weight: var(--kp-receipt-weight-normal);
+        color: var(--kp-receipt-ink);
+    }
+
+    .kp-receipt .kp-receipt__meta-value,
+    .kp-receipt .kline .v {
+        font-size: var(--kp-receipt-font-base);
+        font-weight: var(--kp-receipt-weight-medium);
+        color: var(--kp-receipt-ink);
+    }
+
+    .kp-receipt .kp-receipt__item-name {
+        font-size: var(--kp-receipt-font-base);
+        font-weight: var(--kp-receipt-weight-medium);
+    }
+
+    .kp-receipt .kp-receipt__item-detail,
+    .kp-receipt .tiny,
+    .kp-receipt .small {
+        font-size: var(--kp-receipt-font-xs);
+        font-weight: var(--kp-receipt-weight-normal);
+        white-space: normal;
+    }
+
+    .kp-receipt .muted {
+        opacity: 1;
+        color: var(--kp-receipt-ink);
+    }
+
+    .kp-receipt .kp-receipt__amount,
+    .kp-receipt td.r,
+    .kp-receipt th.r {
+        font-weight: var(--kp-receipt-weight-medium);
+        white-space: nowrap;
+    }
+
+    .kp-receipt td.r.tiny,
+    .kp-receipt td.r.small,
+    .kp-receipt td.r .kp-receipt__item-detail {
+        font-weight: var(--kp-receipt-weight-normal);
+        white-space: normal;
+    }
+
+    .kp-receipt .kp-receipt__table-header,
+    .kp-receipt thead th {
+        font-size: var(--kp-receipt-font-xs);
+        font-weight: var(--kp-receipt-weight-bold);
+        letter-spacing: .2px;
+    }
+
+    .kp-receipt .kp-receipt__total,
+    .kp-receipt .kp-receipt__subtotal,
+    .kp-receipt .totals td,
+    .kp-receipt .tot {
+        font-size: var(--kp-receipt-font-base);
+        font-weight: var(--kp-receipt-weight-semibold);
+    }
+
+    .kp-receipt .kp-receipt__grand-total,
+    .kp-receipt .totals tr.is-grand td {
+        font-size: var(--kp-receipt-font-md);
+        font-weight: var(--kp-receipt-weight-bold);
+    }
+
+    .kp-receipt .kp-receipt__mono,
+    .kp-receipt .mono {
+        font-family: var(--kp-receipt-font-mono);
+        letter-spacing: var(--kp-receipt-mono-tracking);
+    }
+
+    .kp-receipt .kp-receipt__pill,
+    .kp-receipt .pill {
+        font-size: var(--kp-receipt-font-sm);
+        font-weight: var(--kp-receipt-weight-semibold);
+    }
+
+    .kp-receipt .kp-receipt__note,
+    .kp-receipt .kp-receipt__footer,
+    .kp-receipt .note {
+        font-size: var(--kp-receipt-font-sm);
+        font-weight: var(--kp-receipt-weight-normal);
+        white-space: normal;
+    }
+
+    .kp-receipt hr,
+    .kp-receipt .kp-receipt__rule {
+        border: 0;
+        border-top: var(--kp-receipt-rule-width) var(--kp-receipt-rule-style)
+                    var(--kp-receipt-ink);
+        margin: var(--kp-receipt-rule-gap) 0;
+    }
+
+    .kp-receipt th,
+    .kp-receipt td {
+        padding: var(--kp-receipt-cell-pad-y) 0;
+        page-break-inside: avoid;
+    }
+
+    @media print {
+        .kp-receipt,
+        .kp-receipt * {
+            -webkit-print-color-adjust: exact;
+            print-color-adjust: exact;
+            box-shadow: none !important;
+            text-shadow: none !important;
+        }
+    }
+</style>

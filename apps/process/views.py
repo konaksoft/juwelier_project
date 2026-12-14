@@ -1248,7 +1248,7 @@ def process_receipt_view(request, process_no: str):
         "badge": summ and {
             "kind": ("Kalan borcunuz" if summ["balance_eur_raw"] > 0 else "Alacağınız" if summ[
                                                                                              "balance_eur_raw"] < 0 else "İşlem"),
-            "value": (summ["balance_eur"] + " TL" if summ["balance_eur_raw"] != 0 else "Tamamlandı")
+            "value": (summ["balance_eur"] + " €" if summ["balance_eur_raw"] != 0 else "Tamamlandı")
         }
     }
     return render(request, "management/process/receipt_thermal.html", ctx)
