@@ -158,7 +158,7 @@ def _serialize_item(i: StoreTransferItem) -> dict:
 # ============================================================================
 
 @login_required
-@role_required('STORE_TRANSFERS_INDEX')
+@role_required('STORE_TRANSFERS_TRANSFER_INDEX')
 def transfer_index(request):
     """Transfer yönetim sayfası: Gönderilen + Gelen sekmeleri."""
     user_store = request.user.store
@@ -191,7 +191,7 @@ def transfer_index(request):
 # ============================================================================
 
 @login_required
-@role_required('STORE_TRANSFERS_GET_ALL')
+@role_required('STORE_TRANSFERS_TRANSFER_GET_ALL')
 @require_GET
 def transfer_get_all(request):
     """DataTables için server-side liste.
@@ -249,7 +249,7 @@ def transfer_get_all(request):
 # ============================================================================
 
 @login_required
-@role_required('STORE_TRANSFERS_INDEX')
+@role_required('STORE_TRANSFERS_TRANSFER_DESTINATION_STORES')
 @require_GET
 def transfer_destination_stores(request):
     """Yeni transfer modalında 'hedef şube' dropdown'ı için aktif şubeler.
@@ -282,7 +282,7 @@ def transfer_destination_stores(request):
 
 
 @login_required
-@role_required('STORE_TRANSFERS_INDEX')
+@role_required('STORE_TRANSFERS_TRANSFER_SOURCE_ACCOUNTS')
 @require_GET
 def transfer_source_accounts(request):
     """Yeni transfer modalında 'kaynak kasa' dropdown'ı için kaynak şubedeki
@@ -321,7 +321,7 @@ def transfer_source_accounts(request):
 
 
 @login_required
-@role_required('STORE_TRANSFERS_SOURCE_PRODUCTS')
+@role_required('STORE_TRANSFERS_TRANSFER_SOURCE_PRODUCTS')
 @require_GET
 def transfer_source_products(request):
     """Yeni transfer modalında 'kaynak ürün' arama/seçim widget'ı için
@@ -381,7 +381,7 @@ def transfer_source_products(request):
 # ============================================================================
 
 @login_required
-@role_required('TRANSFER_CREATE')
+@role_required('STORE_TRANSFERS_TRANSFER_CREATE_ACTION')
 @require_POST
 def transfer_create_action(request):
     """Yeni DRAFT transfer oluşturur ve isteğe bağlı olarak hemen yola çıkarır.
@@ -488,7 +488,7 @@ def transfer_create_action(request):
 
 
 @login_required
-@role_required('STORE_TRANSFERS_INDEX')
+@role_required('STORE_TRANSFERS_TRANSFER_DETAIL')
 @require_GET
 def transfer_detail(request, transfer_id):
     """Transfer detay JSON: kalemler dahil."""
@@ -509,7 +509,7 @@ def transfer_detail(request, transfer_id):
 
 
 @login_required
-@role_required('TRANSFER_DISPATCH')
+@role_required('STORE_TRANSFERS_TRANSFER_DISPATCH_ACTION')
 @require_POST
 def transfer_dispatch_action(request, transfer_id):
     """DRAFT → IN_TRANSIT geçişi (taslak yola çıkar)."""
@@ -532,7 +532,7 @@ def transfer_dispatch_action(request, transfer_id):
 
 
 @login_required
-@role_required('TRANSFER_ACCEPT')
+@role_required('STORE_TRANSFERS_TRANSFER_ACCEPT_ACTION')
 @require_POST
 def transfer_accept_action(request, transfer_id):
     """IN_TRANSIT → ACCEPTED veya PARTIALLY_ACCEPTED.
@@ -576,7 +576,7 @@ def transfer_accept_action(request, transfer_id):
 
 
 @login_required
-@role_required('TRANSFER_REJECT')
+@role_required('STORE_TRANSFERS_TRANSFER_REJECT_ACTION')
 @require_POST
 def transfer_reject_action(request, transfer_id):
     """IN_TRANSIT → REJECTED (tüm transfer reddedilir, kaynağa iade)."""
@@ -611,7 +611,7 @@ def transfer_reject_action(request, transfer_id):
 
 
 @login_required
-@role_required('TRANSFER_CANCEL')
+@role_required('STORE_TRANSFERS_TRANSFER_CANCEL_ACTION')
 @require_POST
 def transfer_cancel_action(request, transfer_id):
     """DRAFT → CANCELLED (sadece henüz yola çıkmamış taslaklar)."""

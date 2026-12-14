@@ -77,7 +77,8 @@ MAIN_PAGE_TO_ABC_MAP = {
     'CUSTODY_CUSTODY_INDEX':                     'ABC1544D',
 
     # ── FAZ 46: Şubeler Arası Transfer ──
-    'STORE_TRANSFERS_INDEX':                     'ABC1545D',
+    # ABC1545D menü kodu kayıtlı değil; sayfanın kendi kodu rolde aranır.
+    'STORE_TRANSFERS_TRANSFER_INDEX':            'STORE_TRANSFERS_TRANSFER_INDEX',
 
     # ── Atölyeler ──
     'WORKSHOPS_WORKSHOPS_VIEW':                  'ABC1012D',
