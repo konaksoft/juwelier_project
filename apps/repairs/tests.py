@@ -5,6 +5,7 @@ from apps.customers.models import Customers
 from apps.repairs.models import Repairs
 from apps.roles.models import Permission, RoleDetail, Roles
 from apps.stores.testing import TwoStoreTestCase
+from apps.workshops.models import Workshops
 
 
 class RepairIsolationTests(TwoStoreTestCase):
@@ -49,3 +50,20 @@ class RepairIsolationTests(TwoStoreTestCase):
         self.client.force_login(self.admin)
         self.assertEqual(self.client.get(
             reverse('repairs:get-repair-details', args=[self.foreign.pk])).status_code, 200)
+
+    def test_new_repair(self):
+        customers, workshops = [], []
+        for store in (self.store_a, self.store_b):
+            customer = Customers.objects.create(first_name='A', last_name='B')
+            customer.store.add(store)
+            customers.append(customer)
+            workshops.append(Workshops.objects.create(
+                store=store, company_name='A', person_name='B', person_surname='C'))
+        before = Repairs.objects.count()
+        for customer, workshop, ok in ((1, 0, False), (0, 1, False), (0, 0, True)):
+            with self.subTest(customer=customer, workshop=workshop):
+                response = self.client.post(reverse('repairs:add'), {
+                    'customer_id': customers[customer].pk, 'workshop_id': workshops[workshop].pk,
+                    'product_type': 'Yüzük', 'price': '1', 'gram': '1'})
+                self.assertEqual(response.status_code, 200 if ok else 404)
+                self.assertEqual(Repairs.objects.count() - before, 1 if ok else 0)

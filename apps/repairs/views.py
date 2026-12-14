@@ -217,8 +217,8 @@ def repair_add(request):
     customer_id = request.POST.get("customer_id")
     workshop_id = request.POST.get("workshop_id")
 
-    customer = get_object_or_404(Customers, id=customer_id)
-    workshop = get_object_or_404(Workshops, id=workshop_id)
+    customer = get_object_or_404(scope_to_store(Customers.objects.all(), request.user), id=customer_id)
+    workshop = get_object_or_404(scope_to_store(Workshops.objects.all(), request.user), id=workshop_id)
 
     product_type_list = request.POST.getlist("product_type")
     if not product_type_list:
