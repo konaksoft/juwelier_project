@@ -35,6 +35,7 @@ from django.utils import timezone
 from apps.customers.models import CustomerLedger
 from apps.custody.models import CustomerCustodyLedger
 from apps.banking.exchange_rate_service import get_current_has_rate
+from apps.customers.services.custody_payout import reverse_custody_payout
 from apps.customers.services.ledger import LedgerService
 from apps.customers.services.exceptions import (
     InsufficientCustodyError,
@@ -506,6 +507,10 @@ class CustodyOffsetService:
 
         # FAZ 22: Orijinali pasifleştir (bakiyeden düşmek için).
         original.mark_cancelled(user=audit.get('actor'), reason=reason)
+
+        # Nakit/döviz kapatmanın iptalinde ödenen para kasaya geri girer.
+        if original.custody_type == CustomerCustodyLedger.CUSTODY_OUT:
+            reverse_custody_payout(custody_out=original, audit=audit, reason=reason)
 
         # OFFSET iptal ediliyorsa karşı CustomerLedger satırını da
         # REVERSAL ile dengele

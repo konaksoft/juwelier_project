@@ -60,6 +60,7 @@ from apps.customers.services.custody_offset import (
     CustodyOffsetService,
     get_custody_balance_hs,
 )
+from apps.customers.services.custody_payout import pay_custody_outs, reverse_custody_payout
 from apps.customers.services.custody_to_stock import (
     CustodyToStockService,
 )
@@ -560,6 +561,8 @@ def delete(request):
                     logger.warning("custody delete stock revert failed (id=%s): %s", r.id, se)
             else:
                 # Diğer tiplerde sadece pasifleştir (denetim izi korunur).
+                if r.custody_type == CustomerCustodyLedger.CUSTODY_OUT and r.is_active:
+                    reverse_custody_payout(custody_out=r, audit=audit, reason=reason)
                 r.mark_cancelled(user=request.user, reason=reason)
 
             # Soft-delete bayrağı (zaten REVERSAL pasifleştirdi; ek olarak silinmiş işareti)
@@ -1612,10 +1615,8 @@ def custody_settlement(request):
     Bu endpoint gelen ödeme yönteminin türüne göre alt akışları çağırır.
     Şu anki kapsam:
       - method='offset'   → CustodyOffsetService.offset_custody_to_ledger
-      - method='cash'     → CustomerLedger COLLECTION_TL + CashboxLedger
-                            (mağaza kasasına nakit girer, müşterinin
-                             cari hesabı CUSTODY_OFFSET olarak kapanır)
-      - method='fx'       → CustomerLedger COLLECTION_FX + döviz kasası
+      - method='cash'     → emanet karşılığı ana para kasasından müşteriye ödenir
+      - method='fx'       → emanet karşılığı döviz kasasından müşteriye ödenir
       - method='product'  → emanet OUT (kısmi/tam) + farkı CustomerLedger'a
                             yansıt (DEBT veya CREDIT)
 
@@ -1639,7 +1640,9 @@ def custody_settlement(request):
         return JsonResponse({'result': False, 'error_msg': 'Geçersiz yöntem.'}, status=400)
 
     try:
-        customer = Customers.objects.get(pk=customer_id, store=request.user.store)
+        # Satır kilidi: aynı emanet eşzamanlı iki istekle iki kez ödenmesin.
+        customer = Customers.objects.select_for_update(of=('self',)).get(
+            pk=customer_id, store=request.user.store)
     except Customers.DoesNotExist:
         return JsonResponse({'result': False, 'error_msg': 'Müşteri bulunamadı.'}, status=404)
 
@@ -1706,11 +1709,9 @@ def custody_settlement(request):
         custody_out = fifo_outs[0]
 
         if method in ('cash', 'fx'):
-            # Müşteri emanetini nakit (ana para) veya döviz olarak alır.
-            # CollectionService.collect_and_close akışı kullanılır;
-            # bank_account zorunludur.
+            # Müşteri emanetinin karşılığını nakit (ana para) veya döviz olarak
+            # alır; para kasadan çıkar.
             from apps.banking.models import BankAccount
-            from apps.customers.services.collection import CollectionService
 
             bank_account_id = request.POST.get('bank_account_id')
             if not bank_account_id:
@@ -1718,6 +1719,7 @@ def custody_settlement(request):
             try:
                 bank_account = BankAccount.objects.get(
                     pk=bank_account_id, store=request.user.store,
+                    is_active=True, is_deleted=False,
                 )
             except BankAccount.DoesNotExist:
                 raise InvalidLedgerStateError('Kasa bulunamadı.')
@@ -1733,26 +1735,14 @@ def custody_settlement(request):
                 if payment_amount <= 0:
                     raise InvalidLedgerStateError('Döviz miktarı zorunlu.')
 
-            try:
-                col = CollectionService.collect_and_close(
-                    customer=customer, store=request.user.store,
-                    bank_account=bank_account,
-                    payment_amount=payment_amount,
-                    payment_currency=payment_currency,
-                    audit=audit,
-                    process_no=process_no,
-                )
-            except InvalidLedgerStateError:
-                raise
-            except Exception as ex:
-                logger.exception("settlement %s failed", method)
-                raise InvalidLedgerStateError(f'Tahsilat hatası: {ex}')
-
+            payments = pay_custody_outs(
+                outs=fifo_outs, bank_account=bank_account,
+                amount=payment_amount, currency=payment_currency, audit=audit,
+            )
             return JsonResponse({
                 'result': True, 'method': method,
                 'custody_id': custody_out.id,
-                'payment_id': str(col.payment.id) if col and getattr(col, 'payment', None) else None,
-                'ledger_id': str(col.collection_entry.id) if col and getattr(col, 'collection_entry', None) else None,
+                'payment_id': str(payments[0].id),
             })
 
         elif method == 'product':
@@ -1780,8 +1770,10 @@ def custody_settlement(request):
             })
 
     except InvalidLedgerStateError as e:
+        transaction.set_rollback(True)
         return JsonResponse({'result': False, 'error_msg': e.message}, status=400)
     except Exception as ex:
+        transaction.set_rollback(True)
         logger.exception("settlement failed")
         return JsonResponse({'result': False, 'error_msg': str(ex)}, status=500)
 

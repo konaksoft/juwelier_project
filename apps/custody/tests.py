@@ -7,8 +7,9 @@ from django.urls import reverse
 
 from apps.custody.models import CustomerCustodyLedger
 from apps.banking.models import BankAccount
-from apps.customers.models import Customers
+from apps.customers.models import CustomerLedger, Customers
 from apps.customers.services.custody_to_stock import CustodyToStockService
+from apps.process.models import Payment
 from apps.products.models import Products
 from apps.stock_management.models import StockLedger
 from apps.stock_management.services.stock_service import StockService
@@ -39,7 +40,7 @@ class CustodyIsolationTests(TwoStoreTestCase):
 
 
 class CustodyToStockTests(TwoStoreTestCase):
-    permission_codes = ('CUSTODY_CUSTODY_GET_ALL', 'CUSTODY_CHANGE_STATUS')
+    permission_codes = ('CUSTODY_CUSTODY_GET_ALL', 'CUSTODY_CHANGE_STATUS', 'CUSTODY_DELETE')
 
     def setUp(self):
         super().setUp()
@@ -69,16 +70,70 @@ class CustodyToStockTests(TwoStoreTestCase):
                 self.assertEqual(pool.product_mileage, after)
                 self.assertEqual(pool.buy_price_hs, after / 1000)
 
-    def test_cash_settlement_with_a_euro_register(self):
-        self._custody(Decimal('585'))
-        register = BankAccount.objects.create(
-            store=self.store_a, name='Kasa', account_type='CASH', currency='EUR')
-        with patch('apps.customers.services.collection.get_current_has_rate', return_value=Decimal('100')):
+    def _settle(self, currency='EUR', method='cash', amount='200', hs='2', **extra):
+        register = BankAccount.objects.filter(store=self.store_a, currency=currency).first()
+        register = register or BankAccount.objects.create(
+            store=self.store_a, name=currency, account_type='CASH', currency=currency)
+        with patch('apps.customers.services.collection.get_current_fx_rate', return_value=Decimal('0.5')):
             response = self.client.post(reverse('custody:settlement'), {
-                'customer_id': self.customer.id, 'method': 'cash', 'amount_hs': '2',
-                'cash_amount_eur': '200', 'bank_account_id': register.id})
+                'customer_id': self.customer.id, 'method': method, 'amount_hs': hs,
+                'cash_amount_eur': amount, 'fx_amount': amount, 'currency': currency,
+                'bank_account_id': register.id, **extra})
+        return register, response
+
+    def _reverse(self, row, **extra):
+        return self.client.post(reverse('custody:reverse'), {'id': row.id, 'reason': 'test', **extra})
+
+    def test_cash_settlement_pays_the_customer(self):
+        _, row = self._custody(Decimal('585'))
+        register, response = self._settle()
         self.assertEqual(response.status_code, 200, response.content)
-        self.assertEqual(register.get_balance(), Decimal('200'))
+        self.assertEqual(register.get_balance(), Decimal('-200'))
+        payment = Payment.objects.get(bank_account=register)
+        self.assertEqual((payment.is_output, payment.amount), (True, Decimal('200')))
+        self.assertEqual(row.remaining_amount_hs, Decimal('3.850'))
+        self.assertFalse(CustomerLedger.objects.filter(customer=self.customer).exists())
+
+        out = CustomerCustodyLedger.objects.get(custody_type=CustomerCustodyLedger.CUSTODY_OUT)
+        self.assertEqual(self._reverse(out).status_code, 200)
+        self.assertEqual(register.get_balance(), Decimal('0'))
+        payment.refresh_from_db()
+        self.assertTrue(payment.is_cancelled)
+        self.assertEqual(self._reverse(out).status_code, 400)
+        self.assertEqual(register.get_balance(), Decimal('0'))
+
+    def test_fx_settlement_pays_from_the_fx_register(self):
+        self._custody(Decimal('585'))
+        register, response = self._settle(currency='USD', method='fx')
+        self.assertEqual(response.status_code, 200, response.content)
+        self.assertEqual(register.get_balance(), Decimal('-200'))
+        payment = Payment.objects.get(bank_account=register)
+        self.assertEqual((payment.amount, payment.currency_amount), (Decimal('100'), Decimal('200')))
+
+    def test_payment_is_split_over_the_custody_rows(self):
+        _, first = self._custody(Decimal('585'))
+        self._custody(Decimal('585'))
+        register, response = self._settle(hs='8', amount='100.01')
+        self.assertEqual(response.status_code, 200, response.content)
+        self.assertEqual(register.get_balance(), Decimal('-100.01'))
+        self.assertEqual(Payment.objects.filter(bank_account=register).count(), 2)
+        # İlk emanet bağlı çıkışıyla iptal edilince yalnız onun payı döner (5.850 / 8 * 100.01).
+        self.assertEqual(self._reverse(first, cascade='1').status_code, 200)
+        self.assertEqual(register.get_balance(), Decimal('-26.88'))
+
+    def test_deleting_the_settlement_row_returns_the_money(self):
+        self._custody(Decimal('585'))
+        register, _ = self._settle()
+        out = CustomerCustodyLedger.objects.get(custody_type=CustomerCustodyLedger.CUSTODY_OUT)
+        self.client.post(reverse('custody:delete'), {'ids[]': out.id})
+        self.assertEqual(register.get_balance(), Decimal('0'))
+
+    def test_refused_settlement_leaves_the_custody_untouched(self):
+        _, row = self._custody(Decimal('585'))
+        register, response = self._settle(currency='USD', method='cash')
+        self.assertEqual(response.status_code, 400)
+        self.assertEqual(row.remaining_amount_hs, Decimal('5.850'))
+        self.assertEqual(register.get_balance(), Decimal('0'))
 
     def test_receipt_shows_local_time(self):
         _, row = self._custody(Decimal('585'))
