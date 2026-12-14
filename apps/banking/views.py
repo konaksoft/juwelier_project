@@ -16,7 +16,6 @@ from apps.banking.services import (
     ESurecBankingClient,
     CariMatchingService,
     InvoiceAutoService,
-    PaymentStatusService,
     EsurecHealthCheckService,
     POSCommissionService,
     ReconciliationService,
@@ -114,10 +113,9 @@ def get_all_transactions(request):
     elif type_filter == 'OUTGOING':
         qs = qs.filter(plus_minus=BankTransaction.PlusMinus.CREDIT)
 
+    # Bu projede fatura modülü yok: hiçbir hareket faturaya bağlı değildir.
     if invoice_filter == 'INVOICED':
-        qs = qs.filter(invoice__isnull=False)
-    elif invoice_filter == 'NOT_INVOICED':
-        qs = qs.filter(invoice__isnull=True)
+        qs = qs.none()
 
     # --- TARİH FİLTRESİ GÜNCELLEME ---
     if start_date and end_date:
@@ -147,7 +145,7 @@ def get_all_transactions(request):
 
     filtered_count = qs.count()
 
-    qs = qs.select_related('customer', 'invoice').order_by(order_col)
+    qs = qs.select_related('customer').order_by(order_col)
     if length != -1:
         qs = qs[start:start + length]
 
@@ -158,13 +156,6 @@ def get_all_transactions(request):
             customer_info = {
                 'id': str(txn.customer.id),
                 'name': f"{txn.customer.first_name} {txn.customer.last_name}",
-            }
-        invoice_info = None
-        if txn.invoice:
-            invoice_info = {
-                'id': str(txn.invoice.id),
-                'invoice_no': txn.invoice.invoice_no,
-                'status': txn.invoice.status,
             }
         data.append({
             'id': str(txn.id),
@@ -182,7 +173,7 @@ def get_all_transactions(request):
             'currency_code': txn.currency_code,
             'plus_minus': txn.plus_minus,
             'customer': customer_info,
-            'invoice': invoice_info,
+            'invoice': None,
         })
 
     return JsonResponse({
@@ -347,17 +338,11 @@ def unmatch_transaction(request):
         bank_txn = BankTransaction.objects.get(id=txn_id, store=store)
 
         with db_transaction.atomic():
-            invoice = bank_txn.invoice
-
             bank_txn.customer = None
-            bank_txn.invoice = None
             bank_txn.match_status = BankTransaction.MatchStatus.UNMATCHED
             bank_txn.match_score = 0
             bank_txn.payment_status = BankTransaction.PaymentStatus.UNPAID
             bank_txn.save()
-
-            if invoice:
-                PaymentStatusService.update_invoice(invoice)
 
         return JsonResponse({'result': True, 'msg': 'Eşleşme kaldırıldı.'})
 
@@ -437,23 +422,11 @@ def create_invoice_from_transaction(request):
         return JsonResponse({'result': False, 'msg': 'transaction_id gerekli.'})
 
     try:
-        bank_txn = BankTransaction.objects.select_related('customer', 'invoice').get(
+        bank_txn = BankTransaction.objects.select_related('customer').get(
             id=txn_id, store=store
         )
     except BankTransaction.DoesNotExist:
         return JsonResponse({'result': False, 'msg': 'Banka hareketi bulunamadı.'})
-
-    # İdempotency
-    if bank_txn.invoice_id:
-        invoice = bank_txn.invoice
-        return JsonResponse({
-            'result': True,
-            'idempotent': True,
-            'invoice_id': str(invoice.id),
-            'invoice_no': invoice.invoice_no,
-            'invoice_status': invoice.status,
-            'msg': f'Bu harekete zaten fatura bağlı: {invoice.invoice_no}',
-        })
 
     # Cari yoksa otomatik eşleştir
     if not bank_txn.customer_id:
