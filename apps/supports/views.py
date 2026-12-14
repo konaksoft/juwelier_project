@@ -8,6 +8,7 @@ from django.db.models import Q
 from django.http import JsonResponse
 from django.shortcuts import render, get_object_or_404
 
+from apps.stores.access import scope_selection_or_404
 from apps.accounts.models import *
 from apps.activity_logs.views import write_log
 from apps.customers.models import Customers
@@ -462,8 +463,8 @@ def send_message(request):
 def delete(request):
     if request.method == 'POST':
         ids = request.POST.getlist('ids[]')
+        records = scope_selection_or_404(Customers.objects.filter(id__in=ids), request.user)
         try:
-            records = Customers.objects.filter(id__in=ids)
             for record in records:
                 record.is_deleted = True
                 record.save()
@@ -478,8 +479,8 @@ def delete(request):
 def change_status(request):
     if request.method == 'POST':
         ids = request.POST.getlist('ids[]')
+        records = scope_selection_or_404(Customers.objects.filter(id__in=ids), request.user)
         try:
-            records = Customers.objects.filter(id__in=ids)
             for record in records:
                 record.is_active = not record.is_active
                 record.save()
