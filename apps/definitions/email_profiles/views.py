@@ -1,3 +1,4 @@
+from apps.accounts.views import platform_admin_required
 from apps.definitions.email_profiles.models import EmailProfiles
 from django.http import JsonResponse, HttpResponseRedirect
 from django.contrib import messages
@@ -11,6 +12,7 @@ from apps.activity_logs.views import write_log
 
 
 @login_required()
+@platform_admin_required
 def email_profiles_view(request):
     context = {
         'title': 'E-Postalar',
@@ -20,6 +22,7 @@ def email_profiles_view(request):
 
 
 @login_required()
+@platform_admin_required
 def add_email_profile(request):
     context = {
         'title': 'E-Posta Ekle',
@@ -56,6 +59,7 @@ def add_email_profile(request):
 
 
 @login_required(login_url='login')
+@platform_admin_required
 def get_all(request):
     draw = int(request.GET['draw'])
     length = int(request.GET['length'])
@@ -95,6 +99,7 @@ def get_all(request):
 
 
 @login_required(login_url='login')
+@platform_admin_required
 def delete(request):
     if request.method == 'POST':
         ids = request.POST.getlist('ids[]')
@@ -110,6 +115,7 @@ def delete(request):
 
 
 @login_required(login_url='login')
+@platform_admin_required
 def change_status(request):
     if request.method == 'POST':
         ids = request.POST.getlist('ids[]')
