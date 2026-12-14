@@ -1,5 +1,5 @@
 from datetime import datetime
-from datetime import datetime
+from functools import wraps
 
 from django import forms
 from django.contrib import messages
@@ -8,6 +8,7 @@ from django.contrib.auth.decorators import user_passes_test, login_required
 from django.contrib.auth.hashers import make_password
 from django.contrib.auth.tokens import PasswordResetTokenGenerator
 from django.core.cache import cache
+from django.core.exceptions import PermissionDenied
 from django.core.validators import validate_email
 from django.db.models import Sum, Q
 from django.http import JsonResponse
@@ -25,11 +26,25 @@ from apps.chambers.models import Chambers
 from apps.helpers.image_resize import process_image
 from apps.process.models import Process, Payment
 from apps.roles.decorators import role_required
+from apps.accounts.access import (
+    assignable_roles, is_store_manager, manageable_selection_or_404, manageable_users,
+)
 from apps.roles.models import Roles
+from apps.stores.access import can_view_all_stores, scope_to_store
 from apps.settings.send_mail import *
 
 
 # --- YARDIMCI SABİTLER VE FONKSİYONLAR ---
+
+def platform_admin_required(view_func):
+    """Konasoft personel yönetimi yalnız platform yönetimine açıktır."""
+    @wraps(view_func)
+    def _wrapped(request, *args, **kwargs):
+        if not can_view_all_stores(request.user):
+            raise PermissionDenied
+        return view_func(request, *args, **kwargs)
+    return _wrapped
+
 
 def random_string(string_length=6):
     letters = string.digits
@@ -81,7 +96,7 @@ def _resolve_post_login_redirect(user_info):
 
 @login_required
 def user_verify_state(request, user_id):
-    user = get_object_or_404(Users, pk=user_id, is_deleted=False)
+    user = get_object_or_404(manageable_users(Users.objects.filter(is_deleted=False), request.user), pk=user_id)
     return JsonResponse({
         'phone': {
             'value': user.mobile_phone or '',
@@ -96,7 +111,7 @@ def user_verify_state(request, user_id):
 
 @login_required
 def send_user_verification(request, user_id):
-    user = get_object_or_404(Users, pk=user_id, is_deleted=False)
+    user = get_object_or_404(manageable_users(Users.objects.filter(is_deleted=False), request.user), pk=user_id)
     channel = request.POST.get('channel')  # 'email' | 'phone'
     if channel not in ('email', 'phone'):
         return JsonResponse({'error': True, 'error_msg': 'Geçersiz kanal'})
@@ -145,7 +160,7 @@ def send_user_verification(request, user_id):
 
 @login_required
 def confirm_user_verification(request, user_id):
-    user = get_object_or_404(Users, pk=user_id, is_deleted=False)
+    user = get_object_or_404(manageable_users(Users.objects.filter(is_deleted=False), request.user), pk=user_id)
     channel = request.POST.get('channel')
     code = request.POST.get('code', '')
     consent_iys = request.POST.get('consent_iys') == '1'
@@ -461,7 +476,8 @@ def access_error(request):
 @login_required(login_url="login")
 @role_required('ACCOUNTS_EMPLOYEE_DETAIL_VIEW')
 def employee_detail_view(request, user_id):
-    employee = get_object_or_404(Users, id=user_id, is_deleted=False)
+    employee = get_object_or_404(
+        scope_to_store(Users.objects.filter(is_deleted=False), request.user), id=user_id)
 
     now = timezone.now()
     if timezone.is_naive(now):
@@ -573,15 +589,23 @@ def generate_random_password(length=10):
 
 @login_required(login_url='login')
 def add_view(request):
+    is_platform = can_view_all_stores(request.user)
+    roles = assignable_roles(Roles.objects.filter(is_deleted=False, is_active=True), request.user).order_by('name')
+    chambers = Chambers.objects.filter(is_deleted=False, is_active=True).order_by('name')
     context = {
         "title": "Kullanıcı Ekle / Düzenle",
-        "roles": Roles.objects.filter(is_deleted=False, is_active=True).order_by('name'),
-        "stores": Stores.objects.filter(is_deleted=False, is_active=True),
-        "chambers": Chambers.objects.filter(is_deleted=False, is_active=True).order_by('name'),
+        "roles": roles,
+        "stores": scope_to_store(Stores.objects.filter(is_deleted=False, is_active=True), request.user, 'pk'),
+        "chambers": chambers if is_platform else chambers.none(),
     }
 
     record_id = request.POST.get("record_id") if request.method == "POST" else request.GET.get("id")
-    record = get_object_or_404(Users, pk=record_id) if record_id else Users()
+    if record_id:
+        record = get_object_or_404(manageable_users(Users.objects.all(), request.user), pk=record_id)
+    elif is_platform or is_store_manager(request.user):
+        record = Users()
+    else:
+        raise PermissionDenied
 
     if record_id and record.pk:
         current_ch = Chambers.objects.filter(president_user=record, is_deleted=False).first()
@@ -597,8 +621,19 @@ def add_view(request):
         personal_type = request.POST.get("personal_type")
         role_id = request.POST.get("role_id")
         store_id = request.POST.get("store_id")
+        chamber_id = request.POST.get("chamber_id") if is_platform else None
         password = request.POST.get("password")
         avatar = request.FILES.get("avatar")
+
+        if not is_platform:
+            # Mağaza kullanıcısı mağaza değiştiremez, kendi rolünü değiştiremez,
+            # personele yalnız mağazasında geçerli bir rol verebilir.
+            store_id = store_id or str(request.user.store_id or "")
+            if store_id != str(request.user.store_id or ""):
+                return JsonResponse({"error": True, "error_msg": "Kullanıcının mağazası değiştirilemez."}, status=403)
+            if role_id and role_id != str(record.role_id or ""):
+                if record.pk == request.user.pk or not roles.filter(pk=role_id).exists():
+                    return JsonResponse({"error": True, "error_msg": "Bu rolü atama yetkiniz yok."}, status=403)
 
         try:
             validate_email(email)
@@ -683,7 +718,6 @@ def add_view(request):
                 with transaction.atomic():
                     record.save()
 
-                    chamber_id = request.POST.get("chamber_id")
                     if chamber_id:
                         Chambers.objects.filter(president_user=record).update(president_user=None)
                         Chambers.objects.filter(id=chamber_id, is_deleted=False).update(president_user=record)
@@ -744,7 +778,6 @@ def add_view(request):
                 with transaction.atomic():
                     record.save()
 
-                    chamber_id = request.POST.get("chamber_id")
                     selected_role = Roles.objects.filter(id=role_id).first() if role_id else None
                     if selected_role and selected_role.category == 'CHAMBER':
                         Chambers.objects.filter(president_user=record).update(president_user=None)
@@ -846,7 +879,7 @@ def get_all(request):
 
 @login_required(login_url='login')
 def change_two_factor(request, record_id):
-    record = Users.objects.get(id=record_id)
+    record = get_object_or_404(manageable_users(Users.objects.all(), request.user), id=record_id)
 
     if record.activate_2fa:
         record.activate_2fa = False
@@ -873,10 +906,10 @@ def get_all_accounts(request, record_id):
     if order == 'desc':
         order_column = '-' + order_column
 
-    qs = Users.objects.filter(
+    qs = scope_to_store(Users.objects.filter(
         is_deleted=False,
         store_id=record_id
-    ).values(
+    ), request.user).values(
         'id', 'mobile_phone', 'avatar', 'date_joined', 'first_name', 'is_staff',
         'role__name', 'role_id', 'last_name', 'email', 'identification_number', 'is_active', 'username'
     )
@@ -1015,8 +1048,8 @@ def reset_password_confirm_view(request, uidb64, token):
 def delete(request):
     if request.method == 'POST':
         ids = request.POST.getlist('ids[]')
+        records = manageable_selection_or_404(Users.objects.filter(id__in=ids), request.user)
         try:
-            records = Users.objects.filter(id__in=ids)
             for record in records:
                 if record.is_protected:
                     return JsonResponse({'result': False, 'error': True, 'error_msg': 'Korunan kullanıcı silinemez.'})
@@ -1032,8 +1065,8 @@ def delete(request):
 def change_status(request):
     if request.method == 'POST':
         ids = request.POST.getlist('ids[]')
+        records = manageable_selection_or_404(Users.objects.filter(id__in=ids), request.user)
         try:
-            records = Users.objects.filter(id__in=ids)
             for record in records:
                 if record.is_protected:
                     return JsonResponse(
@@ -1079,6 +1112,7 @@ def _fmt_ts(dt):
 # apps/accounts/views.py içerisinde ilgili kısımları güncelle:
 
 @login_required(login_url='login')
+@platform_admin_required
 def staffs_index_view(request):
     """
     Konasoft Personel Yönetimi Ana Sayfası.
@@ -1098,6 +1132,7 @@ def staffs_index_view(request):
 
 
 @login_required(login_url='login')
+@platform_admin_required
 @require_GET
 def staffs_get_all(request):
     """
@@ -1153,6 +1188,7 @@ def staffs_get_all(request):
 
 
 @login_required(login_url='login')
+@platform_admin_required
 @require_POST
 def staffs_add(request):
     """
@@ -1235,6 +1271,7 @@ def staffs_add(request):
 
 
 @login_required(login_url='login')
+@platform_admin_required
 @require_POST
 def staffs_delete(request):
     ids = request.POST.getlist('ids[]')
@@ -1246,6 +1283,7 @@ def staffs_delete(request):
 
 
 @login_required(login_url='login')
+@platform_admin_required
 @require_POST
 def staffs_change_status(request):
     ids = request.POST.getlist('ids[]')
@@ -1259,6 +1297,7 @@ def staffs_change_status(request):
 
 
 @login_required(login_url='login')
+@platform_admin_required
 def staffs_detail_view(request, user_id: int):
     user = get_object_or_404(Users, id=user_id, is_deleted=False, is_staff=True)
     ctx = {

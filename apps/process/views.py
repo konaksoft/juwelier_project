@@ -36,6 +36,7 @@ from apps.stock_management.services.price_service import PriceService
 from apps.process.models import Process, Payment
 from apps.products.models import Products
 from apps.roles.decorators import role_required
+from apps.stores.access import scope_to_store
 from apps.whatsapp.services import wa_preflight, send_whatsapp_template_guarded
 
 logger = logging.getLogger(__name__)
@@ -767,14 +768,8 @@ def whatsapp_phone(raw):
 
 
 def _visible_processes(user):
-    """Kullanıcının detayını açabileceği işlemler: kendi mağazası; platform yönetimi için tümü."""
-    from apps.stores.views import _can_view_all_stores  # döngüsel import'u önlemek için burada
-
-    if _can_view_all_stores(user):
-        return Process.objects.all()
-    if not user.store_id:
-        return Process.objects.none()
-    return Process.objects.filter(store_id=user.store_id)
+    """Kullanıcının açabileceği işlemler: kendi mağazası; platform yönetimi için tümü."""
+    return scope_to_store(Process.objects.all(), user)
 
 
 @login_required(login_url='login')
