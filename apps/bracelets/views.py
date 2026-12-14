@@ -44,6 +44,7 @@ from django.shortcuts import render, redirect, get_object_or_404
 from django.utils import timezone
 from django.views.decorators.http import require_http_methods
 
+from apps.stores.access import scope_selection_or_404
 from apps.process.models import Process
 from apps.helpers.numbers import parse_decimal_locale
 from apps.roles.decorators import role_required
@@ -1574,8 +1575,8 @@ def _cancel_bracelet_process(*, proc, product, store, user, skip_recalculate=Fal
 @role_required('BRACELETS_CHANGE_STATUS')
 def change_status(request):
     ids = request.POST.getlist('ids[]') or []
+    rows = scope_selection_or_404(Bracelets.objects.filter(id__in=ids), request.user).select_related('product')
     try:
-        rows = Bracelets.objects.filter(id__in=ids).select_related('product')
         for r in rows:
             new_state = not r.is_active
             r.is_active = new_state
