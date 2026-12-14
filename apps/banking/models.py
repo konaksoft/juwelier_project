@@ -1254,6 +1254,12 @@ class CashboxLedger(models.Model):
         )
 
     @property
+    def counter_movement_type(self) -> str:
+        """İptal satırının tipi. REVERSAL bakiyede her zaman çıkış sayıldığı için
+        çıkış hareketinin iptali kasaya giriş (INCOME, parent=orijinal) yazılır."""
+        return self.MovementType.INCOME if self.is_outflow else self.MovementType.REVERSAL
+
+    @property
     def signed_amount(self) -> Decimal:
         """Bakiye etkisi (giriş +, çıkış -)."""
         if self.is_inflow:

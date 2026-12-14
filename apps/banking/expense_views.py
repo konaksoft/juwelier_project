@@ -829,7 +829,7 @@ def expense_reverse(request):
 
     Atomik üçlü:
       • Payment.is_cancelled=True (mevcut iptal patterni)
-      • CashboxLedger için yeni REVERSAL satırı (parent FK; bakiye geri döner)
+      • CashboxLedger için geri giriş satırı (INCOME, parent FK; bakiye geri döner)
       • IncomeExpenseLedger.is_reversed=True (orijinalde, denormalize bayrak)
 
     Sadece OTHER_EXPENSE tipinde + henüz iptal edilmemiş kayıtlara izin verir.
@@ -929,11 +929,12 @@ def expense_reverse(request):
     payment.cancelled_at = timezone.now()
     payment.save(update_fields=['is_cancelled', 'cancelled_at'])
 
-    # 2) CashboxLedger.REVERSAL (parent FK ile orijinale bağlı)
+    # 2) Kasaya geri giriş (parent FK ile orijinale bağlı)
     CashboxLedger.objects.create(
         cashbox=account,
         store=store,
-        movement_type=CashboxLedger.MovementType.REVERSAL,
+        # REVERSAL bakiyede çıkış sayılır; giderin iadesi giriş yazılır.
+        movement_type=CashboxLedger.MovementType.INCOME,
         amount=amount.quantize(Decimal('0.01')),
         currency=cb_currency,
         amount_eur_equivalent=amount.quantize(Decimal('0.01')),

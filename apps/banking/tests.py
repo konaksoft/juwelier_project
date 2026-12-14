@@ -4,8 +4,9 @@ from decimal import Decimal
 
 from django.urls import reverse
 
-from apps.banking.models import BankTransaction
+from apps.banking.models import BankAccount, BankTransaction, CashboxLedger, IncomeExpenseLedger
 from apps.customers.models import Customers
+from apps.process.models import Payment
 from apps.stores.testing import TwoStoreTestCase
 
 
@@ -33,3 +34,25 @@ class BankTransactionTests(TwoStoreTestCase):
         self.assertTrue(response.json()['result'], response.json())
         self.txn.refresh_from_db()
         self.assertIsNone(self.txn.customer)
+
+
+class ExpenseReverseTests(TwoStoreTestCase):
+    def test_cancelled_expense_returns_to_the_register(self):
+        for currency in ('EUR', 'TRY'):
+            with self.subTest(currency=currency):
+                register = BankAccount.objects.create(
+                    store=self.store_a, name=currency, account_type='CASH', currency=currency)
+                payment = Payment.objects.create(
+                    payment_type='EXPENSE', amount=Decimal('50'), is_output=True, bank_account=register)
+                CashboxLedger.objects.create(
+                    cashbox=register, store=self.store_a, movement_type='EXPENSE', amount=Decimal('50'),
+                    currency=currency, amount_eur_equivalent=Decimal('50'), related_payment=payment)
+                entry = IncomeExpenseLedger.objects.create(
+                    store=self.store_a, entry_type='OTHER_EXPENSE', amount_eur=Decimal('50'),
+                    related_payment=payment)
+                self.assertEqual(register.get_balance(), Decimal('-50'))
+                url = reverse('bank-management:expense_reverse')
+                self.assertTrue(self.client.post(url, {'entry_id': entry.id}).json()['result'])
+                self.assertEqual(register.get_balance(), Decimal('0'))
+                self.assertFalse(self.client.post(url, {'entry_id': entry.id}).json()['result'])
+                self.assertEqual(register.get_balance(), Decimal('0'))

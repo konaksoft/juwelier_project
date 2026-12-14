@@ -141,3 +141,26 @@ class CollectionCurrencyTests(TwoStoreTestCase):
                 response, balance = self._pay(register, currency, amount, exchange_rate='100')
                 self.assertTrue(response['result'], response)
                 self.assertEqual((balance, register.get_balance()), (Decimal('-3'), Decimal('-200')))
+
+    def test_cancelled_payment_returns_to_the_register(self):
+        for register, currency, amount in ((self._register('EUR'), 'TL', '200'),
+                                           (self._register('USD'), 'USD', '100')):
+            with self.subTest(currency=currency):
+                self._pay(register, currency, amount, exchange_rate='100')
+                self.assertEqual(register.get_balance(), -Decimal(amount))
+                entry = CustomerLedger.objects.get(related_payment__bank_account=register)
+                for _ in range(2):
+                    self._cancel(entry)
+                    self.assertEqual(register.get_balance(), Decimal('0'))
+                self.assertEqual(
+                    CashboxLedger.objects.filter(cashbox=register).latest('created_on').balance_snapshot,
+                    Decimal('0'))
+                self.assertTrue(Payment.objects.get(bank_account=register).is_cancelled)
+
+    def _cancel(self, entry):
+        self.admin.store = self.store_a
+        self.admin.save()
+        self.client.force_login(self.admin)
+        self.client.post(reverse('customers:cari-reverse', args=[self.customer.id]), {
+            'entry_id': entry.id, 'reason': 'test'})
+        self.client.force_login(self.user)
