@@ -6,13 +6,14 @@ from django.http import JsonResponse
 from django.shortcuts import render, get_object_or_404
 from django.utils import timezone
 
-from apps.accounts.views import reset_password_confirm_view
+from apps.accounts.views import platform_admin_required, reset_password_confirm_view
 from apps.definitions.sms_profiles.models import *
 from apps.activity_logs.views import write_log
 
 
 
 @login_required()
+@platform_admin_required
 def sms_profiles_view(request):
     context = {
         'title': 'SMSler',
@@ -22,6 +23,7 @@ def sms_profiles_view(request):
 
 
 @login_required()
+@platform_admin_required
 def add_sms_profile(request):
     context = {
         'title': 'SMS Profili Ekle',
@@ -57,6 +59,7 @@ def add_sms_profile(request):
 
 
 @login_required(login_url='login')
+@platform_admin_required
 def delete(request):
     if request.method == 'POST':
         ids = request.POST.getlist('ids[]')
@@ -72,6 +75,7 @@ def delete(request):
 
 
 @login_required(login_url='login')
+@platform_admin_required
 def change_status(request):
     if request.method == 'POST':
         ids = request.POST.getlist('ids[]')
@@ -88,6 +92,7 @@ def change_status(request):
 
 
 @login_required(login_url='login')
+@platform_admin_required
 def get_all(request):
     draw = int(request.GET['draw'])
     length = int(request.GET['length'])
