@@ -76,7 +76,7 @@
 <div class="app-content flex-column-fluid" id="kt_app_content">
 
     <!-- Toolbar -->
-    <div id="kt_app_toolbar_container" class="app-toolbar container-fluid d-flex flex-stack mb-5">
+    <div id="kt_app_toolbar_container" class="kp-std-toolbar container-fluid d-flex flex-stack mb-5">
         <div class="page-title d-flex flex-column">
             <h1 class="page-heading d-flex text-gray-900 fw-bold fs-3 my-0">
                 <i class="fa-solid fa-arrows-left-right me-2 text-primary"></i>
@@ -163,13 +163,14 @@
                     </button>
                 </div>
 
+                <div class="table-responsive">
                 <table id="transfer_table" class="table table-row-bordered table-hover gy-4 align-middle">
                     <thead class="text-uppercase fw-bold text-muted small">
                         <tr>
                             <th>Transfer No</th>
                             <th>Yön</th>
                             <th>Karşı Şube</th>
-                            <th class="text-end">Toplam (TL)</th>
+                            <th class="text-end">Toplam (€)</th>
                             <th class="text-center">Kalem</th>
                             <th>Durum</th>
                             <th>Tarih</th>
@@ -178,6 +179,7 @@
                     </thead>
                     <tbody></tbody>
                 </table>
+                </div>
             </div>
         </div>
     </div>
@@ -359,7 +361,7 @@
     const CAN_STOCK_TRANSFER = {{ can_stock_transfer|yesno:"true,false" }};
 
     const CSRF = $('input[name="csrfmiddlewaretoken"]').val();
-    const CURRENCIES = ['TRY', 'USD', 'EUR', 'GBP', 'HS'];
+    const CURRENCIES = ['EUR', 'USD', 'TRY', 'GBP', 'HS'];
     const CCY_LABELS = { TRY:'₺ TRY', USD:'$ USD', EUR:'€ EUR', GBP:'£ GBP', HS:'⚖ HS (gr)' };
 
     let activeDirection = 'inbound';
@@ -401,6 +403,7 @@
     // 2. DataTable Init
     // -----------------------------------------------------------------
     function initTable() {
+        $.fn.dataTable.ext.errMode = 'none';
         dtTable = $('#transfer_table').DataTable({
             destroy: true,
             serverSide: true,
@@ -415,6 +418,12 @@
                 data: d => {
                     d.direction = activeDirection;
                     d.status = activeStatus;
+                },
+                error: xhr => {
+                    $('#transfer_table_processing').hide();
+                    $('#transfer_table tbody').html('<tr><td colspan="8" class="text-center text-muted py-10">' +
+                        (xhr.status === 403 ? 'Transferleri görüntüleme yetkiniz yok.' : 'Transferler yüklenemedi.') +
+                        '</td></tr>');
                 }
             },
             columns: [
@@ -453,7 +462,7 @@
                 {
                     data: 'total_cash_tl_equivalent',
                     className: 'text-end fw-bold',
-                    render: d => fmtMoney(d) + ' ₺'
+                    render: d => fmtMoney(d) + ' €'
                 },
                 {
                     data: 'line_count',
@@ -486,6 +495,7 @@
                 processing: '<i class="fa-solid fa-spinner fa-spin"></i> Yükleniyor...',
                 emptyTable: 'Bu kategori için transfer bulunamadı.',
                 zeroRecords: 'Sonuç yok.',
+                search: 'Ara:',
                 lengthMenu: 'Sayfa başına _MENU_ kayıt',
                 info: '_START_ - _END_ / _TOTAL_',
                 infoEmpty: '0 kayıt',
@@ -568,11 +578,11 @@
                     <input type="text" class="form-control form-control-sm js-money js-amount" data-row="${id}" placeholder="0,00">
                 </div>
                 <div class="col-md-2">
-                    <label class="form-label small text-muted m-0">Kur (TRY ise boş)</label>
-                    <input type="text" class="form-control form-control-sm js-money js-rate" data-row="${id}" placeholder="örn 34,00">
+                    <label class="form-label small text-muted m-0">Kur (EUR ise boş)</label>
+                    <input type="text" class="form-control form-control-sm js-money js-rate" data-row="${id}" placeholder="örn 0,92">
                 </div>
                 <div class="col-md-2">
-                    <label class="form-label small text-muted m-0">TL Karşılığı</label>
+                    <label class="form-label small text-muted m-0">Euro Karşılığı</label>
                     <input type="text" class="form-control form-control-sm js-money js-tlamt" data-row="${id}" placeholder="0,00">
                 </div>
                 <div class="col-md-1 text-end">
@@ -586,7 +596,8 @@
         $('#ntItemsHint').hide();
 
         // Trigger initial source-account load for default currency
-        loadAccountsForRow(id, 'TRY');
+        loadAccountsForRow(id, 'EUR');
+        $(`input.js-rate[data-row="${id}"]`).prop('disabled', true);
     }
 
     function loadAccountsForRow(rowId, currency) {
@@ -604,14 +615,14 @@
         });
     }
 
-    // Currency değiştiğinde kaynak kasaları güncelle + TL karşılığı sıfırla
+    // Currency değiştiğinde kaynak kasaları güncelle + euro karşılığı sıfırla
     $('#ntItemsContainer').on('change', '.js-ccy', function() {
         const rowId = $(this).data('row');
         const ccy = this.value;
         loadAccountsForRow(rowId, ccy);
-        // TRY ise rate'i kilitle
+        // EUR ise kur gerekmez
         const $rate = $(`input.js-rate[data-row="${rowId}"]`);
-        if (ccy === 'TRY') {
+        if (ccy === 'EUR') {
             $rate.val('').prop('disabled', true);
         } else {
             $rate.prop('disabled', false);
@@ -624,7 +635,7 @@
         const amount = KPMoney.parseMoney($(`input.js-amount[data-row="${rowId}"]`).val()) || 0;
         const rate = KPMoney.parseMoney($(`input.js-rate[data-row="${rowId}"]`).val()) || 0;
         let tl = 0;
-        if (ccy === 'TRY') {
+        if (ccy === 'EUR') {
             tl = amount;
         } else if (rate > 0) {
             tl = amount * rate;
@@ -817,14 +828,14 @@
             if (!ccy)            { validation = 'Para birimi seçin.'; return false; }
             if (!accId)          { validation = 'Kaynak kasa seçin.'; return false; }
             if (!amount || amount <= 0) { validation = 'Geçerli bir tutar girin.'; return false; }
-            if (ccy !== 'TRY' && (!rate || rate <= 0)) { validation = 'Yabancı para için kur zorunlu.'; return false; }
+            if (ccy !== 'EUR' && (!rate || rate <= 0)) { validation = 'Yabancı para için kur zorunlu.'; return false; }
 
             items.push({
                 item_type: 'CASH',
                 currency: ccy,
                 amount: amount.toFixed(4),
                 amount_eur: (tl || amount).toFixed(2),
-                rate: ccy === 'TRY' ? null : rate.toFixed(4),
+                rate: ccy === 'EUR' ? null : rate.toFixed(4),
                 source_bank_account_id: accId,
             });
         });
@@ -939,7 +950,7 @@
             return `
             <tr>
                 <td><strong>${fmtMoney(it.amount)} ${it.currency}</strong></td>
-                <td class="text-end">${fmtMoney(it.amount_eur_equivalent)} ₺</td>
+                <td class="text-end">${fmtMoney(it.amount_eur_equivalent)} €</td>
                 <td>${srcAcc}</td>
                 <td>${destAcc}</td>
                 <td>${renderItemBadge(it.item_status)}${rejReason}</td>
@@ -956,7 +967,7 @@
             const qtyLabel = (parseFloat(it.quantity_gram) > 0)
                 ? `${fmtMoney(it.quantity_gram)} gr`
                 : `${it.quantity_pieces} adet`;
-            const wacLabel = `${parseFloat(it.unit_cost_hs).toFixed(4)} HS / ${fmtMoney(it.unit_cost_eur)} TL`;
+            const wacLabel = `${parseFloat(it.unit_cost_hs).toFixed(4)} HS / ${fmtMoney(it.unit_cost_eur)} €`;
             const linkBadge = (it.has_source_ledger ? '<span class="badge bg-light-info text-info ms-1" title="Kaynak ledger yazıldı">↗</span>' : '')
                             + (it.has_destination_ledger ? '<span class="badge bg-light-success text-success ms-1" title="Hedef ledger yazıldı">↙</span>' : '');
             const rejReason = it.rejection_reason
@@ -990,7 +1001,7 @@
             <tfoot>
                 <tr class="fw-bold">
                     <td colspan="1" class="text-end">TOPLAM TL:</td>
-                    <td class="text-end fs-5 text-primary">${fmtMoney(t.total_cash_tl_equivalent)} ₺</td>
+                    <td class="text-end fs-5 text-primary">${fmtMoney(t.total_cash_tl_equivalent)} €</td>
                     <td colspan="3"></td>
                 </tr>
             </tfoot>
@@ -1092,7 +1103,7 @@
         if (!currentTransfer) return;
         Swal.fire({
             icon:'warning', title:'Transfer Yola Çıksın mı?',
-            html:`<strong>${fmtMoney(currentTransfer.total_cash_tl_equivalent)} ₺</strong> tutarındaki transfer hedef şubeye gönderilecek.<br>
+            html:`<strong>${fmtMoney(currentTransfer.total_cash_tl_equivalent)} €</strong> tutarındaki transfer hedef şubeye gönderilecek.<br>
                   Kaynak kasalardan tutar düşülecek.`,
             showCancelButton:true, confirmButtonText:'Evet, Gönder',
             cancelButtonText:'Vazgeç', scrollbarPadding:false

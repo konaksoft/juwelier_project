@@ -437,7 +437,7 @@ class StoreTransferService:
             )
         # Bakiye kontrolü dispatch sırasında yapılır (DRAFT'ta esnek tutuluyor).
 
-        amount_eur = Decimal(str(raw.get('amount_eur', amount if currency == 'TRY' else 0)))
+        amount_eur = Decimal(str(raw.get('amount_eur', amount if currency == 'EUR' else 0)))
         rate = raw.get('rate')
         rate_dec = Decimal(str(rate)) if rate not in (None, '', 0) else None
 
