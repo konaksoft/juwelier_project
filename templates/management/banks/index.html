@@ -824,27 +824,28 @@
                             </div>
                             <div class="kp-fm-field">
                                 <label class="form-label" for="accCurrency">Para birimi</label>
-                                <select id="accCurrency" class="form-select form-select-solid" disabled>
+                                <select id="accCurrency" class="form-select form-select-solid">
+                                    <option value="EUR" selected>EUR</option>
                                     <option value="TRY">TRY</option>
                                 </select>
                             </div>
                             <div class="kp-fm-field kp-fm-full">
                                 <label class="form-label kp-fm-required" for="accName">Hesap adı</label>
                                 <input type="text" id="accName" class="form-control form-control-solid"
-                                       placeholder="Ornek: Ziraat TL Hesabi">
+                                       placeholder="Ornek: Sparkasse Euro Hesabi">
                             </div>
                             <div class="kp-fm-field" id="accBankNameWrap">
                                 <label class="form-label" for="accBankName">Banka adı</label>
                                 <input type="text" id="accBankName" class="form-control form-control-solid"
-                                       placeholder="Ornek: Ziraat Bankasi">
+                                       placeholder="Ornek: Sparkasse">
                             </div>
                             <div class="kp-fm-field" id="accIbanWrap">
                                 <label class="form-label" for="accIban">IBAN</label>
                                 <input type="text" id="accIban" class="form-control form-control-solid"
-                                       placeholder="TR..." maxlength="34">
+                                       placeholder="DE..." maxlength="34">
                             </div>
                             <div class="kp-fm-field" id="accToleranceWrap">
-                                <label class="form-label" for="accTolerance">Mutabakat toleransı (TL)</label>
+                                <label class="form-label" for="accTolerance">Mutabakat toleransı (€)</label>
                                 <input type="number" id="accTolerance" class="form-control form-control-solid"
                                        step="0.01" value="0.50" placeholder="0.50"
                                        title="Banka komisyon farki toleransi">
@@ -982,7 +983,7 @@
                         <div class="kp-fm-section-title">Tutar</div>
                         <div class="kp-fm-grid">
                             <div class="kp-fm-field">
-                                <label class="form-label kp-fm-required" for="trAmount">Tutar (TL)</label>
+                                <label class="form-label kp-fm-required" for="trAmount">Tutar (€)</label>
                                 <input type="number" id="trAmount" class="form-control form-control-solid"
                                        step="0.01" min="0.01" placeholder="0.00">
                             </div>
@@ -1023,26 +1024,26 @@
                         <div class="col-6 col-md-3">
                             <div class="border rounded-3 p-3 text-center h-100">
                                 <div class="text-muted small fw-semibold text-uppercase mb-1">Toplam Giris</div>
-                                <div class="fs-4 fw-bold text-success" id="crGrandIn">0,00 TL</div>
+                                <div class="fs-4 fw-bold text-success" id="crGrandIn">0,00 €</div>
                             </div>
                         </div>
                         <div class="col-6 col-md-3">
                             <div class="border rounded-3 p-3 text-center h-100">
                                 <div class="text-muted small fw-semibold text-uppercase mb-1">Toplam Cikis</div>
-                                <div class="fs-4 fw-bold text-danger" id="crGrandOut">0,00 TL</div>
+                                <div class="fs-4 fw-bold text-danger" id="crGrandOut">0,00 €</div>
                             </div>
                         </div>
                         <div class="col-6 col-md-3">
                             <div class="border rounded-3 p-3 text-center h-100">
                                 <div class="text-muted small fw-semibold text-uppercase mb-1">Toplam Komisyon</div>
-                                <div class="fs-4 fw-bold text-warning" id="crGrandComm">0,00 TL</div>
+                                <div class="fs-4 fw-bold text-warning" id="crGrandComm">0,00 €</div>
                             </div>
                         </div>
                         <div class="col-6 col-md-3">
                             <div class="border rounded-3 p-3 text-center h-100"
                                  style="background: rgba(0,123,255,0.05);">
                                 <div class="text-muted small fw-semibold text-uppercase mb-1">Net Kasa</div>
-                                <div class="fs-3 fw-bold text-primary" id="crGrandNet">0,00 TL</div>
+                                <div class="fs-3 fw-bold text-primary" id="crGrandNet">0,00 €</div>
                             </div>
                         </div>
                     </div>
@@ -1289,9 +1290,8 @@
             $('#accBankName').val('');
             $('#accAccountType').val('BANK');
             $('#accIban').val('');
-            $('#accCurrency').html('<option value="TRY">TRY</option>');
-            $('#accCurrency').val('TRY');
-            $('#accCurrency').prop('disabled', true);
+            $('#accCurrency').html('<option value="EUR">EUR</option><option value="TRY">TRY</option>');
+            $('#accCurrency').val('EUR').prop('disabled', false);
             $('#accTolerance').val('0.50');
             $('#accIsActive').prop('checked', true);
             $('#accModalTitle').text('Yeni Kasa');
@@ -1320,14 +1320,9 @@
             $('#accBankName').val(row.bank_name === '-' ? '' : row.bank_name);
             $('#accAccountType').val(row.account_type);
             $('#accIban').val(row.iban === '-' ? '' : row.iban);
-            if (row.currency !== 'TRY') {
-                $('#accCurrency').html('<option value="TRY">TRY</option><option value="' + row.currency + '">' + row.currency + '</option>');
-                $('#accCurrency').val(row.currency);
-            } else {
-                $('#accCurrency').html('<option value="TRY">TRY</option>');
-                $('#accCurrency').val('TRY');
-            }
-            $('#accCurrency').prop('disabled', true);
+            // Açılmış kasanın para birimi değiştirilmez; hareketleri o birimdedir.
+            $('#accCurrency').html($('<option>', {value: row.currency, text: row.currency}))
+                .val(row.currency).prop('disabled', true);
             $('#accTolerance').val(row.reconciliation_tolerance);
             $('#accIsActive').prop('checked', row.is_active);
             $('#accModalTitle').text('Hesap Duzenle');
@@ -1380,7 +1375,7 @@
                 bank_name: $('#accBankName').val().trim(),
                 account_type: $('#accAccountType').val(),
                 iban: $('#accIban').val().trim(),
-                currency: $('#accCurrency').val() || 'TRY',
+                currency: $('#accCurrency').val() || 'EUR',
                 reconciliation_tolerance: $('#accTolerance').val(),
                 is_active: $('#accIsActive').is(':checked')
             };
@@ -1711,7 +1706,7 @@
 
         function fmtMoney(val) {
             var num = parseFloat(val) || 0;
-            return num.toLocaleString('tr-TR', {minimumFractionDigits: 2, maximumFractionDigits: 2}) + ' TL';
+            return num.toLocaleString('tr-TR', {minimumFractionDigits: 2, maximumFractionDigits: 2}) + ' €';
         }
 
         var typeIcons = {

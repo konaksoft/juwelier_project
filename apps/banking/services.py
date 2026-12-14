@@ -1684,7 +1684,7 @@ class ReconciliationService:
         status_label = 'Eşleşti' if payment.reconciliation_status == Payment.ReconciliationStatus.MATCHED else 'Uyuşmazlık'
         return {
             'result': True,
-            'msg': f'Manuel mutabakat tamamlandı ({status_label}). Fark: {diff} TL',
+            'msg': f'Manuel mutabakat tamamlandı ({status_label}). Fark: {diff} €',
             'status': payment.reconciliation_status,
         }
 

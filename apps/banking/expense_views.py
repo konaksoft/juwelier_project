@@ -388,7 +388,7 @@ def expense_bulk_save(request):
         'result': True,
         'msg': (
             f'{len(cleaned_rows)} gider satırı kaydedildi. '
-            f'Toplam: {_fmt_amount(total_amount)} TL'
+            f'Toplam: {_fmt_amount(total_amount)} €'
         ),
         'count': len(cleaned_rows),
         'total_amount': _fmt_amount(total_amount),

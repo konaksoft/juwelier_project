@@ -1399,7 +1399,7 @@ def daily_close_view(request):
 
     return JsonResponse({
         'result': True,
-        'msg': f'Gun sonu kapanisi kaydedildi. Fark: {difference:.2f} TL',
+        'msg': f'Gun sonu kapanisi kaydedildi. Fark: {difference:.2f} €',
         'data': {
             'date': close_date.strftime('%d.%m.%Y'),
             'system_balance': str(system_balance),
