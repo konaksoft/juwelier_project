@@ -8,13 +8,14 @@ from typing import Any, Dict, List, Tuple
 from django.contrib.auth.decorators import login_required
 from django.db import transaction
 from django.db.models import Sum
-from django.http import JsonResponse
+from django.http import Http404, JsonResponse
 from django.shortcuts import render, get_object_or_404
 from django.utils import timezone
 from django.views.decorators.http import require_GET, require_POST
 from django.db.models import Q
 
 # Modeller
+from apps.stores.access import scope_to_store
 from apps.stores.models import Stores
 from apps.products.models import Products
 from apps.process.models import Process, Payment
@@ -913,12 +914,15 @@ def cancel_row(request):
     if not row_id:
         return JsonResponse({"result": False, "error_msg": "Kayıt ID bulunamadı."}, status=400)
 
+    processes = scope_to_store(Process.objects.all(), request.user)
+    ledger = scope_to_store(SupplierLedger.objects.all(), request.user, 'supplier__store')
+
     try:
         # =========================================================
         # SENARYO 1: ÜRÜN İŞLEMİ (PROCESS TABLOSU)
         # =========================================================
         if row_type == "PROC":
-            p = get_object_or_404(Process, id=row_id)
+            p = get_object_or_404(processes, id=row_id)
             # Standart kontroller
             can, reason = _can_cancel_process(p)
             if not can:
@@ -1360,7 +1364,7 @@ def cancel_row(request):
             # B) Gelen ID bir UUID mi? (Tekil Satır ID'si)
             else:
                 try:
-                    ledger_item = SupplierLedger.objects.get(id=row_id)
+                    ledger_item = ledger.get(id=row_id)
 
                     # KRİTİK NOKTA:
                     # Satırın bir "process_no"su varsa, bu bir GRUP işlemidir (Çeviri, OB, Toptan vb.)
@@ -1381,11 +1385,13 @@ def cancel_row(request):
             # Eğer bir Process No bulduysak (OB..., C..., veya P...), o numaraya ait
             # NE VARSA (Giriş, Çıkış, Tek kalmış, Çift kalmış fark etmez) hepsini pasife çek.
             if target_process_no:
+                if not ledger.filter(process_no=target_process_no).exists():
+                    raise Http404
                 with transaction.atomic():
 
                     # --- YENİ EKLENEN KOD BAŞLANGICI: BORÇ ÇEVİRİ İPTAL İADESİ ---
                     if target_process_no.startswith("C"):
-                        group_rows = SupplierLedger.objects.filter(process_no=target_process_no)
+                        group_rows = ledger.filter(process_no=target_process_no)
                         meta_data = {}
                         supplier_obj = None
 
@@ -1415,7 +1421,7 @@ def cancel_row(request):
                                     is_active=True
                                 )
 
-                    updated_count = SupplierLedger.objects.filter(
+                    updated_count = ledger.filter(
                         process_no=target_process_no,
                         is_active=True
                     ).update(is_active=False)
@@ -1429,6 +1435,8 @@ def cancel_row(request):
                         "error_msg": "Silinecek aktif kayıt bulunamadı (Zaten silinmiş olabilir)."
                     }, status=400)
 
+    except Http404:
+        raise
     except StockReversalRequired as _stock_err:
         # FAZ 52 (A-5): Stok reversal başarısız → transaction rollback edildi
         # (atomic block içinde raise → otomatik rollback). Kullanıcıya 409
@@ -1463,8 +1471,9 @@ def cancel_group(request):
         return JsonResponse({"result": False, "error_msg": "İşlem Numarası zorunlu."}, status=400)
 
     # Kayıtları Bul
-    rows = list(Process.objects.filter(process_no=pn))
-    ledger_rows = list(SupplierLedger.objects.filter(process_no=pn, is_active=True))
+    rows = list(scope_to_store(Process.objects.filter(process_no=pn), request.user))
+    ledger_rows = list(scope_to_store(
+        SupplierLedger.objects.filter(process_no=pn, is_active=True), request.user, 'supplier__store'))
 
     if not rows and not ledger_rows:
         return JsonResponse({"result": False, "error_msg": "Bu numaraya ait kayıt bulunamadı."}, status=404)

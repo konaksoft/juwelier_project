@@ -36,7 +36,7 @@ from apps.stock_management.services.price_service import PriceService
 from apps.process.models import Process, Payment
 from apps.products.models import Products
 from apps.roles.decorators import role_required
-from apps.stores.access import scope_to_store
+from apps.stores.access import scope_selection_or_404, scope_to_store
 from apps.whatsapp.services import wa_preflight, send_whatsapp_template_guarded
 
 logger = logging.getLogger(__name__)
@@ -640,9 +640,10 @@ def delete(request):
         from django.db import transaction as _txn
 
         ids = request.POST.getlist('ids[]')
+        selection = scope_selection_or_404(Process.objects.filter(id__in=ids), request.user)
         try:
             with _txn.atomic():
-                records = Process.objects.filter(id__in=ids).select_related('product__category', 'store')
+                records = selection.select_related('product__category', 'store')
 
                 affected_stores = set()
 
