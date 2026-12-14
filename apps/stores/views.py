@@ -1060,6 +1060,10 @@ def get_all(request):
     order = request.GET.get('order[0][dir]', 'desc')
     company_id = request.GET.get('company_id') or None
 
+    # Mağaza kullanıcısı yalnız kendi firmasını ve onun mağazalarını görür
+    own_company_only = not _can_view_all_stores(request.user)
+    own_company_id = getattr(request.user.store, 'company_id', None)
+
     # Varsayılan sıralama alanı: title
     if not order_column:
         order_column = "title"
@@ -1071,6 +1075,8 @@ def get_all(request):
                     .filter(is_deleted=False, company_id=company_id)
                     .values('id', 'title', 'store_id', 'email', 'phone',
                             'subscription_start', 'is_active'))
+        if own_company_only:
+            queryset = queryset.filter(company_id=own_company_id)
         total = queryset.count()
         if search_value:
             queryset = queryset.filter(
@@ -1085,6 +1091,8 @@ def get_all(request):
                     .annotate(subscription_start=Min('stores__subscription_start'))
                     .values('id', 'title', 'email', 'phone', 'tax_number',
                             'is_active', 'avatar', 'description', 'subscription_start'))
+        if own_company_only:
+            queryset = queryset.filter(id=own_company_id)
         total = queryset.count()
         if search_value:
             queryset = queryset.filter(

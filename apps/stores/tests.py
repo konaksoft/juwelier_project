@@ -3,6 +3,7 @@ from django.contrib.auth import get_user_model
 from django.test import TestCase
 from django.urls import reverse
 
+from apps.crm.packages.models import PackagePermissionMatrix, Packages
 from apps.roles.models import Permission, RoleDetail, Roles
 from apps.settings.models import StoreLabelSettings
 from apps.stores.models import Company, Stores
@@ -51,3 +52,34 @@ class StoreDetailIsolationTests(TestCase):
         self._login('baskan', 'CHAMBER', is_staff=True)
         self.assertEqual(self._status('stores:store-detail', self.foreign.pk), 404)
         self.assertEqual(self._status('stores:detail', self.foreign.company_id), 404)
+
+    def _list(self, **params):
+        response = self.client.get(reverse('stores:get-all'), params)
+        self.assertEqual(response.status_code, 200)
+        data = response.json()
+        self.assertEqual(data['recordsTotal'], len(data['data']))
+        return {row['id'] for row in data['data']}
+
+    def _allow_list(self):
+        permission = Permission.objects.create(code='STORES_GET_ALL', name='Firma listesi')
+        package = Packages.objects.create(name='Test')
+        PackagePermissionMatrix.objects.create(package=package, permission=permission, available=True)
+        Stores.objects.filter(pk=self.own.pk).update(package=package)
+        self.own.refresh_from_db()
+        RoleDetail.objects.create(role=self.roles['SYSTEM'], permission=permission, status=True)
+
+    def test_list_shows_store_user_only_own_company(self):
+        self._allow_list()
+        self._login('liste', 'STORE', store=self.own)
+        self.assertEqual(self._list(), {str(self.own.company_id)})
+        self.assertEqual(self._list(company_id=self.own.company_id), {str(self.own.pk), str(self.sibling.pk)})
+        self.assertEqual(self._list(company_id=self.foreign.company_id), set())
+
+    def test_list_shows_platform_all_companies(self):
+        self._allow_list()
+        everyone = {str(self.own.company_id), str(self.foreign.company_id)}
+        for username, fields in (('personel2', {'is_staff': True}), ('super', {'is_superuser': True})):
+            with self.subTest(username=username):
+                self._login(username, 'SYSTEM', **fields)
+                self.assertEqual(self._list(), everyone)
+                self.assertEqual(self._list(company_id=self.foreign.company_id), {str(self.foreign.pk)})
