@@ -2,69 +2,32 @@
 {% load static %}
 
 {% block header %}
+    <link href="{% static 'management/css/kp-detail.css' %}?v=20261214a" rel="stylesheet" type="text/css"/>
     <style>
-        /* ===== Panel genel yardımcı stiller (sade tutuldu) ===== */
-        .toolbar-btn-size {
-            padding: 0;
-            display: inline-flex;
-            align-items: center;
-            justify-content: center;
-            box-sizing: border-box;
-            width: 8rem;
-            height: 2.7rem;
+        .kp-pi-shell {
+            background: #fff;
+            border: 1px solid #e6e9ef;
+            border-radius: 14px;
+            padding: 18px 20px 20px;
         }
-
-        @media (max-width: 575.98px) {
-            .card-header {
-                flex-wrap: wrap;
-                row-gap: .5rem;
-            }
-
-            .toolbar-btn-size {
-                width: auto !important;
-                min-width: 2.5rem;
-                height: 2.5rem !important;
-                padding: 0 .5rem !important;
-            }
-
-            .toolbar-btn-size span {
-                display: none !important;
-            }
+        .kp-pi-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 1rem; flex-wrap: wrap; margin-bottom: 16px; }
+        .kp-pi-head-left { display: flex; align-items: flex-start; gap: .6rem; min-width: 0; }
+        .kp-pi-head-ico {
+            width: 30px; height: 30px; flex: 0 0 30px; border-radius: 8px; margin-top: 2px;
+            background: #eaf1fe; display: inline-flex; align-items: center; justify-content: center;
         }
+        .kp-pi-head-ico i { color: #2b6cf0; font-size: .92rem; }
+        .kp-pi-title { font-weight: 700; font-size: 1.22rem; line-height: 1.25; color: #101828; margin: 0; }
+        .kp-pi-subtitle { font-size: .82rem; color: #667085; margin-top: 2px; }
+        .kp-pi-head-right { display: flex; align-items: center; gap: .5rem; flex-wrap: wrap; }
+        .kp-pi-filters { border: 1px solid #e6e9ef; border-radius: 10px; padding: 16px 18px 18px; margin-bottom: 16px; }
+        .kp-pi-row { display: flex; flex-wrap: wrap; gap: 14px 28px; }
+        .pf-cell { min-width: 0; }
+        .pf-label { display: block; font-size: .8rem; font-weight: 500; color: #475467; margin-bottom: 6px; }
+        .kp-pi-tablecard { border: 1px solid #e6e9ef; border-radius: 10px; padding: 14px 16px 6px; }
 
-        #tableToolbar {
-            padding-top: .5rem;
-            padding-bottom: .2rem;
-            align-items: center;
-        }
-
-        #tableToolbar .toolbar-buttons {
-            margin-top: 0;
-            padding-top: 2px;
-            display: flex;
-            gap: .6rem;
-            align-items: center;
-        }
-
-        #tableToolbar .dataTables_filter {
-            margin: 0;
-            display: flex;
-            align-items: center;
-            gap: .35rem;
-        }
-
-        #tableToolbar .dataTables_filter label {
-            margin: 0;
-            display: flex;
-            align-items: center;
-            gap: .35rem;
-        }
-
-        #tableToolbar .dataTables_filter input {
-            height: 34px;
-            line-height: 34px;
-            border-radius: .45rem;
-        }
+        #tableToolbar .dataTables_filter { margin: 0; }
+        #tableToolbar .dataTables_filter label { margin: 0; display: flex; align-items: center; gap: .5rem; }
 
         /* Tablo okunabilirlik */
         .dt-nowrap {
@@ -139,110 +102,34 @@
             border-left: 3px solid #6c757d;
         }
 
-        /* ===== PANEL UYUMLU FİLTRE BAR ===== */
-        .panel-filters {
-            background: linear-gradient(180deg, #ffffff 0%, #f9fafb 100%);
-            border: 1px solid #eef1f4;
-            border-radius: 14px;
-            padding: 12px;
-            box-shadow: 0 1px 0 rgba(16, 24, 40, .04);
-        }
-
-        .chip-group {
-            display: flex;
-            flex-wrap: wrap;
-            gap: .4rem;
-        }
-
+        /* ===== FİLTRE DÜĞMELERİ ===== */
+        .chip-group, .date-quick { display: flex; flex-wrap: wrap; gap: 6px; }
         .chip {
             display: inline-flex;
             align-items: center;
-            gap: .45rem;
-            padding: .42rem .8rem;
-            border-radius: 999px;
+            gap: .4rem;
+            min-height: 36px;
+            padding: 0 .75rem;
+            border-radius: 8px;
             background: #fff;
-            border: 1px solid #e5e7eb;
-            color: #334155;
-            font-weight: 600;
-            font-size: .875rem;
+            border: 1px solid #dfe3ea;
+            color: #344054;
+            font-weight: 500;
+            font-size: .84rem;
             cursor: pointer;
-            transition: background .2s ease, border-color .2s ease, transform .15s ease;
+            transition: background-color .15s ease, border-color .15s ease;
         }
-
-        .chip:hover {
-            background: #f8fafc;
-        }
-
-        .chip.active {
-            background: #fff8e1;
-            border-color: #ffe08a;
-            box-shadow: 0 0 0 2px #fff inset;
-        }
-
-        .chip.success.active {
-            background: #ecfdf5;
-            border-color: #bbf7d0;
-            color: #166534;
-        }
-
-        .chip.danger.active {
-            background: #fef2f2;
-            border-color: #fecaca;
-            color: #991b1b;
-        }
-
-        .chip.neutral.active {
-            background: #f1f5f9;
-            border-color: #cbd5e1;
-            color: #0f172a;
-        }
-
-        .date-quick {
-            display: flex;
-            flex-wrap: wrap;
-            gap: .35rem;
-        }
-
-        .date-quick .dq {
-            @apply chip;
-        }
-
-        /* sadece okunurluk için; gerçek kurallar aşağıda */
-        .date-quick .dq {
-            padding: .38rem .7rem;
-        }
-
-        .date-quick .dq.active {
-            background: #fef3c7;
-            border-color: #fde68a;
-            color: #92400e;
-        }
-
-        .date-quick .dq.range {
-            background: #fff7ed;
-            border-color: #fed7aa;
-            color: #9a3412;
-        }
+        .chip i { font-size: .8rem; color: #667085; }
+        .chip:hover { background: #f5f7fa; }
+        .chip.active { background: #eaf1fe; border-color: #2b6cf0; color: #1d4ed8; font-weight: 600; }
+        .chip.active i { color: inherit; }
+        .chip.success.active { background: #ecfdf5; border-color: #86dcb0; color: #166534; }
+        .chip.danger.active { background: #fef2f2; border-color: #f5b5b5; color: #991b1b; }
 
         /* ====== TARİH ARALIĞI BLOĞU (GÜNCELLENDİ) ====== */
-        .date-range {
-            display: none;
-            gap: .5rem;
-            margin-top: .5rem;
-            flex-wrap: wrap; /* YENİ: taşmayı engellemek için wrap */
-        }
-
-        .date-range .form-control {
-            height: 36px;
-            border-radius: 10px;
-            flex: 1 1 150px; /* YENİ: inputlar esnek genişlik */
-            min-width: 0;
-        }
-
-        .date-range .btn {
-            flex: 0 0 auto; /* YENİ: buton sabit kalsın */
-            white-space: nowrap;
-        }
+        .date-range { display: none; gap: .5rem; margin-top: .5rem; flex-wrap: wrap; }
+        .date-range .form-control { flex: 0 1 150px; min-width: 0; }
+        .date-range .btn { flex: 0 0 auto; white-space: nowrap; }
 
         /* Aktif filtre özet çipleri */
         .chips-active {
@@ -300,246 +187,175 @@
                 min-width: 920px;
             }
         }
-
-        @media (min-width: 992px) and (max-width: 3400px) {
-            .pf-col-date {
-                flex: 0 0 100% !important;
-                max-width: 100% !important;
-                margin-top: .5rem;
-            }
-
-            .pf-col-date .date-quick {
-                justify-content: flex-start;
-            }
-        }
-
-        @media (max-width: 575.98px) {
-            .pf-col-date .date-range .form-control {
-                flex: 1 1 100%;
-            }
-
-            .pf-col-date .date-range .btn {
-                margin-top: .25rem;
-            }
-        }
     </style>
 {% endblock header %}
 
 {% block body %}
-    <div class="app-main flex-column flex-row-fluid mt-5" id="kt_app_main"
-         style="border:1px groove aliceblue;border-radius:10px;">
-        <div id="kt_app_content" class="app-content flex-column-fluid">
-            <div id="kt_app_content_container" class="container-fluid">
-                <div id="kt_content_container" class="d-flex flex-column-fluid align-items-start container-xxl"
-                     style="max-width:100%;">
-                    <div class="content flex-row-fluid" id="kt_content">
-                        <div class="row my-margin">
-                            <div class="col-md-12">
-                                <div class="card">
-                                    <div class="card-body">
-                                        <div class="card-header border-0 pt-5 d-flex justify-content-between align-items-center">
-                                            <h3 class="card-title align-items-start flex-column">
-                                                <span class="card-label fw-bold text-dark">İşlem Tablosu</span>
-                                            </h3>
-                                            <div class="card-toolbar d-flex align-items-center gap-3">
-                                                <div class="card-toolbar d-flex align-items-center gap-3">
-                                                    <button type="button" class="btn btn-light-primary toolbar-btn-size"
-                                                            data-kt-menu-trigger="click"
-                                                            data-kt-menu-placement="bottom-end">
-                                                        <i class="fa-solid fa-file-export"></i> <span
-                                                            class="d-none d-lg-inline ms-1">Rapor</span>
-                                                    </button>
-                                                    <div class="menu menu-sub menu-sub-dropdown w-250px"
-                                                         data-kt-menu="true">
-                                                        <div class="menu-item px-3"><a href="#" class="menu-link"
-                                                                                       onclick="generateReport('daily')">Bugünün
-                                                            Raporu</a></div>
-                                                        <div class="menu-item px-3"><a href="#" class="menu-link"
-                                                                                       onclick="generateReport('weekly')">Haftalık
-                                                            Rapor</a></div>
-                                                        <div class="menu-item px-3"><a href="#" class="menu-link"
-                                                                                       onclick="generateReport('monthly')">Aylık
-                                                            Rapor</a></div>
-                                                        <div class="separator my-1"></div>
-                                                        <div class="menu-item px-3">
-                                                            <a href="#" class="menu-link text-primary fw-bold"
-                                                               data-bs-toggle="modal" data-bs-target="#profitReportModal">
-                                                                <i class="fa-solid fa-chart-column me-1"></i>Detaylı Kârlılık Raporu
-                                                            </a>
-                                                        </div>
-                                                    </div>
-                                                </div>
-                                                <a href="#" class="btn btn-primary toolbar-btn-size"
-                                                   data-bs-toggle="modal" data-bs-target="#addSupplierModal">
-                                                    <i class="ki-duotone ki-plus fs-2"></i><span
-                                                        class="d-none d-lg-inline ms-1">Ekle</span>
-                                                </a>
-                                            </div>
-                                        </div>
+    <div class="app-main flex-column flex-row-fluid" id="kt_app_main">
+        <div id="kt_app_content" class="app-content flex-column-fluid pt-0">
+            <div id="kt_app_content_container" class="container-fluid px-2 px-md-5 py-3 py-lg-6 kp-cd kp-pi-page">
+                <div class="kp-pi-shell" id="kt_content">
+
+                    <!-- BAŞLIK + SAĞ ÜST AKSİYONLAR -->
+                    <div class="kp-pi-head">
+                        <div class="kp-pi-head-left">
+                            <span class="kp-pi-head-ico"><i class="fa-solid fa-list-check"></i></span>
+                            <div>
+                                <h1 class="kp-pi-title">İşlem Tablosu</h1>
+                                <div class="kp-pi-subtitle">Tüm işlemlerinizi görüntüleyin ve detaylarına ulaşın.</div>
+                            </div>
+                        </div>
+                        <div class="kp-pi-head-right">
+                            <div>
+                                <button type="button" class="kp-cd__btn kp-cd__btn--quiet"
+                                        data-kt-menu-trigger="click"
+                                        data-kt-menu-placement="bottom-end">
+                                    <i class="fa-solid fa-file-arrow-down"></i> Rapor
+                                </button>
+                                <div class="menu menu-sub menu-sub-dropdown w-250px py-3"
+                                     data-kt-menu="true">
+                                    <div class="menu-item px-3"><a href="#" class="menu-link"
+                                                                   onclick="generateReport('daily')">Bugünün Raporu</a></div>
+                                    <div class="menu-item px-3"><a href="#" class="menu-link"
+                                                                   onclick="generateReport('weekly')">Haftalık Rapor</a></div>
+                                    <div class="menu-item px-3"><a href="#" class="menu-link"
+                                                                   onclick="generateReport('monthly')">Aylık Rapor</a></div>
+                                    <div class="separator my-1"></div>
+                                    <div class="menu-item px-3">
+                                        <a href="#" class="menu-link text-primary fw-bold"
+                                           data-bs-toggle="modal" data-bs-target="#profitReportModal">
+                                            <i class="fa-solid fa-chart-column me-1"></i>Detaylı Kârlılık Raporu
+                                        </a>
                                     </div>
+                                </div>
+                            </div>
+                            <a href="#" class="kp-cd__btn kp-cd__btn--go"
+                               data-bs-toggle="modal" data-bs-target="#addSupplierModal">
+                                <i class="fa-solid fa-plus"></i> Ekle
+                            </a>
+                        </div>
+                    </div>
+
+                    <!-- FİLTRE PANELİ -->
+                    <div class="kp-pi-filters">
+                        <div class="kp-pi-row">
+                            <div class="pf-cell">
+                                <label class="pf-label">İşlem Türü</label>
+                                <div class="chip-group" id="pf_process">
+                                    <button type="button" class="chip active" data-val="all"><i class="fa-solid fa-list-ul"></i> Tümü </button>
+                                    <button type="button" class="chip" data-val="fast"><i class="fa-solid fa-bolt"></i> Hızlı </button>
+                                    <button type="button" class="chip" data-val="retail"><i class="fa-solid fa-store"></i> Perakende </button>
+                                    <button type="button" class="chip" data-val="wholesale"><i class="fa-solid fa-boxes-stacked"></i> Toptan </button>
+                                </div>
+                            </div>
+
+                            <div class="pf-cell">
+                                <label class="pf-label">İşlem Yönü</label>
+                                <div class="chip-group" id="pf_tx">
+                                    <button type="button" class="chip active" data-val="all">Tümü </button>
+                                    <button type="button" class="chip success" data-val="SALE"><i class="fa-solid fa-arrow-up"></i> Satış </button>
+                                    <button type="button" class="chip danger" data-val="PURCHASE"><i class="fa-solid fa-arrow-down"></i> Alış </button>
+                                </div>
+                            </div>
+
+                            <div class="pf-cell">
+                                <label class="pf-label">Müşteri</label>
+                                <div class="chip-group" id="pf_customer">
+                                    <button type="button" class="chip active" data-val="all">Tümü </button>
+                                    <button type="button" class="chip" data-val="with_customer"><i class="fa-solid fa-user-check"></i> Müşterili </button>
+                                    <button type="button" class="chip" data-val="without_customer"> <i class="fa-solid fa-user-xmark"></i> Müşterisiz </button>
+                                </div>
+                            </div>
+
+                            <div class="pf-cell">
+                                <label class="pf-label">Ürün Tipi</label>
+                                <div class="chip-group" id="pf_product">
+                                    <button type="button" class="chip active" data-val="all">Tümü</button>
+                                    <button type="button" class="chip" data-val="barcoded"><i class="fa-solid fa-barcode"></i> Barkodlu</button>
+                                    <button type="button" class="chip" data-val="gram"><i class="fa-solid fa-coins"></i> Gram Altın</button>
+                                    <button type="button" class="chip" data-val="bracelet"><i class="fa-regular fa-circle"></i> Bilezik</button>
+                                    <button type="button" class="chip" data-val="scrap"><i class="fa-solid fa-recycle"></i> Hurda</button>
+                                </div>
+                            </div>
+
+                            <div class="pf-cell">
+                                <label class="pf-label">Ayar (Milyem)</label>
+                                <div class="chip-group" id="pf_mileage">
+                                    <button type="button" class="chip active" data-val="">Tümü</button>
+                                    <button type="button" class="chip" data-val="999">24 Ayar</button>
+                                    <button type="button" class="chip" data-val="916">22 Ayar</button>
+                                    <button type="button" class="chip" data-val="750">18 Ayar</button>
+                                    <button type="button" class="chip" data-val="585">14 Ayar</button>
+                                    <button type="button" class="chip" data-val="417">10 Ayar</button>
+                                    <button type="button" class="chip" data-val="333">8 Ayar</button>
+                                </div>
+                            </div>
+
+                            <div class="pf-cell">
+                                <label class="pf-label">Tarih</label>
+                                <div class="date-quick" id="pf_dates">
+                                    <button type="button" class="dq chip active" data-scope="today"> <i class="fa-solid fa-calendar-day"></i> Bugün </button>
+                                    <button type="button" class="dq chip" data-scope="yesterday"> Dün </button>
+                                    <button type="button" class="dq chip" data-scope="week">Hafta </button>
+                                    <button type="button" class="dq chip" data-scope="month">Ay </button>
+                                    <button type="button" class="dq chip range" data-scope="range"> <i class="fa-solid fa-calendar-days"></i> Aralık </button>
+                                    <button type="button" class="dq chip" data-scope="all"><i class="fa-solid fa-infinity"></i> Tümü </button>
+                                </div>
+                                <div class="date-range" id="pf_range">
+                                    <input type="text" id="pf_from"
+                                           class="form-control form-control-sm"
+                                           placeholder="Başlangıç">
+                                    <input type="text" id="pf_to"
+                                           class="form-control form-control-sm" placeholder="Bitiş">
+                                    <button class="btn btn-sm btn-primary" id="pf_apply">Uygula
+                                    </button>
+                                    <button class="btn btn-sm btn-light" id="pf_clear"><i
+                                            class="fa-solid fa-xmark"></i></button>
                                 </div>
                             </div>
                         </div>
-                        <div class="row">
-                            <div class="col-md-12">
-                                <div class="card">
-                                    <div class="card-body">
-                                        <div class="panel-filters mb-3">
-                                            <div class="row g-3 align-items-end">
+                        <div class="chips-active" id="pf_active"></div>
+                    </div>
 
-                                                <!-- İşlem Türü -->
-                                                <div class="col-12 col-lg-4">
-                                                    <label class="form-label mb-1">İşlem Türü</label>
-                                                    <div class="chip-group" id="pf_process">
-                                                        <button type="button" class="chip active" data-val="all"><i
-                                                                class="bi bi-list-ul"></i> Tümü
-                                                        </button>
-                                                        <button type="button" class="chip" data-val="fast"><i
-                                                                class="bi bi-lightning-fill"></i> Hızlı
-                                                        </button>
-                                                        <button type="button" class="chip" data-val="retail"><i
-                                                                class="bi bi-shop"></i> Perakende
-                                                        </button>
-                                                        <button type="button" class="chip" data-val="wholesale"><i
-                                                                class="bi bi-box-seam"></i> Toptan
-                                                        </button>
-                                                    </div>
-                                                </div>
-
-                                                <!-- İşlem Yönü -->
-                                                <div class="col-12 col-lg-3">
-                                                    <label class="form-label mb-1">İşlem Yönü</label>
-                                                    <div class="chip-group" id="pf_tx">
-                                                        <button type="button" class="chip active" data-val="all">Tümü
-                                                        </button>
-                                                        <button type="button" class="chip success" data-val="SALE"><i
-                                                                class="bi bi-arrow-up-right-circle"></i> Satış
-                                                        </button>
-                                                        <button type="button" class="chip danger" data-val="PURCHASE"><i
-                                                                class="bi bi-arrow-down-left-circle"></i> Alış
-                                                        </button>
-                                                    </div>
-                                                </div>
-
-                                                <!-- Müşteri -->
-                                                <div class="col-12 col-lg-3">
-                                                    <label class="form-label mb-1">Müşteri</label>
-                                                    <div class="chip-group" id="pf_customer">
-                                                        <button type="button" class="chip active" data-val="all">Tümü
-                                                        </button>
-                                                        <button type="button" class="chip" data-val="with_customer"><i
-                                                                class="bi bi-person-check"></i> Müşterili
-                                                        </button>
-                                                        <button type="button" class="chip" data-val="without_customer">
-                                                            <i class="bi bi-person-x"></i> Müşterisiz
-                                                        </button>
-                                                    </div>
-                                                </div>
-
-                                                <!-- FAZ: Ürün Tipi filtresi -->
-                                                <div class="col-12 col-lg-4">
-                                                    <label class="form-label mb-1">Ürün Tipi</label>
-                                                    <div class="chip-group" id="pf_product">
-                                                        <button type="button" class="chip active" data-val="all">Tümü</button>
-                                                        <button type="button" class="chip" data-val="barcoded"><i class="bi bi-upc-scan"></i> Barkodlu</button>
-                                                        <button type="button" class="chip" data-val="gram"><i class="bi bi-coin"></i> Gram Altın</button>
-                                                        <button type="button" class="chip" data-val="bracelet"><i class="bi bi-circle"></i> Bilezik</button>
-                                                        <button type="button" class="chip" data-val="scrap"><i class="bi bi-recycle"></i> Hurda</button>
-                                                    </div>
-                                                </div>
-
-                                                <!-- FAZ: Ayar (Milyem) filtresi -->
-                                                <div class="col-12 col-lg-3">
-                                                    <label class="form-label mb-1">Ayar (Milyem)</label>
-                                                    <div class="chip-group" id="pf_mileage">
-                                                        <button type="button" class="chip active" data-val="">Tümü</button>
-                                                        <button type="button" class="chip" data-val="999">24 Ayar</button>
-                                                        <button type="button" class="chip" data-val="916">22 Ayar</button>
-                                                        <button type="button" class="chip" data-val="750">18 Ayar</button>
-                                                        <button type="button" class="chip" data-val="585">14 Ayar</button>
-                                                        <button type="button" class="chip" data-val="417">10 Ayar</button>
-                                                        <button type="button" class="chip" data-val="333">8 Ayar</button>
-                                                    </div>
-                                                </div>
-
-                                                <!-- Tarih -->
-                                                <div class="col-12 col-lg-2 pf-col-date">
-                                                    <label class="form-label mb-1">Tarih</label>
-                                                    <div class="date-quick" id="pf_dates">
-                                                        <button type="button" class="dq chip active" data-scope="today">
-                                                            <i class="bi bi-calendar-day"></i> Bugün
-                                                        </button>
-                                                        <button type="button" class="dq chip" data-scope="yesterday">
-                                                            Dün
-                                                        </button>
-                                                        <button type="button" class="dq chip" data-scope="week">Hafta
-                                                        </button>
-                                                        <button type="button" class="dq chip" data-scope="month">Ay
-                                                        </button>
-                                                        <button type="button" class="dq chip range" data-scope="range">
-                                                            <i class="bi bi-calendar-range"></i> Aralık
-                                                        </button>
-                                                        <button type="button" class="dq chip" data-scope="all"><i
-                                                                class="bi bi-infinity"></i> Tümü
-                                                        </button>
-                                                    </div>
-                                                    <div class="date-range" id="pf_range">
-                                                        <input type="text" id="pf_from"
-                                                               class="form-control form-control-sm"
-                                                               placeholder="Başlangıç">
-                                                        <input type="text" id="pf_to"
-                                                               class="form-control form-control-sm" placeholder="Bitiş">
-                                                        <button class="btn btn-sm btn-primary" id="pf_apply">Uygula
-                                                        </button>
-                                                        <button class="btn btn-sm btn-light" id="pf_clear"><i
-                                                                class="bi bi-x"></i></button>
-                                                    </div>
-                                                </div>
-                                            </div>
-                                            <div class="chips-active" id="pf_active"></div>
-                                        </div>
-                                        <div class="table-responsive process-table-wrapper">
-                                            <div id="tableToolbar"
-                                                 class="d-flex flex-wrap justify-content-between align-items-center gap-3 mb-3">
-                                                <div class="d-flex toolbar-buttons" style="gap:.6rem">
-                                                    <button type="button" class="btn btn-light-danger toolbar-btn-size"
-                                                            id="deleteSelected">
-                                                        <i class="fa-solid fa-trash-can"></i>
-                                                    </button>
-                                                    <button type="button" class="btn btn-light-success toolbar-btn-size"
-                                                            id="changeStatusSelected">
-                                                        <i class="fa-solid fa-repeat"></i>
-                                                    </button>
-                                                </div>
-                                                <div id="dataTableSearch"></div>
-                                            </div>
-
-                                            <table id="kt_datatable_example_1"
-                                                   class="table align-middle table-row-dashed fs-6 gy-5 text-nowrap">
-                                                <thead>
-                                                <tr class="text-start text-gray-400 fw-bold fs-7 text-uppercase gs-0">
-                                                    <th class="w-10px pe-2">
-                                                        <div class="form-check form-check-sm form-check-custom form-check-solid me-3">
-                                                            <input class="form-check-input" type="checkbox"
-                                                                   id="checkAll" value="1"/>
-                                                        </div>
-                                                    </th>
-                                                    <th>İşlem No</th>
-                                                    <th>Miktar</th>
-                                                    <th>Ürün</th>
-                                                    <th>İşlem Türü</th>
-                                                    <th>Personel</th>
-                                                    <th>Müşteri</th>
-                                                    <th>Tarih</th>
-                                                    <th>Detay</th>
-                                                </tr>
-                                                </thead>
-                                                <tbody class="text-gray-600 fw-semibold"></tbody>
-                                            </table>
-                                        </div>
-                                    </div>
-                                </div>
+                    <!-- TABLO -->
+                    <div class="kp-pi-tablecard">
+                        <div id="tableToolbar"
+                             class="d-flex flex-wrap justify-content-between align-items-center gap-3 mb-3">
+                            <div class="d-flex toolbar-buttons gap-2">
+                                <button type="button" class="btn btn-sm btn-icon btn-light-danger"
+                                        id="deleteSelected" title="Seçilenleri sil">
+                                    <i class="fa-solid fa-trash-can"></i>
+                                </button>
+                                <button type="button" class="btn btn-sm btn-icon btn-light-success"
+                                        id="changeStatusSelected" title="Seçilenlerin durumunu değiştir">
+                                    <i class="fa-solid fa-repeat"></i>
+                                </button>
                             </div>
+                            <div id="dataTableSearch"></div>
+                        </div>
+                        <div class="table-responsive process-table-wrapper">
+                            <table id="kt_datatable_example_1"
+                                   class="table align-middle text-nowrap">
+                                <thead>
+                                <tr>
+                                    <th class="w-10px pe-2">
+                                        <div class="form-check form-check-sm form-check-custom form-check-solid me-3">
+                                            <input class="form-check-input" type="checkbox"
+                                                   id="checkAll" value="1"/>
+                                        </div>
+                                    </th>
+                                    <th>İşlem No</th>
+                                    <th>Miktar</th>
+                                    <th>Ürün</th>
+                                    <th>İşlem Türü</th>
+                                    <th>Personel</th>
+                                    <th>Müşteri</th>
+                                    <th>Tarih</th>
+                                    <th>Detay</th>
+                                </tr>
+                                </thead>
+                                <tbody></tbody>
+                            </table>
                         </div>
                     </div>
                 </div>
@@ -548,13 +364,13 @@
     </div>
 
     <!-- Detay Modal -->
-    <div class="modal fade" id="processDetailsModal" tabindex="-1" aria-labelledby="processDetailsModalLabel"
+    <div class="modal fade kp-cd-modal" id="processDetailsModal" tabindex="-1" aria-labelledby="processDetailsModalLabel"
          aria-hidden="true">
         <div class="modal-dialog modal-lg modal-sm modal-dialog-centered modal-fullscreen-md-down modal-fullscreen-sm-down">
             <div class="modal-content">
-                <div class="modal-header bg-primary text-white">
+                <div class="modal-header">
                     <h5 class="modal-title" id="processDetailsModalLabel">İşlem Detayları Bilgi Fişi</h5>
-                    <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"
+                    <button type="button" class="btn-close" data-bs-dismiss="modal"
                             aria-label="Kapat"></button>
                 </div>
                 <div class="modal-body">
@@ -602,7 +418,7 @@
     <!-- ═══════════════════════════════════════════════════════════════ -->
     <!-- DETAYLI KÂRLILIK RAPORU MODALI                                  -->
     <!-- ═══════════════════════════════════════════════════════════════ -->
-    <div class="modal fade" id="profitReportModal" tabindex="-1" aria-hidden="true">
+    <div class="modal fade kp-cd-modal" id="profitReportModal" tabindex="-1" aria-hidden="true">
         <div class="modal-dialog modal-dialog-centered modal-xl">
             <div class="modal-content">
                 <div class="modal-header">
@@ -634,7 +450,7 @@
                         </div>
                         <div class="col-6 col-md-3">
                             <div class="border rounded p-3 text-center">
-                                <div class="text-muted small mb-1">Brüt Kâr (TL)</div>
+                                <div class="text-muted small mb-1">Brüt Kâr (€)</div>
                                 <div class="fw-bold fs-4 text-primary" id="kpi_profit_tl">-</div>
                                 <div class="text-muted small">%<span id="kpi_kar_pct">0,00</span></div>
                             </div>
@@ -656,19 +472,19 @@
                                 <tr class="fw-bold text-muted bg-light">
                                     <th class="ps-3" rowspan="2">Kategori</th>
                                     <th class="text-center" rowspan="2">Adet</th>
-                                    <th class="text-center" colspan="4" style="background:#e8f5ed;">Satış (TL / Has)</th>
+                                    <th class="text-center" colspan="4" style="background:#e8f5ed;">Satış (€ / Has)</th>
                                     <th class="text-center" colspan="3" style="background:#fff3cd;">Maliyet</th>
                                     <th class="text-center" colspan="3" style="background:#d1e7ff;">Kâr</th>
                                 </tr>
                                 <tr class="fw-bold text-muted bg-light">
                                     <th class="text-end" style="background:#e8f5ed;">Gram</th>
-                                    <th class="text-end" style="background:#e8f5ed;">Satış (TL)</th>
+                                    <th class="text-end" style="background:#e8f5ed;">Satış (€)</th>
                                     <th class="text-end" style="background:#e8f5ed;">Satış (Has)</th>
-                                    <th class="text-end" style="background:#e8f5ed;">Birim (TL)</th>
-                                    <th class="text-end" style="background:#fff3cd;">Maliyet (TL)</th>
+                                    <th class="text-end" style="background:#e8f5ed;">Birim (€)</th>
+                                    <th class="text-end" style="background:#fff3cd;">Maliyet (€)</th>
                                     <th class="text-end" style="background:#fff3cd;">Maliyet (Has)</th>
-                                    <th class="text-end" style="background:#fff3cd;">Birim Mal. (TL)</th>
-                                    <th class="text-end" style="background:#d1e7ff;">Kâr (TL)</th>
+                                    <th class="text-end" style="background:#fff3cd;">Birim Mal. (€)</th>
+                                    <th class="text-end" style="background:#d1e7ff;">Kâr (€)</th>
                                     <th class="text-end" style="background:#d1e7ff;">Kâr (Has)</th>
                                     <th class="text-end" style="background:#d1e7ff;">Kâr %</th>
                                 </tr>
@@ -957,7 +773,7 @@
         function fmtTL(v) {
             const n = Number(v) || 0;
             const s = n.toLocaleString('tr-TR', {minimumFractionDigits: 0, maximumFractionDigits: 2});
-            return s + '\u00A0₺';
+            return s + '\u00A0€';
         }
 
         function fmtHS(v) {
@@ -969,7 +785,7 @@
         function fmtRate(v) {
             const n = Number(v) || 0;
             if (!n) return '-';
-            return n.toLocaleString('tr-TR', {minimumFractionDigits: 0, maximumFractionDigits: 2}) + '\u00A0₺/gr';
+            return n.toLocaleString('tr-TR', {minimumFractionDigits: 0, maximumFractionDigits: 2}) + '\u00A0€/gr';
         }
 
         function badgeTx(t) {
@@ -1175,7 +991,7 @@
         function fmtTL(v) {
             const n = Number(v) || 0;
             const s = n.toLocaleString('tr-TR', {minimumFractionDigits: 0, maximumFractionDigits: 2});
-            return s + '\u00A0₺';
+            return s + '\u00A0€';
         }
 
         function fmtHS(v) {
@@ -1187,7 +1003,7 @@
         function fmtRate(v) {
             const n = Number(v) || 0;
             if (!n) return '-';
-            return n.toLocaleString('tr-TR', {minimumFractionDigits: 0, maximumFractionDigits: 2}) + '\u00A0₺/gr';
+            return n.toLocaleString('tr-TR', {minimumFractionDigits: 0, maximumFractionDigits: 2}) + '\u00A0€/gr';
         }
 
         function badgeTx(t) {
@@ -1442,10 +1258,10 @@
                 $foot.show();
 
                 // KPI
-                $('#kpi_sale_tl').text(fmtTR(tSaleTL, 2) + ' ₺');
+                $('#kpi_sale_tl').text(fmtTR(tSaleTL, 2) + ' €');
                 $('#kpi_sale_count').text(tSaleCount);
-                $('#kpi_cost_tl').text(fmtTR(tCostTL, 2) + ' ₺');
-                $('#kpi_profit_tl').text(fmtTR(tProfitTL, 2) + ' ₺');
+                $('#kpi_cost_tl').text(fmtTR(tCostTL, 2) + ' €');
+                $('#kpi_profit_tl').text(fmtTR(tProfitTL, 2) + ' €');
                 $('#kpi_kar_pct').text(fmtTR(pct, 2));
                 $('#kpi_kar_hs').text(fmtTR(tKarHS, 3));
                 $('#profitReportKpi').show();
