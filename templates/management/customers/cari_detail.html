@@ -429,10 +429,10 @@
             <div class="col-md-3">
               <label class="form-label required">Para Birimi</label>
               <select class="form-select" id="currencySel" required>
-                <option value="TRY">TRY (Nakit/Banka)</option>
-                <option value="USD">USD</option>
-                <option value="EUR">EUR</option>
-                <option value="GBP">GBP</option>
+                <option value="TRY">{{ base_currency }} (Nakit/Banka)</option>
+                {% if base_currency != 'USD' %}<option value="USD">USD</option>{% endif %}
+                {% if base_currency != 'EUR' %}<option value="EUR">EUR</option>{% endif %}
+                {% if base_currency != 'GBP' %}<option value="GBP">GBP</option>{% endif %}
                 <option value="HS">HS (Has Altın Teslim)</option>
               </select>
             </div>
@@ -865,6 +865,9 @@
 
     const root = document.getElementById('cariApp');
     const customerId = root.dataset.customerId;
+    // 'TRY' kodu mağazanın ana para birimini ifade eder; eskiden TRY
+    // etiketiyle açılmış kasalar da ana para kasası sayılır.
+    const BASE_CURRENCY = "{{ base_currency|escapejs }}";
     const customerName = root.dataset.customerName;
 
     // ─── CSRF ──────────────────────────────────────
@@ -947,7 +950,7 @@
         const m = {
             'DEBT': ['pill-debt', 'Borç'],
             'CREDIT': ['pill-credit', 'Alacak'],
-            'COLLECTION_TL': ['pill-collection', 'Tahsilat TL'],
+            'COLLECTION_TL': ['pill-collection', 'Tahsilat Nakit'],
             'COLLECTION_FX': ['pill-collection', 'Tahsilat FX'],
             'COLLECTION_HS': ['pill-collection', 'Tahsilat HS'],
             'FX_GAIN': ['pill-fx', 'Kur Farkı'],
@@ -1173,7 +1176,7 @@
                         <td>${pillFor(r.transaction_type)}</td>
                         <td class="text-end amount-cell">${fmtSignedHs(signedHs, dir)}</td>
                         <td class="text-end amount-cell">${fmtSignedTl(signedTl, dir)}</td>
-                        <td>${r.currency}</td>
+                        <td>${r.currency === 'TRY' ? BASE_CURRENCY : r.currency}</td>
                         <td>${fmtCashbox(r)}</td>
                         <td>${escapeHtml(r.description)}</td>
                         <td>${statusFor(r)}</td>
@@ -1215,14 +1218,15 @@
         if (!sel) return;
         const currencySel = document.getElementById('currencySel');
         const c = currencySel ? currencySel.value : 'TRY';
-        const ccy = (c === 'HS') ? 'TRY' : c; // HS teslimi TRY kasası gerektirir
+        // HS teslimi de ana para kasasına yazılır
+        const accepted = (c === 'HS' || c === 'TRY') ? [BASE_CURRENCY, 'TRY'] : [c];
 
         const typeRank = (t) => ({CASH:0, POS:1, BANK:2})[t] ?? 9;
         const sorted = [..._bankAccountsCache].sort((a, b) => {
             const dt = typeRank(a.account_type) - typeRank(b.account_type);
             if (dt !== 0) return dt;
-            const da = (a.currency || 'TRY') === ccy ? 0 : 1;
-            const db = (b.currency || 'TRY') === ccy ? 0 : 1;
+            const da = (a.currency || 'TRY') === accepted[0] ? 0 : 1;
+            const db = (b.currency || 'TRY') === accepted[0] ? 0 : 1;
             if (da !== db) return da - db;
             return (a.name || '').localeCompare(b.name || '', 'tr');
         });
@@ -1231,7 +1235,7 @@
         let restHtml = '';
         sorted.forEach(b => {
             const typeLbl = ({CASH:'💵 Nakit Kasa', POS:'💳 POS', BANK:'🏦 Banka'})[b.account_type] || b.account_type;
-            const isMatch = (b.currency || 'TRY').toUpperCase() === ccy;
+            const isMatch = accepted.includes((b.currency || 'TRY').toUpperCase());
             const dis = isMatch ? '' : ' disabled';
             const html = `<option value="${b.id}" data-currency="${b.currency}"${dis}>
                 ${typeLbl} · ${escapeHtml(b.name)} (${b.currency})

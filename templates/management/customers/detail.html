@@ -1327,11 +1327,11 @@
                                 <label class="form-label fw-bold form-required">Para Birimi</label>
                                 <select class="form-select form-select-solid fw-bold" name="currency_type"
                                         id="currencyType">
-                                    <option value="TL">₺ Türk Lirası</option>
+                                    <option value="TL">{{ base_currency_symbol }} {{ base_currency }} (Nakit/Banka)</option>
                                     <option value="HS">⚖ Has Altın (gr)</option>
-                                    <option value="USD" data-customer-only="1">$ ABD Doları</option>
-                                    <option value="EUR" data-customer-only="1">€ Euro</option>
-                                    <option value="GBP" data-customer-only="1">£ Sterlin</option>
+                                    {% if base_currency != 'USD' %}<option value="USD" data-customer-only="1">$ ABD Doları</option>{% endif %}
+                                    {% if base_currency != 'EUR' %}<option value="EUR" data-customer-only="1">€ Euro</option>{% endif %}
+                                    {% if base_currency != 'GBP' %}<option value="GBP" data-customer-only="1">£ Sterlin</option>{% endif %}
                                 </select>
                                 <div class="fs-8 text-muted mt-1" id="currencyHint">&nbsp;</div>
                             </div>
@@ -1944,11 +1944,11 @@
                             <div class="col-md-3">
                                 <label class="form-label fs-8 fw-bold">Para Birimi</label>
                                 <select class="form-select form-select-sm" id="pp-cash-currency">
-                                    <option value="TRY">₺ TL</option>
+                                    <option value="TRY">{{ base_currency_symbol }} {{ base_currency }}</option>
                                     <option value="HS">⚖ Has (gr)</option>
-                                    <option value="USD">$ USD</option>
-                                    <option value="EUR">€ EUR</option>
-                                    <option value="GBP">£ GBP</option>
+                                    {% if base_currency != 'USD' %}<option value="USD">$ USD</option>{% endif %}
+                                    {% if base_currency != 'EUR' %}<option value="EUR">€ EUR</option>{% endif %}
+                                    {% if base_currency != 'GBP' %}<option value="GBP">£ GBP</option>{% endif %}
                                 </select>
                             </div>
                             <div class="col-md-4">
@@ -3138,6 +3138,9 @@
                 legacyCollect:  "{% url 'customers:save_debt_collection' %}"
             };
             const CSRF = document.querySelector('input[name=csrfmiddlewaretoken]')?.value || '';
+            // 'TL'/'TRY' kodu mağazanın ana para birimini ifade eder; eskiden TRY
+            // etiketiyle açılmış kasalar da ana para kasası sayılır.
+            const BASE_CURRENCY = "{{ base_currency|escapejs }}";
             const FALLBACK_HAS_RATE = parseFloat("{{ has_price|stringformat:'f'|default:'0' }}".replace(',', '.')) || 0;
 
             // ────────────────────────────────────────────────────────────
@@ -3421,7 +3424,7 @@
             }
 
             function renderBankAccountOptions() {
-                const ccy = currentExpectedCashboxCurrency();
+                const accepted = acceptedCashboxCurrencies();
                 const direction = getCurrentDirection();
                 const accounts = state.bankAccounts;
                 $bankAccountSel.innerHTML = '';
@@ -3441,13 +3444,13 @@
                 $bankAccountSel.appendChild(blank);
 
                 // FAZ 22.4 (UX-1) — Nakit-önce: CASH kasaları en üste, sonra POS,
-                // sonra BANK. Aynı tip içinde TRY önce, ardından döviz.
+                // sonra BANK. Aynı tip içinde ana para önce, ardından diğerleri.
                 const typeRank = (t) => ({CASH:0, POS:1, BANK:2})[t] ?? 9;
                 const sorted = [...accounts].sort((a, b) => {
                     const dt = typeRank(a.account_type) - typeRank(b.account_type);
                     if (dt !== 0) return dt;
-                    const da = (a.currency || 'TRY') === 'TRY' ? 0 : 1;
-                    const db = (b.currency || 'TRY') === 'TRY' ? 0 : 1;
+                    const da = (a.currency || 'TRY') === BASE_CURRENCY ? 0 : 1;
+                    const db = (b.currency || 'TRY') === BASE_CURRENCY ? 0 : 1;
                     if (da !== db) return da - db;
                     return (a.name || '').localeCompare(b.name || '', 'tr');
                 });
@@ -3460,7 +3463,7 @@
                     opt.innerText = `${typeLbl} · ${b.name} · ${b.currency}`;
                     opt.dataset.accountType = b.account_type;
                     opt.dataset.currency = b.currency;
-                    const isMatch = (b.currency || 'TRY').toUpperCase() === ccy;
+                    const isMatch = accepted.includes((b.currency || 'TRY').toUpperCase());
                     if (!isMatch) opt.disabled = true;
                     // Para birimi eşleşen ilk CASH kasası öncelikli; yoksa ilk eşleşen
                     if (isMatch && !firstMatch) firstMatch = opt;
@@ -3471,11 +3474,10 @@
                 updateBankAccountHint();
             }
 
-            function currentExpectedCashboxCurrency() {
+            function acceptedCashboxCurrencies() {
                 const c = $currencySelect?.value;
-                if (c === 'TL' || c === 'HS' || c === 'TRY') return 'TRY';
-                if (['USD','EUR','GBP'].includes(c)) return c;
-                return 'TRY';
+                if (['USD','EUR','GBP'].includes(c)) return [c];
+                return [BASE_CURRENCY, 'TRY'];
             }
 
             function updateBankAccountHint() {
@@ -3485,7 +3487,6 @@
                     $bankAccountHint.innerHTML = '<span class="text-muted">Kasa seçimi zorunludur. Atomik defter yazımı bu kasa üzerinden yapılır.</span>';
                     return;
                 }
-                const ccy = opt.dataset.currency || 'TRY';
                 $bankAccountHint.innerHTML = `<span class="pill-bank"><i class="fa-solid fa-vault fs-9"></i> ${opt.innerText}</span>`;
             }
 
@@ -3583,7 +3584,7 @@
                             : '<span class="text-danger fw-bold"><i class="fa-solid fa-triangle-exclamation me-1"></i>Kur servisi 0 döndü — Yenile butonuna tıklayın.</span>';
                     }
                 } else {
-                    $rateLabel.querySelector('span').innerText = `Kur (1 ${c} = ? ₺)`;
+                    $rateLabel.querySelector('span').innerText = `Kur (1 ${c} = ? ${BASE_CURRENCY})`;
                     rate = await fetchFxRate(c);
                     $rateInput.value = rate ? rate.toFixed(4) : '0';
                     if ($rateHint) {
@@ -3593,12 +3594,12 @@
                     }
                 }
                 if ($currencyHint) {
-                    // FAZ 22.7 (Fix #4) — HS seçimi için kullanıcıya neden TRY kasasının
+                    // FAZ 22.7 (Fix #4) — HS seçimi için kullanıcıya neden ana para kasasının
                     // listelendiği açıkça anlatılır; "neden Has kasa görmüyorum?" sorusu kapanır.
                     if (c === 'HS') {
-                        $currencyHint.innerHTML = '<i class="fa-solid fa-circle-info me-1"></i>Has Altın işlemi <b>TRY kasasına</b> kur üzerinden yazılır. Bu yüzden kasa listesinde TRY kasaları görünür.';
+                        $currencyHint.innerHTML = '<i class="fa-solid fa-circle-info me-1"></i>Has Altın işlemi <b>' + BASE_CURRENCY + ' kasasına</b> kur üzerinden yazılır. Bu yüzden kasa listesinde ' + BASE_CURRENCY + ' kasaları görünür.';
                     } else if (c === 'TL') {
-                        $currencyHint.innerText = 'Türk Lirası nakit/havale tahsilatı';
+                        $currencyHint.innerText = BASE_CURRENCY + ' nakit/havale tahsilatı';
                     } else {
                         $currencyHint.innerText = `${c} döviz tahsilatı (uygun ${c} kasası gerekir)`;
                     }
@@ -4726,7 +4727,7 @@
                 document.getElementById(id).addEventListener('change', updateSummary);
             });
 
-            // "Kalanı Otomatik Doldur" butonu — sepet HS toplamı sonrası kalan borç kadar TRY nakit ekler
+            // "Kalanı Otomatik Doldur" butonu — sepet HS toplamı sonrası kalan borç kadar ana para nakit ekler
             document.getElementById('pp-fill-remaining').addEventListener('click', function () {
                 if (state.direction !== 'collect') return;
                 const totalHs = state.basket.reduce((s, it) => s + parseFloat(it.hs_value || 0), 0);
@@ -4747,9 +4748,10 @@
                 if (state.bankAccounts.length > 0) {
                     const $sel = document.getElementById('pp-cash-bank');
                     if (!$sel.value) {
-                        // İlk TRY kasayı seç
-                        const tryAcc = state.bankAccounts.find(a => (a.currency || 'TRY') === 'TRY');
-                        if (tryAcc) $sel.value = tryAcc.id;
+                        // İlk ana para kasasını seç
+                        const baseAcc = state.bankAccounts.find(a => a.currency === "{{ base_currency|escapejs }}")
+                            || state.bankAccounts.find(a => (a.currency || 'TRY') === 'TRY');
+                        if (baseAcc) $sel.value = baseAcc.id;
                     }
                 }
                 updateSummary();

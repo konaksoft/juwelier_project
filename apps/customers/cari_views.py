@@ -29,6 +29,8 @@ from apps.banking.exchange_rate_service import (
 from apps.banking.models import BankAccount
 from apps.customers.models import Customers, CustomerLedger
 from apps.custody.models import CustomerCustodyLedger
+from apps.customers.services.collection import normalize_payment_currency
+from apps.settings.currency import get_store_primary_currency
 from apps.customers.services import (
     CollectionService,
     CustodyOffsetService,
@@ -639,6 +641,7 @@ def cari_detail_page(request, customer_id):
         'title': f'Cari Hesap — {customer}',
         'customer': customer,
         'has_rate': str(has_rate),
+        'base_currency': get_store_primary_currency(store),
     }
     return render(request, 'management/customers/cari_detail.html', context)
 
@@ -744,7 +747,7 @@ def cari_preview_close(request, customer_id):
     store = request.user.store
 
     amount = _decimal_or_none(request.GET.get('amount'), Decimal('0'))
-    currency = (request.GET.get('currency') or 'TRY').upper()
+    currency = normalize_payment_currency(request.GET.get('currency'), store)
     target_close_hs = _decimal_or_none(request.GET.get('target_close_hs'))
 
     # ──────────────────────────────────────────────────────────────

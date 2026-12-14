@@ -15,6 +15,7 @@ from apps.customers.models import Customers, CustomerLedger
 from apps.customers.validators import validate_identification_number
 from apps.process.models import Process, Payment
 from apps.roles.decorators import role_required
+from apps.settings.currency import get_store_primary_currency, get_store_primary_currency_symbol
 from apps.settings.models import StoreConfiguration
 from apps.settings.send_mail import *
 from apps.whatsapp.services import wa_preflight, send_whatsapp_template_guarded
@@ -755,6 +756,8 @@ def customer_detail_view(request, customer_id):
         'has_price': float(has_rate),
         'has_rate': float(has_rate),
         'has_rate_str': str(has_rate),
+        'base_currency': get_store_primary_currency(request.user.store),
+        'base_currency_symbol': get_store_primary_currency_symbol(request.user.store),
     }
     write_log(request, 'Müşteriler', f'Müşteri Detayları Görüntülendi. ID= {customer.id}')
     return render(request, 'management/customers/detail.html', context)
@@ -1568,6 +1571,7 @@ def save_debt_collection(request):
 
         amount_eur = Decimal('0')
         amount_hs = Decimal('0')
+        currency_label = get_store_primary_currency(store) if currency_type == 'TL' else currency_type
 
         if currency_type == 'TL':
             amount_eur = amount_val
@@ -1597,8 +1601,8 @@ def save_debt_collection(request):
         # FAZ 14 Bug 5 fix: per-process LedgerService yazımı için audit
         # context'i bir kez alınır.
         audit = extract_audit_context(request)
-        ref_text = f"{desc_prefix} ({currency_type}) - {description}"
-        ledger_desc = f'{desc_prefix} ({currency_type}) — {description}'
+        ref_text = f"{desc_prefix} ({currency_label}) - {description}"
+        ledger_desc = f'{desc_prefix} ({currency_label}) — {description}'
 
         if selected_process_nos:
             remaining_to_distribute_hs = amount_hs

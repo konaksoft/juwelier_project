@@ -1,0 +1,106 @@
+"""Müşteri tahsilatı mağazanın ana para birimindeki kasayla çalışır."""
+from decimal import Decimal
+from unittest.mock import patch
+
+from django.urls import reverse
+
+from apps.banking.models import BankAccount, CashboxLedger
+from apps.customers.models import CustomerLedger, Customers
+from apps.process.models import Payment
+from apps.settings.models import StoreConfiguration
+from apps.stores.testing import TwoStoreTestCase
+
+
+class CollectionCurrencyTests(TwoStoreTestCase):
+    permission_codes = ('CUSTOMERS_CUSTOMER_DETAIL_VIEW',)
+
+    def setUp(self):
+        super().setUp()
+        self.customer = Customers.objects.create(first_name='A', last_name='B')
+        self.customer.store.add(self.store_a)
+        CustomerLedger.objects.create(
+            customer=self.customer, store=self.store_a, transaction_type=CustomerLedger.DEBT,
+            amount_hs=Decimal('10'), amount_eur=Decimal('1000'), exchange_rate_eur=Decimal('100'),
+            is_approved=True)
+        for target in ('apps.customers.services.collection.get_current_has_rate',
+                       'apps.customers.cari_views.get_current_has_rate'):
+            patcher = patch(target, return_value=Decimal('100'))
+            patcher.start()
+            self.addCleanup(patcher.stop)
+
+    def _register(self, currency):
+        return BankAccount.objects.create(
+            store=self.store_a, name=f'Kasa {currency}', account_type='CASH', currency=currency)
+
+    def _primary(self, currency):
+        StoreConfiguration.objects.update_or_create(
+            store=self.store_a, defaults={'primary_currency': currency})
+
+    def _collect(self, register, currency, amount='200'):
+        return self.client.post(reverse('customers:cari-collect', args=[self.customer.id]), {
+            'bank_account_id': register.id, 'amount': amount, 'currency': currency})
+
+    def _assert_collected(self, register, currency, amount='200'):
+        response = self._collect(register, currency, amount)
+        self.assertEqual(response.status_code, 200, response.content)
+        entry = CashboxLedger.objects.get(cashbox=register)
+        self.assertEqual((entry.currency, entry.amount), (register.currency, Decimal('200')))
+        self.assertEqual(register.get_balance(), Decimal('200'))
+        self.assertEqual(Payment.objects.get(bank_account=register).amount, Decimal('200'))
+        self.assertEqual(Decimal(response.json()['data']['new_balance_hs']), Decimal('8'))
+
+    def test_euro_register(self):
+        self._assert_collected(self._register('EUR'), 'TRY')
+
+    def test_euro_code_needs_no_rate(self):
+        self._assert_collected(self._register('EUR'), 'EUR')
+
+    def test_gold_is_written_to_the_euro_register_in_euro(self):
+        register = self._register('EUR')
+        self._assert_collected(register, 'HS', amount='2')
+        self.assertIsNone(Payment.objects.get(bank_account=register).currency_amount)
+
+    def test_old_try_register_still_works(self):
+        self._assert_collected(self._register('TRY'), 'TRY')
+
+    def test_try_store(self):
+        self._primary('TRY')
+        self._assert_collected(self._register('TRY'), 'TRY')
+        self.assertEqual(self._collect(self._register('EUR'), 'TRY').status_code, 400)
+
+    def test_foreign_currency(self):
+        usd = self._register('USD')
+        self.assertEqual(self._collect(usd, 'TRY').status_code, 400)
+        with patch('apps.customers.services.collection.get_current_fx_rate', return_value=Decimal('2')):
+            self.assertEqual(self._collect(self._register('EUR'), 'USD', '100').status_code, 400)
+            response = self._collect(usd, 'USD', '100')
+        self.assertEqual(response.status_code, 200, response.content)
+        self.assertEqual(usd.get_balance(), Decimal('100'))
+        self.assertEqual(Payment.objects.get(bank_account=usd).amount, Decimal('200'))
+
+    def test_reversal_empties_the_euro_register(self):
+        register = self._register('EUR')
+        self._collect(register, 'TRY')
+        entry = CustomerLedger.objects.get(transaction_type=CustomerLedger.COLLECTION_TL)
+        self.client.force_login(self.admin)
+        self.admin.store = self.store_a
+        self.admin.save()
+        response = self.client.post(reverse('customers:cari-reverse', args=[self.customer.id]), {
+            'entry_id': entry.id, 'reason': 'test'})
+        self.assertEqual(response.status_code, 200, response.content)
+        self.assertEqual(register.get_balance(), Decimal('0'))
+        self.assertTrue(Payment.objects.get(bank_account=register).is_cancelled)
+
+    def test_preview_matches(self):
+        for currency in ('TRY', 'EUR'):
+            data = self.client.get(reverse('customers:cari-preview-close', args=[self.customer.id]),
+                                   {'amount': '200', 'currency': currency}).json()['data']
+            self.assertEqual((Decimal(data['collection_hs']), Decimal(data['collection_tl'])), (2, 200))
+
+    def test_forms_offer_the_store_currency(self):
+        detail = reverse('customers:detail', args=[self.customer.id])
+        ledger = reverse('customers:cari-detail-page', args=[self.customer.id])
+        self.assertContains(self.client.get(detail), '<option value="TL">€ EUR (Nakit/Banka)</option>')
+        self.assertContains(self.client.get(ledger), '<option value="TRY">EUR (Nakit/Banka)</option>')
+        for url in (detail, ledger):
+            self.assertNotContains(self.client.get(url), '<option value="EUR"')
