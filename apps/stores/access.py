@@ -1,4 +1,5 @@
 """Mağaza izolasyonu için ortak erişim kuralları."""
+from django.db.models import Q
 from django.http import Http404
 
 
@@ -25,3 +26,10 @@ def scope_selection_or_404(queryset, user, field='store'):
     if allowed.count() != queryset.count():
         raise Http404
     return allowed
+
+
+def scope_products(queryset, user):
+    """İşlemde kullanılabilecek ürünler: kendi mağazası ve tüm mağazalarda ortak (mağazasız) ürünler."""
+    if can_view_all_stores(user):
+        return queryset
+    return queryset.filter(Q(store_id=user.store_id) | Q(store__isnull=True))

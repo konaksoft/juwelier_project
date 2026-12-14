@@ -14,6 +14,7 @@ from django.utils import timezone
 from django.views.decorators.http import require_http_methods
 from xhtml2pdf import pisa
 
+from apps.stores.access import scope_products, scope_to_store
 from apps.counts.models import InventoryCountSession, InventoryCountItem
 from apps.definitions.categories.models import Categories
 from apps.gold_purchases.models import GoldPurchases
@@ -320,8 +321,8 @@ def close_session(request):
     if not session_id:
         return JsonResponse({'error': True, 'error_msg': 'Oturum ID gerekli.'})
 
+    session = get_object_or_404(scope_to_store(InventoryCountSession.objects.all(), request.user), id=session_id)
     try:
-        session = get_object_or_404(InventoryCountSession, id=session_id)
         if session.is_closed:
             return JsonResponse({'error': True, 'error_msg': 'Sayım oturumu zaten kapatılmış.'})
         session.is_closed = True
@@ -403,7 +404,8 @@ def scan_barcode_for_count(request):
     if not session_id or not code:
         return JsonResponse({'error': True, 'error_msg': 'Oturum ID ve veri zorunludur.'})
 
-    session = get_object_or_404(InventoryCountSession, id=session_id, is_closed=False)
+    session = get_object_or_404(
+        scope_to_store(InventoryCountSession.objects.all(), request.user), id=session_id, is_closed=False)
 
     product = Products.objects.filter(
         Q(barcode__iexact=code) | Q(rfid_code__iexact=code),
@@ -500,7 +502,8 @@ def bulk_scan_for_count(request):
 
     # Oturum doğrulama
     try:
-        session = InventoryCountSession.objects.get(id=session_id, is_closed=False)
+        session = scope_to_store(InventoryCountSession.objects.all(), request.user).get(
+            id=session_id, is_closed=False)
     except InventoryCountSession.DoesNotExist:
         return JsonResponse({'error': True, 'error_msg': 'Geçerli bir açık sayım oturumu bulunamadı.'})
 
@@ -683,7 +686,8 @@ def get_product_image(request):
         return JsonResponse({'error': True, 'error_msg': 'Ürün ID gerekli.'})
 
     try:
-        product = Products.objects.select_related('category').get(id=product_id)
+        product = scope_products(
+            Products.objects.select_related('category'), request.user).get(id=product_id)
     except Products.DoesNotExist:
         return JsonResponse({'error': True, 'error_msg': 'Ürün bulunamadı.'})
 
@@ -837,9 +841,7 @@ def preview_report(request, session_id):
     Rapor verisini JSON olarak döner (modal önizleme için).
     Kapsam varsa yalnızca kapsama ait ürünler raporlanır.
     """
-    session = get_object_or_404(InventoryCountSession, id=session_id)
-    if request.user.store and session.store and request.user.store != session.store:
-        return JsonResponse({'error': True, 'error_msg': 'Yetkisiz erişim.'}, status=403)
+    session = get_object_or_404(scope_to_store(InventoryCountSession.objects.all(), request.user), id=session_id)
 
     store = session.store
     scope_q = _build_scope_q_for_gold_purchases(session.scope_type, session.scope_filter)
@@ -910,9 +912,7 @@ def preview_report(request, session_id):
 
 @login_required
 def download_inventory_pdf(request, session_id):
-    session = get_object_or_404(InventoryCountSession, id=session_id)
-    if request.user.store and session.store and request.user.store != session.store:
-        return JsonResponse({'error': True, 'error_msg': 'Yetkisiz erişim.'}, status=403)
+    session = get_object_or_404(scope_to_store(InventoryCountSession.objects.all(), request.user), id=session_id)
 
     store = session.store
     scope_q = _build_scope_q_for_gold_purchases(session.scope_type, session.scope_filter)
