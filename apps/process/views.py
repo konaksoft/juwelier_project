@@ -64,6 +64,17 @@ def generate_process_no():
     return 'P' + ''.join(random.choices('0123456789', k=10))
 
 
+def get_own_process_no(request):
+    """İstekteki işlem numarası ya da yenisi; numara başka mağazanın işlemine aitse 404."""
+    process_no = request.POST.get('process_no')
+    if not process_no:
+        return generate_process_no()
+    same_no = Process.objects.filter(process_no=process_no)
+    if scope_to_store(same_no, request.user).count() != same_no.count():
+        raise Http404
+    return process_no
+
+
 def _fmt_tl(val):
     if val is None: return "0,00"
     return f"{val:,.2f}".replace(",", "X").replace(".", ",").replace("X", ".")

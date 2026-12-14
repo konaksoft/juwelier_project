@@ -8,10 +8,12 @@ from django.contrib.auth.decorators import login_required
 from django.core.exceptions import ValidationError
 from django.db import transaction
 from django.http import JsonResponse
+from django.shortcuts import get_object_or_404
 from django.utils import timezone
 from django.db.models import F
 from django.db.models.functions import Greatest
 # invoice_process stub — invoices app Juwelier Plus'ta yok
+from apps.stores.access import scope_products, scope_to_store
 from apps.process.invoice_process import create_retail_bulk_invoice
 # --- UYGULAMA İÇİ MODELLER ---
 from apps.products.models import Products
@@ -26,7 +28,7 @@ from apps.settings.models import StoreConfiguration
 
 # --- PROCESS VE PAVO YARDIMCILARI ---
 from apps.process.notifications import trigger_transaction_notifications, fmt_tl
-from apps.process.views import generate_process_no, update_product_stock
+from apps.process.views import get_own_process_no, update_product_stock
 from apps.process.fast_views import (
     _calculate_and_save_profit,
     _build_currency_extra,
@@ -439,7 +441,7 @@ def add_scrap_to_process(request):
         return JsonResponse({'error': True, 'error_msg': 'Geçersiz istek.'}, status=400)
 
     store = request.user.store
-    process_no = request.POST.get('process_no') or generate_process_no()
+    process_no = get_own_process_no(request)
 
     # UI'dan gönderilen mevcut ürün id'sini alıyoruz
     product_id = request.POST.get('product_id')
@@ -709,11 +711,12 @@ def add_bracelet_to_retail_process(request):
     if request.method != 'POST':
         return JsonResponse({'result': False, 'error_msg': 'Geçersiz istek'}, status=405)
 
+    process_no = get_own_process_no(request)
+
     try:
         store = request.user.store
 
         # Form Verileri
-        process_no = request.POST.get('process_no') or generate_process_no()
         name = (request.POST.get('bracelet_name') or "Bilezik").strip()
 
         gram = parse_decimal_locale(request.POST.get('gram'), default="0", places=3)
@@ -982,7 +985,7 @@ def add_process(request):
         return JsonResponse({'error': True, 'error_msg': 'Geçersiz istek.'}, status=400)
 
     store = request.user.store
-    process_no = request.POST.get('process_no') or generate_process_no()
+    process_no = get_own_process_no(request)
 
     record_id = request.POST.get('record_id')
     product_id = request.POST.get('product_id')
@@ -1014,12 +1017,12 @@ def add_process(request):
     customer = None
     if customer_id:
         try:
-            customer = Customers.objects.get(id=customer_id)
+            customer = scope_to_store(Customers.objects.all(), request.user).get(id=customer_id)
         except Customers.DoesNotExist:
-            customer = None
+            return JsonResponse({'error': True, 'error_msg': 'Müşteri bulunamadı.'}, status=404)
 
     try:
-        product = Products.objects.get(id=product_id)
+        product = scope_products(Products.objects.all(), request.user).get(id=product_id)
     except Products.DoesNotExist:
         return JsonResponse({'error': True, 'error_msg': 'Ürün bulunamadı.'}, status=404)
 
@@ -1057,7 +1060,10 @@ def add_process(request):
             status=400
         )
 
-    record = Process.objects.get(id=record_id) if record_id else Process()
+    record = (
+        get_object_or_404(scope_to_store(Process.objects.all(), request.user), id=record_id)
+        if record_id else Process()
+    )
     # FAZ 3: Has Altın fiyatını PriceService'den al
     try:
         _hs_data = PriceService.get_price('GOLD_24K')
@@ -1332,8 +1338,9 @@ def complete_process(request):
 
             # 2. PROSESLERİ KİLİTLE VE ÇEK
             locked_ids = list(
-                Process.objects.filter(process_no=process_no, process_type='RETAIL').select_for_update().values_list(
-                    'id', flat=True))
+                scope_to_store(
+                    Process.objects.filter(process_no=process_no, process_type='RETAIL'), request.user
+                ).select_for_update().values_list('id', flat=True))
             if not locked_ids: return JsonResponse({'error': True, 'error_msg': 'İşlem bulunamadı.'}, status=404)
             procs = Process.objects.filter(id__in=locked_ids).select_related('product')
 
@@ -1348,7 +1355,10 @@ def complete_process(request):
 
             customer = None
             if customer_id:
-                customer = Customers.objects.select_for_update().get(id=customer_id)
+                customer = scope_to_store(
+                    Customers.objects.select_for_update(), request.user).filter(id=customer_id).first()
+                if not customer:
+                    return JsonResponse({'error': True, 'error_msg': 'Müşteri bulunamadı.'}, status=404)
                 procs.update(customer=customer)
 
             # 3. TOPLAMLAR

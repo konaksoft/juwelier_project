@@ -12,6 +12,7 @@ from django.urls import reverse
 from django.utils import timezone
 
 # Uygulama içi modeller
+from apps.stores.access import scope_products, scope_to_store
 from apps.products.models import Products
 from apps.customers.models import Customers
 from apps.process.models import Process, Payment
@@ -20,7 +21,7 @@ from apps.settings.models import StoreConfiguration
 
 # Yardımcı Modüller
 from apps.process.notifications import trigger_transaction_notifications, fmt_tl
-from apps.process.views import generate_process_no, update_product_stock
+from apps.process.views import get_own_process_no, update_product_stock
 from apps.banking.services import (
     PaymentBankAccountValidator,
     POSCommissionService,
@@ -960,7 +961,8 @@ def check_fast_stock(request):
         return JsonResponse({'ok': False, 'error': True, 'error_msg': 'Ürün seçilmelidir.'}, status=400)
 
     try:
-        product = Products.objects.select_related('category').get(pk=fast_product_id)
+        product = scope_products(
+            Products.objects.select_related('category'), request.user).get(pk=fast_product_id)
     except Products.DoesNotExist:
         return JsonResponse({'ok': False, 'error': True, 'error_msg': 'Ürün bulunamadı!'}, status=404)
 
@@ -1131,17 +1133,18 @@ def add_fast_process(request):
     if request.method != "POST":
         return JsonResponse({'error': True, 'error_msg': 'Geçersiz istek.'}, status=405)
 
+    process_no = get_own_process_no(request)
+
     try:
         with transaction.atomic():
             user = request.user
             store = user.store
-            process_no = request.POST.get('process_no') or generate_process_no()
 
             fast_product_id = request.POST.get('fast_product_id')
             if not fast_product_id:
                 return JsonResponse({'error': True, 'error_msg': 'Ürün seçilmelidir.'}, status=400)
 
-            product = Products.objects.get(pk=fast_product_id)
+            product = scope_products(Products.objects.all(), user).get(pk=fast_product_id)
 
             # Temel Parametreler
             operation_type = (request.POST.get('operationType') or 'SALE').upper()
@@ -1160,7 +1163,10 @@ def add_fast_process(request):
             customer = None
             if customer_id:
                 try:
-                    customer = Customers.objects.select_for_update().get(pk=customer_id)
+                    customer = scope_to_store(
+                        Customers.objects.select_for_update(), user).get(pk=customer_id)
+                except Customers.DoesNotExist:
+                    return JsonResponse({'error': True, 'error_msg': 'Müşteri bulunamadı.'}, status=404)
                 except:
                     customer = None
 
