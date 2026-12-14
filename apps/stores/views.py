@@ -8,7 +8,7 @@ from django.contrib import messages
 from django.contrib.auth import get_user_model
 from django.contrib.auth.decorators import login_required, user_passes_test
 from django.db.models import Q, Min
-from django.http import JsonResponse, HttpResponseForbidden, HttpRequest, HttpResponse
+from django.http import Http404, JsonResponse, HttpResponseForbidden, HttpRequest, HttpResponse
 from django.shortcuts import render, redirect
 from django.views.decorators.http import require_GET, require_POST, require_http_methods
 from apps.accounts.views import normalize_tr_msisdn  # Telefon normalize fonksiyonu
@@ -42,6 +42,14 @@ log = logging.getLogger(__name__)
 
 def _can_admin_store(user):
     return user.is_superuser or user.is_staff
+
+
+def _can_view_all_stores(user):
+    """Platform yönetimi: süper yönetici ve mağazaya bağlı olmayan Konasoft personeli (dernek başkanı hariç)."""
+    if user.is_superuser:
+        return True
+    return (user.is_staff and user.store_id is None
+            and getattr(user.role, 'category', None) != 'CHAMBER')
 
 
 def _resolve_store_for_request(request):
@@ -1115,6 +1123,8 @@ def get_all(request):
 @role_required('STORES_DETAIL_VIEW')
 def detail_view(request, record_id):
     company = get_object_or_404(Company, id=record_id, is_deleted=False)
+    if not _can_view_all_stores(request.user) and company.id != getattr(request.user.store, 'company_id', None):
+        raise Http404
 
     # Sadece bu firmaya ait süreçleri getir
     contract_processes = ContractProcess.objects.filter(company=company).order_by('-created_at')
@@ -1322,6 +1332,8 @@ def wa_chat_me(request):
 @role_required('STORES_DETAIL_VIEW')
 def store_detail_view(request, store_id):
     store = get_object_or_404(Stores, id=store_id, is_deleted=False)
+    if not _can_view_all_stores(request.user) and store.id != request.user.store_id:
+        raise Http404
     try:
         StoreLabelSettings.objects.get_or_create(store=store)
     except Exception as e:
