@@ -2,6 +2,7 @@
 {% load static %}
 
 {% block header %}
+    <link href="{% static 'management/css/kp-detail.css' %}?v=20261214a" rel="stylesheet" type="text/css"/>
     <style>
         .kpi {
             display: flex;
@@ -296,262 +297,244 @@
     <div class="app-main flex-column flex-row-fluid mt-2" id="kt_app_main">
         <div class="d-flex flex-column flex-column-fluid">
             <div id="kt_app_content" class="app-content flex-column-fluid">
-                <div id="kt_app_content_container" class="app-container container-xxl">
-                    <div class="card mb-5 mb-xl-10">
-                        <div class="card-body pt-9 pb-0">
-                            <div class="d-flex flex-wrap flex-sm-nowrap">
-                                <div class="me-7 mb-4">
-                                    <div class="symbol symbol-100px symbol-lg-160px symbol-fixed position-relative">
-                                        {% if customer.profile_picture %}
-                                            <img src="{{ customer.profile_picture.url }}" alt="image">
-                                        {% else %}
-                                            <img src="/media/default/profilee.webp" alt="image">
-                                        {% endif %}
-                                    </div>
-                                </div>
-
-                                <div class="flex-grow-1 w-100">
-                                    <div class="d-flex justify-content-between align-items-start flex-wrap mb-2">
-                                        <div class="d-flex flex-column">
-                                            <div class="d-flex align-items-center mb-2">
-                                                <a href="#" class="text-gray-900 text-hover-primary fs-2 fw-bold me-1"
-                                                   style="letter-spacing:.5px;">
-                                                    <span class="js-fullname">{{ customer.first_name }} {{ customer.last_name }}</span>
-                                                </a>
-                                            </div>
-                                        </div>
-                                    </div>
-
-                                    <div class="row g-3 mb-4">
-
-                                        {% if balance_type == 'debt' %}
-                                            <div class="col-12 col-md-6">
-                                                <div class="kpi kpi--red">
-                                                    <div class="kpi__icon"><i class="fa-solid fa-arrow-down"></i></div>
-                                                    <div class="kpi__body">
-                                                        <div class="kpi__label">Müşteri Borcu (HS)</div>
-                                                        <div class="kpi__value">{{ balance_hs|floatformat:3 }} HS</div>
-                                                    </div>
-                                                </div>
-                                            </div>
-                                            <div class="col-12 col-md-6">
-                                                <div class="kpi kpi--red">
-                                                    <div class="kpi__icon"><i class="fa-solid fa-turkish-lira-sign"></i>
-                                                    </div>
-                                                    <div class="kpi__body">
-                                                        <div class="kpi__label">Borç TL Karşılığı</div>
-                                                        <div class="kpi__value" id="kpiBalanceTl"
-                                                             data-balance-hs="{{ balance_hs|stringformat:'f' }}">{{ balance_eur|floatformat:2 }} ₺</div>
-                                                        <div class="text-muted fs-9 mt-1" id="kpiRateInfo">
-                                                            <i class="fa-solid fa-circle-check text-success me-1"></i>Sabit (yazıldığı andaki kur)
-                                                        </div>
-                                                    </div>
-                                                </div>
-                                            </div>
-
-                                        {% elif balance_type == 'credit' %}
-                                            <div class="col-12 col-md-6">
-                                                <div class="kpi kpi--green">
-                                                    <div class="kpi__icon"><i class="fa-solid fa-arrow-up"></i></div>
-                                                    <div class="kpi__body">
-                                                        <div class="kpi__label">Müşteri Alacağı (HS)</div>
-                                                        <div class="kpi__value">{{ balance_hs|floatformat:3 }} HS</div>
-                                                    </div>
-                                                </div>
-                                            </div>
-                                            <div class="col-12 col-md-6">
-                                                <div class="kpi kpi--green">
-                                                    <div class="kpi__icon"><i class="fa-solid fa-turkish-lira-sign"></i>
-                                                    </div>
-                                                    <div class="kpi__body">
-                                                        <div class="kpi__label">Alacak TL Karşılığı</div>
-                                                        <div class="kpi__value" id="kpiBalanceTl"
-                                                             data-balance-hs="{{ balance_hs|stringformat:'f' }}">{{ balance_eur|floatformat:2 }} ₺</div>
-                                                        <div class="text-muted fs-9 mt-1" id="kpiRateInfo">
-                                                            <i class="fa-solid fa-circle-check text-success me-1"></i>Sabit (yazıldığı andaki kur)
-                                                        </div>
-                                                    </div>
-                                                </div>
-                                            </div>
-
-                                        {% else %}
-                                            <div class="col-12 col-md-6">
-                                                <div class="kpi kpi--blue">
-                                                    <div class="kpi__icon"><i class="fa-solid fa-check-double"></i>
-                                                    </div>
-                                                    <div class="kpi__body">
-                                                        <div class="kpi__label">Bakiye Durumu</div>
-                                                        <div class="kpi__value">Borç / Alacak Yok</div>
-                                                    </div>
-                                                </div>
-                                            </div>
-                                        {% endif %}
-
-
-                                    </div>
-
-                                    <!-- FAZ 22.3 — Bakiye Mutabakat Banner'ı (canonical vs statik alan kontrolü) -->
-                                    <div class="row g-3 mt-1 mb-4" id="reconcileBannerRow" style="display:none;">
-                                        <div class="col-12">
-                                            <div class="reconcile-banner reconcile-banner--ok" id="reconcileBanner">
-                                                <i class="fa-solid fa-shield-check"></i>
-                                                <div class="flex-grow-1">
-                                                    <div class="fw-bolder fs-6" id="reconcileTitle">Cari Bakiye Mutabık</div>
-                                                    <div class="fs-8 fw-semibold opacity-75" id="reconcileDetail">
-                                                        Canonical defter (CustomerLedger) ile statik alanlar uyumlu — tutarlar tutuyor.
-                                                    </div>
-                                                </div>
-                                                <span class="badge fw-bold fs-8 ms-2" id="reconcileDelta">±0.000 HS</span>
-                                            </div>
-                                        </div>
-                                    </div>
-
-                                    <div class="d-flex justify-content-end align-items-center mb-5 gap-2">
-                                        <a href="{% url 'customers:cari-detail-page' customer.id %}"
-                                           class="btn btn-light-primary fw-bold"
-                                           title="Yeni cari hesap merkezini aç (emanet mahsuplaşma + onay kuyruğu + canlı ledger)">
-                                            <i class="fa-solid fa-arrow-up-right-from-square me-2"></i>
-                                            Cari Hesap Merkezi
-                                        </a>
-                                        <button type="button" class="btn btn-success" data-bs-toggle="modal"
-                                                data-bs-target="#debtCollectionModal">
-                                            <i class="fa-solid fa-money-bill-wave fs-2 me-2"></i> Borç Tahsilat / Ödeme
-                                        </button>
-                                        <button type="button" class="btn btn-warning text-dark fw-bold"
-                                                data-bs-toggle="modal"
-                                                data-bs-target="#productPaymentModal"
-                                                title="Müşteriden ürün/hurda al (tahsilat) veya müşteriye ürün ver (ödeme). Sepete birden fazla kalem eklenebilir.">
-                                            <i class="fa-solid fa-gem fs-2 me-2"></i> Ürün/Hurda ile Tahsilat / Ödeme
-                                        </button>
-                                    </div>
+                <div id="kt_app_content_container" class="app-container container-xxl kp-cd">
+                    <!-- 1) Müşteri başlığı -->
+                    <div class="kp-cd__panel">
+                        <div class="kp-cd__hero">
+                            <div class="kp-cd__avatar">
+                                {% if customer.profile_picture %}
+                                    <img src="{{ customer.profile_picture.url }}" alt="image">
+                                {% else %}
+                                    {{ customer.first_name|slice:":1"|upper }}{{ customer.last_name|slice:":1"|upper }}
+                                {% endif %}
+                            </div>
+                            <div class="kp-cd__ident">
+                                <h1 class="kp-cd__name"><span class="js-fullname">{{ customer.first_name }} {{ customer.last_name }}</span></h1>
+                                <div class="kp-cd__chips">
+                                    {% if customer.is_active %}
+                                        <span class="kp-cd__chip kp-cd__chip--ok"><span class="kp-cd__dot"></span>Aktif</span>
+                                    {% else %}
+                                        <span class="kp-cd__chip kp-cd__chip--off"><span class="kp-cd__dot"></span>Pasif</span>
+                                    {% endif %}
+                                    {% if customer.customer_number %}
+                                        <span class="kp-cd__chip kp-cd__chip--mono">{{ customer.customer_number }}</span>
+                                    {% endif %}
+                                    <span class="kp-cd__meta-item {% if not customer.phone %}kp-cd__meta-item--empty{% endif %}">
+                                        <i class="fa-solid fa-phone"></i>{% if customer.phone %}<span class="js-phone-format">{{ customer.phone }}</span>{% else %}Telefon yok{% endif %}
+                                    </span>
+                                    <span class="kp-cd__meta-item {% if not customer.email %}kp-cd__meta-item--empty{% endif %}">
+                                        <i class="fa-solid fa-envelope"></i>{% if customer.email %}{{ customer.email }}{% else %}E-posta yok{% endif %}
+                                    </span>
+                                    <span class="kp-cd__meta-item {% if not customer.identification_number %}kp-cd__meta-item--empty{% endif %}">
+                                        <i class="fa-solid fa-id-card"></i>{% if customer.identification_number %}{{ customer.identification_number }}{% else %}T.C. / Kimlik No yok{% endif %}
+                                    </span>
                                 </div>
                             </div>
-
-                            <ul class="nav nav-stretch nav-line-tabs nav-line-tabs-2x border-transparent fs-5 fw-bold">
-                                <li class="nav-item mt-2">
-                                    <a class="nav-link text-active-primary ms-0 me-10 py-5 active" data-bs-toggle="tab"
-                                       href="#customer_info">Müşteri Bilgileri</a>
-                                </li>
-                                <li class="nav-item mt-2">
-                                    <a class="nav-link text-active-primary ms-0 me-10 py-5" data-bs-toggle="tab"
-                                       href="#settings">Ayarlar</a>
-                                </li>
-                                <li class="nav-item mt-2">
-                                    <a class="nav-link text-active-primary ms-0 me-10 py-5" data-bs-toggle="tab"
-                                       href="#purchases">Alış İşlemleri</a>
-                                </li>
-                                <li class="nav-item mt-2">
-                                    <a class="nav-link text-active-primary ms-0 me-10 py-5" data-bs-toggle="tab"
-                                       href="#sales">Satış İşlemleri</a>
-                                </li>
-                                <li class="nav-item mt-2">
-                                    <a class="nav-link text-active-warning ms-0 me-10 py-5" data-bs-toggle="tab"
-                                       href="#debts">Alacak/Borç İşlemleri</a>
-                                </li>
-                                <li class="nav-item mt-2">
-                                    <a class="nav-link text-active-primary ms-0 me-10 py-5" data-bs-toggle="tab"
-                                       href="#custodies">Emanet</a>
-                                </li>
-                                <li class="nav-item mt-2">
-                                    <a class="nav-link text-active-primary ms-0 me-10 py-5" data-bs-toggle="tab"
-                                       href="#repairs">Tamir</a>
-                                </li>
-                                <li class="nav-item mt-2">
-                                    <a class="nav-link text-active-primary ms-0 me-10 py-5" data-bs-toggle="tab"
-                                       href="#payments">Ödemeler</a>
-                                </li>
-                            </ul>
+                            <div class="kp-cd__hero-acts">
+                                <a href="{% url 'customers:cari-detail-page' customer.id %}"
+                                   class="kp-cd__btn kp-cd__btn--quiet"
+                                   title="Yeni cari hesap merkezini aç (emanet mahsuplaşma + onay kuyruğu + canlı ledger)">
+                                    <i class="fa-solid fa-arrow-up-right-from-square"></i> Cari Hesap Merkezi
+                                </a>
+                            </div>
                         </div>
+                    </div>
+
+                    <!-- 2) Cari bakiye -->
+                    <div class="kp-cd__panel">
+                        <div class="kp-cd__bal-head flex-wrap">
+                            <h2 class="kp-cd__bal-title">Cari Bakiye</h2>
+                            <div class="kp-cd__bal-acts">
+                                <button type="button" class="kp-cd__btn kp-cd__btn--quiet"
+                                        data-bs-toggle="modal"
+                                        data-bs-target="#productPaymentModal"
+                                        title="Müşteriden ürün/hurda al (tahsilat) veya müşteriye ürün ver (ödeme). Sepete birden fazla kalem eklenebilir.">
+                                    <i class="fa-solid fa-gem"></i> Ürün/Hurda ile Tahsilat / Ödeme
+                                </button>
+                                <button type="button" class="kp-cd__btn kp-cd__btn--go" data-bs-toggle="modal"
+                                        data-bs-target="#debtCollectionModal">
+                                    <i class="fa-solid fa-money-bill-transfer"></i> Borç Tahsilat / Ödeme
+                                </button>
+                            </div>
+                        </div>
+                        <div class="kp-cd__grid kp-cd__grid--auto">
+                            {% if balance_type == 'debt' %}
+                                    <div class="kp-cd__bal kp-cd__bal--debt kp-cd__bal--gold">
+                                        <div class="kp-cd__bal-ic"><i class="fa-solid fa-coins"></i></div>
+                                        <div class="kp-cd__bal-body">
+                                            <div class="kp-cd__bal-label">Müşteri Borcu (HS)</div>
+                                            <div class="kp-cd__bal-val">{{ balance_hs|floatformat:3 }} HS</div>
+                                            <div class="kp-cd__bal-dir">Müşteri borçlu</div>
+                                        </div>
+                                    </div>
+                                    <div class="kp-cd__bal kp-cd__bal--debt kp-cd__bal--eur">
+                                        <div class="kp-cd__bal-ic"><i class="fa-solid fa-euro-sign"></i></div>
+                                        <div class="kp-cd__bal-body">
+                                            <div class="kp-cd__bal-label">Borç Euro Karşılığı</div>
+                                            <div class="kp-cd__bal-val" id="kpiBalanceTl"
+                                                 data-balance-hs="{{ balance_hs|stringformat:'f' }}">{{ balance_eur|floatformat:2 }} €</div>
+                                            <div class="kp-cd__bal-note" id="kpiRateInfo"><i class="fa-solid fa-circle-check text-success me-1"></i>Sabit (yazıldığı andaki kur)</div>
+                                        </div>
+                                    </div>
+                            {% elif balance_type == 'credit' %}
+                                    <div class="kp-cd__bal kp-cd__bal--credit kp-cd__bal--gold">
+                                        <div class="kp-cd__bal-ic"><i class="fa-solid fa-coins"></i></div>
+                                        <div class="kp-cd__bal-body">
+                                            <div class="kp-cd__bal-label">Müşteri Alacağı (HS)</div>
+                                            <div class="kp-cd__bal-val">{{ balance_hs|floatformat:3 }} HS</div>
+                                            <div class="kp-cd__bal-dir">Müşteri alacaklı</div>
+                                        </div>
+                                    </div>
+                                    <div class="kp-cd__bal kp-cd__bal--credit kp-cd__bal--eur">
+                                        <div class="kp-cd__bal-ic"><i class="fa-solid fa-euro-sign"></i></div>
+                                        <div class="kp-cd__bal-body">
+                                            <div class="kp-cd__bal-label">Alacak Euro Karşılığı</div>
+                                            <div class="kp-cd__bal-val" id="kpiBalanceTl"
+                                                 data-balance-hs="{{ balance_hs|stringformat:'f' }}">{{ balance_eur|floatformat:2 }} €</div>
+                                            <div class="kp-cd__bal-note" id="kpiRateInfo"><i class="fa-solid fa-circle-check text-success me-1"></i>Sabit (yazıldığı andaki kur)</div>
+                                        </div>
+                                    </div>
+                            {% else %}
+                                    <div class="kp-cd__bal kp-cd__bal--zero kp-cd__bal--try">
+                                        <div class="kp-cd__bal-ic"><i class="fa-solid fa-check-double"></i></div>
+                                        <div class="kp-cd__bal-body">
+                                            <div class="kp-cd__bal-label">Bakiye Durumu</div>
+                                            <div class="kp-cd__bal-val">Borç / Alacak Yok</div>
+                                            <div class="kp-cd__bal-dir">Hesap dengede</div>
+                                        </div>
+                                    </div>
+                            {% endif %}
+                        </div>
+
+                        <!-- FAZ 22.3 — Bakiye Mutabakat Banner'ı (canonical vs statik alan kontrolü) -->
+                        <div class="px-5 px-md-9 pb-5" id="reconcileBannerRow" style="display:none;">
+                            <div class="reconcile-banner reconcile-banner--ok" id="reconcileBanner">
+                                <i class="fa-solid fa-shield-check"></i>
+                                <div class="flex-grow-1">
+                                    <div class="fw-bolder fs-6" id="reconcileTitle">Cari Bakiye Mutabık</div>
+                                    <div class="fs-8 fw-semibold opacity-75" id="reconcileDetail">
+                                        Canonical defter (CustomerLedger) ile statik alanlar uyumlu — tutarlar tutuyor.
+                                    </div>
+                                </div>
+                                <span class="badge fw-bold fs-8 ms-2" id="reconcileDelta">±0.000 HS</span>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- 3) Sekmeler -->
+                    <div class="kp-cd__panel kp-cd__tabs">
+                        <ul class="nav">
+                            <li class="nav-item">
+                                <a class="nav-link active" data-bs-toggle="tab"
+                                   href="#customer_info"><i class="fa-solid fa-user"></i>Müşteri Bilgileri</a>
+                            </li>
+                            <li class="nav-item">
+                                <a class="nav-link" data-bs-toggle="tab"
+                                   href="#settings"><i class="fa-solid fa-sliders"></i>Ayarlar</a>
+                            </li>
+                            <li class="nav-item">
+                                <a class="nav-link" data-bs-toggle="tab"
+                                   href="#purchases"><i class="fa-solid fa-arrow-down"></i>Alış İşlemleri</a>
+                            </li>
+                            <li class="nav-item">
+                                <a class="nav-link" data-bs-toggle="tab"
+                                   href="#sales"><i class="fa-solid fa-arrow-up"></i>Satış İşlemleri</a>
+                            </li>
+                            <li class="nav-item">
+                                <a class="nav-link" data-bs-toggle="tab"
+                                   href="#debts"><i class="fa-solid fa-right-left"></i>Alacak/Borç İşlemleri</a>
+                            </li>
+                            <li class="nav-item">
+                                <a class="nav-link" data-bs-toggle="tab"
+                                   href="#custodies"><i class="fa-solid fa-box-archive"></i>Emanet</a>
+                            </li>
+                            <li class="nav-item">
+                                <a class="nav-link" data-bs-toggle="tab"
+                                   href="#repairs"><i class="fa-solid fa-screwdriver-wrench"></i>Tamir</a>
+                            </li>
+                            <li class="nav-item">
+                                <a class="nav-link" data-bs-toggle="tab"
+                                   href="#payments"><i class="fa-solid fa-money-bill-wave"></i>Ödemeler</a>
+                            </li>
+                        </ul>
                     </div>
 
                     <div class="tab-content">
                         <div class="tab-pane fade show active" id="customer_info" role="tabpanel">
-                            <div class="card mb-5 mb-xl-10" id="kt_profile_details_view">
-                                <div class="card-header cursor-pointer">
-                                    <div class="card-title m-0"><h3 class="fw-bold m-0">Müşteri Bilgileri</h3></div>
+                            <div class="kp-cd__panel" id="kt_profile_details_view">
+                                <div class="kp-cd__sec-head">
+                                    <h3 class="kp-cd__sec-title">Müşteri Bilgileri</h3>
                                 </div>
-                                <div class="card-body p-9">
-                                    <div class="row mb-7">
-                                        <label class="col-lg-4 fw-semibold text-muted">Ad Soyad</label>
-                                        <div class="col-lg-8">
-                                            <span id="disp_name"
-                                                  class="fw-bold fs-6 text-gray-800">{{ customer.first_name }} {{ customer.last_name }}
-                                            </span>
-                                        </div>
-                                    </div>
-                                    <div class="row mb-7">
-                                        <label class="col-lg-4 fw-semibold text-muted">Müşteri Numarası</label>
-                                        <div class="col-lg-8"><span
-                                                class="fw-bold fs-6 text-gray-800">{{ customer.customer_number }}</span>
-                                        </div>
-                                    </div>
-                                    <div class="row mb-7">
-                                        <label class="col-lg-4 fw-semibold text-muted">E-Posta</label>
-                                        <div class="col-lg-8 d-flex align-items-center gap-3">
-                                            <span id="disp_email"
-                                                  class="fw-semibold text-gray-800 fs-6">{{ customer.email|default:"-" }}</span>
-                                            {% if customer.is_email_verified %}
-                                                <span class="badge bg-light-success text-success">Doğrulandı</span>
-                                            {% else %}
-                                                <span class="badge bg-light-danger text-danger">Doğrulanmadı</span>
-                                                {% if customer.email %}
-                                                    <button class="btn btn-sm btn-light-primary" type="button"
-                                                            onclick="sendCustomerVerify('email')">Doğrula
-                                                    </button>
-                                                {% endif %}
-                                            {% endif %}
-                                        </div>
-                                    </div>
-
-                                    <div class="row mb-7">
-                                        <label class="col-lg-4 fw-semibold text-muted">Telefon</label>
-                                        <div class="col-lg-8 d-flex align-items-center gap-3">
-                                            <span id="disp_phone"
-                                                  class="fw-semibold text-gray-800 fs-6">{{ customer.phone|default:"-" }}</span>
-                                            {% if customer.is_phone_verified %}
-                                                <span class="badge bg-light-success text-success">Doğrulandı</span>
-                                            {% else %}
-                                                <span class="badge bg-light-danger text-danger">Doğrulanmadı</span>
-                                                {% if customer.phone %}
-                                                    <button class="btn btn-sm btn-light-primary" type="button"
-                                                            onclick="sendCustomerVerify('phone')">Doğrula
-                                                    </button>
-                                                {% endif %}
-                                            {% endif %}
-                                        </div>
-                                    </div>
-
-                                    <div class="row mb-7">
-                                        <label class="col-lg-4 fw-semibold text-muted">T.C. / Kimlik No</label>
-                                        <div class="col-lg-8"><span
-                                                class="fw-bold fs-6 text-gray-800">{{ customer.identification_number|default:"-" }}</span>
-                                        </div>
-                                    </div>
-
-                                    <div class="row mb-7">
-                                        <label class="col-lg-4 fw-semibold text-muted">Cinsiyet</label>
-                                        <div class="col-lg-8">
-                                            <span id="disp_gender"
-                                                  class="fw-bold fs-6 text-gray-800">{{ customer.gender|default:"-" }}
-                                            </span>
-                                        </div>
-                                    </div>
-                                    {% if customer.address %}
-                                        <div class="row mb-7">
-                                            <label class="col-lg-4 fw-semibold text-muted">Adres</label>
-                                            <div class="col-lg-8">
-                                                <span
-                                                        id="disp_address"
-                                                        class="fw-bold fs-6 text-gray-800">{{ customer.address }}
-                                                </span>
+                                <div class="kp-cd__sec-body">
+                                    <div class="kp-cd__facts">
+                                        <div>
+                                            <div class="kp-cd__fact">
+                                                <div class="kp-cd__fact-k">Ad Soyad</div>
+                                                <div class="kp-cd__fact-v"><span id="disp_name">{{ customer.first_name }} {{ customer.last_name }}</span></div>
+                                            </div>
+                                            <div class="kp-cd__fact">
+                                                <div class="kp-cd__fact-k">Müşteri Numarası</div>
+                                                <div class="kp-cd__fact-v">{{ customer.customer_number }}</div>
+                                            </div>
+                                            <div class="kp-cd__fact">
+                                                <div class="kp-cd__fact-k">Telefon</div>
+                                                <div class="kp-cd__fact-v">
+                                                    <span id="disp_phone">{{ customer.phone|default:"-" }}</span>
+                                                    {% if customer.is_phone_verified %}
+                                                        <span class="kp-cd__tag kp-cd__tag--ok">Doğrulandı</span>
+                                                    {% else %}
+                                                        <span class="kp-cd__tag kp-cd__tag--warn">Doğrulanmadı</span>
+                                                        {% if customer.phone %}
+                                                            <button class="kp-cd__mini" type="button"
+                                                                    onclick="sendCustomerVerify('phone')">Doğrula
+                                                            </button>
+                                                        {% endif %}
+                                                    {% endif %}
+                                                </div>
+                                            </div>
+                                            <div class="kp-cd__fact">
+                                                <div class="kp-cd__fact-k">E-Posta</div>
+                                                <div class="kp-cd__fact-v">
+                                                    <span id="disp_email">{{ customer.email|default:"-" }}</span>
+                                                    {% if customer.is_email_verified %}
+                                                        <span class="kp-cd__tag kp-cd__tag--ok">Doğrulandı</span>
+                                                    {% else %}
+                                                        <span class="kp-cd__tag kp-cd__tag--warn">Doğrulanmadı</span>
+                                                        {% if customer.email %}
+                                                            <button class="kp-cd__mini" type="button"
+                                                                    onclick="sendCustomerVerify('email')">Doğrula
+                                                            </button>
+                                                        {% endif %}
+                                                    {% endif %}
+                                                </div>
                                             </div>
                                         </div>
-                                    {% endif %}
+                                        <div>
+                                            <div class="kp-cd__fact">
+                                                <div class="kp-cd__fact-k">T.C. / Kimlik No</div>
+                                                <div class="kp-cd__fact-v">{{ customer.identification_number|default:"-" }}</div>
+                                            </div>
+                                            <div class="kp-cd__fact">
+                                                <div class="kp-cd__fact-k">Cinsiyet</div>
+                                                <div class="kp-cd__fact-v"><span id="disp_gender">{{ customer.gender|default:"-" }}</span></div>
+                                            </div>
+                                            {% if customer.address %}
+                                            <div class="kp-cd__fact row">
+                                                <div class="kp-cd__fact-k">Adres</div>
+                                                <div class="kp-cd__fact-v"><span id="disp_address">{{ customer.address }}</span></div>
+                                            </div>
+                                            {% endif %}
+                                            <div class="kp-cd__fact">
+                                                <div class="kp-cd__fact-k">Durum</div>
+                                                <div class="kp-cd__fact-v">{% if customer.is_active %}<span class="kp-cd__tag kp-cd__tag--ok">Aktif</span>{% else %}<span class="kp-cd__tag kp-cd__tag--warn">Pasif</span>{% endif %}</div>
+                                            </div>
+                                        </div>
+                                    </div>
 
                                     {% if customer.identification_front_image or customer.identification_back_image %}
-                                        <div class="row mb-7">
-                                            <label class="col-lg-4 fw-semibold text-muted">Kimlik Fotoğrafları</label>
-                                            <div class="col-lg-8">
+                                        <div class="kp-cd__fact" style="border-top:1px solid var(--kp-cd-line);">
+                                            <div class="kp-cd__fact-k">Kimlik Fotoğrafları</div>
+                                            <div>
                                                 <div class="d-flex align-items-start gap-4 flex-wrap">
                                                     {% if customer.identification_front_image %}
                                                         <div class="d-flex flex-column align-items-center">
@@ -597,14 +580,6 @@
                                         </div>
                                     {% endif %}
 
-                                    <div class="row mb-7">
-                                        <label class="col-lg-4 fw-semibold text-muted">Durum</label>
-                                        <div class="col-lg-8">
-                                            <span class="fw-bold fs-6 {% if customer.is_active %}text-success{% else %}text-danger{% endif %}">
-                                              {% if customer.is_active %}Aktif{% else %}Pasif{% endif %}
-                                            </span>
-                                        </div>
-                                    </div>
                                 </div>
                             </div>
                         </div>
@@ -621,12 +596,13 @@
                                         {% csrf_token %}
                                         <input type="hidden" id="record_id" name="record_id" value="{{ customer.id }}"/>
 
-                                        <div class="card-body border-top p-9">
+                                        <div class="card-body">
+                                            <div class="kp-cd__form-grid">
                                             <div class="row mb-6">
                                                 <label class="col-lg-4 col-form-label required fw-semibold fs-6">Ad</label>
                                                 <div class="col-lg-8 fv-row">
                                                     <input type="text" name="first_name"
-                                                           class="form-control form-control-lg form-control-solid"
+                                                           class="form-control"
                                                            placeholder="Ad"
                                                            value="{{ customer.first_name|default_if_none:'' }}"
                                                            required>
@@ -638,7 +614,7 @@
                                                 <label class="col-lg-4 col-form-label required fw-semibold fs-6">Soyad</label>
                                                 <div class="col-lg-8 fv-row">
                                                     <input type="text" name="last_name"
-                                                           class="form-control form-control-lg form-control-solid"
+                                                           class="form-control"
                                                            placeholder="Soyad"
                                                            value="{{ customer.last_name|default_if_none:'' }}"
                                                            required>
@@ -651,7 +627,7 @@
                                                     No</label>
                                                 <div class="col-lg-8 fv-row">
                                                     <input type="text" name="identification_number"
-                                                           class="form-control form-control-lg form-control-solid"
+                                                           class="form-control"
                                                            placeholder="Kimlik No"
                                                            value="{{ customer.identification_number|default_if_none:'' }}"
                                                            pattern="\d{11}" maxlength="11">
@@ -664,7 +640,7 @@
                                                 <label class="col-lg-4 col-form-label fw-semibold fs-6">Telefon</label>
                                                 <div class="col-lg-8 fv-row">
                                                     <input type="tel" name="phone"
-                                                           class="form-control form-control-lg form-control-solid"
+                                                           class="form-control"
                                                            placeholder="Telefon"
                                                            value="{{ customer.phone|default_if_none:'' }}"
                                                            required>
@@ -676,7 +652,7 @@
                                                 <label class="col-lg-4 col-form-label fw-semibold fs-6">E-Posta</label>
                                                 <div class="col-lg-8 fv-row">
                                                     <input type="email" name="email"
-                                                           class="form-control form-control-lg form-control-solid"
+                                                           class="form-control"
                                                            placeholder="E-Posta"
                                                            value="{{ customer.email|default_if_none:'' }}"
                                                            required>
@@ -689,7 +665,7 @@
                                                 <label class="col-lg-4 col-form-label fw-semibold fs-6">Cinsiyet</label>
                                                 <div class="col-lg-8 fv-row">
                                                     <select name="gender"
-                                                            class="form-select form-select-lg form-select-solid">
+                                                            class="form-select">
                                                         <option value="" {% if not customer.gender %}selected{% endif %}
                                                                 disabled>Seçiniz
                                                         </option>
@@ -706,14 +682,15 @@
                                                 </div>
                                             </div>
 
-                                            <div class="row mb-6">
+                                            <div class="row mb-6 kp-cd__form-full">
                                                 <label class="col-lg-4 col-form-label fw-semibold fs-6">Adres</label>
                                                 <div class="col-lg-8 fv-row">
                                                     <textarea name="address" rows="3"
-                                                              class="form-control form-control-lg form-control-solid"
+                                                              class="form-control"
                                                               placeholder="Adres">{{ customer.address|default_if_none:'' }}</textarea>
                                                     <div class="invalid-feedback">Lütfen adres giriniz.</div>
                                                 </div>
+                                            </div>
                                             </div>
                                         </div>
 
@@ -1079,14 +1056,14 @@
                         </div>
                     </div>
 
-                    <div class="modal fade" id="processDetailsModal" tabindex="-1"
+                    <div class="modal fade kp-cd-modal" id="processDetailsModal" tabindex="-1"
                          aria-labelledby="processDetailsModalLabel" aria-hidden="true">
                         <div class="modal-dialog modal-lg modal-dialog-centered modal-fullscreen-md-down modal-fullscreen-sm-down">
                             <div class="modal-content">
                                 <div class="modal-header bg-primary text-white">
                                     <h5 class="modal-title" id="processDetailsModalLabel">İşlem Detayları Bilgi
                                         Fişi</h5>
-                                    <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"
+                                    <button type="button" class="btn-close" data-bs-dismiss="modal"
                                             aria-label="Kapat"></button>
                                 </div>
                                 <div class="modal-body">
@@ -1141,7 +1118,7 @@
                         </div>
                     </div>
 
-                    <div class="modal fade" id="addCustodyModal" tabindex="-1" aria-hidden="true">
+                    <div class="modal fade kp-cd-modal" id="addCustodyModal" tabindex="-1" aria-hidden="true">
                         <div class="modal-dialog">
                             <form id="custodyForm" method="post" class="modal-content">
                                 {% csrf_token %}
@@ -1202,7 +1179,7 @@
         </div>
     </div>
 
-    <div class="modal fade" id="verifyModal" tabindex="-1" aria-hidden="true">
+    <div class="modal fade kp-cd-modal" id="verifyModal" tabindex="-1" aria-hidden="true">
         <div class="modal-dialog modal-dialog-centered">
             <div class="modal-content">
                 <div class="modal-header">
@@ -1225,7 +1202,7 @@
         </div>
     </div>
     <!-- FAZ 22 — Profesyonel Cari Tahsilat / Ödeme Modalı (Akıllı Komuta Merkezi) -->
-    <div class="modal fade" id="debtCollectionModal" tabindex="-1" aria-hidden="true"
+    <div class="modal fade kp-cd-modal" id="debtCollectionModal" tabindex="-1" aria-hidden="true"
          data-customer-id="{{ customer.id }}">
         <div class="modal-dialog modal-dialog-centered modal-lg modal-dialog-scrollable">
             <div class="modal-content">
@@ -1261,11 +1238,11 @@
                                 </div>
                                 <div class="d-flex align-items-baseline gap-3 flex-wrap">
                                     <span class="fs-2 fw-bolder" id="modalBalanceDisplay">— HS</span>
-                                    <span class="text-gray-700 fw-bold fs-6">≈ <span id="modalBalanceTl">— ₺</span></span>
+                                    <span class="text-gray-700 fw-bold fs-6">≈ <span id="modalBalanceTl">— €</span></span>
                                 </div>
                                 <div class="text-muted fs-8 mt-1">
                                     <i class="fa-solid fa-bolt fs-9 me-1"></i>
-                                    Anlık Has Kuru: <span class="fw-bolder text-gray-800" id="modalRateDisplay">—</span> ₺/gr
+                                    Anlık Has Kuru: <span class="fw-bolder text-gray-800" id="modalRateDisplay">—</span> €/gr
                                     <span class="ms-3" id="modalReconcileBadge"></span>
                                 </div>
                             </div>
@@ -1494,8 +1471,8 @@
                                     <div class="value" id="previewCollectionHs">— HS</div>
                                 </div>
                                 <div class="col-6 col-md-3">
-                                    <div class="label">Tahsilat TL</div>
-                                    <div class="value" id="previewCollectionTl">— ₺</div>
+                                    <div class="label">Tahsilat (Euro)</div>
+                                    <div class="value" id="previewCollectionTl">— €</div>
                                 </div>
                                 <div class="col-6 col-md-3">
                                     <div class="label">Hedef Kapama</div>
@@ -1511,7 +1488,7 @@
                                 <i class="fa-solid fa-circle-exclamation text-warning"></i>
                                 <span class="fw-bold text-gray-700">Fark:</span>
                                 <span class="fw-bolder" id="previewAdjustmentHs">— HS</span>
-                                <span class="text-muted">≈ <span id="previewAdjustmentTl">— ₺</span></span>
+                                <span class="text-muted">≈ <span id="previewAdjustmentTl">— €</span></span>
                                 <span class="ms-auto fw-semibold text-gray-700 fs-7" id="previewAdjustmentLabel"></span>
                             </div>
 
@@ -1534,7 +1511,7 @@
                                     <div class="text-end">
                                         <div class="text-muted small">Fazla Tutar</div>
                                         <div class="fw-bold fs-5 text-success">
-                                            +<span id="previewOverpaymentTl">—</span> ₺
+                                            +<span id="previewOverpaymentTl">—</span> €
                                         </div>
                                         <div class="small text-muted">
                                             %<span id="previewOverpaymentPct">—</span>
@@ -1674,7 +1651,7 @@
         }
     </style>
 
-    <div class="modal fade" id="productPaymentModal" tabindex="-1" aria-hidden="true"
+    <div class="modal fade kp-cd-modal" id="productPaymentModal" tabindex="-1" aria-hidden="true"
          data-bs-backdrop="static" data-bs-keyboard="false">
         <div class="modal-dialog modal-xl modal-dialog-centered modal-dialog-scrollable">
             <div class="modal-content">
@@ -1702,12 +1679,12 @@
                                 <div class="text-muted fs-8 fw-bold">Müşteri Cari Bakiyesi</div>
                                 <div class="d-flex align-items-baseline gap-2 mt-1">
                                     <span class="fs-2 fw-bolder" id="pp-balance-hs">0,000 HS</span>
-                                    <span class="fs-7 text-muted" id="pp-balance-tl">≈ 0,00 ₺</span>
+                                    <span class="fs-7 text-muted" id="pp-balance-tl">≈ 0,00 €</span>
                                 </div>
                             </div>
                             <div class="text-end">
                                 <div class="text-muted fs-8">Anlık Has Kuru</div>
-                                <div class="fw-bolder fs-5" id="pp-has-rate">0,00 ₺/gr</div>
+                                <div class="fw-bolder fs-5" id="pp-has-rate">0,00 €/gr</div>
                             </div>
                         </div>
                     </div>
@@ -1794,7 +1771,7 @@
                                            min="0" step="0.001" value="0">
                                 </div>
                                 <div class="col-md-3">
-                                    <label class="form-label fs-8 fw-bold">TL Karşılığı
+                                    <label class="form-label fs-8 fw-bold">Euro Karşılığı
                                         <i class="fa-solid fa-pen-to-square text-muted" title="Manuel düzenlenebilir"></i>
                                     </label>
                                     <input type="number" class="form-control form-control-sm" id="pp-product-tl"
@@ -1841,7 +1818,7 @@
                                            min="0" step="0.001" value="0">
                                 </div>
                                 <div class="col-md-2">
-                                    <label class="form-label fs-8 fw-bold">TL
+                                    <label class="form-label fs-8 fw-bold">Euro
                                         <i class="fa-solid fa-pen-to-square text-muted"></i>
                                     </label>
                                     <input type="number" class="form-control form-control-sm" id="pp-scrap-tl"
@@ -1881,7 +1858,7 @@
                                            min="0" step="0.001" value="0">
                                 </div>
                                 <div class="col-md-2">
-                                    <label class="form-label fs-8 fw-bold">TL
+                                    <label class="form-label fs-8 fw-bold">Euro
                                         <i class="fa-solid fa-pen-to-square text-muted"></i>
                                     </label>
                                     <input type="number" class="form-control form-control-sm" id="pp-bracelet-tl"
@@ -1912,7 +1889,7 @@
                                         <th class="text-end" style="width:80px">Adet</th>
                                         <th class="text-end" style="width:90px">Gram</th>
                                         <th class="text-end" style="width:100px">Has (HS)</th>
-                                        <th class="text-end" style="width:120px">TL</th>
+                                        <th class="text-end" style="width:120px">Euro</th>
                                         <th style="width:50px"></th>
                                     </tr>
                                 </thead>
@@ -1935,8 +1912,8 @@
                                 <div class="value" id="pp-total-hs">0,000 HS</div>
                             </div>
                             <div class="col-md-4">
-                                <div class="label">Toplam Kalem TL</div>
-                                <div class="value" id="pp-total-tl">0,00 ₺</div>
+                                <div class="label">Toplam Kalem (Euro)</div>
+                                <div class="value" id="pp-total-tl">0,00 €</div>
                             </div>
                             <div class="col-md-4">
                                 <div class="label">Bakiye Sonrası (HS)</div>
@@ -2062,9 +2039,9 @@
                     {data: "employee"},
                     {data: "product"},
                     {data: "piece"},
-                    {data: "unit_price", render: $.fn.dataTable.render.number('.', ',', 2, '', ' ₺')},
+                    {data: "unit_price", render: $.fn.dataTable.render.number('.', ',', 2, '', ' €')},
                     {data: "gram", render: $.fn.dataTable.render.number('.', ',', 3, '')},
-                    {data: "amount", render: $.fn.dataTable.render.number('.', ',', 2, '', ' ₺')},
+                    {data: "amount", render: $.fn.dataTable.render.number('.', ',', 2, '', ' €')},
                     {data: "price_hs", render: $.fn.dataTable.render.number('.', ',', 3, '')},
                     {
                         data: "date", render: function (d) {
@@ -2171,9 +2148,9 @@
                     {data: "employee"},
                     {data: "product"},
                     {data: "piece"},
-                    {data: "unit_price", render: $.fn.dataTable.render.number('.', ',', 2, '', ' ₺')},
+                    {data: "unit_price", render: $.fn.dataTable.render.number('.', ',', 2, '', ' €')},
                     {data: "gram", render: $.fn.dataTable.render.number('.', ',', 3, '')},
-                    {data: "amount", render: $.fn.dataTable.render.number('.', ',', 2, '', ' ₺')},
+                    {data: "amount", render: $.fn.dataTable.render.number('.', ',', 2, '', ' €')},
                     {data: "price_hs", render: $.fn.dataTable.render.number('.', ',', 3, '')},
                     {
                         data: "remaining_hs",
@@ -2745,11 +2722,11 @@
                     '    </tr>' +
                     '    <tr>' +
                     '      <td style="padding:6px 8px;border:1px solid #ddd;background:#f7f7f7;" colspan="2">Anlık Has Kuru</td>' +
-                    '      <td style="padding:6px 8px;border:1px solid #ddd;text-align:right;" colspan="2">' + escapeHtml(summary.current_rate) + ' TL</td>' +
+                    '      <td style="padding:6px 8px;border:1px solid #ddd;text-align:right;" colspan="2">' + escapeHtml(summary.current_rate) + ' €</td>' +
                     '    </tr>' +
                     '    <tr>' +
-                    '      <td style="padding:6px 8px;border:1px solid #ddd;background:#f7f7f7;" colspan="2"><strong>TL Karşılığı</strong></td>' +
-                    '      <td style="padding:6px 8px;border:1px solid #ddd;text-align:right;" colspan="2"><strong>' + escapeHtml(summary.current_balance_eur) + ' TL</strong></td>' +
+                    '      <td style="padding:6px 8px;border:1px solid #ddd;background:#f7f7f7;" colspan="2"><strong>Euro Karşılığı</strong></td>' +
+                    '      <td style="padding:6px 8px;border:1px solid #ddd;text-align:right;" colspan="2"><strong>' + escapeHtml(summary.current_balance_eur) + ' €</strong></td>' +
                     '    </tr>' +
                     '  </table>' +
                     '  <table style="width:100%;border-collapse:collapse;font-size:12px;">' +
@@ -2760,7 +2737,7 @@
                     '        <th style="padding:8px;border:1px solid #333;text-align:left;">Ürün</th>' +
                     '        <th style="padding:8px;border:1px solid #333;text-align:right;">Gram</th>' +
                     '        <th style="padding:8px;border:1px solid #333;text-align:right;">HS</th>' +
-                    '        <th style="padding:8px;border:1px solid #333;text-align:right;">TL</th>' +
+                    '        <th style="padding:8px;border:1px solid #333;text-align:right;">Euro</th>' +
                     '        <th style="padding:8px;border:1px solid #333;text-align:left;">Açıklama</th>' +
                     '      </tr>' +
                     '    </thead>' +
@@ -3252,7 +3229,7 @@
             // UTILS
             // ────────────────────────────────────────────────────────────
             const fmtHs  = v => (Number(v) || 0).toLocaleString('tr-TR', {minimumFractionDigits: 3, maximumFractionDigits: 3}) + ' HS';
-            const fmtTl  = v => (Number(v) || 0).toLocaleString('tr-TR', {minimumFractionDigits: 2, maximumFractionDigits: 2}) + ' ₺';
+            const fmtTl  = v => (Number(v) || 0).toLocaleString('tr-TR', {minimumFractionDigits: 2, maximumFractionDigits: 2}) + ' €';
             const fmtNum = (v, d=2) => (Number(v) || 0).toLocaleString('tr-TR', {minimumFractionDigits: d, maximumFractionDigits: d});
             const parseDec = v => parseFloat(String(v || '0').replace(',', '.')) || 0;
             const isCustomerMode = () => !($selProcesses?.value);
@@ -4146,7 +4123,7 @@
             }
             function fmtTl(v) {
                 const n = parseFloat(v) || 0;
-                return n.toLocaleString('tr-TR', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + ' ₺';
+                return n.toLocaleString('tr-TR', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + ' €';
             }
             function fmtGr(v) {
                 const n = parseFloat(v) || 0;
@@ -4305,7 +4282,7 @@
                 $balTl.textContent = '≈ ' + fmtTl(Math.abs(state.balanceTl));
                 $rate.textContent = state.hasRate.toLocaleString('tr-TR', {
                     minimumFractionDigits: 2, maximumFractionDigits: 2
-                }) + ' ₺/gr';
+                }) + ' €/gr';
 
                 // Yön bilgisi & cash bölümü görünürlüğü
                 const $cashSection = document.getElementById('pp-cash-section');

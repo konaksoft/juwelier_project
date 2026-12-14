@@ -3,19 +3,21 @@
 
 {% block header %}
 <title>{{ title }}</title>
+    <link href="{% static 'management/css/kp-detail.css' %}?v=20261214a" rel="stylesheet" type="text/css"/>
 <style>
-    .balance-card {
-        border-left: 6px solid #009ef7;
-        padding: 1rem 1.25rem;
-        background: #f9fafb;
-        border-radius: 6px;
-        margin-bottom: 1rem;
+    /* Üst bakiye şeridi: JS kartın .debt/.credit/.zero sınıfını değiştirir */
+    .cari-strip { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); padding: 18px 28px 22px; }
+    .cari-strip > .balance-card { display: flex; gap: 14px; min-width: 0; padding: 2px 0; }
+    .cari-strip > .balance-card + .balance-card { border-left: 1px solid var(--kp-cd-line); padding-left: 24px; }
+    .balance-amount-hs { font-size: 24px; font-weight: 700; line-height: 1.25; color: var(--kp-cd-ink); font-variant-numeric: tabular-nums; }
+    .balance-amount-tl { font-size: 14px; font-weight: 500; color: var(--kp-cd-muted); }
+    .balance-card.debt .balance-amount-hs { color: var(--kp-cd-red); }
+    .balance-card.credit .balance-amount-hs { color: var(--kp-cd-green); }
+    .cari-sum { border: 1px solid var(--kp-cd-line); border-radius: 9px; padding: 10px 14px; height: 100%; }
+    @media (max-width: 575.98px) {
+        .cari-strip { grid-template-columns: minmax(0, 1fr); gap: 16px; padding: 14px 16px 18px; }
+        .cari-strip > .balance-card + .balance-card { border-left: 0; padding-left: 0; }
     }
-    .balance-card.debt { border-left-color: #f1416c; }
-    .balance-card.credit { border-left-color: #50cd89; }
-    .balance-card.zero { border-left-color: #b5b5c3; }
-    .balance-amount-hs { font-size: 1.6rem; font-weight: 700; }
-    .balance-amount-tl { font-size: 1.05rem; color: #7e8299; }
     .ledger-row.is-pending { background: #fff8e1; }
     .ledger-row.is-reversed { color: #b5b5c3; text-decoration: line-through; }
     .pill {
@@ -155,47 +157,72 @@
 {% endblock %}
 
 {% block body %}
-<div class="container-xxl py-5" id="cariApp"
+<div class="container-xxl py-5 kp-cd" id="cariApp"
      data-customer-id="{{ customer.id }}"
      data-customer-name="{{ customer }}"
      data-has-rate="{{ has_rate }}">
 
     <!-- Üst Bilgi -->
-    <div class="d-flex justify-content-between align-items-center mb-4">
-        <div>
-            <h2 class="mb-1">{{ customer }} — Cari Hesap</h2>
-            <div class="text-muted small">
-                Müşteri ID: <code>{{ customer.id }}</code> ·
-                Anlık 1 gr Has = <span id="hasRateText">{{ has_rate }}</span> TL
+    <div class="kp-cd__panel">
+        <div class="kp-cd__hero">
+            <div class="kp-cd__avatar">{{ customer.first_name|slice:":1"|upper }}{{ customer.last_name|slice:":1"|upper }}</div>
+            <div class="kp-cd__ident">
+                <h1 class="kp-cd__name">{{ customer }}</h1>
+                <div class="kp-cd__chips">
+                    <span class="kp-cd__chip"><i class="fa-solid fa-book"></i> Cari Hesap</span>
+                    <span class="kp-cd__chip kp-cd__chip--mono">Müşteri ID: {{ customer.id }}</span>
+                    <span class="kp-cd__chip">Anlık 1 gr Has = <span id="hasRateText">{{ has_rate }}</span> €</span>
+                </div>
             </div>
-        </div>
-        <div>
-            <a href="{% url 'customers:detail' customer.id %}"
-               class="btn btn-light-primary btn-sm">
-                <i class="fa-solid fa-user"></i> Müşteri Detayı
-            </a>
-            <button type="button" class="btn btn-light btn-sm" onclick="cariApp.refreshAll()">
-                <i class="fa-solid fa-rotate"></i> Yenile
-            </button>
+            <div class="kp-cd__hero-acts">
+                <a href="{% url 'customers:detail' customer.id %}"
+                   class="kp-cd__btn kp-cd__btn--quiet">
+                    <i class="fa-solid fa-user"></i> Müşteri Detayı
+                </a>
+                <button type="button" class="kp-cd__btn kp-cd__btn--quiet" onclick="cariApp.refreshAll()">
+                    <i class="fa-solid fa-rotate"></i> Yenile
+                </button>
+            </div>
         </div>
     </div>
 
-    <!-- Bakiye Kartları -->
-    <div class="row">
-        <div class="col-lg-6">
-            <div id="ledgerBalanceCard" class="balance-card">
-                <div class="text-muted text-uppercase small fw-bold mb-1">Cari Bakiye</div>
-                <div class="balance-amount-hs"><span id="ledgerHs">—</span> HS</div>
-                <div class="balance-amount-tl">≈ <span id="ledgerTl">—</span> TL</div>
-                <div class="mt-2 small text-muted" id="ledgerHint"></div>
+    <!-- Bakiye Kartları + Aksiyon Butonları -->
+    <div class="kp-cd__panel">
+        <div class="kp-cd__bal-head flex-wrap">
+            <h2 class="kp-cd__bal-title">Cari Bakiye</h2>
+            <div class="kp-cd__bal-acts">
+                <a class="kp-cd__btn kp-cd__btn--quiet"
+                   href="{% url 'customers:cari-pending-approvals-page' %}">
+                    <i class="fa-solid fa-stamp"></i> Onay Bekleyenler
+                </a>
+                <button type="button" class="kp-cd__btn kp-cd__btn--quiet"
+                        data-bs-toggle="modal" data-bs-target="#offsetModal">
+                    <i class="fa-solid fa-right-left"></i> Emanet Mahsuplaşma
+                </button>
+                <button type="button" class="kp-cd__btn kp-cd__btn--go"
+                        data-bs-toggle="modal" data-bs-target="#collectModal">
+                    <i class="fa-solid fa-money-bill-wave"></i> Tahsilat / Kapatma
+                </button>
             </div>
         </div>
-        <div class="col-lg-6">
+        <div class="cari-strip">
+            <div id="ledgerBalanceCard" class="balance-card">
+                <div class="kp-cd__bal-ic" style="background:#fef3c7;color:#92400e;"><i class="fa-solid fa-coins"></i></div>
+                <div class="min-w-0">
+                    <div class="kp-cd__bal-label">Cari Bakiye</div>
+                    <div class="balance-amount-hs"><span id="ledgerHs">—</span> HS</div>
+                    <div class="balance-amount-tl">≈ <span id="ledgerTl">—</span> €</div>
+                    <div class="kp-cd__bal-note" id="ledgerHint"></div>
+                </div>
+            </div>
             <div id="custodyBalanceCard" class="balance-card">
-                <div class="text-muted text-uppercase small fw-bold mb-1">Emanet Bakiye</div>
-                <div class="balance-amount-hs"><span id="custodyHs">—</span> HS</div>
-                <div class="balance-amount-tl">≈ <span id="custodyTl">—</span> TL</div>
-                <div class="mt-2 small text-muted">Mahsuplaşmaya hazır</div>
+                <div class="kp-cd__bal-ic" style="background:var(--kp-blue-100, #dbeafe);color:var(--kp-blue-700, #1d4ed8);"><i class="fa-solid fa-box-archive"></i></div>
+                <div class="min-w-0">
+                    <div class="kp-cd__bal-label">Emanet Bakiye</div>
+                    <div class="balance-amount-hs"><span id="custodyHs">—</span> HS</div>
+                    <div class="balance-amount-tl">≈ <span id="custodyTl">—</span> €</div>
+                    <div class="kp-cd__bal-note">Mahsuplaşmaya hazır</div>
+                </div>
             </div>
         </div>
     </div>
@@ -205,22 +232,6 @@
         <i class="fa-solid fa-triangle-exclamation me-2"></i>
         Bu müşteride <strong><span id="pendingCount">0</span></strong>
         adet onay bekleyen ledger kaydı var. Bu kayıtlar bakiyeye dahil değildir.
-    </div>
-
-    <!-- Aksiyon Butonları -->
-    <div class="d-flex flex-wrap gap-2 my-4">
-        <button type="button" class="btn btn-primary"
-                data-bs-toggle="modal" data-bs-target="#collectModal">
-            <i class="fa-solid fa-money-bill-wave me-1"></i> Tahsilat / Kapatma
-        </button>
-        <button type="button" class="btn btn-info"
-                data-bs-toggle="modal" data-bs-target="#offsetModal">
-            <i class="fa-solid fa-right-left me-1"></i> Emanet Mahsuplaşma
-        </button>
-        <a class="btn btn-light-warning"
-           href="{% url 'customers:cari-pending-approvals-page' %}">
-            <i class="fa-solid fa-stamp me-1"></i> Onay Bekleyenler
-        </a>
     </div>
 
     <!-- Ledger Tablosu -->
@@ -242,7 +253,7 @@
                             <th>Tarih</th>
                             <th>Tip</th>
                             <th class="text-end">Has (±)</th>
-                            <th class="text-end">TL (±)</th>
+                            <th class="text-end">Euro (±)</th>
                             <th>Para</th>
                             <th>Kasa</th>
                             <th>Açıklama</th>
@@ -291,29 +302,29 @@
             <!-- Özet rozetleri -->
             <div class="row g-2 mb-3">
                 <div class="col-6 col-md-3">
-                    <div class="bg-light p-2 rounded">
+                    <div class="cari-sum">
                         <div class="text-muted small">Toplam Giriş</div>
                         <div class="fw-bold"><span id="custodySumIn">—</span> HS</div>
                     </div>
                 </div>
                 <div class="col-6 col-md-3">
-                    <div class="bg-light p-2 rounded">
+                    <div class="cari-sum">
                         <div class="text-muted small">Toplam Çıkış</div>
                         <div class="fw-bold"><span id="custodySumOut">—</span> HS</div>
                     </div>
                 </div>
                 <div class="col-6 col-md-3">
-                    <div class="bg-light p-2 rounded">
+                    <div class="cari-sum">
                         <div class="text-muted small">Toplam Mahsup</div>
                         <div class="fw-bold"><span id="custodySumOffset">—</span> HS</div>
                     </div>
                 </div>
                 <div class="col-6 col-md-3">
-                    <div class="bg-light p-2 rounded">
+                    <div class="cari-sum">
                         <div class="text-muted small">Net Bakiye</div>
                         <div class="fw-bold text-info">
                             <span id="custodyHistoryBalance">—</span> HS
-                            <span class="text-muted small">≈ <span id="custodyHistoryBalanceTl">—</span> TL</span>
+                            <span class="text-muted small">≈ <span id="custodyHistoryBalanceTl">—</span> €</span>
                         </div>
                     </div>
                 </div>
@@ -344,7 +355,7 @@
     </div>
 
     <!-- ───────── FAZ 22 — Emanet İPTAL (REVERSAL) MODALI ───────── -->
-    <div class="modal fade" id="custodyReverseModal" tabindex="-1" aria-hidden="true">
+    <div class="modal fade kp-cd-modal" id="custodyReverseModal" tabindex="-1" aria-hidden="true">
       <div class="modal-dialog modal-dialog-centered">
         <div class="modal-content">
           <div class="modal-header">
@@ -383,7 +394,7 @@
 </div>
 
 <!-- ─────────── TAHSİLAT / KAPATMA MODALI ─────────── -->
-<div class="modal fade" id="collectModal" tabindex="-1" aria-hidden="true">
+<div class="modal fade kp-cd-modal" id="collectModal" tabindex="-1" aria-hidden="true">
   <div class="modal-dialog modal-lg modal-dialog-centered">
     <div class="modal-content">
       <div class="modal-header">
@@ -396,7 +407,7 @@
           <div class="alert alert-light-primary d-flex justify-content-between align-items-center">
             <div>Açık Borç:
               <strong><span id="modalOpenHs">—</span> HS</strong>
-              <span class="text-muted">≈ <span id="modalOpenTl">—</span> TL</span>
+              <span class="text-muted">≈ <span id="modalOpenTl">—</span> €</span>
             </div>
             <div class="d-flex align-items-center gap-2">
               <span>Anlık kur: <strong id="modalRate">—</strong></span>
@@ -492,7 +503,7 @@
                 <div class="fw-bold fs-5"><span id="prvCollHs">—</span></div>
               </div>
               <div class="col-md-3">
-                <div class="text-muted small">Tahsilat TL</div>
+                <div class="text-muted small">Tahsilat (Euro)</div>
                 <div class="fw-bold fs-5"><span id="prvCollTl">—</span></div>
               </div>
               <div class="col-md-3">
@@ -500,7 +511,7 @@
                 <div class="fw-bold fs-5 text-warning"><span id="prvAdjHs">—</span></div>
               </div>
               <div class="col-md-3">
-                <div class="text-muted small">Fark TL</div>
+                <div class="text-muted small">Fark (Euro)</div>
                 <div class="fw-bold fs-5 text-warning"><span id="prvAdjTl">—</span></div>
               </div>
             </div>
@@ -521,7 +532,7 @@
                 <div class="text-end">
                   <div class="text-muted small">Fazla Tutar</div>
                   <div class="fw-bold fs-4 text-success">
-                    +<span id="prvOverpaymentTl">—</span> TL
+                    +<span id="prvOverpaymentTl">—</span> €
                   </div>
                   <div class="small text-muted">
                     %<span id="prvOverpaymentPct">—</span> oranında
@@ -561,7 +572,7 @@
        - Kayıt onay bekleyenlerde kalır; admin Cari Hesap Merkezi'nden
          onaylar.
 -->
-<div class="modal fade" id="quickApproveModal" tabindex="-1" aria-hidden="true"
+<div class="modal fade kp-cd-modal" id="quickApproveModal" tabindex="-1" aria-hidden="true"
      data-bs-backdrop="static" data-bs-keyboard="false">
   <div class="modal-dialog modal-dialog-centered">
     <div class="modal-content">
@@ -591,7 +602,7 @@
             </div>
             <div class="col-6 text-end">
               <div class="text-muted small">Kapatılan Borç</div>
-              <div class="fw-bold"><span id="qaClosedTl">—</span> TL</div>
+              <div class="fw-bold"><span id="qaClosedTl">—</span> €</div>
             </div>
           </div>
         </div>
@@ -605,7 +616,7 @@
             </div>
             <div class="text-end">
               <div class="text-muted small">Fark Tutarı</div>
-              <div class="fw-bold fs-4" id="qaAmountTl">— TL</div>
+              <div class="fw-bold fs-4" id="qaAmountTl">— €</div>
               <div class="small text-muted">
                 Borca Oranı: %<span id="qaPct">—</span>
               </div>
@@ -663,7 +674,7 @@
 </div>
 
 <!-- ─────────── MAHSUPLAŞMA MODALI (FAZ 22.9 yenileme) ─────────── -->
-<div class="modal fade" id="offsetModal" tabindex="-1" aria-hidden="true">
+<div class="modal fade kp-cd-modal" id="offsetModal" tabindex="-1" aria-hidden="true">
   <div class="modal-dialog modal-lg modal-dialog-centered modal-dialog-scrollable">
     <div class="modal-content">
       <div class="modal-header">
@@ -690,7 +701,7 @@
               <div id="offsetLedgerCard" class="balance-card is-zero">
                 <div class="bc-label">CARİ BORÇ</div>
                 <div class="bc-hs"><span id="offsetLedgerHs">—</span> <small class="text-muted">HS</small></div>
-                <div class="bc-tl">≈ <span id="offsetLedgerTl">—</span> TL</div>
+                <div class="bc-tl">≈ <span id="offsetLedgerTl">—</span> €</div>
                 <div class="bc-hint" id="offsetLedgerHint">Yükleniyor…</div>
               </div>
             </div>
@@ -698,14 +709,14 @@
               <div id="offsetCustodyCard" class="balance-card is-custody">
                 <div class="bc-label">EMANET BAKİYE</div>
                 <div class="bc-hs"><span id="offsetCustodyHs">—</span> <small class="text-muted">HS</small></div>
-                <div class="bc-tl">≈ <span id="offsetCustodyTl">—</span> TL</div>
+                <div class="bc-tl">≈ <span id="offsetCustodyTl">—</span> €</div>
                 <div class="bc-hint" id="offsetCustodyHint">Mahsuplaşmaya hazır</div>
               </div>
             </div>
           </div>
 
           <div class="rate-row">
-            Anlık Has Kuru: <strong>≈ <span id="offsetModalRate">—</span> TL / HS</strong>
+            Anlık Has Kuru: <strong>≈ <span id="offsetModalRate">—</span> € / HS</strong>
           </div>
 
           <hr class="my-3">
@@ -762,17 +773,17 @@
                   Kur Farkı Bilgisi
                 </div>
                 <div class="small mt-1">
-                  Emanet ortalama kuru: <strong id="fxCustodyRate">—</strong> TL/HS
-                  · Bugünkü kur: <strong id="fxCurrentRate">—</strong> TL/HS
+                  Emanet ortalama kuru: <strong id="fxCustodyRate">—</strong> €/HS
+                  · Bugünkü kur: <strong id="fxCurrentRate">—</strong> €/HS
                 </div>
                 <div class="small">
-                  TL Karşılığı (emanet kuru): <strong id="fxAtCustody">—</strong>
-                  · TL Karşılığı (bugün): <strong id="fxAtCurrent">—</strong>
+                  Euro Karşılığı (emanet kuru): <strong id="fxAtCustody">—</strong>
+                  · Euro Karşılığı (bugün): <strong id="fxAtCurrent">—</strong>
                 </div>
               </div>
               <div class="text-end">
                 <div class="text-muted small">Fark</div>
-                <div class="fw-bold fs-5"><span id="fxDiffTl">—</span> TL</div>
+                <div class="fw-bold fs-5"><span id="fxDiffTl">—</span> €</div>
                 <div class="small text-muted" id="fxDirectionText">—</div>
               </div>
             </div>
@@ -809,7 +820,7 @@
 </div>
 
 <!-- ─────────── REVERSAL MODALI ─────────── -->
-<div class="modal fade" id="reverseModal" tabindex="-1" aria-hidden="true">
+<div class="modal fade kp-cd-modal" id="reverseModal" tabindex="-1" aria-hidden="true">
   <div class="modal-dialog modal-dialog-centered">
     <div class="modal-content">
       <div class="modal-header">
@@ -825,7 +836,7 @@
           <div class="mb-2 small">
             Tip: <strong id="revType"></strong> ·
             Has: <strong id="revHs"></strong> ·
-            TL: <strong id="revTl"></strong>
+            Euro: <strong id="revTl"></strong>
           </div>
           <label class="form-label required">İptal Nedeni</label>
           <textarea class="form-control" id="reverseReasonInput" rows="3" required></textarea>
@@ -1303,10 +1314,10 @@
             }
 
             if (adj > 0) {
-                hint.textContent = `Tahsilat eksik kalıyor — ${fmtHs(d.adjustment_hs)} HS (${fmtTl(d.adjustment_tl)} TL) için fark fişi seçmelisiniz.`;
+                hint.textContent = `Tahsilat eksik kalıyor — ${fmtHs(d.adjustment_hs)} HS (${fmtTl(d.adjustment_tl)} €) için fark fişi seçmelisiniz.`;
             } else if (d.has_overpayment) {
                 if (allowOverEl && allowOverEl.checked) {
-                    hint.textContent = `Borç tam kapanıyor; ${fmtTl(d.overpayment_tl)} TL kasa fazlası yazılacak.`;
+                    hint.textContent = `Borç tam kapanıyor; ${fmtTl(d.overpayment_tl)} € kasa fazlası yazılacak.`;
                 } else {
                     hint.textContent = `Tahsilat borçtan büyük — fazla tahsilatı kabul etmek için yukarıdaki anahtarı açın.`;
                 }
@@ -1391,7 +1402,7 @@
             amountTl = '—';
         }
         document.getElementById('qaAmountTl').textContent =
-            amountTl === '—' ? '—' : `${fmtTl(amountTl)} TL`;
+            amountTl === '—' ? '—' : `${fmtTl(amountTl)} €`;
         document.getElementById('qaPct').textContent = pct;
 
         // State seçimi
@@ -1560,7 +1571,7 @@
             card.classList.add('is-partial');
             elNL.classList.add('text-warning');
             const tlEq = (_offsetState.hasRate > 0) ? (amt * _offsetState.hasRate) : 0;
-            const tlText = (tlEq > 0) ? ` (≈ ${fmtTl(tlEq)} TL)` : '';
+            const tlText = (tlEq > 0) ? ` (≈ ${fmtTl(tlEq)} €)` : '';
             hint.innerHTML = `<i class="fa-solid fa-circle-half-stroke text-warning me-1"></i>`
                 + `Kısmi mahsup${tlText}. Kalan borç: <strong>${fmtHs(newLedger)} HS</strong>.`;
         } else {
@@ -1795,8 +1806,8 @@
             const setEl = (id, val) => { const e = document.getElementById(id); if (e) e.textContent = val; };
             setEl('fxCustodyRate', fmtTl(d.custody_avg_rate));
             setEl('fxCurrentRate', fmtTl(d.current_rate));
-            setEl('fxAtCustody',   fmtTl(d.amount_eur_at_custody) + ' TL');
-            setEl('fxAtCurrent',   fmtTl(d.amount_eur_at_current) + ' TL');
+            setEl('fxAtCustody',   fmtTl(d.amount_eur_at_custody) + ' €');
+            setEl('fxAtCurrent',   fmtTl(d.amount_eur_at_current) + ' €');
             setEl('fxDiffTl',      fmtTl(d.fx_diff_tl));
             const map = {
                 GAIN: 'Bugünkü kur emanet kurundan YÜKSEK — mağaza zararı yazılacak (FX_GAIN).',
@@ -1845,8 +1856,8 @@
                 <div><strong>Ekstre Tarihi:</strong> ${escapeHtml(today)}</div>
                 <div>${escapeHtml(rangeText)}</div>
                 <div><strong>Net Bakiye:</strong> ${escapeHtml(s.balance_hs || '0')} HS
-                    ≈ ${escapeHtml(s.current_balance_eur || '0')} TL
-                    (1 gr Has = ${escapeHtml(s.current_rate || '0')} TL)</div>
+                    ≈ ${escapeHtml(s.current_balance_eur || '0')} €
+                    (1 gr Has = ${escapeHtml(s.current_rate || '0')} €)</div>
                 <div>Toplam Giriş: ${escapeHtml(s.in_total_hs || '0')} HS ·
                      Toplam Çıkış: ${escapeHtml(s.out_total_hs || '0')} HS ·
                      Toplam Mahsup: ${escapeHtml(s.offset_total_hs || '0')} HS ·
@@ -1857,7 +1868,7 @@
                     <tr>
                         <th>Tarih</th><th>Tip</th><th>Ürün</th>
                         <th>Adet</th><th>Gram</th><th>Has</th>
-                        <th>Kur (TL/HS)</th><th>TL</th>
+                        <th>Kur (€/HS)</th><th>Euro</th>
                         <th>İşlem No</th><th>Açıklama</th>
                     </tr>
                 </thead>
@@ -1916,7 +1927,7 @@
         const rows = (lastCustodyData.rows || []);
         const data = [[
             'Tarih', 'Tip', 'Ürün', 'Adet', 'Gram', 'Has',
-            'Kur (TL/HS)', 'TL', 'İşlem No', 'Açıklama', 'Durum',
+            'Kur (€/HS)', 'Euro', 'İşlem No', 'Açıklama', 'Durum',
         ]];
         rows.forEach(r => {
             const status = r.is_deleted ? 'Silindi'
