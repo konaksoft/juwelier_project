@@ -1,10 +1,12 @@
 """Emanet yalnız kendi mağazasının müşterisi ve ürünüyle açılır."""
 from datetime import datetime, timezone as dt_timezone
 from decimal import Decimal
+from unittest.mock import patch
 
 from django.urls import reverse
 
 from apps.custody.models import CustomerCustodyLedger
+from apps.banking.models import BankAccount
 from apps.customers.models import Customers
 from apps.customers.services.custody_to_stock import CustodyToStockService
 from apps.products.models import Products
@@ -37,7 +39,7 @@ class CustodyIsolationTests(TwoStoreTestCase):
 
 
 class CustodyToStockTests(TwoStoreTestCase):
-    permission_codes = ('CUSTODY_CUSTODY_GET_ALL',)
+    permission_codes = ('CUSTODY_CUSTODY_GET_ALL', 'CUSTODY_CHANGE_STATUS')
 
     def setUp(self):
         super().setUp()
@@ -66,6 +68,17 @@ class CustodyToStockTests(TwoStoreTestCase):
                 pool.refresh_from_db()
                 self.assertEqual(pool.product_mileage, after)
                 self.assertEqual(pool.buy_price_hs, after / 1000)
+
+    def test_cash_settlement_with_a_euro_register(self):
+        self._custody(Decimal('585'))
+        register = BankAccount.objects.create(
+            store=self.store_a, name='Kasa', account_type='CASH', currency='EUR')
+        with patch('apps.customers.services.collection.get_current_has_rate', return_value=Decimal('100')):
+            response = self.client.post(reverse('custody:settlement'), {
+                'customer_id': self.customer.id, 'method': 'cash', 'amount_hs': '2',
+                'cash_amount_eur': '200', 'bank_account_id': register.id})
+        self.assertEqual(response.status_code, 200, response.content)
+        self.assertEqual(register.get_balance(), Decimal('200'))
 
     def test_receipt_shows_local_time(self):
         _, row = self._custody(Decimal('585'))

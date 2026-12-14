@@ -2933,13 +2933,15 @@
                     '<input type="number" id="settleCashAmount" class="form-control" step="0.01" min="0"></div>' +
                     '</div>'
                 );
-                _loadSettleBankAccounts('TRY');
+                _loadSettleBankAccounts(['{{ base_currency|escapejs }}', 'TRY']);
             } else if (method === 'fx') {
                 $f.html(
                     '<div class="row g-2">' +
                     '<div class="col-md-4"><label class="form-label fw-bold">Para Birimi</label>' +
                     '<select id="settleFxCurrency" class="form-select">' +
-                    '<option value="USD">USD</option><option value="EUR">EUR</option><option value="GBP">GBP</option>' +
+                    {% if base_currency != 'USD' %}'<option value="USD">USD</option>' +{% endif %}
+                    {% if base_currency != 'EUR' %}'<option value="EUR">EUR</option>' +{% endif %}
+                    {% if base_currency != 'GBP' %}'<option value="GBP">GBP</option>' +{% endif %}
                     '</select></div>' +
                     '<div class="col-md-4"><label class="form-label fw-bold">Kasa</label>' +
                     '<select id="settleBankAccount" class="form-select"><option value="">— Kasa seçin —</option></select></div>' +
@@ -2947,8 +2949,8 @@
                     '<input type="number" id="settleFxAmount" class="form-control" step="0.01" min="0"></div>' +
                     '</div>'
                 );
-                _loadSettleBankAccounts('USD');
-                $('#settleFxCurrency').on('change', function () { _loadSettleBankAccounts($(this).val()); });
+                _loadSettleBankAccounts([$('#settleFxCurrency').val()]);
+                $('#settleFxCurrency').on('change', function () { _loadSettleBankAccounts([$(this).val()]); });
             } else if (method === 'product') {
                 $f.html(
                     '<div class="alert alert-warning small mb-0">' +
@@ -2967,18 +2969,14 @@
             }
         }
 
-        function _loadSettleBankAccounts(currency) {
-            // Mevcut bir API yoksa, sayfa yüklenirken context'ten alabiliriz.
-            // Geçici çözüm: kullanıcıya manuel ID girişi iste yerine /banking endpoint'ini denesin.
-            // Burada en temiz yol: backend'den dropdown sunmak.
-            $.get('/banking/cashbox-accounts', {currency: currency}, function (res) {
-                const $sel = $('#settleBankAccount');
-                $sel.empty().append('<option value="">— Kasa seçin —</option>');
-                ((res && res.accounts) || []).forEach(function (a) {
-                    $sel.append('<option value="' + a.id + '">' + (a.name || a.id) + ' (' + (a.currency || '') + ')</option>');
-                });
+        function _loadSettleBankAccounts(currencies) {
+            const $sel = $('#settleBankAccount');
+            $.get("{% url 'customers:cari-bank-accounts' %}", function (res) {
+                const accounts = ((res && res.data) || []).filter(a => currencies.includes(a.currency || 'TRY'));
+                $sel.empty().append(new Option(accounts.length ? '— Kasa seçin —' : currencies[0] + ' kasası bulunamadı', ''));
+                accounts.forEach(a => $sel.append(new Option((a.name || a.id) + ' (' + (a.currency || '') + ')', a.id)));
             }).fail(function () {
-                // Sessiz yut — kullanıcı endpoint kuruluysa görür
+                $sel.empty().append(new Option('Kasa listesi alınamadı', ''));
             });
         }
 

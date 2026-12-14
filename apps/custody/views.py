@@ -30,6 +30,7 @@ from django.views.decorators.http import require_POST, require_GET
 
 from apps.stores.access import scope_products, scope_to_store
 from apps.roles.decorators import role_required
+from apps.settings.currency import get_store_primary_currency
 from apps.custody.models import CustomerCustodyLedger
 from apps.customers.models import Customers
 from apps.products.models import Products
@@ -158,6 +159,7 @@ def custody_index(request):
         'products': products,
         'total_hs': qs['total_hs'],
         'store': store,
+        'base_currency': get_store_primary_currency(store),
     })
 
 
@@ -1704,7 +1706,7 @@ def custody_settlement(request):
         custody_out = fifo_outs[0]
 
         if method in ('cash', 'fx'):
-            # Müşteri emanetini nakit (TL) veya döviz olarak alır.
+            # Müşteri emanetini nakit (ana para) veya döviz olarak alır.
             # CollectionService.collect_and_close akışı kullanılır;
             # bank_account zorunludur.
             from apps.banking.models import BankAccount
