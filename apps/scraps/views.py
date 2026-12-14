@@ -18,6 +18,7 @@ from django.db.models.functions import Greatest, Coalesce
 
 logger = logging.getLogger(__name__)
 
+from apps.stores.access import scope_selection_or_404
 from apps.helpers.numbers import parse_decimal_locale
 from apps.products.models import Products
 from apps.scraps.models import Scraps
@@ -2079,8 +2080,8 @@ def _cancel_single_process(*, proc, product, store, user, skip_recalculate=False
 @transaction.atomic
 def change_status(request):
     ids = request.POST.getlist('ids[]') or []
+    rows = scope_selection_or_404(Scraps.objects.filter(id__in=ids), request.user).select_related('product')
     try:
-        rows = Scraps.objects.filter(id__in=ids).select_related('product')
         for r in rows:
             new_state = not r.is_active
             r.is_active = new_state
