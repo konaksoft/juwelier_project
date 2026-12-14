@@ -62,3 +62,10 @@ class GoldPurchaseIsolationTests(TwoStoreTestCase):
                     'supplier_id': supplier.pk, 'gold_purchase_id': self.own.product_id, 'material_type': 'WATCH'})
                 self.assertEqual(response.status_code, 404)
                 self.assertEqual(self._state(), before)
+
+    def test_new_product_needs_a_karat(self):
+        url, before = reverse('gold-purchases:add'), Products.objects.count()
+        form = {'jewelry_type': 'Yüzük', 'gram': '1', 'product_mileage': '585'}
+        for karat in ('', '0'):
+            self.assertIn('ayar', self.client.post(url, {**form, 'gold_rate': karat}).json()['error_msg'])
+        self.assertEqual(Products.objects.count(), before)

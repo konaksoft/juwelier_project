@@ -761,6 +761,8 @@ def gold_purchase_add(request):
     record_id = request.POST.get('gold_purchase_id')
     store = request.user.store
     _check_supplier_or_404(request)
+    if not record_id and parse_decimal_locale(request.POST.get('gold_rate')) <= 0:
+        return JsonResponse({'error': True, 'error_msg': 'Lütfen altın ayarını seçin.'})
     # Kategori kontrolü (Hata almamak için try-except veya get_or_create kullanılabilir)
     try:
         category = Categories.objects.get(name='Barkodlu Ürünler', is_deleted=False)
