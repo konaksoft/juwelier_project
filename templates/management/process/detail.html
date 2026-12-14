@@ -778,7 +778,7 @@
                         <span class="input-group-text"><i class="fa-solid fa-phone"></i></span>
                         <input type="tel" class="form-control" id="ppPhoneInput"
                                value="{{ customer_phone_clean }}"
-                               placeholder="905551234567"
+                               placeholder="4915212345678"
                                inputmode="tel" autocomplete="off">
                     </div>
                     <p class="kp-fm-help">Boş bırakırsanız alıcıyı WhatsApp'ta seçersiniz.</p>
@@ -837,10 +837,12 @@
     };
 
     function cleanPhone(raw) {
-        var d = (raw || '').replace(/\D/g, '');
-        if (!d) return '';
-        if (d.length === 10 && d[0] !== '0') return '90' + d;        // 5551234567
-        if (d.length === 11 && d.startsWith('0')) return '90' + d.substring(1); // 0555...
+        raw = (raw || '').trim();
+        var d = raw.replace(/\D/g, '');
+        if (!d || raw[0] === '+') return d;
+        if (d.startsWith('00')) return d.substring(2);               // 0049152...
+        if (d[0] === '0') return '49' + d.substring(1);              // 0152...
+        if (d.length <= 10 || /^1[5-7]\d{9}$/.test(d)) return '49' + d; // 152...
         return d; // already includes country code
     }
 

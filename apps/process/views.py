@@ -1,3 +1,4 @@
+import re
 import os
 import random
 import logging
@@ -749,6 +750,22 @@ def delete(request):
     return JsonResponse({'result': False, 'error': True, 'error_msg': 'Geçersiz istek.'})
 
 
+def whatsapp_phone(raw):
+    """wa.me için yalnız rakam döndürür; ülke kodu olmayan numaraya Almanya kodu (49) ekler."""
+    raw = str(raw or '').strip()
+    digits = re.sub(r'\D', '', raw)
+    if raw.startswith('+') or not digits:
+        return digits
+    if digits.startswith('00'):
+        return digits[2:]
+    if digits.startswith('0'):
+        return '49' + digits[1:]
+    # 0'sız yazılmış yerel numara; Alman cep numarası (15x/16x/17x) 11 hane olabilir
+    if len(digits) <= 10 or re.fullmatch(r'1[5-7]\d{9}', digits):
+        return '49' + digits
+    return digits
+
+
 @login_required(login_url='login')
 def process_detail_page(request, process_no: str):
     _ENTRY_SET = {"PURCHASE", "STOCK_IN", "RETURN", "ORDER_IN"}
@@ -844,14 +861,7 @@ def process_detail_page(request, process_no: str):
     public_token = make_public_process_token(process_no)
     customer_phone_clean = ''
     if customer and getattr(customer, 'phone', None):
-        digits = ''.join(ch for ch in str(customer.phone) if ch.isdigit())
-        if digits:
-            if digits.startswith('90'):
-                customer_phone_clean = digits
-            elif digits.startswith('0'):
-                customer_phone_clean = '90' + digits[1:]
-            else:
-                customer_phone_clean = '90' + digits
+        customer_phone_clean = whatsapp_phone(customer.phone)
 
     context = {
         "process_no": process_no,
