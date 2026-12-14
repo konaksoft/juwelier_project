@@ -15,6 +15,7 @@ from django.utils import timezone
 from django.views.decorators.http import require_http_methods
 
 # Modeller ve diğer importlar
+from apps.stores.access import scope_selection_or_404
 from apps.activity_logs.views import write_log
 from apps.gold_purchases.models import GoldPurchases, ProductCategory, BarcodeTemplate
 from apps.helpers.image_resize import process_image
@@ -1234,9 +1235,10 @@ def get_all(request):
 def delete(request):
     if request.method == 'POST':
         ids = request.POST.getlist('ids[]')
+        selection = scope_selection_or_404(GoldPurchases.objects.filter(id__in=ids), request.user)
         try:
             with transaction.atomic():
-                records = GoldPurchases.objects.filter(id__in=ids).select_related('product')
+                records = selection.select_related('product')
                 store = request.user.store
 
                 for gp in records:
@@ -1353,9 +1355,9 @@ def delete(request):
 def change_status(request):
     if request.method == 'POST':
         ids = request.POST.getlist('ids[]')
+        products = scope_selection_or_404(Products.objects.filter(id__in=ids), request.user)
         try:
             with transaction.atomic():
-                products = Products.objects.filter(id__in=ids)
                 for p in products:
                     p.is_active = not p.is_active
                     p.save(update_fields=['is_active'])
