@@ -2,6 +2,7 @@
 import re
 from decimal import Decimal, InvalidOperation
 from uuid import uuid4
+from apps.stores.access import scope_selection_or_404, scope_to_store
 from apps.settings.send_mail import EmailService
 
 from django.conf import settings
@@ -9,7 +10,7 @@ from django.contrib.auth.decorators import login_required
 from django.core.mail import send_mail
 from django.db import transaction
 from django.db.models import Q
-from django.http import JsonResponse
+from django.http import Http404, JsonResponse
 from django.shortcuts import render, get_object_or_404
 from django.template.loader import render_to_string
 from django.urls import reverse
@@ -491,9 +492,10 @@ def get_workshop_product(request):
 def delete_repairs(request):
     if request.method == "POST":
         ids = request.POST.getlist("ids[]")
+        selection = scope_selection_or_404(Repairs.objects.filter(id__in=ids), request.user)
         try:
             with transaction.atomic():
-                Repairs.objects.filter(id__in=ids).delete()
+                selection.delete()
             return JsonResponse({"result": True})
         except Exception as e:
             return JsonResponse({"result": False, "error": True, "error_msg": str(e)})
@@ -504,8 +506,8 @@ def delete_repairs(request):
 def change_repair_status(request):
     if request.method == "POST":
         ids = request.POST.getlist("ids[]")
+        records = scope_selection_or_404(Repairs.objects.filter(id__in=ids), request.user)
         try:
-            records = Repairs.objects.filter(id__in=ids)
             for record in records:
                 record.is_active = not record.is_active
                 record.save(update_fields=["is_active"])
@@ -524,7 +526,7 @@ def change_status(request):
     status = request.POST.get("status")
 
     try:
-        record = Repairs.objects.get(id=rec_id)
+        record = get_object_or_404(scope_to_store(Repairs.objects.all(), request.user), id=rec_id)
         if record.is_completed:
             return JsonResponse({
                 "result": False, "error": True,
@@ -578,6 +580,8 @@ def change_status(request):
 
         return JsonResponse({"result": True, "new_status": status})
 
+    except Http404:
+        raise
     except Exception as e:
         return JsonResponse({"result": False, "error": True, "error_msg": str(e)})
 
@@ -589,13 +593,13 @@ def change_status_bulk(request):
     status = request.POST.get("status")
     if not ids or not status:
         return JsonResponse({"result": False, "error": True, "error_msg": "Eksik parametre."})
+    selection = scope_selection_or_404(Repairs.objects.filter(id__in=ids, is_deleted=False), request.user)
     try:
         now = timezone.now()
         processed_records = []
 
         with transaction.atomic():
-            qs = Repairs.objects.filter(id__in=ids, is_deleted=False)
-            for r in qs:
+            for r in selection:
                 if r.is_completed:
                     continue
 
@@ -651,7 +655,7 @@ def get_repair_details(request, repair_id):
     if not repair_id:
         return JsonResponse({"result": False, "error": True, "error_msg": "Kayıt ID eksik."})
     try:
-        r = get_object_or_404(Repairs, id=repair_id)
+        r = get_object_or_404(scope_to_store(Repairs.objects.all(), request.user), id=repair_id)
 
         data = {
             "id": str(r.id),
@@ -676,6 +680,8 @@ def get_repair_details(request, repair_id):
             "updated_at": fmt_local(r.updated_at, "%Y-%m-%d %H:%M:%S"),
         }
         return JsonResponse({"result": True, "repair": data})
+    except Http404:
+        raise
     except Exception as e:
         return JsonResponse({"result": False, "error": True, "error_msg": str(e)})
 
@@ -683,7 +689,7 @@ def get_repair_details(request, repair_id):
 @login_required(login_url="login")
 @role_required("REPAIRS_REPAIR_INDEX")
 def repair_receipt_view(request, repair_id):
-    r = get_object_or_404(Repairs, id=repair_id, is_deleted=False)
+    r = get_object_or_404(scope_to_store(Repairs.objects.filter(is_deleted=False), request.user), id=repair_id)
     paper = "58" if request.GET.get("paper") == "58" else "80"
     auto_print = (request.GET.get("print") in ["1", "true", "yes"])
 
