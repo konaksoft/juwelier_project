@@ -1,4 +1,6 @@
 """Mağaza izolasyonu: tedarikçi, çantacı ve atölye detayları yalnız kendi mağazasında açılır."""
+import json
+
 from django.contrib.auth import get_user_model
 from django.test import TestCase
 from django.urls import reverse
@@ -61,3 +63,64 @@ class DetailStoreIsolationTests(TestCase):
             params = {'supplier_id': box['cantaci'].pk}
             self.assertEqual(self.client.get(moves, params).json()['recordsTotal'], count)
             self.assertEqual(self.client.get(status, params).json()['exists'], exists)
+
+
+class WriteStoreIsolationTests(TestCase):
+    """Başka mağazanın tedarikçi ve atölye kaydı değiştirilemez."""
+
+    @classmethod
+    def setUpTestData(cls):
+        DetailStoreIsolationTests.setUpTestData.__func__(cls)
+
+    def setUp(self):
+        self.client.force_login(self.user)
+
+    def _post(self, name, data, status):
+        response = self.client.post(reverse(name), data)
+        self.assertEqual(response.status_code, status, response.content[:300])
+
+    def _state(self, box):
+        s, c, w = box['supplier'], box['cantaci'], box['workshop']
+        return (
+            list(Suppliers.objects.filter(pk__in=[s.pk, c.pk]).order_by('pk').values()),
+            list(Workshops.objects.filter(pk=w.pk).values()),
+            list(SupplierLedger.objects.filter(supplier__in=[s, c]).order_by('pk').values()),
+        )
+
+    def _writes(self, box):
+        s, c, w = box['supplier'].pk, box['cantaci'].pk, box['workshop'].pk
+        entries = json.dumps([{'currency': 'EUR', 'direction': 'RECEIVABLE', 'amount': '10.00',
+                               'exchange_rate_eur': '1'}])
+        return [
+            ('suppliers:add', {'supplier_id': s, 'company_name': 'YENI'}),
+            ('suppliers:add', {'supplier_id': c, 'company_name': 'YENI'}),
+            ('suppliers:change-status', {'ids[]': [s]}),
+            ('suppliers:adjustment-create', {'supplier_id': c, 'mode': 'ALL', 'description': 'test'}),
+            ('suppliers:opening-balance-create', {'supplier_id': s, 'entries': entries, 'description': 'test'}),
+            ('workshops:add', {'workshop_id': w, 'company_name': 'YENI', 'person_name': 'A', 'person_surname': 'B',
+                               'email': 'a@test.local', 'phone': '1', 'company_address': 'X'}),
+            ('workshops:change-status', {'ids[]': [w]}),
+            ('workshops:delete', {'ids[]': [w]}),
+        ]
+
+    def test_own_records_are_written(self):
+        for name, data in self._writes(self.own):
+            with self.subTest(name=name):
+                before = self._state(self.own)
+                self._post(name, data, 200)
+                self.assertNotEqual(self._state(self.own), before)
+
+    def test_other_store_records_are_404_and_unchanged(self):
+        before = self._state(self.foreign)
+        for name, data in self._writes(self.foreign):
+            with self.subTest(name=name):
+                self._post(name, data, 404)
+                self.assertEqual(self._state(self.foreign), before)
+
+    def test_mixed_selection_changes_nothing(self):
+        before = self._state(self.own), self._state(self.foreign)
+        for name, key in (('suppliers:change-status', 'supplier'),
+                          ('workshops:change-status', 'workshop'), ('workshops:delete', 'workshop')):
+            with self.subTest(name=name):
+                self._post(name, {'ids[]': [self.own[key].pk, self.foreign[key].pk]}, 404)
+                self.assertEqual((self._state(self.own), self._state(self.foreign)), before)

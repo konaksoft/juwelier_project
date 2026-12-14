@@ -1,7 +1,7 @@
 from datetime import timedelta
 
 from django.contrib.auth.decorators import login_required
-from django.http import JsonResponse
+from django.http import Http404, JsonResponse
 from django.shortcuts import get_object_or_404
 from django.shortcuts import render
 from django.urls import reverse
@@ -28,7 +28,7 @@ def add_workshop(request):
     workshop_id = request.POST.get('workshop_id')
 
     if workshop_id:
-        record = get_object_or_404(Workshops, id=workshop_id)
+        record = get_object_or_404(Workshops, id=workshop_id, store=request.user.store)
         record.company_name = request.POST.get("company_name")
         record.person_name = request.POST.get("person_name")
         record.person_surname = request.POST.get("person_surname")
@@ -58,10 +58,15 @@ def delete(request):
         ids = request.POST.getlist('ids[]')
         try:
             records = Workshops.objects.filter(id__in=ids)
+            # Seçimde başka mağazanın kaydı varsa hiçbir kayıt değiştirilmez
+            if records.exclude(store=request.user.store).exists():
+                raise Http404
             for record in records:
                 record.is_deleted = True
                 record.save()
             return JsonResponse({'result': True})
+        except Http404:
+            raise
         except Exception as e:
             return JsonResponse({'result': False, 'error': True, 'error_msg': str(e)})
     return JsonResponse({'result': False, 'error': True, 'error_msg': 'Geçersiz istek.'})
@@ -74,10 +79,15 @@ def change_status(request):
         ids = request.POST.getlist('ids[]')
         try:
             records = Workshops.objects.filter(id__in=ids)
+            # Seçimde başka mağazanın kaydı varsa hiçbir kayıt değiştirilmez
+            if records.exclude(store=request.user.store).exists():
+                raise Http404
             for record in records:
                 record.is_active = not record.is_active
                 record.save()
             return JsonResponse({'result': True})
+        except Http404:
+            raise
         except Exception as e:
             return JsonResponse({'result': False, 'error': True, 'error_msg': str(e)})
     return JsonResponse({'result': False, 'error': True, 'error_msg': 'Geçersiz istek.'})

@@ -8,7 +8,7 @@ from django.db.models import Q
 from django.db.models import Sum, DecimalField, Value, Avg
 from django.db.models.aggregates import Max
 from django.db.models.functions import Coalesce
-from django.http import HttpResponse
+from django.http import Http404, HttpResponse
 from django.http import JsonResponse
 from django.shortcuts import get_object_or_404
 from django.shortcuts import render
@@ -487,7 +487,7 @@ def suppliers_view(request):
 def add_supplier(request):
     sid = request.POST.get('supplier_id')
     if sid:
-        rec = get_object_or_404(Suppliers, id=sid)
+        rec = get_object_or_404(Suppliers, id=sid, store=request.user.store)
     else:
         rec = Suppliers(store_id=request.user.store_id)
 
@@ -595,6 +595,9 @@ def delete(request):
 def change_status(request):
     ids = request.POST.getlist('ids[]')
     qs = Suppliers.objects.filter(id__in=ids)
+    # Seçimde başka mağazanın kaydı varsa hiçbir kayıt değiştirilmez
+    if qs.exclude(store=request.user.store).exists():
+        raise Http404
     for s in qs:
         s.is_active = not s.is_active
         s.save(update_fields=['is_active'])
@@ -1593,7 +1596,7 @@ def supplier_adjustment_create(request):
     try:
         supplier = (Suppliers.objects
                     .select_for_update()
-                    .get(pk=supplier_id))
+                    .get(pk=supplier_id, store=request.user.store))
     except Suppliers.DoesNotExist:
         return JsonResponse(
             {'error': True, 'error_msg': 'Tedarikçi bulunamadı.'}, status=404
@@ -2006,7 +2009,7 @@ def supplier_opening_balance_create(request):
     try:
         supplier = (Suppliers.objects
                     .select_for_update()
-                    .get(pk=supplier_id))
+                    .get(pk=supplier_id, store=request.user.store))
     except Suppliers.DoesNotExist:
         return JsonResponse(
             {'error': True, 'error_msg': 'Tedarikçi bulunamadı.'}, status=404
