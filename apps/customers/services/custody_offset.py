@@ -30,6 +30,7 @@ from typing import Optional, List
 from django.db import transaction
 from django.db.models import Sum, Q
 from django.db.models.functions import Coalesce
+from django.utils import timezone
 
 from apps.customers.models import CustomerLedger
 from apps.custody.models import CustomerCustodyLedger
@@ -410,7 +411,7 @@ class CustodyOffsetService:
         for ch in children_qs[:10]:
             label = type_label.get(ch.custody_type, ch.custody_type)
             try:
-                ts = ch.created_on.strftime('%d.%m.%Y %H:%M')
+                ts = timezone.localtime(ch.created_on).strftime('%d.%m.%Y %H:%M')
             except Exception:
                 ts = '-'
             details.append(

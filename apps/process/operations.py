@@ -750,7 +750,7 @@ def ops_detail(request):
 
         proc_rows.append({
             "row_id": str(p.id),
-            "date": _proc_datetime(p).strftime("%Y-%m-%d %H:%M"),
+            "date": timezone.localtime(_proc_datetime(p)).strftime("%Y-%m-%d %H:%M"),
             "process_type": _proc_kind_tr(p),
             "tx": tx,
             "name": _product_name(p),
@@ -813,7 +813,7 @@ def ops_detail(request):
 
             bind_rows.append({
                 "row_id": str(lg.id),
-                "date": lg.created_on.strftime("%Y-%m-%d %H:%M"),
+                "date": timezone.localtime(lg.created_on).strftime("%Y-%m-%d %H:%M"),
                 "supplier": sup_name,
                 "kind": str(getattr(lg, "transaction_type", "ENTRY")).upper(),
                 "qty": qty_txt,
@@ -856,7 +856,7 @@ def ops_detail(request):
 
                 bind_rows.append({
                     "row_id": pn,
-                    "date": dt.strftime("%Y-%m-%d %H:%M"),
+                    "date": timezone.localtime(dt).strftime("%Y-%m-%d %H:%M"),
                     "supplier": sup_name,
                     "kind": kind_str,
                     "qty": qty_display,
@@ -870,7 +870,7 @@ def ops_detail(request):
                 for lg in rows:
                     bind_rows.append({
                         "row_id": str(lg.id),
-                        "date": lg.created_on.strftime("%Y-%m-%d %H:%M"),
+                        "date": timezone.localtime(lg.created_on).strftime("%Y-%m-%d %H:%M"),
                         "supplier": lg.supplier.company_name if lg.supplier else "-",
                         "kind": str(getattr(lg, "transaction_type", "ENTRY")).upper(),
                         "amount": float(_q3(getattr(lg, "amount_value", 0))),

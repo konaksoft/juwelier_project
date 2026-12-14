@@ -500,7 +500,7 @@ def get_all_contracts(request):
             'id': str(item.id),
             'name': item.name,
             'description': item.description,
-            'created_at': item.created_at.strftime('%Y-%m-%d %H:%M') if item.created_at else '',
+            'created_at': timezone.localtime(item.created_at).strftime('%Y-%m-%d %H:%M') if item.created_at else '',
             'is_active': item.is_active,
         })
 

@@ -1023,7 +1023,7 @@ def custody_get_all(request):
             "staff_delivered": _staff_name(r.delivered_by),
             "staff": _staff_name(r.created_by),
             "description": r.description or "",
-            "created_on": r.created_on.strftime("%d/%m/%Y %H:%M"),
+            "created_on": timezone.localtime(r.created_on).strftime("%d/%m/%Y %H:%M"),
             "is_returned": r.is_returned,
             "is_active": r.is_active,
             "is_deleted": r.is_deleted,
@@ -1071,7 +1071,7 @@ def custody_receipt_data(request, custody_id):
         'process_no': r.process_no or '',
         'custody_type': r.custody_type,
         'custody_type_label': dict(CustomerCustodyLedger.CUSTODY_TYPE_CHOICES).get(r.custody_type, r.custody_type),
-        'created_on': r.created_on.strftime('%d/%m/%Y %H:%M'),
+        'created_on': timezone.localtime(r.created_on).strftime('%d/%m/%Y %H:%M'),
         'created_on_iso': r.created_on.isoformat(),
 
         'customer': {
@@ -1212,7 +1212,7 @@ def customer_custody_history(request, customer_id):
             'staff_received': _staff_name(r.received_by),
             'staff_delivered': _staff_name(r.delivered_by),
             'created_by': _staff_name(r.created_by),
-            'created_on': r.created_on.strftime('%d/%m/%Y %H:%M'),
+            'created_on': timezone.localtime(r.created_on).strftime('%d/%m/%Y %H:%M'),
             'created_on_iso': r.created_on.isoformat(),
         })
 
@@ -1313,7 +1313,7 @@ def custody_by_process_no(request, process_no):
             'has_reversal': r.has_reversal,
             'description': r.description or '',
             'created_by': _staff_name(r.created_by),
-            'created_on': r.created_on.strftime('%d/%m/%Y %H:%M'),
+            'created_on': timezone.localtime(r.created_on).strftime('%d/%m/%Y %H:%M'),
         })
 
     balance = (in_total - out_total - offset_total + reversal_effect).quantize(Decimal('0.001'))
@@ -1945,7 +1945,7 @@ def custody_store_summary(request):
             'product': r.product.name if r.product else '-',
             'days_open': delta_days,
             'amount_hs': f"{r.amount_hs:.3f}",
-            'created_on': r.created_on.strftime('%d/%m/%Y'),
+            'created_on': timezone.localtime(r.created_on).strftime('%d/%m/%Y'),
         })
 
     return JsonResponse({

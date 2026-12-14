@@ -837,7 +837,7 @@ def process_detail_page(request, process_no: str):
             "type_label": pm['label'],
             "icon": pm['icon'],
             "color": pm['color'],
-            "date": pay.date.strftime("%d.%m.%Y %H:%M"),
+            "date": fmt_local(pay.date),
             "amount_raw": float(pay.amount),
             "amount": _fmt_tl(pay.amount),
             "is_refund": pay.is_output,
@@ -882,7 +882,7 @@ def process_detail_page(request, process_no: str):
 
     context = {
         "process_no": process_no,
-        "date": first.date.strftime("%d.%m.%Y %H:%M"),
+        "date": fmt_local(first.date),
         "employee_name": f"{first.employee.first_name} {first.employee.last_name}".strip() if first.employee else "—",
         "employee_username": getattr(first.employee, 'username', '') or '',
         "customer": customer,
@@ -1104,7 +1104,7 @@ def public_process_detail(request, token: str):
     for pay in pays:
         payments_pub.append({
             'label': _PAY_LABEL.get(pay.payment_type, 'Diğer'),
-            'date': pay.date.strftime('%d.%m.%Y %H:%M'),
+            'date': fmt_local(pay.date),
             'amount': _fmt_tl(pay.amount),
             'amount_raw': float(pay.amount),
             'is_refund': pay.is_output,
@@ -1141,7 +1141,7 @@ def public_process_detail(request, token: str):
     context = {
         'invalid_token': False,
         'process_no': process_no,
-        'date': first.date.strftime('%d.%m.%Y %H:%M'),
+        'date': fmt_local(first.date),
         'customer_name': (f"{customer.first_name} {customer.last_name}".strip()
                           if customer else 'Müşteri'),
         'store': store_info,
@@ -2245,7 +2245,7 @@ def profit_report_pdf(request):
         or getattr(store, 'name', None)
         or 'Kuyum Plus'
     )
-    report_date = timezone.now().strftime('%d/%m/%Y %H:%M')
+    report_date = timezone.localtime().strftime('%d/%m/%Y %H:%M')
 
     # Filtre etiketleri
     filter_labels = []
