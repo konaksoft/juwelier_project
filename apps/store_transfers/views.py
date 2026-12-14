@@ -254,19 +254,22 @@ def transfer_get_all(request):
 def transfer_destination_stores(request):
     """Yeni transfer modalında 'hedef şube' dropdown'ı için aktif şubeler.
 
-    Kullanıcının kendi şubesi hariç, gelen-transfer kabul eden tüm aktif
-    şubeleri döner. FAZ 48'de UserStoreAccess izole edilebilir.
+    Kullanıcının kendi şubesi hariç, aynı şirketin gelen-transfer kabul eden
+    aktif şubelerini döner.
     """
     user_store = request.user.store
+    if user_store is None or user_store.company_id is None:
+        return JsonResponse({'result': True, 'stores': []})
     qs = (
         Stores.objects
         .filter(
+            company_id=user_store.company_id,
             is_active=True,
             is_deleted=False,
             is_branch_active=True,
             allows_inbound_transfer=True,
         )
-        .exclude(id=user_store.id if user_store else None)
+        .exclude(id=user_store.id)
         .order_by('-branch_type', 'title')
     )
     data = [

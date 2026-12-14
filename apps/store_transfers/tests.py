@@ -8,7 +8,7 @@ from apps.banking.models import BankAccount, CashboxLedger
 from apps.roles.models import Permission, RoleDetail, Roles
 from apps.store_transfers.models import StoreTransfer
 from apps.store_transfers.services import (
-    InvalidTransferStateError, StoreTransferService, get_transit_account)
+    InvalidTransferStateError, StoreTransferService, TransferError, get_transit_account)
 from apps.stores.models import Company, Stores
 from apps.stores.testing import TwoStoreTestCase
 
@@ -16,6 +16,12 @@ from apps.stores.testing import TwoStoreTestCase
 class CashTransferTests(TwoStoreTestCase):
     permission_codes = (
         'STORE_TRANSFERS_TRANSFER_REJECT_ACTION', 'STORE_TRANSFERS_TRANSFER_ACCEPT_ACTION')
+
+    @classmethod
+    def setUpTestData(cls):
+        super().setUpTestData()
+        cls.store_b.company = cls.store_a.company
+        cls.store_b.save()
 
     def _transfer(self, currency='EUR'):
         # self.user store_a'dadır; hedef şube odur.
@@ -104,3 +110,66 @@ class TransferPermissionTests(TwoStoreTestCase):
         # Pakette olmayan işlem kapalı kalır.
         self.assertEqual(
             self.client.post(reverse('store_transfers:cancel', args=[other.id])).status_code, 302)
+
+
+class TransferCompanyTests(TwoStoreTestCase):
+    """store_a ve store_b ayrı şirketlerdedir; transfer yalnız aynı şirket içinde yapılır."""
+    permission_codes = (
+        'STORE_TRANSFERS_TRANSFER_DESTINATION_STORES', 'STORE_TRANSFERS_TRANSFER_CREATE_ACTION')
+
+    def setUp(self):
+        super().setUp()
+        self.sibling = Stores.objects.create(
+            store_id='10000000053', company=self.store_a.company, title='3')
+        self.register = BankAccount.objects.create(
+            store=self.store_a, name='EUR', account_type='CASH', currency='EUR')
+        CashboxLedger.objects.create(
+            cashbox=self.register, store=self.store_a, movement_type='INCOME', amount=Decimal('500'),
+            currency='EUR', amount_eur_equivalent=Decimal('500'))
+        self.item = {'currency': 'EUR', 'amount': '200', 'amount_eur': '200',
+                     'source_bank_account_id': str(self.register.id)}
+
+    def _create(self, store, items=None):
+        return self.client.post(reverse('store_transfers:create'), json.dumps({
+            'destination_store_id': str(store.id), 'dispatch_now': True, 'items': items or [self.item],
+        }), content_type='application/json').json()
+
+    def test_list_shows_only_the_same_company(self):
+        url = reverse('store_transfers:destination_stores')
+        self.assertEqual(
+            [s['id'] for s in self.client.get(url).json()['stores']], [str(self.sibling.id)])
+
+    def test_stores_without_company_do_not_match(self):
+        Stores.objects.update(company=None)
+        self.assertEqual(
+            self.client.get(reverse('store_transfers:destination_stores')).json()['stores'], [])
+        self.assertFalse(self._create(self.sibling)['result'])
+
+    def test_create_is_limited_to_the_same_company(self):
+        self.assertIn('aynı şirketin', self._create(self.store_b)['error_msg'])
+        self.assertFalse(StoreTransfer.objects.exists())
+        self.assertEqual(self.register.get_balance(), 500)
+        self.assertTrue(self._create(self.sibling)['result'])
+        self.assertEqual(self.register.get_balance(), 300)
+
+    def test_product_transfer_is_refused_too(self):
+        with self.assertRaisesMessage(TransferError, 'aynı şirketin'):
+            StoreTransferService.create_draft(
+                source_store=self.store_a, destination_store=self.store_b,
+                items_payload=[{'item_type': 'STOCK', 'product_id': None, 'quantity_pieces': 1}])
+
+    def test_older_foreign_transfers_can_only_be_rejected(self):
+        transfer = StoreTransferService.create_draft(
+            source_store=self.store_a, destination_store=self.sibling, items_payload=[self.item])
+        StoreTransfer.objects.filter(pk=transfer.pk).update(destination_store=self.store_b)
+        transfer = StoreTransfer.objects.get(pk=transfer.pk)
+        with self.assertRaisesMessage(TransferError, 'aynı şirketin'):
+            StoreTransferService.dispatch_transfer(transfer)
+        StoreTransfer.objects.filter(pk=transfer.pk).update(destination_store=self.sibling)
+        StoreTransferService.dispatch_transfer(StoreTransfer.objects.get(pk=transfer.pk))
+        StoreTransfer.objects.filter(pk=transfer.pk).update(destination_store=self.store_b)
+        transfer = StoreTransfer.objects.get(pk=transfer.pk)
+        with self.assertRaisesMessage(TransferError, 'aynı şirketin'):
+            StoreTransferService.accept_transfer(transfer)
+        StoreTransferService.reject_transfer(transfer, reason='test')
+        self.assertEqual(self.register.get_balance(), 500)

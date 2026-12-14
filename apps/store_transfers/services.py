@@ -137,6 +137,12 @@ def get_transit_account(store: Stores, currency: str) -> BankAccount:
     return transit
 
 
+def _require_same_company(source: Stores, destination: Stores) -> None:
+    """Transfer yalnız aynı şirketin şubeleri arasında yapılır; şirketi boş mağaza eşleşmez."""
+    if source.company_id is None or source.company_id != destination.company_id:
+        raise TransferError("Transfer yalnız aynı şirketin şubeleri arasında yapılabilir.")
+
+
 def _resolve_destination_account(store: Stores, currency: str) -> BankAccount:
     """Hedef şubede currency-eşleşen ilk standart CASH/BANK hesabını döner.
 
@@ -363,6 +369,7 @@ class StoreTransferService:
         # --- Doğrulamalar ---
         if source_store.id == destination_store.id:
             raise TransferError("Kaynak ve hedef şube aynı olamaz.")
+        _require_same_company(source_store, destination_store)
         if not source_store.is_branch_active:
             raise TransferError("Kaynak şube operasyonel değil.")
         if not destination_store.is_branch_active:
@@ -547,6 +554,7 @@ class StoreTransferService:
             raise InvalidTransferStateError(
                 f"Transfer dispatch için DRAFT durumunda olmalı, mevcut: {transfer.status}"
             )
+        _require_same_company(transfer.source_store, transfer.destination_store)
 
         items = list(transfer.items.all())
         if not items:
@@ -714,6 +722,8 @@ class StoreTransferService:
             raise InvalidTransferStateError(
                 f"Transfer accept için IN_TRANSIT durumunda olmalı, mevcut: {transfer.status}"
             )
+        # Başka şirketten gelen eski transfer yalnız reddedilebilir (para/ürün kaynağa döner).
+        _require_same_company(transfer.source_store, transfer.destination_store)
 
         items = list(transfer.items.all())
         any_rejected = False
