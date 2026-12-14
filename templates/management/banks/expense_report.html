@@ -8,37 +8,10 @@
    ============================================================================ #}
 
 {% block header %}
+    <link href="{% static 'management/css/kp-detail.css' %}?v=20261214a" rel="stylesheet" type="text/css"/>
     <style>
-        .rpt-card {
-            border: 1px solid rgba(0, 0, 0, 0.075);
-            box-shadow: 0 4px 14px rgba(0, 0, 0, 0.04);
-        }
-
-        .kpi {
-            background: linear-gradient(135deg, #fafbfc, #f1f5f9);
-            border-radius: 10px;
-            padding: 16px 20px;
-        }
-
-        .kpi-label {
-            color: #64748b;
-            font-weight: 600;
-            font-size: .82rem;
-            text-transform: uppercase;
-            letter-spacing: .03em;
-        }
-
-        .kpi-value {
-            font-size: 1.6rem;
-            font-weight: 800;
-            font-family: ui-monospace, "SF Mono", Menlo, monospace;
-            color: #0f172a;
-        }
-
-        .kpi-sub {
-            color: #94a3b8;
-            font-size: .78rem;
-        }
+        .kp-cd .er-strip { grid-template-columns: repeat(3, minmax(0, 1fr)); padding: 22px 28px; }
+        @media (max-width: 767.98px) { .kp-cd .er-strip { grid-template-columns: minmax(0, 1fr); gap: 14px; padding: 16px; } }
 
         .cat-bar-row {
             display: grid;
@@ -64,7 +37,8 @@
 
         .cat-bar-amount {
             text-align: right;
-            font-family: ui-monospace, "SF Mono", Menlo, monospace;
+            font-variant-numeric: tabular-nums;
+            white-space: nowrap;
             font-weight: 700;
             color: #0f172a;
         }
@@ -106,26 +80,7 @@
             border-radius: 6px;
         }
 
-        .rpt-table th,
-        .rpt-table td {
-            padding: 10px 12px;
-            border-bottom: 1px dashed #e5e7eb;
-            font-size: .9rem;
-        }
-
-        .rpt-table th {
-            background: #f8fafc;
-            color: #475569;
-            font-weight: 700;
-            font-size: .76rem;
-            text-transform: uppercase;
-        }
-
-        .rpt-table .amount {
-            text-align: right;
-            font-family: ui-monospace, "SF Mono", Menlo, monospace;
-            font-weight: 700;
-        }
+        .rpt-table .amount { text-align: right; font-weight: 700; font-variant-numeric: tabular-nums; white-space: nowrap; }
 
         .empty-state {
             padding: 36px 16px;
@@ -140,8 +95,22 @@
             align-items: end;
         }
 
-        .filter-strip .field {
-            min-width: 160px;
+        .filter-strip .field { flex: 0 1 190px; min-width: 150px; }
+        .filter-strip .form-label { font-size: 12px !important; color: var(--kp-cd-muted); }
+        .filter-strip .btn { min-height: 36px; }
+
+        /* Telefon: ad + tutar üstte, çubuk altta tam genişlik */
+        @media (max-width: 575.98px) {
+            .cat-bar-row {
+                grid-template-columns: minmax(0, 1fr) auto 36px;
+                grid-template-areas: "name amount cnt" "track track track";
+                row-gap: 4px;
+            }
+            .cat-bar-row .cat-bar-name { grid-area: name; }
+            .cat-bar-row .cat-bar-track { grid-area: track; height: 12px; }
+            .cat-bar-row .cat-bar-amount { grid-area: amount; }
+            .cat-bar-row .cat-bar-cnt { grid-area: cnt; }
+            .day-bar-row { grid-template-columns: 88px minmax(0, 1fr) auto; }
         }
     </style>
 {% endblock header %}
@@ -149,34 +118,32 @@
 {% block body %}
     <div class="app-main flex-column flex-row-fluid" id="kt_app_main">
         <div class="d-flex flex-column flex-column-fluid">
-            <div class="container-fluid px-2 px-md-5">
-                <div id="kt_app_toolbar" class="app-toolbar py-3 py-lg-6">
+            <div class="container-fluid px-2 px-md-5 kp-cd">
+                <div class="py-3 py-lg-6">
 
                     {# ───── Üst Bilgi + Filtreler ───── #}
-                    <div class="card rpt-card mb-4">
-                        <div class="card-body p-4 p-md-5">
-                            <div class="d-flex justify-content-between align-items-center flex-wrap mb-4 gap-2">
-                                <div>
-                                    <h1 class="page-heading text-dark fw-bold fs-3 my-0">
-                                        <i class="bi bi-graph-up text-info me-2"></i>
-                                        Gider Raporu
-                                    </h1>
-                                    <div class="text-muted fs-7 fw-semibold">
-                                        Kategori, kasa ve tarih bazlı gider dökümü
-                                    </div>
-                                </div>
-                                <div class="d-flex gap-2">
-                                    <a href="{% url 'bank-management:expense_quick' %}"
-                                       class="btn btn-sm btn-light-primary fw-bold">
-                                        <i class="bi bi-pencil-square me-1"></i> Hızlı Giriş
-                                    </a>
-                                    <a href="{% url 'bank-management:expense_categories' %}"
-                                       class="btn btn-sm btn-light fw-bold">
-                                        <i class="bi bi-tags me-1"></i> Kategoriler
-                                    </a>
+                    <div class="card">
+                        <div class="card-header">
+                            <div>
+                                <h1 class="kp-cd__sec-title">
+                                    <i class="fa-solid fa-money-bill-trend-up text-primary me-2"></i>Gider Raporu
+                                </h1>
+                                <div class="text-muted fs-7 fw-semibold">
+                                    Kategori, kasa ve tarih bazlı gider dökümü
                                 </div>
                             </div>
-
+                            <div class="d-flex gap-2">
+                                <a href="{% url 'bank-management:expense_quick' %}"
+                                   class="kp-cd__btn kp-cd__btn--quiet kp-cd__btn--sm">
+                                    <i class="fa-solid fa-pen-to-square"></i> Hızlı Giriş
+                                </a>
+                                <a href="{% url 'bank-management:expense_categories' %}"
+                                   class="kp-cd__btn kp-cd__btn--quiet kp-cd__btn--sm">
+                                    <i class="fa-solid fa-tags"></i> Kategoriler
+                                </a>
+                            </div>
+                        </div>
+                        <div class="card-body">
                             <div class="filter-strip">
                                 <div class="field">
                                     <label class="form-label fw-semibold mb-1 fs-7">Başlangıç</label>
@@ -208,7 +175,7 @@
                                 <div class="field d-flex gap-2">
                                     <button type="button" id="btnApply"
                                             class="btn btn-sm btn-primary fw-bold">
-                                        <i class="bi bi-funnel me-1"></i> Uygula
+                                        <i class="fa-solid fa-filter me-1"></i> Uygula
                                     </button>
                                     <button type="button" id="btnReset"
                                             class="btn btn-sm btn-light-secondary fw-bold">
@@ -220,37 +187,39 @@
                     </div>
 
                     {# ───── KPI ───── #}
-                    <div class="row g-3 mb-4">
-                        <div class="col-md-4">
-                            <div class="kpi">
-                                <div class="kpi-label">Toplam Gider</div>
-                                <div class="kpi-value" id="kpiTotal">—</div>
-                                <div class="kpi-sub" id="kpiPeriod">—</div>
+                    <div class="kp-cd__panel kp-cd__grid er-strip">
+                        <div class="kp-cd__bal kp-cd__bal--zero kp-cd__bal--gold">
+                            <div class="kp-cd__bal-ic"><i class="fa-solid fa-wallet"></i></div>
+                            <div class="kp-cd__bal-body">
+                                <div class="kp-cd__bal-label">Toplam Gider</div>
+                                <div class="kp-cd__bal-val" id="kpiTotal">—</div>
+                                <div class="kp-cd__bal-note" id="kpiPeriod">—</div>
                             </div>
                         </div>
-                        <div class="col-md-4">
-                            <div class="kpi">
-                                <div class="kpi-label">Kayıt Sayısı</div>
-                                <div class="kpi-value" id="kpiCount">—</div>
-                                <div class="kpi-sub">İptal edilenler hariç</div>
+                        <div class="kp-cd__bal kp-cd__bal--zero kp-cd__bal--try">
+                            <div class="kp-cd__bal-ic"><i class="fa-solid fa-receipt"></i></div>
+                            <div class="kp-cd__bal-body">
+                                <div class="kp-cd__bal-label">Kayıt Sayısı</div>
+                                <div class="kp-cd__bal-val" id="kpiCount">—</div>
+                                <div class="kp-cd__bal-note">İptal edilenler hariç</div>
                             </div>
                         </div>
-                        <div class="col-md-4">
-                            <div class="kpi">
-                                <div class="kpi-label">Ortalama / Kayıt</div>
-                                <div class="kpi-value" id="kpiAvg">—</div>
-                                <div class="kpi-sub">TL</div>
+                        <div class="kp-cd__bal kp-cd__bal--zero kp-cd__bal--eur">
+                            <div class="kp-cd__bal-ic"><i class="fa-solid fa-calculator"></i></div>
+                            <div class="kp-cd__bal-body">
+                                <div class="kp-cd__bal-label">Ortalama / Kayıt</div>
+                                <div class="kp-cd__bal-val" id="kpiAvg">—</div>
+                                <div class="kp-cd__bal-note">Euro</div>
                             </div>
                         </div>
                     </div>
 
                     {# ───── Kategori Dağılımı ───── #}
-                    <div class="card rpt-card mb-4">
-                        <div class="card-body p-4 p-md-5">
-                            <h3 class="fw-bold fs-5 mb-3">
-                                <i class="bi bi-pie-chart text-warning me-2"></i>
-                                Kategori Dağılımı
-                            </h3>
+                    <div class="card">
+                        <div class="card-header">
+                            <h3 class="card-title"><i class="fa-solid fa-chart-pie text-warning me-2"></i>Kategori Dağılımı</h3>
+                        </div>
+                        <div class="card-body">
                             <div id="catBars">
                                 <div class="empty-state">Filtre uygulanınca veriler burada listelenecek.</div>
                             </div>
@@ -258,12 +227,11 @@
                     </div>
 
                     {# ───── Günlük Trend ───── #}
-                    <div class="card rpt-card mb-4">
-                        <div class="card-body p-4 p-md-5">
-                            <h3 class="fw-bold fs-5 mb-3">
-                                <i class="bi bi-calendar3 text-success me-2"></i>
-                                Günlük Trend
-                            </h3>
+                    <div class="card">
+                        <div class="card-header">
+                            <h3 class="card-title"><i class="fa-solid fa-calendar-days text-success me-2"></i>Günlük Trend</h3>
+                        </div>
+                        <div class="card-body">
                             <div id="dayBars">
                                 <div class="empty-state">Filtre uygulanınca veriler burada listelenecek.</div>
                             </div>
@@ -271,14 +239,13 @@
                     </div>
 
                     {# ───── Detay Tablo ───── #}
-                    <div class="card rpt-card">
-                        <div class="card-body p-4 p-md-5">
-                            <h3 class="fw-bold fs-5 mb-3">
-                                <i class="bi bi-list-ul text-primary me-2"></i>
-                                Detay (Son 500 Kayıt)
-                            </h3>
+                    <div class="card">
+                        <div class="card-header">
+                            <h3 class="card-title"><i class="fa-solid fa-list text-primary me-2"></i>Detay (Son 500 Kayıt)</h3>
+                        </div>
+                        <div class="card-body">
                             <div class="table-responsive">
-                                <table class="rpt-table" id="rptTable" style="width:100%;">
+                                <table class="table rpt-table" id="rptTable" style="width:100%;">
                                     <thead>
                                     <tr>
                                         <th style="width:140px;">Tarih</th>
@@ -426,9 +393,9 @@
             }
 
             function renderKpi(s, df, dt) {
-                document.getElementById('kpiTotal').textContent = fmtTL(s.total_tl) + ' TL';
+                document.getElementById('kpiTotal').textContent = fmtTL(s.total_tl) + ' €';
                 document.getElementById('kpiCount').textContent = String(s.count || 0);
-                document.getElementById('kpiAvg').textContent = fmtTL(s.avg_tl) + ' TL';
+                document.getElementById('kpiAvg').textContent = fmtTL(s.avg_tl) + ' €';
                 document.getElementById('kpiPeriod').textContent =
                     `${df || ''} → ${dt || ''}`;
             }
@@ -456,7 +423,7 @@
                             <div class="cat-bar-fill"
                                  style="width:${pct}%;background:${color}"></div>
                         </div>
-                        <div class="cat-bar-amount">${fmtTL(totalNum)} TL</div>
+                        <div class="cat-bar-amount">${fmtTL(totalNum)} €</div>
                         <div class="cat-bar-cnt">${r.count}</div>
                     `;
                     wrap.appendChild(div);
@@ -481,7 +448,7 @@
                         <div class="day-bar-track">
                             <div class="day-bar-fill" style="width:${pct}%"></div>
                         </div>
-                        <div class="cat-bar-amount">${fmtTL(totalNum)} TL</div>
+                        <div class="cat-bar-amount">${fmtTL(totalNum)} €</div>
                     `;
                     wrap.appendChild(div);
                 });
