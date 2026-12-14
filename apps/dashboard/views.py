@@ -1174,11 +1174,11 @@ def generate_bank_balance_report(request):
     active_bank_ids = (
         Payment.objects
         .filter(
-            bank__store=store,
+            bank_account__store=store,
             date__date__gte=start_date,
             date__date__lte=today
         )
-        .values_list('bank_id', flat=True)
+        .values_list('bank_account_id', flat=True)
         .distinct()
     )
 
