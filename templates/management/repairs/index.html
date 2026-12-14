@@ -547,7 +547,7 @@
                             </div>
                             <div class="col-md-4">
                                 <div class="form-floating mb-3">
-                                    <input type="text" class="form-control" id="cust_phone" name="phone" required data-inputmask="'mask': '999-999-9999'"/>
+                                    <input type="text" class="form-control" id="cust_phone" name="phone" required inputmode="tel" placeholder="+49 152 12345678"/>
                                     <label for="cust_phone">Telefon Numarası <span class="text-danger">*</span></label>
                                 </div>
                             </div>
@@ -662,6 +662,7 @@
 {% block footer %}
     <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
     <script src="https://cdnjs.cloudflare.com/ajax/libs/html2pdf.js/0.10.1/html2pdf.bundle.min.js"></script>
+    <script src="{% static 'management/js/custom/kp-phone.js' %}?v=20261214a"></script>
 
     <script>
       window.activeTab = 'store';
@@ -1277,15 +1278,15 @@
                     return false;
                 }
 
-                var rawPhone = $('#cust_phone').val() || '';
-                var digitsPhone = rawPhone.replace(/\D/g, '');
-                if (!/^5\d{9}$/.test(digitsPhone)) {
-                    Swal.fire('Hata', 'Lütfen geçerli bir Türkiye cep telefonu numarası girin. Örnek: 5XX-XXX-XXXX', 'error');
+                var cleanPhone = KpPhone.normalize($('#cust_phone').val());
+                if (!KpPhone.isValid(cleanPhone)) {
+                    Swal.fire('Hata', KpPhone.error, 'error');
                     $("#btnSaveCustomer").prop("disabled", false);
                     return false;
                 }
 
                 let formData = new FormData(this);
+                formData.set('phone', cleanPhone);
                 $.ajax({
                     url: "{% url 'customers:add' %}",
                     type: "POST",

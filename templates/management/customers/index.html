@@ -1234,7 +1234,7 @@
                                 <div class="kp-fm-field">
                                     <label for="phone" class="form-label kp-fm-required">Telefon Numarası</label>
                                     <input type="text" class="form-control" id="phone" name="phone" required
-                                       data-inputmask="'mask': '999-999-9999'"/>
+                                       inputmode="tel" placeholder="+49 152 12345678"/>
                                 </div>
                                 <div class="kp-fm-field">
                                     <label for="email" class="form-label">E-posta <span class="kp-fm-opt">isteğe bağlı</span></label>
@@ -1367,6 +1367,7 @@
     </div>
     <!-- Saf, offline client-side QR kütüphanesi. Hiçbir dinamik QR servisine çağrı YAPMAZ. -->
     <script src="https://cdn.jsdelivr.net/gh/davidshimjs/qrcodejs@04f46c6/qrcode.min.js"></script>
+    <script src="{% static 'management/js/custom/kp-phone.js' %}?v=20261214a"></script>
     <script>
         document.addEventListener("DOMContentLoaded", function () {
             var input = document.getElementById("masakPublicUrlInput");
@@ -1786,6 +1787,7 @@
                         {
                             "data": "phone", "render": function (data) {
                                 if (!data) return "-";
+                                if (data.toString().charAt(0) === '+') return data;
                                 var p = data.toString().replace(/\D/g, '');
                                 if (p.length === 10) return p.replace(/(\d{3})(\d{3})(\d{2})(\d{2})/, '0 ($1) $2 $3 $4');
                                 return data;
@@ -2048,15 +2050,15 @@
                     return false;
                 }
 
-                var rawPhone = $('#phone').val() || '';
-                var digitsPhone = rawPhone.replace(/\D/g, '');
-                if (!/^5\d{9}$/.test(digitsPhone)) {
-                    Swal.fire('Hata', 'Lütfen geçerli bir Türkiye cep telefonu numarası girin. Örnek: 5XX-XXX-XXXX', 'error');
+                var cleanPhone = KpPhone.normalize($('#phone').val());
+                if (!KpPhone.isValid(cleanPhone)) {
+                    Swal.fire('Hata', KpPhone.error, 'error');
                     $("#btnSave").prop("disabled", false);
                     return false;
                 }
 
                 var formData = new FormData($('#add-form')[0]);
+                formData.set('phone', cleanPhone);
                 $.ajax({
                     url: "{% url 'customers:add' %}",
                     type: "POST",

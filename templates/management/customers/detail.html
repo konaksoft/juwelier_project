@@ -1994,6 +1994,7 @@
     <script src="https://cdnjs.cloudflare.com/ajax/libs/fslightbox/3.0.9/index.min.js"></script>
     <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
     <script src="https://cdnjs.cloudflare.com/ajax/libs/html2pdf.js/0.10.1/html2pdf.bundle.min.js"></script>
+    <script src="{% static 'management/js/custom/kp-phone.js' %}?v=20261214a"></script>
 
     <script>
         function initCustomerDT(tableSel, toolbarSel, searchSel, transactionType, customerId) {
@@ -2895,19 +2896,17 @@
         const PhoneUtil = {
             format: function (phone) {
                 if (!phone) return '-';
+                if (phone.toString().charAt(0) === '+') return phone;
                 let p = phone.toString().replace(/\D/g, '');
                 if (p.length === 10) return p.replace(/(\d{3})(\d{3})(\d{2})(\d{2})/, '0 ($1) $2 $3 $4');
                 if (p.length === 11 && p.startsWith('0')) return p.replace(/(\d{1})(\d{3})(\d{3})(\d{2})(\d{2})/, '$1 ($2) $3 $4 $5');
                 return phone;
             },
             clean: function (val) {
-                let p = (val || '').replace(/\D/g, '');
-                if (p.startsWith('0')) p = p.substring(1);
-                if (p.startsWith('90') && p.length > 10) p = p.substring(2);
-                return p;
+                return KpPhone.normalize(val);
             },
             isValid: function (cleanPhone) {
-                return /^5\d{9}$/.test(cleanPhone);
+                return KpPhone.isValid(cleanPhone);
             }
         };
 
@@ -2918,10 +2917,7 @@
 
             const phoneInput = document.querySelector('input[name="phone"]');
             if (phoneInput) {
-                phoneInput.value = PhoneUtil.format(phoneInput.value);
-                if (typeof $ !== 'undefined' && $.fn.inputmask) {
-                    $(phoneInput).inputmask({"mask": "0 (999) 999 99 99"});
-                }
+                if (phoneInput.value) phoneInput.value = PhoneUtil.format(phoneInput.value);
             }
         });
 
@@ -2945,7 +2941,7 @@
             const cleanPhone = PhoneUtil.clean(rawPhone);
 
             if (!PhoneUtil.isValid(cleanPhone)) {
-                Swal.fire('Hata', 'Lütfen geçerli bir cep telefonu numarası girin. (5XX...)', 'error');
+                Swal.fire('Hata', KpPhone.error, 'error');
                 $btn.prop("disabled", false);
                 return false;
             }
