@@ -1,6 +1,7 @@
 import base64
 import hashlib  # <--- EKLENDİ (Hash için)
 import os
+import secrets
 from io import BytesIO  # <--- EKLENDİ (PDF'i RAM'de oluşturmak için)
 from django.views.decorators.csrf import ensure_csrf_cookie
 from django.contrib.auth.decorators import login_required
@@ -10,21 +11,27 @@ from django.core.files.base import ContentFile
 from django.core.files.storage import default_storage  # EKLENDİ
 from django.core.mail import EmailMessage  # PDF gönderimi için gerekli
 from django.db import transaction
-from django.http import HttpResponse
+from django.http import Http404, HttpResponse
 from django.http import JsonResponse
 from django.shortcuts import render, get_object_or_404
 from django.template.loader import render_to_string
 from xhtml2pdf import pisa  # <--- WeasyPrint yerine bunu kullanıyoruz
 
 from apps.activity_logs.views import write_log
+from apps.stores.access import can_view_all_stores, platform_admin_required
 from apps.crm.packages.models import Packages, Permission, PackagePermissionMatrix
 from apps.crm.proposals.models import *
 # Servisinizi ve Modelleri import edin
 from apps.definitions.sms_profiles.services import NetgsmService
+from apps.helpers.attempts import clear_attempts, try_attempt
 from apps.settings.send_mail import *  # PDF gönderimi için gereklifrom django.db import transaction
 from apps.settings.send_mail import EmailService
 from apps.stores.models import Stores, Company
 from .models import *
+
+SIGNATURE_TYPES = {'data:image/png': 'png', 'data:image/jpeg': 'jpg'}
+CODE_ATTEMPT_LIMIT = 5
+
 
 # IP Adresini Doğru Almak İçin Yardımcı Fonksiyon
 def get_client_ip(request):
@@ -217,7 +224,9 @@ def public_send_sms(request):
     if signature_data:
         try:
             format, imgstr = signature_data.split(';base64,')
-            ext = format.split('/')[-1]
+            ext = SIGNATURE_TYPES.get(format)
+            if not ext:
+                return JsonResponse({'error': True, 'msg': 'İmza görseli geçersiz.'})
             file_name = f"{process.token}_{timezone.now().strftime('%Y%m%d%H%M%S')}.{ext}"
             data = ContentFile(base64.b64decode(imgstr), name=file_name)
 
@@ -229,7 +238,7 @@ def public_send_sms(request):
         return JsonResponse({'error': True, 'msg': 'Lütfen imza kutusunu imzalayınız.'})
 
     # 2. SMS Kodu Üret ve Gönder
-    code = str(random.randint(100000, 999999))
+    code = str(secrets.randbelow(900000) + 100000)
     process.verification_code = code
     process.save()
 
@@ -255,6 +264,9 @@ def public_send_sms(request):
             'masked_phone': masked_phone
         })
     else:
+        # Kod müşteriye ulaşmadı; bu kodla imza atılamaz
+        process.verification_code = None
+        process.save(update_fields=['verification_code'])
         return JsonResponse({
             'result': False,
             'msg': f"SMS Gönderilemedi: {sms_result['msg']}"
@@ -264,13 +276,20 @@ def public_send_sms(request):
 @transaction.atomic
 def public_confirm_contract(request):
     token = request.POST.get('token')
-    code = request.POST.get('code')
+    code = (request.POST.get('code') or '').strip()
     process = get_object_or_404(ContractProcess, token=token)
 
     if process.status == 'SIGNED':
         return JsonResponse({'error': True, 'msg': 'Bu sözleşme zaten imzalanmış.'})
 
-    if str(process.verification_code) != str(code):
+    if not process.verification_code:
+        return JsonResponse({'error': True, 'msg': 'Önce SMS doğrulama kodu isteyiniz.'})
+
+    attempt_key = f'contract_code_{process.pk}'
+    if not try_attempt(attempt_key, CODE_ATTEMPT_LIMIT):
+        return JsonResponse({'error': True, 'msg': 'Çok fazla hatalı kod girildi. Lütfen 15 dakika sonra tekrar deneyin.'})
+
+    if not secrets.compare_digest(process.verification_code.encode(), code.encode()):
         return JsonResponse({'error': True, 'msg': 'Hatalı doğrulama kodu.'})
 
     try:
@@ -342,7 +361,9 @@ def public_confirm_contract(request):
         process.status = 'SIGNED'
         process.signed_content_snapshot = contract_html_raw
         process.document_hash = file_hash
+        process.verification_code = None  # kod tek kullanımlıktır
         process.save()
+        clear_attempts(attempt_key)
 
         # ===========================================================
         # 3.5 ADIM: MAĞAZA AKTİFLEŞTİRME (Faz 12.7 — Faz E)
@@ -407,6 +428,7 @@ def public_confirm_contract(request):
 
 
 @login_required
+@platform_admin_required
 def test_sms_send(request):
     """
     Admin panelinden manuel SMS testi yapmak için kullanılır.
@@ -449,6 +471,7 @@ def test_sms_send(request):
 
 
 @login_required
+@platform_admin_required
 def contract_view(request):
     """
     Ana Sayfa: Listeleme ve Modal HTML'ini barındırır.
@@ -462,6 +485,7 @@ def contract_view(request):
 
 
 @login_required
+@platform_admin_required
 def get_all_contracts(request):
     """
     DataTable için Server-Side veri kaynağı.
@@ -513,6 +537,7 @@ def get_all_contracts(request):
 
 
 @login_required
+@platform_admin_required
 def save_contract(request):
     if request.method != 'POST':
         return JsonResponse({'error': True, 'error_msg': 'Geçersiz istek.'})
@@ -538,6 +563,7 @@ def save_contract(request):
 
 
 @login_required
+@platform_admin_required
 def delete_contract(request):
     if request.method != 'POST':
         return JsonResponse({'error': True})
@@ -552,6 +578,7 @@ def delete_contract(request):
 
 
 @login_required
+@platform_admin_required
 def change_status_contract(request):
     ids = request.POST.getlist('ids[]')
     try:
@@ -565,6 +592,7 @@ def change_status_contract(request):
 
 
 @login_required
+@platform_admin_required
 def start_contract_process(request):
     """
     Sözleşme Sürecini Başlatan Ana Fonksiyon.
@@ -704,6 +732,10 @@ def link_callback(uri, rel):
 @login_required
 def download_signed_contract_pdf(request, token):
     process = get_object_or_404(ContractProcess, token=token)
+    if not can_view_all_stores(request.user):
+        store = request.user.store
+        if not store or store.company_id != process.company_id:
+            raise Http404
 
     if process.status != 'SIGNED':
         return HttpResponse("Bu sözleşme henüz imzalanmamış.", status=403)
@@ -755,6 +787,7 @@ def download_signed_contract_pdf(request, token):
 
 
 @login_required
+@platform_admin_required
 def resend_contract_mail(request):
     """
     İmzalı sözleşmeyi, sunucudaki SMTP kullanıcısı üzerinden tekrar gönderir.
