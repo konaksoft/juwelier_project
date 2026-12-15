@@ -1,5 +1,8 @@
 """Kullanıcı düzenleme yetkileri: kendi hesabı, mağaza yöneticisi ve platform yönetimi."""
+from unittest.mock import patch
+
 from django.contrib.auth import get_user_model
+from django.core.cache import cache
 from django.test import TestCase
 from django.urls import reverse
 
@@ -146,3 +149,78 @@ class UserManagementTests(TestCase):
         self.assertEqual(names(self.admin, **{'search[value]': 'KONA'}), ['konasoft'])
         self.assertEqual(names(self.staff), [])
         self.assertEqual(names(self.president), ['baskan'])
+
+
+class LoginLimitTests(TestCase):
+    @classmethod
+    def setUpTestData(cls):
+        cls.user = Users.objects.create_user(username='kisi', password='dogruSifre1', email='kisi@test.local')
+
+    def setUp(self):
+        cache.clear()
+        self.addCleanup(cache.clear)
+
+    def _token(self, password):
+        return self.client.post('/api/auth/token/', {'username': 'kisi', 'password': password}).status_code
+
+    def _login(self, code='123456'):
+        """Parola adımı; kod e-postası gönderilmiş sayılır."""
+        with patch('apps.accounts.views.random_string', return_value=code), \
+                patch('apps.accounts.views.EmailService') as mail:
+            mail._get_store_config.return_value = None
+            return self.client.post(reverse('login'), {'username': 'kisi', 'password': 'dogruSifre1'})
+
+    def _code(self, code):
+        self.client.post(reverse('login'), {'token': '1', 'code': code})
+        return '_auth_user_id' in self.client.session
+
+    def _enable_two_factor(self):
+        self.user.activate_2fa = True
+        self.user.save()
+
+    def test_api_token(self):
+        self.assertEqual(self._token('dogruSifre1'), 200)
+        for _ in range(5):
+            self.assertEqual(self._token('yanlis'), 400)
+        self.assertEqual(self._token('dogruSifre1'), 429)
+        Users.objects.update(blocked_until=None)
+        self.assertEqual(self._token('dogruSifre1'), 200)
+
+    def test_api_token_ip_limit(self):
+        for n in range(20):
+            self.client.post('/api/auth/token/', {'username': f'yok{n}', 'password': 'x'})
+        self.assertEqual(self._token('dogruSifre1'), 429)
+
+    def test_api_token_does_not_skip_two_factor(self):
+        self._enable_two_factor()
+        self.assertEqual(self._token('dogruSifre1'), 403)
+
+    def test_login_without_two_factor(self):
+        self._login()
+        self.assertIn('_auth_user_id', self.client.session)
+
+    def test_two_factor(self):
+        self._enable_two_factor()
+        self.assertFalse(self._code('123456'))  # parola adımı olmadan
+        response = self._login()
+        self.assertContains(response, 'code_1')
+        self.assertNotContains(response, '123456')
+        self.assertNotIn('_auth_user_id', self.client.session)
+        self.assertFalse(self._code('000000'))
+        self.assertFalse(self._code('123456'))  # yanlış denemeden sonra kod geçersiz
+        self._login()
+        self.assertTrue(self._code('123456'))
+
+    def test_two_factor_guessing_is_limited(self):
+        self._enable_two_factor()
+        for _ in range(5):
+            self._login()
+            self.assertFalse(self._code('000000'))
+        self.assertRedirects(self._login(), reverse('login'))
+        self.assertFalse(self._code('123456'))
+
+    def test_two_factor_code_expires(self):
+        self._enable_two_factor()
+        with patch('apps.accounts.views.TWO_FACTOR_SECONDS', -1):
+            self._login()
+        self.assertFalse(self._code('123456'))

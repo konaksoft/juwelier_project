@@ -1,7 +1,7 @@
 from django.conf import settings
 from django.conf.urls.static import static
 from django.urls import path, include
-from rest_framework.authtoken.views import obtain_auth_token
+from apps.accounts.api_views import LimitedObtainAuthToken
 
 from apps.accounts.views import login_view
 from apps.contact_forms.views import *
@@ -10,7 +10,7 @@ from apps.kuyumplus.views import index_view as theme_index
 
 urlpatterns = [
     path('admin/', portal_index, name='admin'),
-    path('api/auth/token/', obtain_auth_token),
+    path('api/auth/token/', LimitedObtainAuthToken.as_view()),
     path('', theme_index, name=''),
     path('whatsapp/', include('apps.whatsapp.urls'), name='whatsapp'),
 

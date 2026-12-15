@@ -1,3 +1,4 @@
+import secrets
 from datetime import datetime
 
 from django import forms
@@ -9,6 +10,7 @@ from django.contrib.auth.tokens import PasswordResetTokenGenerator
 from django.core.cache import cache
 from django.core.exceptions import PermissionDenied
 from django.core.validators import validate_email
+from django.utils.crypto import constant_time_compare, salted_hmac
 from django.db.models import Sum, Q
 from django.http import JsonResponse
 from django.shortcuts import redirect, get_object_or_404, render
@@ -22,6 +24,7 @@ from django.db import transaction
 
 from apps.activity_logs.views import write_log
 from apps.chambers.models import Chambers
+from apps.helpers.attempts import clear_attempts, try_attempt
 from apps.helpers.image_resize import process_image
 from apps.process.models import Process, Payment
 from apps.roles.decorators import role_required
@@ -35,9 +38,50 @@ from apps.settings.send_mail import *
 
 # --- YARDIMCI SABİTLER VE FONKSİYONLAR ---
 
+LOGIN_IP_LIMIT = 20
+LOGIN_USER_LIMIT = 5
+LOGIN_LOCK_SECONDS = 15 * 60
+TWO_FACTOR_SECONDS = 5 * 60
+
+
+def login_ip_key(ip):
+    return f'login_fail_ip_{ip}'
+
+
+def _two_factor_key(user):
+    return f'two_factor_fail_{user.pk}'
+
+
+def _two_factor_hash(code):
+    return salted_hmac('two_factor_login', code).hexdigest()
+
+
+def _start_two_factor(request, user, code):
+    """Parolası doğrulanan kullanıcıyı sunucudaki oturumda bekletir; tarayıcıya bilgi gönderilmez."""
+    request.session['two_factor'] = {
+        'user': user.pk,
+        'code': _two_factor_hash(code),
+        'expires': timezone.now().timestamp() + TWO_FACTOR_SECONDS,
+    }
+
+
+def _finish_two_factor(request, code):
+    """Kod doğruysa bekleyen kullanıcıyı, değilse None döner. Her kod bir kez denenebilir."""
+    pending = request.session.pop('two_factor', None)
+    if not pending or pending['expires'] < timezone.now().timestamp():
+        return None
+    user = Users.objects.filter(pk=pending['user'], is_deleted=False, is_active=True).first()
+    if not user or not try_attempt(_two_factor_key(user), LOGIN_USER_LIMIT):
+        return None
+    if not constant_time_compare(pending['code'], _two_factor_hash(code or '')):
+        return None
+    clear_attempts(_two_factor_key(user))
+    return user
+
+
 def random_string(string_length=6):
     letters = string.digits
-    return ''.join(random.choice(letters) for i in range(string_length))
+    return ''.join(secrets.choice(letters) for i in range(string_length))
 
 
 def _client_ip(request):
@@ -60,7 +104,7 @@ def normalize_tr_msisdn(phone: str) -> str:
 
 
 def _gen_code(n=6):
-    return ''.join(random.choice(string.digits) for _ in range(n))
+    return ''.join(secrets.choice(string.digits) for _ in range(n))
 
 
 def _resolve_post_login_redirect(user_info):
@@ -205,11 +249,11 @@ def login_view(request):
     if request.POST:
 
         client_ip = _client_ip(request)
-        ip_cache_key = f"login_fail_ip_{client_ip}"
+        ip_cache_key = login_ip_key(client_ip)
 
         ip_fail_count = cache.get(ip_cache_key, 0)
 
-        if ip_fail_count >= 20:
+        if ip_fail_count >= LOGIN_IP_LIMIT:
             messages.error(request,
                            'Çok fazla başarısız giriş denemesi. IP adresiniz güvenlik nedeniyle geçici olarak engellenmiştir.')
             return render(request, 'management/accounts/login.html', context)
@@ -219,27 +263,15 @@ def login_view(request):
 
         token = request.POST.get('token')
         code = request.POST.get('code')
-        cipher = AESCipher(settings.SECRET_KEY)
 
         if token:
-            token = str(token).replace('b\'', '').replace('\'', '').encode('utf-8')
-            raw_data = cipher.decrypt(token)
-            data = raw_data.split('##')
-            user_info = authenticate(username=str(data[0]), password=str(data[1]))
-            token = cipher.decrypt(str(data[2]).replace('b\'', '').replace('\'', '').encode('utf-8'))
+            user_info = _finish_two_factor(request, code)
 
-            if user_info is not None and token == code:
-                try:
-                    user_info.failed_login_attempts = 0
-                    user_info.blocked_until = None
-                    user_info.save(update_fields=['failed_login_attempts', 'blocked_until'])
-                except Exception:
-                    pass
-
+            if user_info is not None:
                 login(request, user_info)
                 return _resolve_post_login_redirect(user_info)
             else:
-                messages.error(request, 'SMS Kodu Hatalı')
+                messages.error(request, 'Doğrulama kodu hatalı veya süresi dolmuş. Lütfen tekrar giriş yapın.')
                 return redirect('login')
         else:
             try:
@@ -268,7 +300,7 @@ def login_view(request):
                 cache.set(ip_cache_key, ip_fail_count + 1, 900)
 
                 user.failed_login_attempts += 1
-                MAX_ATTEMPTS = 5
+                MAX_ATTEMPTS = LOGIN_USER_LIMIT
 
                 if user.failed_login_attempts >= MAX_ATTEMPTS:
                     user.blocked_until = timezone.now() + timedelta(minutes=15)
@@ -296,18 +328,14 @@ def login_view(request):
 
                 # --- 2FA KONTROLÜ ---
                 if user.activate_2fa:
-                    email = user.email
-                    otp_string = random_string()
-                    cipher = AESCipher(settings.SECRET_KEY)
-                    token = cipher.encrypt(otp_string)
-
-                    try:
-                        user = Users.objects.get(email=email, is_deleted=False)
-                    except Users.DoesNotExist:
-                        # Kullanıcı oturumu açılmış olsa bile veritabanında bulunamama ihtimaline karşı
+                    if cache.get(_two_factor_key(user), 0) >= LOGIN_USER_LIMIT:
+                        messages.error(request,
+                                       'Çok fazla hatalı doğrulama kodu girildi. Lütfen 15 dakika sonra tekrar deneyin.')
                         return redirect('login')
 
-                        # 1. E-POSTA GÖNDERİMİ (MERKEZİ SERVİS)
+                    otp_string = random_string()
+
+                    # 1. E-POSTA GÖNDERİMİ (MERKEZİ SERVİS)
                     # ----------------------------------------------------------------
                     EmailService.send(
                         user=user,
@@ -359,8 +387,8 @@ def login_view(request):
                             print(f"WA 2FA Hatası: {e}")  # Loglama yapılabilir
                     # ----------------------------------------------------------------
 
-                    data = cipher.encrypt(user.username + '##' + password + '##' + str(token) + '##')
-                    context['token'] = str(data)
+                    _start_two_factor(request, user, otp_string)
+                    context['token'] = '1'  # sayfaya yalnız kod alanını göstermesini söyler
                     return render(request, 'management/accounts/login.html', context)
                 else:
                     # 2FA KAPALI İSE DİREKT GİRİŞ

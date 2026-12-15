@@ -16,7 +16,6 @@ from django.utils.html import strip_tags
 from django.utils.http import urlsafe_base64_encode
 
 from apps.accounts.models import Users, OtpCode, ContactConsent
-from apps.helpers.AESCipher import AESCipher
 from apps.stores.models import Stores
 from apps.whatsapp.services import wa_preflight, send_whatsapp_template_guarded
 
