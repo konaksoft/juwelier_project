@@ -716,6 +716,7 @@
 {% endblock body %}
 
 {% block footer %}
+    {% include 'management/partials/escape_js.html' %}
 
     <script>
         const LEAD_ID = "{{ lead.id }}";
@@ -864,7 +865,7 @@
                         <td>${js.data.changed_by || (CURRENT_USER_EMAIL || CURRENT_USER_NAME || '-')}</td>
                         <td>${fromLabel}</td>
                         <td><strong>${label}</strong></td>
-                        <td>${(js.data.note && js.data.note.trim()) ? js.data.note : '-'}</td>
+                        <td>${(js.data.note && js.data.note.trim()) ? kpEscape(js.data.note) : '-'}</td>
                         <td>${js.data.changed_on || nowTR()}</td>
                     `;
             tbody.prepend(tr);
@@ -978,9 +979,9 @@
             const infoFull = document.getElementById('info_fullname');
             if (infoFull) infoFull.textContent = fullName || '-';
             const infoPhone = document.getElementById('info_phone');
-            if (infoPhone) infoPhone.innerHTML = phone ? `<a href="tel:${phone}">${phone}</a>` : '-';
+            if (infoPhone) infoPhone.innerHTML = phone ? `<a href="tel:${kpEscape(phone)}">${kpEscape(phone)}</a>` : '-';
             const infoEmail = document.getElementById('info_email');
-            if (infoEmail) infoEmail.innerHTML = email ? `<a href="mailto:${email}">${email}</a>` : '-';
+            if (infoEmail) infoEmail.innerHTML = email ? `<a href="mailto:${kpEscape(email)}">${kpEscape(email)}</a>` : '-';
             const infoChannel = document.getElementById('info_channel');
             if (infoChannel) infoChannel.textContent = handle ? `${channelL} (${handle})` : (channelL || '-');
             const infoStatus = document.getElementById('info_status');
@@ -1172,7 +1173,7 @@
                         span.className = 'tag';
                         span.dataset.mapId = js.data.map_id;
                         span.dataset.tagId = js.data.tag_id;
-                        span.innerHTML = `${js.data.name}
+                        span.innerHTML = `${kpEscape(js.data.name)}
                     <button class="btn-remove" title="Sil" onclick="removeTag('${js.data.map_id}')">
                         <i class="fa-solid fa-xmark"></i>
                     </button>`;

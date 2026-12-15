@@ -1,0 +1,24 @@
+{# Kullanıcıların yazdığı metinleri tabloya basmadan önce zararsız hale getirir. #}
+<script>
+    function kpEscape(value) {
+        return String(value ?? '').replace(/[&<>"']/g, c => ({
+            '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
+        }[c]));
+    }
+
+    // DataTables dataSrc: satırdaki tüm metinler kaçışlı gelir, ham hali row._raw içindedir.
+    function kpEscapeRows(json) {
+        return (json.data || []).map(raw => {
+            const row = {_raw: raw};
+            Object.keys(raw).forEach(key => {
+                row[key] = typeof raw[key] === 'string' ? kpEscape(raw[key]) : raw[key];
+            });
+            return row;
+        });
+    }
+
+    // onclick="..." içine yazılacak metin parametresi
+    function kpJsArg(value) {
+        return kpEscape(JSON.stringify(String(value ?? '')));
+    }
+</script>
