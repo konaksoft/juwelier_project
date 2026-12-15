@@ -2038,7 +2038,7 @@
                     },
                     {data: "direction"},
                     {data: "employee"},
-                    {data: "product"},
+                    {data: "product", render: kpText},
                     {data: "piece"},
                     {data: "unit_price", render: $.fn.dataTable.render.number('.', ',', 2, '', ' €')},
                     {data: "gram", render: $.fn.dataTable.render.number('.', ',', 3, '')},
@@ -2147,7 +2147,7 @@
                         }
                     },
                     {data: "employee"},
-                    {data: "product"},
+                    {data: "product", render: kpText},
                     {data: "piece"},
                     {data: "unit_price", render: $.fn.dataTable.render.number('.', ',', 2, '', ' €')},
                     {data: "gram", render: $.fn.dataTable.render.number('.', ',', 3, '')},
@@ -2392,7 +2392,7 @@
                     list.forEach(function (p) {
                         $tbody.append(
                             `<tr>
-                          <td>${p.product__name || ''}</td>
+                          <td>${kpEscape(p.product__name)}</td>
                           <td>${p.price_hs ?? ''}</td>
                           <td>${p.amount ?? ''}</td>
                           <td>${new Date(p.date).toLocaleDateString('tr-TR')}</td>
@@ -2509,7 +2509,7 @@
                             return row.staff_received || '-';
                         }
                     },
-                    {data: 'product'},
+                    {data: 'product', render: kpText},
                     {data: 'quantity_piece', className: 'text-end'},
                     {data: 'quantity_gram', className: 'text-end'},
                     {data: 'amount_hs', className: 'text-end'},
@@ -4256,7 +4256,7 @@
                     const cur = acc.currency || 'TRY';
                     const type = acc.account_type || acc.type || '';
                     $sel.insertAdjacentHTML('beforeend',
-                        `<option value="${id}" data-currency="${cur}">${name} · ${type} · ${cur}</option>`);
+                        `<option value="${id}" data-currency="${cur}">${kpEscape(name)} · ${type} · ${cur}</option>`);
                 });
             }
 
@@ -4377,9 +4377,9 @@
                     const meta = `${it.category} · ${it.mileage || '-'} milyem · Stok: ${stockTxt}`;
                     const disabled = (state.direction === 'pay' &&
                         parseFloat(it.stock_gram) <= 0 && parseInt(it.stock_pieces) <= 0);
-                    return `<div class="item ${disabled ? 'disabled' : ''}" data-product='${JSON.stringify(it)}'>
-                        <strong>${it.name}</strong>
-                        <span class="meta">${meta}</span>
+                    return `<div class="item ${disabled ? 'disabled' : ''}" data-product="${kpEscape(JSON.stringify(it))}">
+                        <strong>${kpEscape(it.name)}</strong>
+                        <span class="meta">${kpEscape(meta)}</span>
                     </div>`;
                 }).join('');
                 $presults.classList.remove('d-none');
@@ -4432,7 +4432,7 @@
                                'fiyatları güncelleyin veya <em>HS</em> alanına elle girin.</div>';
                 }
                 document.getElementById('pp-product-selected').innerHTML =
-                    `<i class="fa-solid fa-check-circle text-success"></i> <strong>${p.name}</strong> seçildi · ` +
+                    `<i class="fa-solid fa-check-circle text-success"></i> <strong>${kpEscape(p.name)}</strong> seçildi · ` +
                     `Stok: ${stockTxt}${priceTxt}` + metaWarn;
                 $presults.classList.add('d-none');
 
@@ -4663,7 +4663,7 @@
                     <tr>
                         <td class="text-muted">${idx + 1}</td>
                         <td><span class="badge bg-light text-dark">${kindLabel[it.kind]}</span></td>
-                        <td><strong>${it.name}</strong>${it.mileage ? ` <span class="text-muted small">· ${it.mileage} milyem</span>` : ''}</td>
+                        <td><strong>${kpEscape(it.name)}</strong>${it.mileage ? ` <span class="text-muted small">· ${it.mileage} milyem</span>` : ''}</td>
                         <td class="text-end">${it.pieces || '-'}</td>
                         <td class="text-end">${fmtGr(it.gram)}</td>
                         <td class="text-end fw-bold text-warning">${fmtGr(it.hs_value)}</td>

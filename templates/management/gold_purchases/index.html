@@ -3123,7 +3123,7 @@
                             'Kurtarılan görsel: <strong>' + (resp.images_restored || 0) + '</strong><br>' +
                             'Barkodlu kayıt: <strong>' + (resp.gold_purchases_created || 0) + '</strong>';
                         if (resp.warnings && resp.warnings.length) {
-                            msg += '<hr><small class="text-warning">Uyarılar: ' + resp.warnings.join('<br>') + '</small>';
+                            msg += '<hr><small class="text-warning">Uyarılar: ' + resp.warnings.map(kpEscape).join('<br>') + '</small>';
                         }
                         msg += '</div>';
                         $('#backupImportResult').removeClass('d-none').html(msg);
@@ -3695,15 +3695,15 @@
                                     return '<img src="/media/' + (d ? d : 'Products/user.png') + '" style="max-width: 50px; max-height: 50px;">';
                                 }
                             },
-                            {data: "product__barcode"},
+                            {data: "product__barcode", render: kpText},
                             {
                                 data: "supplier__company_name", render: function (d) {
-                                    return d ? d : '-';
+                                    return kpEscape(d || '-');
                                 }
                             },
                             {
                                 data: "product__jewelry_type", render: function (d, t, r) {
-                                    return d ? d : '-';
+                                    return kpEscape(d || '-');
                                 }
                             },
                             {
@@ -4324,8 +4324,8 @@
                     // Tabloya satır ekle
                     $('#categoryTableBody').append(
                         '<tr data-cat-id="' + cat.id + '">' +
-                        '<td>' + cat.name + '</td>' +
-                        '<td><span class="badge badge-light-primary">' + cat.barcode_prefix + '</span></td>' +
+                        '<td>' + kpEscape(cat.name) + '</td>' +
+                        '<td><span class="badge badge-light-primary">' + kpEscape(cat.barcode_prefix) + '</span></td>' +
                         '<td class="text-end"><button type="button" class="btn btn-sm btn-icon btn-light-danger btn-delete-category" data-id="' + cat.id + '"><i class="fa-solid fa-trash-can fs-8"></i></button></td>' +
                         '</tr>'
                     );
@@ -4333,8 +4333,8 @@
                     // jewelry_type select'lerine yeni option eklenir ki
                     // kullanıcı modalı kapattıktan sonra iki tab'da da
                     // yeni kategoriyi görebilsin.
-                    var optionHtml = '<option value="' + cat.name + '">' +
-                                     cat.name + ' (' + cat.barcode_prefix + ')</option>';
+                    var optionHtml = '<option value="' + kpEscape(cat.name) + '">' +
+                                     kpEscape(cat.name) + ' (' + kpEscape(cat.barcode_prefix) + ')</option>';
                     $('#jewelry_type').append(optionHtml);
                     $('#dia_jewelry_type').append(optionHtml);
                     // Select2'yi güncelle (varsa)
@@ -4431,16 +4431,16 @@
                     // Pill buton ekle
                     var pillHtml = '<button type="button" class="btn btn-sm btn-outline-primary btn-template-pill"'
                         + ' data-template-id="' + t.id + '"'
-                        + ' data-jewelry-type="' + t.jewelry_type + '"'
+                        + ' data-jewelry-type="' + kpEscape(t.jewelry_type) + '"'
                         + ' data-gold-rate="' + t.gold_rate + '"'
                         + ' data-product-mileage="' + t.product_mileage + '"'
                         + ' data-labor-mileage="' + t.labor_mileage + '"'
                         + ' data-piece-labor="' + t.piece_labor + '"'
                         + ' data-profit="' + t.profit + '"'
-                        + ' data-ring-size="' + (t.ring_size || '') + '"'
+                        + ' data-ring-size="' + kpEscape(t.ring_size) + '"'
                         + ' data-process-supplier-ledger="' + (t.process_supplier_ledger ? 'true' : 'false') + '"'
                         + ' data-supplier-id="' + (t.supplier_id || '') + '">'
-                        + t.template_name
+                        + kpEscape(t.template_name)
                         + ' <i class="fa-solid fa-xmark btn-template-delete ms-1" data-tmpl-id="' + t.id + '" title="Şablonu Sil"></i>'
                         + '</button>';
                     $('#templatePills').append(pillHtml);
@@ -4567,7 +4567,7 @@
             labels.forEach(lbl => {
                 html += `
                     <div class="label-card">
-                        <div class="fw-bold">${lbl.name}</div>
+                        <div class="fw-bold">${kpEscape(lbl.name)}</div>
                         <div class="label-barcode">*${lbl.barcode}*</div>
                         <div class="fs-4 fw-bolder">${lbl.gram} GR</div>
                         <div class="text-muted small">14K - ${lbl.barcode}</div>

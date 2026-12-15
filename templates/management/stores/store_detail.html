@@ -2078,10 +2078,10 @@
                             render: (d) => `<img src="/media/${d || 'Accounts/user.png'}" class="rounded" style="width:36px;height:36px;object-fit:cover">`,
                             orderable: false
                         },
-                        {data: 'username'},
-                        {data: 'email'},
-                        {data: 'mobile_phone'},
-                        {data: 'role__name', render: (d) => d || '-'},
+                        {data: 'username', render: kpText},
+                        {data: 'email', render: kpText},
+                        {data: 'mobile_phone', render: kpText},
+                        {data: 'role__name', render: (d) => kpEscape(d || '-')},
                         {data: 'date_joined'},
                         {
                             data: 'is_active',
@@ -2092,8 +2092,8 @@
                             render: (row) => `<div class="d-flex gap-1 justify-content-end">` +
                                 `<button class="btn btn-sm btn-light-primary btn-change-role" ` +
                                     `data-user-id="${row.id}" ` +
-                                    `data-user-name="${(row.first_name || '') + ' ' + (row.last_name || '') + ' (' + (row.username || '') + ')'}" ` +
-                                    `data-current-role="${row.role__name || '-'}" ` +
+                                    `data-user-name="${kpEscape((row.first_name || '') + ' ' + (row.last_name || '') + ' (' + (row.username || '') + ')')}" ` +
+                                    `data-current-role="${kpEscape(row.role__name || '-')}" ` +
                                     `data-current-role-id="${row.role_id || ''}" ` +
                                     `title="Rol Değiştir">` +
                                     `<i class="fa-solid fa-user-shield"></i>` +
@@ -2798,12 +2798,12 @@
                                       `
                         },
                         {data: 'created_at', render: d => d ? new Date(d).toLocaleString('tr-TR') : ''},
-                        {data: 'requester', defaultContent: ''},
+                        {data: 'requester', defaultContent: '', render: kpText},
                         {data: 'requested_amount', render: d => (d || 0) + ' kontör', className: 'text-end'},
                         {data: 'status', render: d => badgeStatus(d), className: 'text-center'},
-                        {data: 'decided_by', defaultContent: ''},
+                        {data: 'decided_by', defaultContent: '', render: kpText},
                         {data: 'decided_at', render: d => d ? new Date(d).toLocaleString('tr-TR') : ''},
-                        {data: 'decision_note', defaultContent: ''}
+                        {data: 'decision_note', defaultContent: '', render: kpText}
                     ],
 
                     order: [[1, 'desc']],
@@ -3090,7 +3090,7 @@
                 },
                 columns: [
                     {data: 'created_at'},
-                    {data: 'note', render: d => d && d.length > 40 ? d.substr(0, 40) + '…' : (d || '-')},
+                    {data: 'note', render: d => kpEscape(d && d.length > 40 ? d.substr(0, 40) + '…' : (d || '-'))},
                     {
                         data: 'format',
                         render: function (d) {
@@ -3102,7 +3102,7 @@
                         }
                     },
                     {data: 'file_size'},
-                    {data: 'created_by'},
+                    {data: 'created_by', render: kpText},
                     {
                         data: null, className: 'text-end', orderable: false,
                         render: function (data, type, row) {
@@ -3117,7 +3117,7 @@
                                 </button>`;
                             }
                             if (BK_CAN_CREATE) {
-                                btns += `<button onclick="bk_deleteBackup('${row.id}','${row.created_at}','${(row.note||'').replace(/'/g,"\\'")}' )"
+                                btns += `<button onclick="bk_deleteBackup('${row.id}','${row.created_at}',${kpJsArg(row.note)})"
                                     class="btn btn-sm btn-icon btn-light-danger" title="Yedeği Sil">
                                     <i class="fa-solid fa-trash"></i>
                                 </button>`;
@@ -3161,7 +3161,7 @@
                             <td>${r.restored_at || '-'}</td>
                             <td><span class="badge badge-light-${r.restore_type === 'SMART' ? 'warning' : 'danger'}">${r.restore_type || '-'}</span></td>
                             <td class="text-muted">${r.content_type || '-'}</td>
-                            <td class="text-muted text-truncate" style="max-width:200px">${r.restore_notes || '-'}</td>
+                            <td class="text-muted text-truncate" style="max-width:200px">${kpEscape(r.restore_notes || '-')}</td>
                         </tr>
                     `).join('');
                 })
@@ -3304,7 +3304,7 @@
                     <p class="mb-2">Aşağıdaki yedek <b>kalıcı olarak silinecek</b>:</p>
                     <ul class="list-unstyled mb-3">
                         <li><i class="fa-solid fa-calendar-alt me-2 text-muted"></i><b>${dateStr}</b></li>
-                        ${noteStr ? `<li><i class="fa-solid fa-note-sticky me-2 text-muted"></i>${noteStr}</li>` : ''}
+                        ${noteStr ? `<li><i class="fa-solid fa-note-sticky me-2 text-muted"></i>${kpEscape(noteStr)}</li>` : ''}
                     </ul>
                     <div class="alert alert-danger py-2 px-3 mb-0">
                         <i class="fa-solid fa-triangle-exclamation me-1"></i>

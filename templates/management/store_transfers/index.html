@@ -455,8 +455,8 @@
                         const myStore = "{{ store.id|default:'' }}";
                         const isOut = r.source_store && r.source_store.id === myStore;
                         const counterparty = isOut ? r.destination_store : r.source_store;
-                        const code = counterparty.branch_code ? ` <small class="text-muted">(${counterparty.branch_code})</small>` : '';
-                        return `<span class="fw-semibold">${counterparty.title}</span>${code}`;
+                        const code = counterparty.branch_code ? ` <small class="text-muted">(${kpEscape(counterparty.branch_code)})</small>` : '';
+                        return `<span class="fw-semibold">${kpEscape(counterparty.title)}</span>${code}`;
                     }
                 },
                 {
@@ -548,8 +548,8 @@
         $.get(URLS.destinationStores, function(res) {
             const $sel = $('#ntDestStore').empty().append('<option value="">— Şube Seçin —</option>');
             (res.stores || []).forEach(s => {
-                const code = s.branch_code ? ` (${s.branch_code})` : '';
-                $sel.append(`<option value="${s.id}">${s.title}${code}</option>`);
+                const code = s.branch_code ? ` (${kpEscape(s.branch_code)})` : '';
+                $sel.append(`<option value="${s.id}">${kpEscape(s.title)}${code}</option>`);
             });
         }).fail(() => showError('Hedef şubeler yüklenemedi.'));
     });
@@ -609,7 +609,7 @@
                 const bal = parseFloat(a.balance || 0);
                 const balLabel = bal.toLocaleString('tr-TR', {minimumFractionDigits:2, maximumFractionDigits:2});
                 $sel.append(
-                    `<option value="${a.id}">${a.name} (${a.currency} bakiye: ${balLabel})</option>`
+                    `<option value="${a.id}">${kpEscape(a.name)} (${a.currency} bakiye: ${balLabel})</option>`
                 );
             });
         });
@@ -737,12 +737,12 @@
                     const stockLabel = p.stock_gram > 0
                         ? `${parseFloat(p.stock_gram).toLocaleString('tr-TR', {minimumFractionDigits:3, maximumFractionDigits:3})} gr`
                         : `${p.stock_pieces} ad`;
-                    const bc = p.barcode ? ` <span class="text-muted">[${p.barcode}]</span>` : '';
+                    const bc = p.barcode ? ` <span class="text-muted">[${kpEscape(p.barcode)}]</span>` : '';
                     return `
                     <a href="javascript:void(0)" class="dropdown-item js-pick-stock py-2"
                        data-row="${rowId}"
                        data-pid="${p.product_id}"
-                       data-name="${(p.name||'').replace(/"/g,'&quot;')}"
+                       data-name="${kpEscape(p.name)}"
                        data-mt="${p.material_type}"
                        data-stock-gram="${p.stock_gram}"
                        data-stock-pieces="${p.stock_pieces}"
@@ -751,7 +751,7 @@
                         <div class="d-flex justify-content-between align-items-center">
                             <div>
                                 <span class="badge bg-light-${tag} text-${tag} me-2">${p.material_type}</span>
-                                <strong>${p.name}</strong>${bc}
+                                <strong>${kpEscape(p.name)}</strong>${bc}
                             </div>
                             <div class="text-end small">
                                 <div>${stockLabel}</div>
@@ -945,21 +945,21 @@
             const srcAcc = it.source_bank_account ? it.source_bank_account.name : '-';
             const destAcc = it.destination_bank_account ? it.destination_bank_account.name : '-';
             const rejReason = it.rejection_reason
-                ? `<div class="small text-danger mt-1"><i class="fa-solid fa-triangle-exclamation me-1"></i>${it.rejection_reason}</div>`
+                ? `<div class="small text-danger mt-1"><i class="fa-solid fa-triangle-exclamation me-1"></i>${kpEscape(it.rejection_reason)}</div>`
                 : '';
             return `
             <tr>
                 <td><strong>${fmtMoney(it.amount)} ${it.currency}</strong></td>
                 <td class="text-end">${fmtMoney(it.amount_eur_equivalent)} €</td>
-                <td>${srcAcc}</td>
-                <td>${destAcc}</td>
+                <td>${kpEscape(srcAcc)}</td>
+                <td>${kpEscape(destAcc)}</td>
                 <td>${renderItemBadge(it.item_status)}${rejReason}</td>
             </tr>`;
         }).join('');
 
         const stockRowsHtml = stockItems.map(it => {
             const productLabel = it.product
-                ? `<strong>${it.product.name}</strong>${it.product.barcode ? ` <small class="text-muted">[${it.product.barcode}]</small>` : ''}`
+                ? `<strong>${kpEscape(it.product.name)}</strong>${it.product.barcode ? ` <small class="text-muted">[${kpEscape(it.product.barcode)}]</small>` : ''}`
                 : '<em class="text-muted">Ürün silinmiş</em>';
             const mt = it.product ? it.product.material_type : '';
             const mtTag = mt === 'GOLD' ? 'success' : mt === 'SILVER' ? 'secondary'
@@ -971,7 +971,7 @@
             const linkBadge = (it.has_source_ledger ? '<span class="badge bg-light-info text-info ms-1" title="Kaynak ledger yazıldı">↗</span>' : '')
                             + (it.has_destination_ledger ? '<span class="badge bg-light-success text-success ms-1" title="Hedef ledger yazıldı">↙</span>' : '');
             const rejReason = it.rejection_reason
-                ? `<div class="small text-danger mt-1"><i class="fa-solid fa-triangle-exclamation me-1"></i>${it.rejection_reason}</div>`
+                ? `<div class="small text-danger mt-1"><i class="fa-solid fa-triangle-exclamation me-1"></i>${kpEscape(it.rejection_reason)}</div>`
                 : '';
             return `
             <tr>
@@ -1029,25 +1029,25 @@
             <div class="col-md-6">
                 <div class="border rounded p-3 bg-light-primary">
                     <div class="text-muted small fw-bold">GÖNDEREN</div>
-                    <div class="fs-5 fw-bold text-gray-900">${t.source_store.title}</div>
-                    ${t.source_store.branch_code ? `<small class="text-muted">${t.source_store.branch_code}</small>` : ''}
+                    <div class="fs-5 fw-bold text-gray-900">${kpEscape(t.source_store.title)}</div>
+                    ${t.source_store.branch_code ? `<small class="text-muted">${kpEscape(t.source_store.branch_code)}</small>` : ''}
                 </div>
             </div>
             <div class="col-md-6">
                 <div class="border rounded p-3 bg-light-success">
                     <div class="text-muted small fw-bold">ALAN</div>
-                    <div class="fs-5 fw-bold text-gray-900">${t.destination_store.title}</div>
-                    ${t.destination_store.branch_code ? `<small class="text-muted">${t.destination_store.branch_code}</small>` : ''}
+                    <div class="fs-5 fw-bold text-gray-900">${kpEscape(t.destination_store.title)}</div>
+                    ${t.destination_store.branch_code ? `<small class="text-muted">${kpEscape(t.destination_store.branch_code)}</small>` : ''}
                 </div>
             </div>
 
             <div class="col-md-3"><div class="text-muted small">Transfer No</div><div class="fw-bold">${t.transfer_no || '<em>Taslak</em>'}</div></div>
-            <div class="col-md-3"><div class="text-muted small">Başlatan</div><div>${t.initiated_by || '-'}</div></div>
+            <div class="col-md-3"><div class="text-muted small">Başlatan</div><div>${kpEscape(t.initiated_by || '-')}</div></div>
             <div class="col-md-3"><div class="text-muted small">Yola Çıkış</div><div>${fmtDate(t.dispatched_at)}</div></div>
             <div class="col-md-3"><div class="text-muted small">Tamamlandı</div><div>${fmtDate(t.completed_at)}</div></div>
 
-            ${t.notes_sender ? `<div class="col-12"><div class="text-muted small">Gönderen Notu</div><div class="fst-italic">"${t.notes_sender}"</div></div>` : ''}
-            ${t.notes_receiver ? `<div class="col-12"><div class="text-muted small">Alan Şube Notu</div><div class="fst-italic text-warning">"${t.notes_receiver}"</div></div>` : ''}
+            ${t.notes_sender ? `<div class="col-12"><div class="text-muted small">Gönderen Notu</div><div class="fst-italic">"${kpEscape(t.notes_sender)}"</div></div>` : ''}
+            ${t.notes_receiver ? `<div class="col-12"><div class="text-muted small">Alan Şube Notu</div><div class="fst-italic text-warning">"${kpEscape(t.notes_receiver)}"</div></div>` : ''}
         </div>
 
         ${itemsHtml}`;
