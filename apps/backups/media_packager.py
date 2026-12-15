@@ -42,6 +42,7 @@ DEFAULT_IMAGE_PATHS = {
     'default/store.png',
     'default/default.png',
 }
+UNSAFE_EXTENSIONS = ('.html', '.htm', '.xhtml', '.shtml', '.svg', '.xml', '.js', '.php', '.py')
 
 
 class MediaPackager:
@@ -184,6 +185,8 @@ class MediaPackager:
                 continue
             rel = name[len(prefix):]
             if not rel or rel.endswith('/'):  # klasör girdisi, atla
+                continue
+            if rel.lower().endswith(UNSAFE_EXTENSIONS):  # tarayıcıda kod çalıştırabilen dosya
                 continue
 
             # ZipSlip koruması

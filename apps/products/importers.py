@@ -1,6 +1,5 @@
 # apps/products/importers.py
 import os
-import shutil
 import uuid
 import re
 import unicodedata
@@ -9,11 +8,11 @@ from decimal import Decimal, InvalidOperation
 from typing import Optional, Dict, Any, Union, IO
 
 import pandas as pd
-from django.conf import settings
 from django.db import transaction
 from django.utils import timezone
 
 from apps.definitions.categories.models import Categories
+from apps.helpers.image_resize import process_image
 from apps.products.models import Products
 from apps.suppliers.models import Suppliers
 from apps.accounts.models import Stores, Users
@@ -153,7 +152,7 @@ def import_excel_as_products_and_purchases(
             else:
                 supplier_obj, created = Suppliers.objects.get_or_create(
                     company_name=sup_name,
-                    defaults={"store_id": store_id},
+                    store_id=store_id,
                 )
                 if created:
                     supplier_created_cnt += 1
@@ -199,7 +198,7 @@ def import_excel_as_products_and_purchases(
             rfid_val = str(row.get(col_rfid) or "").strip()
 
         if barcode:
-            prod, created = Products.objects.get_or_create(barcode=barcode, defaults=defaults)
+            prod, created = Products.objects.get_or_create(barcode=barcode, store_id=store_id, defaults=defaults)
             if created:
                 created_cnt += 1
             else:
@@ -236,12 +235,9 @@ def import_excel_as_products_and_purchases(
             src_image_path = image_map[barcode]
             if os.path.isfile(src_image_path):
                 try:
-                    _, ext = os.path.splitext(src_image_path)
-                    dest_rel = f"Products/CustomProducts/{barcode}{ext}"
-                    dest_abs = os.path.join(settings.MEDIA_ROOT, dest_rel)
-                    os.makedirs(os.path.dirname(dest_abs), exist_ok=True)
-                    shutil.copy2(src_image_path, dest_abs)
-                    prod.image.name = dest_rel
+                    with open(src_image_path, "rb") as source:
+                        _, content = process_image(source)
+                    prod.image.save(f"{barcode}.webp", content, save=False)
                     prod.save(update_fields=["image"])
                     images_restored += 1
                 except Exception as e:

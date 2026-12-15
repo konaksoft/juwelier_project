@@ -39,6 +39,7 @@ from apps.bracelets.models import Bracelets
 from apps.custody.models import CustomerCustodyLedger
 from apps.customers.models import Customers, CustomerLedger
 from apps.gold_purchases.models import GoldPurchases, ProductCategory, BarcodeTemplate
+from apps.helpers.media_access import with_random_suffix
 from apps.stock_management.models import StockSnapshot, StockLedger
 # Invoice, Pavo modelleri kaldırıldı — invoices ve pavo app Juwelier Plus'ta yok
 from apps.process.models import Process, Payment, ProcessGroup
@@ -419,7 +420,7 @@ class BackupService:
         )
 
         from apps.backups.models import CompanyBackup
-        filename = f"backup_{self.company.id}_{timezone.now().strftime('%Y%m%d_%H%M%S')}.json"
+        filename = with_random_suffix(f"backup_{self.company.id}_{timezone.now().strftime('%Y%m%d_%H%M%S')}.json")
 
         backup = CompanyBackup(
             company=self.company,
@@ -519,7 +520,7 @@ class BackupService:
 
         from apps.backups.models import CompanyBackup
         suffix = 'full' if include_media else 'db'
-        filename = (
+        filename = with_random_suffix(
             f"backup_{self.company.id}_{suffix}_"
             f"{timezone.now().strftime('%Y%m%d_%H%M%S')}.zip"
         )

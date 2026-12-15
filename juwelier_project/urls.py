@@ -1,11 +1,10 @@
-from django.conf import settings
-from django.conf.urls.static import static
 from django.urls import path, include
 from apps.accounts.api_views import LimitedObtainAuthToken
 
 from apps.accounts.views import login_view
 from apps.contact_forms.views import *
 from apps.dashboard.views import index_view as portal_index
+from apps.helpers.media_access import media_file
 from apps.kuyumplus.views import index_view as theme_index
 
 urlpatterns = [
@@ -60,7 +59,7 @@ urlpatterns = [
     path('banks/', include('apps.banking.bank_urls'), name='bank-management'),
     # FAZ 46 — Şubeler Arası Transfer (Kasa)
     path('store-transfers/', include('apps.store_transfers.urls'), name='store-transfers'),
+    # Yüklenen dosyalar: özel klasörler yetki ister (bkz. apps/helpers/media_access.py)
+    path('media/<path:path>', media_file),
 ]
 
-if settings.DEBUG:
-    urlpatterns += static(settings.MEDIA_URL, document_root=settings.MEDIA_ROOT)

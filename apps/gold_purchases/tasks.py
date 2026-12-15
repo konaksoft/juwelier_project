@@ -63,6 +63,7 @@ def generate_backup_zip_task(self, store_id, user_id):
         # ── Gerekli import'lar (fonksiyon seviyesinde — circular import riski önlenir) ──
         from apps.dashboard.models import GeneratedReports
         from apps.gold_purchases.models import GoldPurchases
+        from apps.helpers.media_access import with_random_suffix
         from openpyxl import Workbook
         from openpyxl.utils import get_column_letter
 
@@ -204,7 +205,7 @@ def generate_backup_zip_task(self, store_id, user_id):
             zip_content = ContentFile(f.read())
 
         report.status = 'SUCCESS'
-        report.file.save(zip_filename, zip_content, save=True)  # save=True → tek DB yazması
+        report.file.save(with_random_suffix(zip_filename), zip_content, save=True)  # save=True → tek DB yazması
 
         log.info(
             f"Backup ZIP tamamlandı: {zip_filename}, "

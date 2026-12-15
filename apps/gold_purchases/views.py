@@ -1,7 +1,6 @@
 import random
 from datetime import datetime  # Sadece bu import kalmalı
 from decimal import InvalidOperation, Decimal
-from pathlib import Path
 
 from django.conf import settings
 from django.contrib.auth.decorators import login_required
@@ -19,10 +18,12 @@ from apps.stores.access import scope_selection_or_404, scope_to_store
 from apps.activity_logs.views import write_log
 from apps.gold_purchases.models import GoldPurchases, ProductCategory, BarcodeTemplate
 from apps.helpers.image_resize import process_image
+from apps.helpers.media_access import remember_report_owner
+from apps.helpers.uploads import check_zip
 from apps.products.importers import import_excel_as_products_and_purchases
 from apps.products.models import Products
 from apps.products.mileage import normalize_mileage
-from apps.roles.decorators import role_required
+from apps.roles.decorators import MENU_BARCODE, menu_required, role_required
 from apps.definitions.categories.models import Categories
 from apps.settings.models import (
     StoreLabelSettings,
@@ -1423,29 +1424,8 @@ class RoundDecimal(Func):
 
 
 @login_required(login_url='login')
-@role_required('GOLD_PURCHASES_GOLD_PURCHASES_INDEX')
-def gold_purchases_import_from_disk(request):
-    excel_path = Path(settings.BASE_DIR) / "3.xlsx"
-
-    if not excel_path.exists():
-        return JsonResponse({"result": False, "error": True,
-                             "error_msg": f"Dosya yok: {excel_path}"}, status=404)
-    try:
-        result = import_excel_as_products_and_purchases(
-            file_obj_or_path=str(excel_path),
-            store_id=request.user.store_id,
-            created_by=request.user,
-            default_price_currency="HS",
-        )
-        print("IMPORT RESULT:", result)
-        return JsonResponse({"result": True, **result})
-    except Exception as exc:
-        print(exc)
-        return JsonResponse({"result": False, "error": True, "error_msg": str(exc)}, status=500)
-
-
-@login_required(login_url='login')
 @require_http_methods(["POST"])
+@menu_required(MENU_BARCODE)
 def gold_purchases_import_excel(request):
     """
     Kullanıcının yüklediği Excel dosyasından barkodlu ürün toplu import işlemi.
@@ -2434,6 +2414,7 @@ def gold_purchases_category_report(request):
 
 @login_required(login_url='login')
 @require_http_methods(["POST"])
+@menu_required(MENU_BARCODE)
 def backup_export(request):
     """
     Tam yedek ZIP arşivi oluşturma işlemini Celery'ye gönderir.
@@ -2454,6 +2435,7 @@ def backup_export(request):
         task_id=task_id,
         defaults={'report_type': 'BACKUP_ZIP', 'status': 'PENDING'},
     )
+    remember_report_owner(task_id, request.user)
 
     return JsonResponse({
         'result': True,
@@ -2464,6 +2446,7 @@ def backup_export(request):
 
 @login_required(login_url='login')
 @require_http_methods(["POST"])
+@menu_required(MENU_BARCODE)
 def backup_import(request):
     """
     ZIP arşivinden tam geri yükleme.
@@ -2499,6 +2482,7 @@ def backup_import(request):
                 f.write(chunk)
 
         with zipfile.ZipFile(zip_path, 'r') as zf:
+            check_zip(zf)
             zf.extractall(tmp_dir)
 
         # 2. urunler.xlsx dosyasını bul

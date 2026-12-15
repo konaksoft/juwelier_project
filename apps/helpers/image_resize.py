@@ -7,6 +7,9 @@ from PIL import Image, ImageOps
 from django.core.files.base import ContentFile
 from django.utils import timezone  # FAZ 1 (TZ): Berlin saatine göre dosya adı
 
+from apps.helpers.media_access import with_random_suffix
+from apps.helpers.uploads import InvalidUpload
+
 
 def process_image(
         file,
@@ -27,8 +30,12 @@ def process_image(
     (5) EXIF metadata'yı atar (keep_exif=False).
     """
     # ------------- aç & yön düzelt -------------
-    im = Image.open(file)
-    im = ImageOps.exif_transpose(im)  # yanlış dönmüş fotoları düzelt
+    try:
+        im = Image.open(file)
+        im = ImageOps.exif_transpose(im)  # yanlış dönmüş fotoları düzelt
+        im.load()
+    except (OSError, SyntaxError, ValueError, Image.DecompressionBombError) as exc:
+        raise InvalidUpload('Dosya geçerli bir resim değil. JPG, PNG ya da WebP yükleyin.') from exc
 
     # ------------- renk modu -------------
     has_alpha = (
@@ -178,4 +185,4 @@ def _make_filename(ext: str) -> str:
     # FAZ 1 (TZ): Django TIME_ZONE'a (Berlin) göre aware datetime → dosya adı
     # tutarlılığı (yaz saati geçişlerinde dahi) garantilenir.
     now_str = timezone.localtime(timezone.now()).strftime("%Y%m%d_%H%M%S")
-    return f"{now_str}{ext}"
+    return with_random_suffix(f"{now_str}{ext}")

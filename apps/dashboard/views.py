@@ -9,6 +9,7 @@ from datetime import timedelta, datetime
 
 from apps.customers import models
 from apps.customers.models import Customers
+from apps.helpers.media_access import is_report_owner, remember_report_owner
 from apps.products.models import Products
 from apps.suppliers.models import Suppliers
 from apps.process.models import Process, Payment
@@ -1830,6 +1831,7 @@ def queue_report(request):
         task_id=task_id,
         defaults={'report_type': report_type, 'status': 'PENDING'}
     )
+    remember_report_owner(task_id, request.user)
 
     return JsonResponse({'task_id': task_id, 'message': 'Rapor sıraya alındı.'})
 
@@ -1837,6 +1839,9 @@ def queue_report(request):
 @login_required(login_url='login')
 def check_report_status(request, task_id):
     from apps.dashboard.models import GeneratedReports
+
+    if not is_report_owner(task_id, request.user):
+        return JsonResponse({'status': 'FAILED', 'error': 'Rapor bulunamadı. Lütfen yeniden oluşturun.'}, status=404)
 
     try:
         rec = GeneratedReports.objects.get(task_id=task_id)

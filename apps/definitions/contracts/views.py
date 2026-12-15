@@ -6,6 +6,7 @@ from io import BytesIO  # <--- EKLENDİ (PDF'i RAM'de oluşturmak için)
 from django.views.decorators.csrf import ensure_csrf_cookie
 from django.contrib.auth.decorators import login_required
 from django.contrib.staticfiles import finders
+from django.core.exceptions import SuspiciousFileOperation
 from django.core.files.base import ContentFile
 # Gerekli Importlar (En üste ekleyin)
 from django.core.files.storage import default_storage  # EKLENDİ
@@ -15,6 +16,8 @@ from django.http import Http404, HttpResponse
 from django.http import JsonResponse
 from django.shortcuts import render, get_object_or_404
 from django.template.loader import render_to_string
+from django.utils._os import safe_join
+from django.utils.html import escape
 from xhtml2pdf import pisa  # <--- WeasyPrint yerine bunu kullanıyoruz
 
 from apps.activity_logs.views import write_log
@@ -55,13 +58,13 @@ def _prepare_contract_html(process):
     today_str = timezone.now().strftime("%d.%m.%Y")
 
     replacements = {
-        '{{ company.title }}': process.company.title or "-",
-        '{{ company.address }}': process.company.address or "-",
-        '{{ company.tax_number }}': process.company.tax_number or "-",
-        '{{ company.phone }}': process.company.phone or "-",
-        '{{ company.email }}': process.company.email or "-",
-        '{{ company.district }}': process.company.district or "",
-        '{{ company.city }}': process.company.city or "",
+        '{{ company.title }}': escape(process.company.title or "-"),
+        '{{ company.address }}': escape(process.company.address or "-"),
+        '{{ company.tax_number }}': escape(process.company.tax_number or "-"),
+        '{{ company.phone }}': escape(process.company.phone or "-"),
+        '{{ company.email }}': escape(process.company.email or "-"),
+        '{{ company.district }}': escape(process.company.district or ""),
+        '{{ company.city }}': escape(process.company.city or ""),
         '{% now "d.m.Y" %}': today_str,
     }
 
@@ -79,7 +82,7 @@ def _prepare_contract_html(process):
             </tr>
         """
         for item in p.items.all():
-            items_html += f"<tr><td>{item.description}</td><td style='text-align:center;'>{item.quantity}</td><td style='text-align:right;'>{item.total_price:,.2f} {p.currency}</td></tr>"
+            items_html += f"<tr><td>{escape(item.description or '')}</td><td style='text-align:center;'>{item.quantity}</td><td style='text-align:right;'>{item.total_price:,.2f} {p.currency}</td></tr>"
         items_html += "</table>"
         replacements['{{ proposal.items_table }}'] = items_html
 
@@ -89,7 +92,7 @@ def _prepare_contract_html(process):
             notes_html = f"""
             <div style="margin-top:10px; padding:10px; background-color:#fffbeb; border:1px solid #f59e0b; border-radius:4px;">
                 <strong>ÖZEL ŞARTLAR:</strong><br>
-                {p.notes.replace(chr(10), '<br>')}
+                {escape(p.notes).replace(chr(10), '<br>')}
             </div>
             """
         else:
@@ -692,12 +695,24 @@ def start_contract_process(request):
                              'msg': 'Süreç oluşturuldu ancak e-posta ayarları nedeniyle gönderim yapılamamış olabilir.'})
 
 
+def _file_inside(root, path):
+    """Dosya gerçekten klasörün içindeyse tam yolunu döner ("../" ile dışarı çıkılamaz)."""
+    try:
+        full_path = safe_join(root, path)
+    except SuspiciousFileOperation:
+        return None
+    return full_path if os.path.isfile(full_path) else None
+
+
 def link_callback(uri, rel):
     """
     Statik dosyaları hem Local (Dev) hem de Prod ortamında bulmak için
     geliştirilmiş yol dönüştürücü.
     """
     # 1. URL başındaki /static/ veya /media/ kısımlarını temizle
+    if uri.startswith(('data:', 'http://', 'https://')):
+        return uri
+    uri = uri.removeprefix('.')  # şablonda "./media/..." yazılıyor
     sUrl = settings.STATIC_URL  # Genellikle '/static/'
     mUrl = settings.MEDIA_URL  # Genellikle '/media/'
 
@@ -708,25 +723,25 @@ def link_callback(uri, rel):
         # A) Önce STATICFILES_DIRS içini kontrol et (Geliştirme Ortamı - Local)
         # Genellikle settings.py'de tanımlı olan statik klasörleriniz
         for static_dir in settings.STATICFILES_DIRS:
-            full_path = os.path.join(static_dir, path)
-            if os.path.isfile(full_path):
+            full_path = _file_inside(static_dir, path)
+            if full_path:
                 return full_path
 
         # B) Bulamazsa STATIC_ROOT içini kontrol et (Collectstatic yapılmışsa)
         if settings.STATIC_ROOT:
-            full_path = os.path.join(settings.STATIC_ROOT, path)
-            if os.path.isfile(full_path):
+            full_path = _file_inside(settings.STATIC_ROOT, path)
+            if full_path:
                 return full_path
 
     # Medya dosyası mı? (İmza, yüklenen resimler vb.)
     elif uri.startswith(mUrl):
         path = uri.replace(mUrl, "")
-        full_path = os.path.join(settings.MEDIA_ROOT, path)
-        if os.path.isfile(full_path):
+        full_path = _file_inside(settings.MEDIA_ROOT, path)
+        if full_path:
             return full_path
 
-    # Hiçbiri değilse, belki tam yoldur, olduğu gibi dene (ama genelde yukarıdakiler yakalar)
-    return uri
+    # Sunucudaki başka dosyalar belgeye alınmaz
+    return ''
 
 
 @login_required

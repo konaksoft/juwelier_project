@@ -13,6 +13,8 @@ from apps.stores.access import (
 )
 from apps.accounts.models import *
 from apps.activity_logs.views import write_log
+from apps.helpers.attempts import VERIFY_LIMIT, VERIFY_LIMIT_MESSAGE, clear_attempts, try_attempt
+from apps.helpers.uploads import InvalidUpload, clean_attachment
 from apps.customers.models import Customers
 from apps.supports.models import *
 from apps.process.models import Process, Payment
@@ -156,7 +158,10 @@ def add_supports(request):
         category_val = request.POST.get('category')
         title = request.POST.get('title')
         message = request.POST.get('message')
-        file = request.FILES.get("file")
+        try:
+            file = clean_attachment(request.FILES.get("file"))
+        except InvalidUpload as exc:
+            return JsonResponse({'error': True, 'error_msg': str(exc)})
 
         try:
             with transaction.atomic():
@@ -440,7 +445,10 @@ def send_message(request):
     if request.method == 'POST':
         perRequest = get_object_or_404(_tickets_for(request.user), id=request.POST['request_id'])
         message = request.POST['message']
-        file = request.FILES.get("file")
+        try:
+            file = clean_attachment(request.FILES.get("file"))
+        except InvalidUpload as exc:
+            return JsonResponse({'result': False, 'error': True, 'error_msg': str(exc)})
 
         requestMessage = RequestMessage(
             sender=request.user,
@@ -569,6 +577,10 @@ def confirm_customer_verification(request, customer_id):
     if not code:
         return JsonResponse({'error': True, 'error_msg': 'Lütfen doğrulama kodunu giriniz.'})
 
+    attempt_key = f'verify_customer_{c.pk}'
+    if not try_attempt(attempt_key, VERIFY_LIMIT):
+        return JsonResponse({'error': True, 'error_msg': VERIFY_LIMIT_MESSAGE})
+
     # OTP Kodunu Veritabanında Ara
     # - Müşteri ID eşleşmeli
     # - Kanal (email/phone) eşleşmeli
@@ -588,6 +600,7 @@ def confirm_customer_verification(request, customer_id):
 
     if not otp_record:
         return JsonResponse({'error': True, 'error_msg': 'Kod geçersiz veya süresi dolmuş.'})
+    clear_attempts(attempt_key)
 
     # 1. Kodu kullanıldı olarak işaretle
     otp_record.used = True

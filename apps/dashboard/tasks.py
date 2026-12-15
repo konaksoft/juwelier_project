@@ -20,6 +20,7 @@ from apps.stock_management.models import StockSnapshot
 from apps.definitions.categories.models import Categories
 from apps.accounts.models import Users
 from apps.dashboard.models import GeneratedReports
+from apps.helpers.media_access import with_random_suffix
 from django.core.files.base import ContentFile
 
 font_path = os.path.join(settings.BASE_DIR, "static", "management", "fonts", "DejaVuSansCustom.ttf")
@@ -1192,7 +1193,7 @@ def generate_report_task(self, report_type, user_id, start_date_str, end_date_st
             clean_name = f"KuyumPlus_Rapor_{date_str}.pdf"
 
         pdf_buffer = _render_pdf(template_name, context)
-        rec.file.save(clean_name, ContentFile(pdf_buffer.read()), save=False)
+        rec.file.save(with_random_suffix(clean_name), ContentFile(pdf_buffer.read()), save=False)
         rec.status = 'SUCCESS'
         rec.save()
         return {"status": "SUCCESS", "task_id": task_id}
