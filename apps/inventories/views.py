@@ -23,7 +23,7 @@ def get_all(request):
     user_store = request.user.store
 
     snapshots_with_stock = StockSnapshot.objects.filter(
-        Q(store=user_store) | Q(product__is_protected=True)
+        store=user_store
     ).values('product').annotate(
         total_stock_pieces=Coalesce(Sum('stock_pieces'), 0),
         total_stock_weight=Coalesce(Sum('stock_gram'), Decimal('0.000'))

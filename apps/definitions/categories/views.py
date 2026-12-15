@@ -195,6 +195,7 @@ def _get_material_extras(product):
     return extras
 
 
+@login_required(login_url='login')
 def get_categories_with_products(request):
     store = request.user.store
 
@@ -368,6 +369,7 @@ def get_categories_with_products(request):
     return JsonResponse({"data": categories_data}, safe=False)
 
 
+@login_required(login_url='login')
 def get_categories_with_products_wholesale(request):
     store = request.user.store
     # Juwelier Plus: Ziynet kaldırıldı; Pırlanta + Saat + Barkodlu Ürünler eklendi.

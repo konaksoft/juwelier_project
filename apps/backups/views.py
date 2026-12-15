@@ -47,6 +47,34 @@ from django.views.decorators.http import require_POST, require_GET
 
 from apps.backups.models import CompanyBackup, RestoreAuditLog
 from apps.backups.services import BackupService
+from apps.stores.access import can_view_all_stores
+from apps.stores.models import Stores
+
+
+# ==============================================================================
+#  Firma sınırı — yetkisi olan mağaza kullanıcısı yalnız kendi firmasının yedeğine erişir
+# ==============================================================================
+
+def _company_id(user):
+    return getattr(user.store, 'company_id', None)
+
+
+def _backups_for(user):
+    if can_view_all_stores(user):
+        return CompanyBackup.objects.all()
+    return CompanyBackup.objects.filter(company_id=_company_id(user), company__isnull=False)
+
+
+def _require_company(user, company_id, store_id=None):
+    if not can_view_all_stores(user) and str(company_id) != str(_company_id(user)):
+        raise Http404
+    if store_id and not Stores.objects.filter(pk=store_id, company_id=company_id).exists():
+        raise Http404
+
+
+def _require_store(user, store_id):
+    if not can_view_all_stores(user) and str(store_id) != str(user.store_id):
+        raise Http404
 
 
 # ==============================================================================
@@ -112,6 +140,7 @@ def get_company_backups(request):
     company_id = request.GET.get('company_id')
     if not company_id:
         return JsonResponse({'data': []})
+    _require_company(request.user, company_id)
 
     backups = CompanyBackup.objects.filter(company_id=company_id).order_by('-created_at')
 
@@ -156,6 +185,7 @@ def restore_backup(request):
 
     if not backup_id or not company_id:
         return JsonResponse({'result': False, 'error_msg': 'Parametreler eksik.'})
+    _require_company(request.user, company_id, store_id)
 
     service = BackupService(company_id, store_id=store_id)
     success, msg = service.restore_backup(backup_id, user=request.user)
@@ -170,7 +200,7 @@ def download_backup(request, backup_id):
     if not _user_can_create_backup(request.user):
         raise Http404("Yetki yok.")
 
-    backup = get_object_or_404(CompanyBackup, id=backup_id)
+    backup = get_object_or_404(_backups_for(request.user), id=backup_id)
     if not backup.backup_file:
         raise Http404("Dosya bulunamadı")
 
@@ -245,6 +275,7 @@ def create_backup(request):
         return JsonResponse({'result': False, 'error_msg': 'Geçersiz format.'})
     if not company_id:
         return JsonResponse({'result': False, 'error_msg': 'Firma ID eksik.'})
+    _require_company(request.user, company_id, store_id)
 
     backup = CompanyBackup.objects.create(
         company_id=company_id,
@@ -272,9 +303,12 @@ def create_backup(request):
 @login_required
 @require_GET
 def check_backup_status(request):
+    if not _user_can_create_backup(request.user):
+        return JsonResponse({'status': 'FAILED', 'error': 'Yetki yok.'}, status=403)
+
     backup_id = request.GET.get('backup_id')
     try:
-        backup = CompanyBackup.objects.get(id=backup_id)
+        backup = _backups_for(request.user).get(id=backup_id)
         return JsonResponse({
             'status': backup.status,
             'download_url': (
@@ -312,7 +346,7 @@ def delete_backup(request):
         return JsonResponse({'result': False, 'error_msg': 'backup_id eksik.'})
 
     try:
-        backup = CompanyBackup.objects.get(id=backup_id)
+        backup = _backups_for(request.user).get(id=backup_id)
     except CompanyBackup.DoesNotExist:
         return JsonResponse({'result': False, 'error_msg': 'Yedek bulunamadı.'})
 
@@ -360,6 +394,7 @@ def export_xlsx(request):
     company_id = request.GET.get('company_id')
     if not company_id:
         raise Http404("Firma ID gerekli.")
+    _require_company(request.user, company_id)
 
     try:
         exporter = XlsxExportService(company_id)
@@ -428,6 +463,7 @@ def smart_export(request):
 
     if not store_id:
         return JsonResponse({'result': False, 'error_msg': 'store_id gerekli.'})
+    _require_store(request.user, store_id)
 
     try:
         svc = SmartExportService(store_id)
@@ -509,6 +545,7 @@ def smart_restore(request):
         return JsonResponse({'result': False, 'error_msg': 'Paket dosyası yüklenmedi.'})
     if not store_id:
         return JsonResponse({'result': False, 'error_msg': 'store_id gerekli.'})
+    _require_store(request.user, store_id)
 
     try:
         raw = upload.read()
@@ -576,6 +613,7 @@ def chunked_upload_init(request):
 
     if not store_id:
         return JsonResponse({'result': False, 'error_msg': 'store_id gerekli.'})
+    _require_store(request.user, store_id)
 
     try:
         session = ChunkedUploadService.init(
@@ -838,6 +876,8 @@ def get_audit_log(request):
     qs = RestoreAuditLog.objects.select_related(
         'backup', 'backup__company', 'restored_by', 'content_type',
     ).order_by('-restored_at')
+    if not can_view_all_stores(request.user):
+        qs = qs.filter(backup__company_id=_company_id(request.user), backup__isnull=False)
 
     if company_id:
         qs = qs.filter(backup__company_id=company_id)

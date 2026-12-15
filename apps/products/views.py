@@ -22,7 +22,7 @@ from apps.stock_management.services.stock_service import (
 )
 from apps.stock_management.models import StockSnapshot, StockLedger
 from apps.stock_management.services.price_service import PriceService
-from apps.roles.decorators import role_required
+from apps.roles.decorators import MENU_PRODUCTS, menu_required, role_required
 from apps.stores.services import compute_store_has_tl
 from apps.settings.models import StoreConfiguration
 from apps.suppliers.models import Suppliers
@@ -742,6 +742,8 @@ def change_status(request):
     return JsonResponse(response_data)
 
 
+@login_required(login_url='login')
+@menu_required(MENU_PRODUCTS)
 def update_inventory_ajax(request):
     """
     FAZ 3 REFACTORED: Inventories yerine StockSnapshot + StockService.adjustment() kullanır.
@@ -755,7 +757,8 @@ def update_inventory_ajax(request):
     except json.JSONDecodeError:
         return JsonResponse({'status': 'error', 'message': 'Geçersiz JSON.'}, status=400)
 
-    product = get_object_or_404(Products, id=product_id, is_deleted=False)
+    product = get_object_or_404(
+        scope_products(Products.objects.filter(is_deleted=False), request.user), id=product_id)
 
     # FAZ 19: Para birimi ürünleri (TRY, USDTRY vb.) stok düzenlemesine kapalıdır.
     # Bu ürünler Kasa Yönetimi'nden yönetilir, Stok Yönetimi'nden değil.
@@ -877,6 +880,8 @@ def update_inventory_ajax(request):
     return JsonResponse({'status': 'success'})
 
 
+@login_required(login_url='login')
+@menu_required(MENU_PRODUCTS)
 def update_inventory_bulk_ajax(request):
     """
     FAZ 3 REFACTORED: Toplu stok düzenleme. StockSnapshot + StockService.adjustment() kullanır.
@@ -901,7 +906,7 @@ def update_inventory_bulk_ajax(request):
             pid = item.get('product_id')
             data = item.get('updated_data', {})
             try:
-                product = Products.objects.get(id=pid, is_deleted=False)
+                product = scope_products(Products.objects.filter(is_deleted=False), request.user).get(id=pid)
 
                 # FAZ 19: Para birimi ürünlerini toplu düzenlemeden hariç tut
                 if getattr(product, 'is_currency', False):

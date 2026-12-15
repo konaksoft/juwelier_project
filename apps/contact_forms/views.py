@@ -1,10 +1,11 @@
 import uuid
 from django.contrib.auth.decorators import login_required
-from django.http import JsonResponse
+from django.http import HttpResponse, JsonResponse
 from django.shortcuts import render, get_object_or_404
 from django.utils import timezone
 from apps.contact_forms.models import ContactForms
 from apps.activity_logs.views import write_log
+from apps.helpers.attempts import FORM_LIMIT, FORM_LIMIT_MESSAGE, try_attempt
 from apps.stores.access import platform_admin_required
 
 from django.conf import settings
@@ -68,6 +69,8 @@ def _send_contact_notification(cf: ContactForms, request=None):
 def contact_page(request):
     success = False
     if request.method == 'POST':
+        if not try_attempt(f"contact_form_{request.META.get('REMOTE_ADDR')}", FORM_LIMIT):
+            return HttpResponse(FORM_LIMIT_MESSAGE, status=429)
         cf = ContactForms(
             full_name=(request.POST.get('full_name', '') or '').strip(),
             email=(request.POST.get('email', '') or '').strip(),

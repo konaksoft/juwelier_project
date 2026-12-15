@@ -19,6 +19,7 @@ from apps.definitions.locations.models import City, District, TaxOffice
 from apps.products.models import Products
 from apps.roles.decorators import role_required
 from apps.roles.models import Roles
+from apps.stores.access import can_view_all_stores, platform_admin_required
 from apps.stores.models import Company, Stores
 
 
@@ -246,6 +247,7 @@ def chamber_dashboard_save_prices(request):
 # =====================================================================
 
 @login_required(login_url='login')
+@platform_admin_required
 @role_required('CHAMBERS_INDEX_VIEW')
 def index_view(request):
     context = {
@@ -256,10 +258,11 @@ def index_view(request):
 
 
 @login_required(login_url='login')
+@platform_admin_required
 @role_required('CHAMBERS_ADD_CHAMBER')
 @require_POST
 def add_chamber(request):
-    if not (request.user.is_superuser or request.user.is_staff):
+    if not can_view_all_stores(request.user):
         return HttpResponseForbidden("Yetkiniz bulunmamaktadır.")
 
     record_id = request.POST.get("record_id")
@@ -326,6 +329,7 @@ def add_chamber(request):
 
 
 @login_required(login_url='login')
+@platform_admin_required
 @role_required('CHAMBERS_DELETE_CHAMBER')
 @require_POST
 def delete_chamber(request):
@@ -345,6 +349,7 @@ def delete_chamber(request):
 
 
 @login_required(login_url='login')
+@platform_admin_required
 @role_required('CHAMBERS_CHANGE_STATUS')
 @require_POST
 def change_status(request):
@@ -362,6 +367,7 @@ def change_status(request):
 
 
 @login_required(login_url='login')
+@platform_admin_required
 @role_required('CHAMBERS_GET_ALL')
 def get_all(request):
     draw = int(request.GET.get('draw', '1'))
@@ -412,6 +418,7 @@ def get_all(request):
 
 
 @login_required(login_url='login')
+@platform_admin_required
 @role_required('CHAMBERS_DETAIL_VIEW')
 def detail_view(request, record_id):
     record = get_object_or_404(Chambers, id=record_id, is_deleted=False)
@@ -426,6 +433,7 @@ def detail_view(request, record_id):
 
 
 @login_required(login_url='login')
+@platform_admin_required
 @role_required('CHAMBERS_DETAIL_VIEW')
 def get_companies(request, record_id):
     chamber = get_object_or_404(Chambers, id=record_id, is_deleted=False)
@@ -473,6 +481,7 @@ def get_companies(request, record_id):
 
 
 @login_required(login_url='login')
+@platform_admin_required
 @role_required('CHAMBERS_DETAIL_VIEW')
 def get_chamber_products(request, record_id):
     """Dernek detay sayfasındaki ürünler ve fiyatlar sekmesini doldurur."""
@@ -528,6 +537,7 @@ def get_chamber_products(request, record_id):
 
 
 @login_required(login_url='login')
+@platform_admin_required
 @require_POST
 def update_chamber_prices(request):
     try:
@@ -573,6 +583,7 @@ def update_chamber_prices(request):
 
 
 @login_required(login_url='login')
+@platform_admin_required
 @require_GET
 def get_available_companies(request, record_id):
     """Derneğe henüz üye OLMAYAN firmaları Select2 için getirir."""
@@ -589,6 +600,7 @@ def get_available_companies(request, record_id):
 
 
 @login_required(login_url='login')
+@platform_admin_required
 @require_POST
 def add_company_to_chamber(request):
     """Seçilen firmayı derneğe ekler."""
@@ -605,6 +617,7 @@ def add_company_to_chamber(request):
 
 
 @login_required(login_url='login')
+@platform_admin_required
 @require_POST
 def remove_company_from_chamber(request):
     chamber_id = request.POST.get('chamber_id')
@@ -624,6 +637,7 @@ def remove_company_from_chamber(request):
 # =====================================================================
 
 @login_required(login_url='login')
+@platform_admin_required
 @require_GET
 def get_available_president_users(request, record_id):
     """
@@ -663,10 +677,11 @@ def get_available_president_users(request, record_id):
 
 
 @login_required(login_url='login')
+@platform_admin_required
 @require_POST
 def assign_president_user(request):
     """Bir derneğe başkan kullanıcısı atar veya kaldırır."""
-    if not (request.user.is_superuser or request.user.is_staff):
+    if not can_view_all_stores(request.user):
         return HttpResponseForbidden("Yetkiniz bulunmamaktadır.")
 
     chamber_id = request.POST.get('chamber_id')
@@ -691,13 +706,14 @@ def assign_president_user(request):
 
 
 @login_required(login_url='login')
+@platform_admin_required
 @require_POST
 def quick_create_president(request):
     """
     Hızlı başkan kullanıcısı oluşturur ve doğrudan ilgili derneğe atar.
     Kullanıcı CHAMBER kategorili ilk aktif role atanır.
     """
-    if not (request.user.is_superuser or request.user.is_staff):
+    if not can_view_all_stores(request.user):
         return HttpResponseForbidden("Yetkiniz bulunmamaktadır.")
 
     chamber_id = request.POST.get('chamber_id')
