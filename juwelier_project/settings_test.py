@@ -209,6 +209,7 @@ APP_DOMAIN = "http://testserver"
 
 # ─── Meta / WhatsApp — sahte değerler ────────────────────────────────────────
 META_VERIFY_TOKEN = "test-dummy-meta-verify-token"
+META_APP_SECRET = ""
 META_PHONE_NUMBER_ID = "test-dummy-phone-id"
 META_ACCESS_TOKEN = "test-dummy-access-token"
 META_WABA_ID = "test-dummy-waba-id"

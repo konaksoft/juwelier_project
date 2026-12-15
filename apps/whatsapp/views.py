@@ -1,4 +1,6 @@
 from __future__ import annotations
+import hashlib
+import hmac
 import json
 import logging
 
@@ -7,6 +9,7 @@ from django.contrib.auth.decorators import login_required
 from django.http import HttpResponse, HttpResponseForbidden, JsonResponse, HttpResponseBadRequest
 from django.shortcuts import get_object_or_404, render
 from django.utils import timezone
+from django.utils.crypto import constant_time_compare
 from django.views.decorators.csrf import csrf_exempt
 
 from apps.stores.access import scope_to_store
@@ -37,19 +40,31 @@ def conversation_detail(request, pk: int):
     })
 
 
+def _valid_meta_signature(request):
+    """Uygulama gizli anahtarı tanımlıysa mesajın gerçekten Meta'dan geldiğini doğrular."""
+    if not settings.META_APP_SECRET:
+        logger.warning("META_APP_SECRET tanımlı değil; gelen WhatsApp mesajının imzası doğrulanmadı.")
+        return True
+    expected = 'sha256=' + hmac.new(settings.META_APP_SECRET.encode(), request.body, hashlib.sha256).hexdigest()
+    return constant_time_compare(expected, request.headers.get('X-Hub-Signature-256', ''))
+
+
 @csrf_exempt
 def meta_whatsapp_webhook(request):
     # Meta doğrulama
     if request.method == "GET":
         mode = request.GET.get("hub.mode")
-        token = request.GET.get("hub.verify_token")
+        token = request.GET.get("hub.verify_token") or ""
+        expected = settings.META_VERIFY_TOKEN
         challenge = request.GET.get("hub.challenge")
-        if mode == "subscribe" and token == (settings.META_VERIFY_TOKEN or ""):
-            return HttpResponse(challenge)
+        if mode == "subscribe" and expected and constant_time_compare(token, expected):
+            return HttpResponse(challenge, content_type="text/plain")
         return HttpResponseForbidden("Verification failed")
 
     # İnbound mesaj akışı
     if request.method == "POST":
+        if not _valid_meta_signature(request):
+            return HttpResponseForbidden("Invalid signature")
         try:
             payload = json.loads(request.body.decode("utf-8") or "{}")
         except Exception:
