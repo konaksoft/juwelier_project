@@ -237,7 +237,7 @@
                     orderMulti: false,
                     autoWidth: false,
                     stateSave: true,
-                    ajax: {url: "{% url 'accounts:staffs-get-all' %}", type: "GET", dataType: "json"},
+                    ajax: {url: "{% url 'accounts:staffs-get-all' %}", type: "GET", dataType: "json", dataSrc: kpEscapeRows},
                     order: [[7, "desc"]],
                     columns: [
                         {
@@ -260,8 +260,8 @@
                         {
                             data: null, render: (row) => (row.first_name || '') + ' ' + (row.last_name || '')
                         },
-                        {data: "email", render: kpText},
-                        {data: "mobile_phone", render: kpText},
+                        {data: "email"},
+                        {data: "mobile_phone"},
 
                         // Rol Kolonu
                         {
@@ -281,8 +281,7 @@
                         {
                             data: null, orderable: false, className: "text-end",
                             render: (row) => {
-                                // row objesini stringe çevirirken tırnak hatası olmasın diye replace ediyoruz
-                                const rowStr = JSON.stringify(row).replace(/"/g, '&quot;');
+                                const rowStr = kpEscape(JSON.stringify(row._raw));
                                 return `
                                   <a href="#" class="btn btn-light btn-active-light-primary btn-sm" title="Düzenle"
                                      onclick="edit_record(${rowStr})">

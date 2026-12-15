@@ -1,3 +1,5 @@
+import json
+
 from django.db import models
 from apps.accounts.models import *
 from apps.products.models import *
@@ -87,6 +89,11 @@ class BarcodeTemplate(models.Model):
 
     def __str__(self):
         return f"{self.template_name} ({self.get_material_type_display()})"
+
+    @property
+    def extra_json(self):
+        """Ekrandaki şablon düğmesinin okuduğu JSON metni."""
+        return json.dumps(self.extra_data or {}, ensure_ascii=False)
 
 
 class GoldPurchases(models.Model):
