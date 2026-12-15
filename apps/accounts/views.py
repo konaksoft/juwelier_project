@@ -6,6 +6,7 @@ from django.contrib import messages
 from django.contrib.auth import authenticate, login, logout
 from django.contrib.auth.decorators import user_passes_test, login_required
 from django.contrib.auth.hashers import make_password
+from django.contrib.auth.password_validation import validate_password
 from django.contrib.auth.tokens import PasswordResetTokenGenerator
 from django.core.cache import cache
 from django.core.exceptions import PermissionDenied
@@ -24,7 +25,7 @@ from django.db import transaction
 
 from apps.activity_logs.views import write_log
 from apps.chambers.models import Chambers
-from apps.helpers.attempts import clear_attempts, try_attempt
+from apps.helpers.attempts import VERIFY_LIMIT, VERIFY_LIMIT_MESSAGE, clear_attempts, try_attempt
 from apps.helpers.image_resize import process_image
 from apps.process.models import Process, Payment
 from apps.roles.decorators import role_required
@@ -42,6 +43,9 @@ LOGIN_IP_LIMIT = 20
 LOGIN_USER_LIMIT = 5
 LOGIN_LOCK_SECONDS = 15 * 60
 TWO_FACTOR_SECONDS = 5 * 60
+LOGIN_ERROR = ('Kullanıcı adı/e-posta veya parola hatalı. '
+               f'{LOGIN_USER_LIMIT} hatalı denemede hesap 15 dakika kilitlenir.')
+RESET_LIMIT = 5
 
 
 def login_ip_key(ip):
@@ -77,6 +81,15 @@ def _finish_two_factor(request, code):
         return None
     clear_attempts(_two_factor_key(user))
     return user
+
+
+def _password_error(password, user=None):
+    """Parola kurallara (uzunluk, yaygın parola, yalnız rakam) uymuyorsa açıklamasını döner."""
+    try:
+        validate_password(password, user)
+    except ValidationError as exc:
+        return ' '.join(exc.messages)
+    return None
 
 
 def random_string(string_length=6):
@@ -198,6 +211,9 @@ def confirm_user_verification(request, user_id):
     code = request.POST.get('code', '')
     consent_iys = request.POST.get('consent_iys') == '1'
     now = timezone.now()
+    attempt_key = f'verify_user_{user.pk}'
+    if not try_attempt(attempt_key, VERIFY_LIMIT):
+        return JsonResponse({'error': True, 'error_msg': VERIFY_LIMIT_MESSAGE})
 
     ok = OtpCode.objects.filter(
         owner_type='user', owner_id=str(user.id), channel=channel,
@@ -205,6 +221,7 @@ def confirm_user_verification(request, user_id):
     ).exists()
     if not ok:
         return JsonResponse({'error': True, 'error_msg': 'Kod geçersiz veya süresi dolmuş.'})
+    clear_attempts(attempt_key)
 
     OtpCode.objects.filter(
         owner_type='user', owner_id=str(user.id), channel=channel,
@@ -281,8 +298,9 @@ def login_view(request):
                 )
             except ObjectDoesNotExist:
                 cache.set(ip_cache_key, ip_fail_count + 1, 900)  # 900 sn = 15 dk
+                make_password(password)  # yanıt süresi hesabın olmadığını belli etmesin
 
-                messages.error(request, 'Kullanıcı bulunamadı!')
+                messages.error(request, LOGIN_ERROR)
                 return redirect('login')
 
             if user.blocked_until and user.blocked_until > timezone.now():
@@ -310,13 +328,11 @@ def login_view(request):
                     messages.error(request, '5 defa hatalı giriş yaptınız. Hesabınız 15 dakika süreyle kilitlenmiştir.')
                 else:
                     user.save(update_fields=['failed_login_attempts'])
-                    remaining = MAX_ATTEMPTS - user.failed_login_attempts
 
-                    if not user.is_active:
+                    if not user.is_active and user.check_password(password):
                         messages.error(request, 'Hesabınız pasif. Lütfen yöneticinizle iletişime geçin!')
                     else:
-                        messages.error(request,
-                                       f'Kullanıcı adı/e-posta veya parola hatalı. Kalan Hakkınız: {remaining}')
+                        messages.error(request, LOGIN_ERROR)
 
                 return redirect('login')
 
@@ -555,6 +571,10 @@ def profile_view(request):
         'store': store,
     }
     if request.POST:
+        new_password = request.POST.get("password")
+        password_error = _password_error(new_password, record) if new_password else None
+        if password_error:
+            return JsonResponse({'error': True, 'error_msg': password_error})
         if not request.user.is_superuser:
             record.type = request.POST.get('type')
             password = request.POST.get("password")
@@ -651,6 +671,10 @@ def add_view(request):
             if role_id and role_id != str(record.role_id or ""):
                 if record.pk == request.user.pk or not roles.filter(pk=role_id).exists():
                     return JsonResponse({"error": True, "error_msg": "Bu rolü atama yetkiniz yok."}, status=403)
+
+        password_error = _password_error(password) if password else None
+        if password_error:
+            return JsonResponse({"error": True, "error_msg": password_error})
 
         try:
             validate_email(email)
@@ -898,6 +922,7 @@ def get_all(request):
 
 
 @login_required(login_url='login')
+@require_POST
 def change_two_factor(request, record_id):
     record = get_object_or_404(manageable_users(Users.objects.all(), request.user), id=record_id)
 
@@ -991,8 +1016,16 @@ def reset_password_view(request):
     }
 
     if request.method == 'POST':
-        email = request.POST.get('forgot_email')
-        user = Users.objects.filter(email=email, is_deleted=False).first()
+        email = (request.POST.get('forgot_email') or '').strip()
+        if not try_attempt(f'reset_ip_{_client_ip(request)}', LOGIN_IP_LIMIT):
+            messages.error(request, "Çok fazla istek gönderildi. Lütfen 15 dakika sonra tekrar deneyin.",
+                           extra_tags='danger')
+            return redirect('accounts:reset-password')
+
+        # Adres kayıtlı olsa da olmasa da aynı yanıt verilir
+        user = Users.objects.filter(email=email, is_deleted=False).first() if email else None
+        if user and not try_attempt(f'reset_user_{user.pk}', RESET_LIMIT):
+            user = None
 
         if user:
 
@@ -1019,12 +1052,9 @@ def reset_password_view(request):
                 config_key=None
             )
 
-            messages.success(request, "Şifre sıfırlama linki e-posta adresinize gönderildi.", extra_tags='success')
-            return redirect('login')
-            # -----------------------------------------------------------------------
-        else:
-            messages.error(request, "Bu e-posta adresi ile kayıtlı kullanıcı bulunamadı.", extra_tags='danger')
-            return redirect('accounts:reset-password')
+        messages.success(request, "Bu adres kayıtlıysa şifre sıfırlama linki e-posta ile gönderildi.",
+                         extra_tags='success')
+        return redirect('login')
 
     return render(request, 'management/accounts/forgot_password.html', context)
 
@@ -1032,7 +1062,7 @@ def reset_password_view(request):
 def reset_password_confirm_view(request, uidb64, token):
     try:
         uid = force_str(urlsafe_base64_decode(uidb64))
-        user = Users.objects.get(pk=uid)
+        user = Users.objects.get(pk=uid, is_deleted=False)
     except (TypeError, ValueError, OverflowError, Users.DoesNotExist):
         user = None
 
@@ -1043,8 +1073,8 @@ def reset_password_confirm_view(request, uidb64, token):
             password = (request.POST.get('new_password') or '').strip()
             password_confirm = (request.POST.get('new_password_confirm') or '').strip()
 
-            if len(password) < 8:
-                ctx['pw_error'] = "Şifre en az 8 karakter olmalıdır."
+            ctx['pw_error'] = _password_error(password, user)
+            if ctx['pw_error']:
                 return render(request, 'management/accounts/reset_password_confirm.html', ctx, status=400)
 
             if password != password_confirm:
@@ -1074,6 +1104,7 @@ def delete(request):
                 if record.is_protected:
                     return JsonResponse({'result': False, 'error': True, 'error_msg': 'Korunan kullanıcı silinemez.'})
                 record.is_deleted = True
+                record.is_active = False
                 record.save()
             return JsonResponse({'result': True})
         except Exception as e:
@@ -1130,6 +1161,12 @@ def _fmt_ts(dt):
 
 
 # apps/accounts/views.py içerisinde ilgili kısımları güncelle:
+
+def _platform_staff(user):
+    """Konasoft personel ekranından yönetilebilen hesaplar; mağaza kullanıcıları buraya girmez."""
+    return manageable_users(
+        Users.objects.filter(is_deleted=False, is_staff=True, store__isnull=True), user)
+
 
 @login_required(login_url='login')
 @platform_admin_required
@@ -1231,9 +1268,13 @@ def staffs_add(request):
     if not role_id:
         return JsonResponse({"error": True, "error_msg": "Lütfen bir rol seçiniz."})
 
+    password_error = _password_error(password) if password else None
+    if password_error:
+        return JsonResponse({"error": True, "error_msg": password_error})
+
     # --- DÜZENLEME İŞLEMİ ---
     if record_id:
-        user = get_object_or_404(Users, id=record_id, is_deleted=False)
+        user = get_object_or_404(_platform_staff(request.user), id=record_id)
 
         # Unique kontrolü (kendisi hariç)
         if Users.objects.filter(username=username).exclude(id=user.id).exists():
@@ -1296,7 +1337,7 @@ def staffs_add(request):
 def staffs_delete(request):
     ids = request.POST.getlist('ids[]')
     try:
-        Users.objects.filter(id__in=ids).update(is_deleted=True, is_active=False)
+        _platform_staff(request.user).filter(id__in=ids).update(is_deleted=True, is_active=False)
         return JsonResponse({"result": True})
     except Exception as exc:
         return JsonResponse({"error": True, "error_msg": str(exc)})
@@ -1308,7 +1349,7 @@ def staffs_delete(request):
 def staffs_change_status(request):
     ids = request.POST.getlist('ids[]')
     try:
-        for u in Users.objects.filter(id__in=ids, is_deleted=False):
+        for u in _platform_staff(request.user).filter(id__in=ids):
             u.is_active = not u.is_active
             u.save(update_fields=['is_active'])
         return JsonResponse({"result": True})

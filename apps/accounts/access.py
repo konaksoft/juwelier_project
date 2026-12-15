@@ -2,7 +2,7 @@
 
     - Herkes kendi hesabını düzenler (rolünü ve mağazasını değiştiremez).
     - Mağaza yöneticisi kendi mağazasının personelini düzenler.
-    - Platform yönetimi herkesi düzenler.
+    - Platform yönetimi herkesi düzenler; süper yönetici hesabına yalnız süper yönetici dokunur.
 """
 from django.db.models import Q
 from django.http import Http404
@@ -20,8 +20,10 @@ def is_store_manager(user):
 
 def manageable_users(queryset, user):
     """Kullanıcının düzenleyebileceği hesaplar."""
-    if can_view_all_stores(user):
+    if user.is_superuser:
         return queryset
+    if can_view_all_stores(user):
+        return queryset.exclude(is_superuser=True)
     allowed = Q(pk=user.pk)
     if is_store_manager(user):
         allowed |= Q(store_id=user.store_id, is_superuser=False, is_staff=False)

@@ -13,6 +13,7 @@ from apps.accounts.models import *
 from apps.activity_logs.views import write_log
 from apps.customers.models import Customers, CustomerLedger
 from apps.customers.validators import validate_identification_number
+from apps.helpers.attempts import VERIFY_LIMIT, VERIFY_LIMIT_MESSAGE, clear_attempts, try_attempt
 from apps.process.models import Process, Payment
 from apps.roles.decorators import role_required
 from apps.settings.currency import get_store_primary_currency, get_store_primary_currency_symbol
@@ -905,6 +906,10 @@ def confirm_customer_verification(request, customer_id):
     if not code:
         return JsonResponse({'error': True, 'error_msg': 'Lütfen doğrulama kodunu giriniz.'})
 
+    attempt_key = f'verify_customer_{c.pk}'
+    if not try_attempt(attempt_key, VERIFY_LIMIT):
+        return JsonResponse({'error': True, 'error_msg': VERIFY_LIMIT_MESSAGE})
+
     # OTP Kodunu Veritabanında Ara
     # - Müşteri ID eşleşmeli
     # - Kanal (email/phone) eşleşmeli
@@ -924,6 +929,7 @@ def confirm_customer_verification(request, customer_id):
 
     if not otp_record:
         return JsonResponse({'error': True, 'error_msg': 'Kod geçersiz veya süresi dolmuş.'})
+    clear_attempts(attempt_key)
 
     # 1. Kodu kullanıldı olarak işaretle
     otp_record.used = True

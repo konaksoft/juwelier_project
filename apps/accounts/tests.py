@@ -58,7 +58,7 @@ class UserManagementTests(TestCase):
             self.staff: {self.staff},
             self.president: {self.president},
             self.manager: {self.manager, self.staff},
-            self.platform: everyone,
+            self.platform: everyone - {self.admin},
             self.admin: everyone,
         }
         for actor, targets in allowed.items():
@@ -117,7 +117,7 @@ class UserManagementTests(TestCase):
             self.assertEqual(self.client.get(url).json()['recordsTotal'], total)
 
     def test_platform_staff_screens(self):
-        data = {'username': 'sahte', 'email': 'sahte@test.local', 'role_id': self.system_role.pk, 'password': 'p'}
+        data = {'username': 'sahte', 'email': 'sahte@test.local', 'role_id': self.system_role.pk, 'password': 'yeniSifre9'}
         for actor, status in ((self.staff, 403), (self.manager, 403), (self.president, 403), (self.platform, 200)):
             with self.subTest(actor=actor.username):
                 self.client.force_login(Users.objects.get(pk=actor.pk))

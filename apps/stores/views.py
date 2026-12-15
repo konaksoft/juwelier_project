@@ -1,6 +1,7 @@
 import json
 import logging
 import re
+import secrets
 import string
 from datetime import timedelta
 
@@ -28,7 +29,8 @@ from apps.roles.decorators import role_required
 from apps.scraps.models import Scraps
 from apps.settings.send_mail import EmailService
 from apps.stores.models import *
-from apps.stores.access import can_view_all_stores
+from apps.helpers.attempts import VERIFY_LIMIT, VERIFY_LIMIT_MESSAGE, clear_attempts, try_attempt
+from apps.stores.access import can_view_all_stores, scope_to_store
 from apps.stores.models import Stores, StoreModule
 from apps.stores.services import sync_store_modules, get_store_effective_permission_ids
 from apps.crm.packages.models import SaaSModule
@@ -43,7 +45,7 @@ log = logging.getLogger(__name__)
 
 
 def _can_admin_store(user):
-    return user.is_superuser or user.is_staff
+    return can_view_all_stores(user)
 
 
 def _resolve_store_for_request(request):
@@ -98,7 +100,7 @@ def stores_view(request):
 @login_required(login_url='login')
 @role_required("STORES_ADD_STORE")
 def add_store(request):
-    if not (request.user.is_superuser or request.user.is_staff):
+    if not can_view_all_stores(request.user):
         return HttpResponseForbidden("Yetkiniz bulunmamaktadır.")
 
     if request.method != "POST":
@@ -527,14 +529,14 @@ def demo_extend_view(request, store_id):
 @require_POST
 @role_required('STORES_SEND_STORE_VERIFICATION')
 def send_store_verification(request, store_id):
-    store = get_object_or_404(Stores, pk=store_id, is_deleted=False)
+    store = get_object_or_404(scope_to_store(Stores.objects.filter(is_deleted=False), request.user, 'pk'), pk=store_id)
     channel = request.POST.get('channel')
 
     if channel not in ('email', 'phone'):
         return JsonResponse({'error': True, 'error_msg': 'Geçersiz kanal'})
 
     # 6 Haneli Kod Üret
-    code = ''.join(random.choice(string.digits) for _ in range(6))
+    code = ''.join(secrets.choice(string.digits) for _ in range(6))
 
     # OTP Kaydı Oluştur
     OtpCode.objects.create(
@@ -600,7 +602,10 @@ def send_store_verification(request, store_id):
 @require_POST
 @role_required('STORES_CONFIRM_STORE_VERIFICATION')
 def confirm_store_verification(request, store_id):
-    store = get_object_or_404(Stores, pk=store_id, is_deleted=False)
+    store = get_object_or_404(scope_to_store(Stores.objects.filter(is_deleted=False), request.user, 'pk'), pk=store_id)
+    attempt_key = f'verify_store_{store.pk}'
+    if not try_attempt(attempt_key, VERIFY_LIMIT):
+        return JsonResponse({'error': True, 'error_msg': VERIFY_LIMIT_MESSAGE})
     channel = request.POST.get('channel')
     code = request.POST.get('code', '')
     now = timezone.now()
@@ -610,6 +615,7 @@ def confirm_store_verification(request, store_id):
     ).exists()
     if not ok:
         return JsonResponse({'error': True, 'error_msg': 'Kod geçersiz veya süresi dolmuş.'})
+    clear_attempts(attempt_key)
     OtpCode.objects.filter(
         owner_type='store', owner_id=str(store.id), channel=channel,
         purpose=f'verify_{channel}', code=code
@@ -1483,7 +1489,7 @@ def update_store_package_modules(request, store_id):
     Returns:
         JsonResponse: {'result': True} veya {'error': True, 'error_msg': str}
     """
-    if not (request.user.is_superuser or request.user.is_staff):
+    if not can_view_all_stores(request.user):
         return HttpResponseForbidden("Yetkiniz bulunmamaktadır.")
 
     store = get_object_or_404(Stores, id=store_id, is_deleted=False)

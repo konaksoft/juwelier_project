@@ -2,6 +2,10 @@
 from django.core.cache import cache
 
 WINDOW = 15 * 60  # saniye
+VERIFY_LIMIT = 5
+FORM_LIMIT = 30  # aynı adresten; vekil sunucu arkasında ziyaretçiler ortak adres görünebilir
+FORM_LIMIT_MESSAGE = 'Kısa sürede çok fazla form gönderildi. Lütfen biraz sonra tekrar deneyin.'
+VERIFY_LIMIT_MESSAGE = 'Çok fazla hatalı kod girildi. Lütfen 15 dakika sonra tekrar deneyin.'
 
 
 def try_attempt(key, limit, window=WINDOW):

@@ -1,0 +1,79 @@
+"""Silinen personel, kapalı mağaza, iki adımlı doğrulama ve parola sıfırlama denetimleri."""
+from django.contrib.messages import get_messages
+from django.core import mail
+from django.core.cache import cache
+from django.test import override_settings
+from django.urls import reverse
+
+from apps.accounts.models import Users
+from apps.stores.testing import TwoStoreTestCase
+
+
+class ClosedAccountTests(TwoStoreTestCase):
+    def _page(self):
+        return self.client.get(reverse('accounts:profile'), headers={'accept': 'text/html'})
+
+    def test_deleted_user_loses_open_session(self):
+        self.assertEqual(self._page().status_code, 200)
+        Users.objects.filter(pk=self.user.pk).update(is_deleted=True)
+        self.assertRedirects(self._page(), reverse('login'), fetch_redirect_response=False)
+        self.assertNotIn('_auth_user_id', self.client.session)
+
+    def test_closed_store_is_refused_until_reopened(self):
+        company = self.store_a.company
+        cases = (
+            (self.store_a, {'status': 'SUSPENDED'}), (self.store_a, {'status': 'EXPIRED'}),
+            (self.store_a, {'is_deleted': True}), (company, {'is_active': False}), (company, {'is_deleted': True}))
+        for record, change in cases:
+            with self.subTest(change=change):
+                rows = type(record).objects.filter(pk=record.pk)
+                before = rows.values(*change).get()
+                rows.update(**change)
+                page = self._page()
+                self.assertContains(page, 'Çıkış Yap', status_code=403)
+                response = self.client.post(reverse('accounts:change-two-factor', args=[self.user.pk]))
+                self.assertEqual(response.status_code, 403)
+                self.assertFalse(response.json()['result'])
+                rows.update(**before)
+                self.assertEqual(self._page().status_code, 200)
+
+    def test_unsigned_contract_and_admin_stay_open(self):
+        type(self.store_a).objects.filter(pk=self.store_a.pk).update(is_active=False)
+        self.assertEqual(self._page().status_code, 200)
+        type(self.store_a).objects.filter(pk=self.store_a.pk).update(status='SUSPENDED')
+        Users.objects.filter(pk=self.admin.pk).update(store=self.store_a)
+        self.client.force_login(self.admin)
+        self.assertEqual(self._page().status_code, 200)
+
+    def test_two_factor_cannot_be_changed_by_a_link(self):
+        Users.objects.filter(pk=self.user.pk).update(activate_2fa=True)
+        url = reverse('accounts:change-two-factor', args=[self.user.pk])
+        self.assertEqual(self.client.get(url).status_code, 405)
+        self.user.refresh_from_db()
+        self.assertTrue(self.user.activate_2fa)
+        self.client.post(url)
+        self.user.refresh_from_db()
+        self.assertFalse(self.user.activate_2fa)
+
+
+@override_settings(EMAIL_BACKEND='django.core.mail.backends.locmem.EmailBackend')
+class AnonymousAnswerTests(TwoStoreTestCase):
+    """Giriş ve şifre sıfırlama ekranları hangi hesabın var olduğunu söylemez."""
+
+    def setUp(self):
+        cache.clear()
+        self.addCleanup(cache.clear)
+
+    def _messages(self, response):
+        return [str(m) for m in get_messages(response.wsgi_request)]
+
+    def test_login_says_the_same_for_unknown_user(self):
+        answers = [self._messages(self.client.post(reverse('login'), {'username': name, 'password': 'yanlis'}))[-1]
+                   for name in ('magaza', 'olmayan')]
+        self.assertEqual(answers[0], answers[1])
+
+    def test_reset_says_the_same_for_unknown_address(self):
+        answers = [self._messages(self.client.post(reverse('accounts:reset-password'), {'forgot_email': email}))[-1]
+                   for email in ('magaza@test.local', 'olmayan@test.local')]
+        self.assertEqual(answers[0], answers[1])
+        self.assertTrue(all('magaza@test.local' in m.to for m in mail.outbox))
