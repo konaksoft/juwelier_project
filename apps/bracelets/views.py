@@ -44,7 +44,7 @@ from django.shortcuts import render, redirect, get_object_or_404
 from django.utils import timezone
 from django.views.decorators.http import require_http_methods
 
-from apps.stores.access import scope_selection_or_404
+from apps.stores.access import price_products, scope_selection_or_404
 from apps.process.models import Process
 from apps.helpers.numbers import parse_decimal_locale
 from apps.roles.decorators import role_required
@@ -544,7 +544,7 @@ def bracelet_add(request):
     # Has Altın TL kuru
     _hs_rate_eur = Decimal('0')
     try:
-        hs_product = Products.objects.filter(name__icontains='Has Altın').first()
+        hs_product = price_products(request.user.store).filter(name__icontains='Has Altın').first()
         if hs_product and hs_product.buy_price_eur:
             _hs_rate_eur = Decimal(str(hs_product.buy_price_eur))
     except Exception:
@@ -1393,6 +1393,7 @@ def delete(request):
                             cancel_stock_entry(
                                 ref_type=_row.ref_type or 'bracelet_add',
                                 ref_id=_row.ref_id,
+                                store=store,
                                 user=request.user,
                                 reverse_supplier_ledger=False,
                                 notes=f"Bilezik legacy iptal: {p.name} (ledger {_row.id})",
@@ -1510,6 +1511,7 @@ def _cancel_bracelet_process(*, proc, product, store, user, skip_recalculate=Fal
             res = cancel_stock_entry(
                 ref_type=_ref_type,
                 ref_id=proc.process_no,
+                store=store,
                 user=user,
                 reverse_supplier_ledger=True,
                 notes=f"Bilezik alım iptali: {product.name} (proc {proc.process_no})",

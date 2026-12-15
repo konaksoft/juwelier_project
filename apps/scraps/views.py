@@ -18,7 +18,7 @@ from django.db.models.functions import Greatest, Coalesce
 
 logger = logging.getLogger(__name__)
 
-from apps.stores.access import scope_selection_or_404
+from apps.stores.access import price_products, scope_selection_or_404
 from apps.helpers.numbers import parse_decimal_locale
 from apps.products.models import Products
 from apps.scraps.models import Scraps
@@ -978,7 +978,7 @@ def scrap_add(request):
     # FAZ 3: Has Altın kurunu Products tablosundan güvenli şekilde al
     _hs_rate_eur = Decimal('0')
     try:
-        hs_product = Products.objects.filter(name__icontains='Has Altın').first()
+        hs_product = price_products(request.user.store).filter(name__icontains='Has Altın').first()
         if hs_product and hs_product.buy_price_eur:
             _hs_rate_eur = Decimal(str(hs_product.buy_price_eur))
     except Exception:
@@ -1819,6 +1819,7 @@ def delete(request):
                             cancel_stock_entry(
                                 ref_type=_row.ref_type or 'scrap_add',
                                 ref_id=_row.ref_id,
+                                store=store,
                                 user=request.user,
                                 reverse_supplier_ledger=False,
                                 notes=f"Hurda legacy iptal: {p.name} (ledger {_row.id})",
@@ -1986,6 +1987,7 @@ def _cancel_single_process(*, proc, product, store, user, skip_recalculate=False
             _cancel_result = cancel_stock_entry(
                 ref_type=_attempt_ref_type,
                 ref_id=proc.process_no,
+                store=store,
                 user=user,
                 reverse_supplier_ledger=has_supplier,
                 notes=f"Hurda alım iptali: {product.name} (proc {proc.process_no})",

@@ -15,6 +15,7 @@ from xhtml2pdf import pisa
 from apps.process.models import Process, Payment
 from apps.customers.models import Customers
 from apps.products.models import Products
+from apps.stores.access import price_products
 # --- FAZ 4: StockSnapshot entegrasyonu (Inventories yerine) ---
 from apps.stock_management.models import StockSnapshot
 from apps.definitions.categories.models import Categories
@@ -287,7 +288,7 @@ def _build_profit_report_context(store, user, start_date, end_date, period_days,
                 "is_profit_negative": kar_has < 0,
             })
 
-        has_product = Products.objects.filter(name__icontains='Has Altın').first()
+        has_product = price_products(store).filter(name__icontains='Has Altın').first()
         guncel_has_kur = Decimal(str(has_product.buy_price_eur)) if has_product and getattr(has_product, 'buy_price_eur',
                                                                                            None) else Decimal('0')
         anlik_tl_karsiligi = total_profit_hs * guncel_has_kur
@@ -514,9 +515,7 @@ def _build_customer_detail_report_context(store, user, customer, start_date, end
     payable_hs = _dec(customer.payable_hs, '0.001')
     net_balance_hs = receivable_hs - payable_hs  # (+) alacak, (-) borç
 
-    hs_product = Products.objects.filter(
-        name__icontains='Has Altın'
-    ).only('sale_price_eur', 'buy_price_eur').first()
+    hs_product = price_products(store).filter(name__icontains='Has Altın').only('sale_price_eur', 'buy_price_eur').first()
 
     guncel_has_kur = Decimal('0.00')
     if hs_product and hs_product.sale_price_eur:

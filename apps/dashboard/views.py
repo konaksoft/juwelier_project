@@ -11,6 +11,7 @@ from apps.customers import models
 from apps.customers.models import Customers
 from apps.helpers.media_access import is_report_owner, remember_report_owner
 from apps.products.models import Products
+from apps.stores.access import price_products
 from apps.suppliers.models import Suppliers
 from apps.process.models import Process, Payment
 from apps.definitions.categories.models import Categories
@@ -1332,9 +1333,7 @@ def generate_profit_report(request):
         processes = processes.order_by('date')
 
         # ── Güncel Has Altın kuru (rapor sonundaki TL karşılığı için) ──
-        hs_product = Products.objects.filter(
-            name__icontains='Has Altın'
-        ).only('sale_price_eur', 'buy_price_eur').first()
+        hs_product = price_products(user_store).filter(name__icontains='Has Altın').only('sale_price_eur', 'buy_price_eur').first()
 
         guncel_has_kur = Decimal('0.00')
         if hs_product and hs_product.sale_price_eur:

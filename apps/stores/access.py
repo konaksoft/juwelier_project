@@ -2,7 +2,7 @@
 from functools import wraps
 
 from django.core.exceptions import PermissionDenied
-from django.db.models import Q
+from django.db.models import F, Q
 from django.http import Http404
 
 
@@ -39,6 +39,20 @@ def scope_selection_or_404(queryset, user, field='store'):
     if allowed.count() != queryset.count():
         raise Http404
     return allowed
+
+
+def price_products(store):
+    """Kur ve has fiyatının okunabileceği ürünler: ortak ürünler ve yalnız o mağazanın kendi ürünleri.
+
+    Ortak: mağazasız, korumalı ya da döviz (is_currency) ürünü; mağazalar bu işaretleri koyamaz.
+    Ortak ürün önce gelir; başka mağazanın aynı adlı ürünü hiçbir zaman fiyat kaynağı olmaz.
+    """
+    from apps.products.models import Products
+    own = Q(store__isnull=True) | Q(is_protected=True) | Q(is_currency=True)
+    if store is not None:
+        own |= Q(store=store)
+    return (Products.objects.filter(own, is_deleted=False)
+            .order_by(F('is_protected').desc(nulls_last=True), F('store').asc(nulls_first=True), 'id'))
 
 
 def scope_products(queryset, user):

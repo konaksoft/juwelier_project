@@ -36,7 +36,7 @@ from apps.stock_management.services.price_service import PriceService
 from apps.process.models import Process, Payment
 from apps.products.models import Products
 from apps.roles.decorators import role_required
-from apps.stores.access import scope_selection_or_404, scope_to_store
+from apps.stores.access import price_products, scope_selection_or_404, scope_to_store
 from apps.whatsapp.services import wa_preflight, send_whatsapp_template_guarded
 
 logger = logging.getLogger(__name__)
@@ -65,13 +65,31 @@ def generate_process_no():
 
 
 def own_process_no_or_new(process_no, user):
-    """Gelen işlem numarası ya da yenisi; numara başka mağazanın işlemine aitse 404."""
-    if not process_no:
-        return generate_process_no()
-    same_no = Process.objects.filter(process_no=process_no)
-    if scope_to_store(same_no, user).count() != same_no.count():
-        raise Http404
-    return process_no
+    """Gelen numara yalnız kullanıcının mağazasındaki açık sepete aitse kullanılır; yoksa yenisi üretilir.
+
+    Numara başka mağazanın işlemine aitse 404. Tamamlanmış işlemin ya da ödeme, cari gibi
+    işlem dışı bir kaydın numarasıyla sepet açılamaz.
+    """
+    if process_no:
+        same_no = Process.objects.filter(process_no=process_no)
+        own = scope_to_store(same_no, user)
+        if own.count() != same_no.count():
+            raise Http404
+        if (own.filter(is_status='IN_PROGRESS', is_deleted=False).exists()
+                and not own.filter(is_status='COMPLETED').exists()):
+            return process_no
+    return generate_process_no()
+
+
+def parse_commission(raw, card_amount):
+    """POS komisyonu: 0 ile kart tutarı arasında olmalı; değilse ValidationError."""
+    try:
+        commission = Decimal(str(raw or '0').strip().replace(',', '.') or '0')
+    except InvalidOperation:
+        commission = Decimal('0')
+    if not commission.is_finite() or commission < 0 or commission > max(card_amount, Decimal('0')):
+        raise ValidationError('Komisyon tutarı kart ödemesiyle uyumlu değil.')
+    return commission
 
 
 def _fmt_tl(val):
@@ -197,7 +215,7 @@ def update_product_stock(product, transaction_type, quantity_pieces, quantity_we
 
         # Fallback: PriceService bos donerse eski Products tablosundan oku
         if hs_rate_eur <= 0:
-            hs_prod = Products.objects.filter(name__icontains='Has Altın').only('sale_price_eur', 'buy_price_eur').first()
+            hs_prod = price_products(store).filter(name__icontains='Has Altın').only('sale_price_eur', 'buy_price_eur').first()
             if hs_prod:
                 if transaction_type == 'ENTRY':
                     hs_rate_eur = Decimal(str(hs_prod.buy_price_eur or 0))
@@ -705,7 +723,7 @@ def delete(request):
                     # --- SupplierLedger pasifleştirme (tedarikçi cari borç sıfırla) ---
                     if record.process_no:
                         SupplierLedger.objects.filter(
-                            process_no=record.process_no, is_active=True
+                            process_no=record.process_no, is_active=True, supplier__store=store
                         ).update(is_active=False)
 
                     # --- Process soft-delete (hard delete YOK) ---

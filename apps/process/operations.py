@@ -278,6 +278,7 @@ def _revert_process_stock(p: Process, user) -> dict:
                 _result = cancel_stock_entry(
                     ref_type=_ref_type,
                     ref_id=_ref_id,
+                    store=p.store,
                     user=user,
                     reverse_supplier_ledger=False,
                     notes=f"Process İptali - {p.process_no or p.id}",

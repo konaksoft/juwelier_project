@@ -144,6 +144,9 @@ class ProductPaymentService:
                     f'Kalem #{idx}: sayısal alan hatası: {ex}',
                 )
 
+            if not gram.is_finite() or not hs_value.is_finite() or not tl_value.is_finite() \
+                    or gram < 0 or pieces < 0:
+                raise InvalidLedgerStateError(f'Kalem #{idx}: sayısal alan hatası.')
             if hs_value <= 0:
                 raise InvalidLedgerStateError(
                     f'Kalem #{idx}: HS değeri pozitif olmalıdır.',
@@ -284,6 +287,33 @@ class ProductPaymentService:
         return new_prod, mileage
 
     @staticmethod
+    def _check_value(product, item, rates):
+        """Kalemin has değeri ürünün kendi bilgisinden hesaplanana yakın olmalı (±%25).
+
+        Ürünün fiyatı ve milyemi tanımsızsa has değeri en fazla gramı kadar olabilir.
+        TL karşılığı tutarsızsa anlık kurdan yeniden hesaplanır.
+        """
+        gram, pieces, value = item['gram'], Decimal(item['pieces']), item['hs_value']
+        mileage = Decimal(str((item.get('mileage') if item['kind'] != 'product' else None)
+                              or product.product_mileage or 0))
+        weight = gram or pieces * (product.gram or 0)
+        expected = [weight * min(mileage, Decimal('1000')) / 1000]
+        if item['kind'] == 'product':
+            quantity = weight if product.is_gram_bullion else pieces
+            expected += [quantity * (price or 0) for price in (product.buy_price_hs, product.sale_price_hs)]
+        expected = [amount for amount in expected if amount > 0]
+        if expected:
+            low, high = min(expected) * Decimal('0.75'), max(expected) * Decimal('1.25')
+        else:
+            low, high = Decimal('0'), weight or value
+        if not low - Decimal('0.001') <= value <= high + Decimal('0.001'):
+            raise InvalidLedgerStateError(
+                f'{product.name}: has değeri ({value}) ürünün gram ve milyemiyle uyumlu değil.')
+        if not any(rate and value * rate * Decimal('0.9') <= item['tl_value'] <= value * rate * Decimal('1.1')
+                   for rate in rates):
+            item['tl_value'] = _q_tl(value * rates[0])
+
+    @staticmethod
     def _write_stock_movement(
         *, product, store, item: dict, direction: str,
         process_no: str, audit: dict, has_rate: Decimal,
@@ -406,6 +436,8 @@ class ProductPaymentService:
             product, weighted_mileage = ProductPaymentService._resolve_or_create_pool(
                 store=store, item=item, user=audit.get('actor'),
             )
+            ProductPaymentService._check_value(
+                product, item, [has_rate, customer.effective_rate_tl])
 
             # Hurda/Bilezik havuzu için ağırlıklı milyem update
             # (yeni ayar pool'a eklenirken Products meta güncellenir).
@@ -558,6 +590,8 @@ class ProductPaymentService:
             product, _ = ProductPaymentService._resolve_or_create_pool(
                 store=store, item=item, user=audit.get('actor'),
             )
+            ProductPaymentService._check_value(
+                product, item, [has_rate, customer.effective_rate_tl])
 
             stock_ledger = ProductPaymentService._write_stock_movement(
                 product=product, store=store, item=item, direction='pay',
@@ -662,6 +696,7 @@ class ProductPaymentService:
             sl_res = cancel_stock_entry(
                 ref_type='customer_payment',
                 ref_id=process_no,
+                store=store,
                 user=audit.get('actor'),
                 reverse_supplier_ledger=False,
                 notes=f'ProductPayment REVERSE — {reason}',

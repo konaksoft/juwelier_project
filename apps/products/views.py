@@ -23,6 +23,7 @@ from apps.stock_management.services.stock_service import (
 from apps.stock_management.models import StockSnapshot, StockLedger
 from apps.stock_management.services.price_service import PriceService
 from apps.roles.decorators import MENU_PRODUCTS, menu_required, role_required
+from apps.stores.access import price_products, scope_products
 from apps.stores.services import compute_store_has_tl
 from apps.settings.models import StoreConfiguration
 from apps.suppliers.models import Suppliers
@@ -610,7 +611,14 @@ def deletion_check(request, product_id):
             'reason': 'protected',
             'message': f"'{product.name}' korumalı bir sistem ürünüdür, silinemez."
         })
-    if product.store_id and product.store_id != user_store.id:
+    if product.store_id is None:
+        return JsonResponse({
+            'error': False,
+            'can_delete': False,
+            'reason': 'shared',
+            'message': f"'{product.name}' tüm mağazalarda paylaşılan bir üründür, silinemez."
+        })
+    if product.store_id != user_store.id:
         return JsonResponse({
             'error': False,
             'can_delete': False,
@@ -669,7 +677,12 @@ def delete_single(request, product_id):
             'error': True,
             'message': f"'{product.name}' korumalı bir sistem ürünüdür, silinemez."
         }, status=400)
-    if product.store_id and product.store_id != user_store.id:
+    if product.store_id is None:
+        return JsonResponse({
+            'error': True,
+            'message': f"'{product.name}' tüm mağazalarda paylaşılan bir üründür, silinemez."
+        }, status=403)
+    if product.store_id != user_store.id:
         return JsonResponse({
             'error': True,
             'message': 'Bu ürün başka bir mağazaya ait, silinemez.'
@@ -1338,14 +1351,14 @@ def get_product_details(request):
 # Hiçbir koşulda 500 dönmez — eksik kur 0 olarak yansıtılır + missing listesi.
 # ============================================================================
 
-def _manual_fx_rate(ccy, base):
+def _manual_fx_rate(ccy, base, store):
     """
     Kuyumcunun tabeladan girdiği kur: "USDTRY", "USDEUR" gibi adlandırılmış
     Products kaydının sale_price_eur alanı (1 ccy = X base). Yoksa None.
     """
     try:
         ccy_product = (
-            Products.objects
+            price_products(store)
             .filter(name__icontains=f'{ccy}{base}', is_active=True, is_deleted=False)
             .only('sale_price_eur', 'name')
             .first()
@@ -1426,7 +1439,7 @@ def get_fx_rates(request):
             rates[ccy] = 1.0
             continue
 
-        rate = _manual_fx_rate(ccy, base)
+        rate = _manual_fx_rate(ccy, base, request.user.store)
         if rate is None and base != 'TRY':
             rate = _ecb_fx_rate(ccy, base)
 

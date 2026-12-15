@@ -23,7 +23,7 @@ class WholesaleIsolationTests(TwoStoreTestCase):
         # Korumalı ürün (döviz, ziynet) başka mağazada tanımlı olsa da ortaktır
         cls.protected = Products.objects.create(
             name='Çeyrek', store=cls.store_b, category=category, gram=1, is_protected=True)
-        cls.usd = Products.objects.create(name='USDTRY', store=cls.store_b, category=category, currency='USD')
+        cls.usd = Products.objects.create(name='USDTRY', store=cls.store_b, category=category, currency='USD', is_currency=True)
         cls.own_supplier, cls.foreign_supplier = (
             Suppliers.objects.create(store=s, company_name='S') for s in (cls.store_a, cls.store_b))
         cls.cash = BankAccount.objects.create(store=cls.store_a, name='Kasa', account_type='CASH', currency='EUR')

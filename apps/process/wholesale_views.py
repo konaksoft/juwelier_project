@@ -4,7 +4,7 @@ from decimal import Decimal, InvalidOperation, ROUND_HALF_UP
 from django.db import transaction
 from django.http import JsonResponse
 from django.utils import timezone
-from apps.stores.access import scope_products, scope_to_store
+from apps.stores.access import price_products, scope_products, scope_to_store
 from apps.products.models import Products
 from apps.process.models import Process
 from apps.definitions.categories.models import Categories
@@ -21,6 +21,7 @@ from django.shortcuts import get_object_or_404
 from django.utils import timezone
 
 from apps.process.models import Process
+from apps.process.process_utils import _get_approval_status
 from apps.process.views import (
     _visible_processes, generate_process_no, own_process_no_or_new, update_product_stock,
 )
@@ -869,7 +870,7 @@ def get_parities(request):
     data = {}
 
     # FAZ 3: Has Altın fiyatını PriceService'den al, fallback olarak Products tablosundan
-    hs = (Products.objects
+    hs = (price_products(request.user.store)
           .filter(name='Has Altın 24 Ayar', is_active=True, is_deleted=False)
           .values('id', 'buy_price_eur', 'sale_price_eur')
           .first())
@@ -891,7 +892,7 @@ def get_parities(request):
         }
 
     # TRY (nakit)
-    tl = (Products.objects
+    tl = (price_products(request.user.store)
           .filter(name='TRY - Türk Lirası', is_active=True, is_deleted=False)
           .values('id')
           .first())
@@ -899,7 +900,7 @@ def get_parities(request):
         data['TRY'] = {'prod_id': tl['id'], 'tl_buy': 1, 'tl_sale': 1}
 
     # Diğer kodlar
-    rows = (Products.objects
+    rows = (price_products(request.user.store)
             .filter(name__in=RAW_CODES.keys(), is_deleted=False)
             .values('id', 'name', 'buy_price_eur', 'sale_price_eur'))
 
@@ -933,9 +934,7 @@ def get_parities(request):
 @require_POST
 def open_binding(request):
     sup = get_object_or_404(scope_to_store(Suppliers.objects.all(), request.user), id=request.POST['supplier_id'])
-    # Parite ürünleri (döviz, Has Altın) hangi mağazada tanımlı olursa olsun ortaktır.
-    products = (scope_products(Products.objects.all(), request.user)
-                | Products.objects.filter(name__in=[*RAW_CODES, 'Has Altın 24 Ayar']))
+    products = scope_products(Products.objects.all(), request.user) | price_products(request.user.store)
     p_from = get_object_or_404(products, id=request.POST['from_product_id'])
     p_to = get_object_or_404(products, id=request.POST['to_product_id'])
 
@@ -1807,7 +1806,7 @@ def supplier_cash_payment(request):
         is_output=True,  # Kasadan ÇIKIŞ (tedarikçiye ödeme)
         bank_account=ba,
         reconciliation_status=Payment.ReconciliationStatus.NOT_REQUIRED,
-        is_approved=True,
+        is_approved=not _get_approval_status(request.user),
         reference=f'[{currency}] Tedarikçi: {supplier.company_name or supplier.first_name} — {notes}' [:100],
         **_pay_extra,
     )

@@ -8,9 +8,12 @@ from decimal import Decimal, ROUND_HALF_UP
 
 from django.utils import timezone
 
+from apps.banking.exchange_rate_service import get_current_has_rate
 from apps.banking.models import CashboxLedger
 from apps.customers.services.collection import quote_payment
+from apps.customers.services.exceptions import InvalidLedgerStateError
 from apps.process.models import Payment
+from apps.stores.services import compute_store_has_tl
 
 _CENT = Decimal('0.01')
 
@@ -40,6 +43,11 @@ def pay_custody_outs(*, outs, bank_account, amount, currency, audit):
     quote = quote_payment(
         amount=amount, currency=currency, store=outs[0].store, bank_account=bank_account)
     total_hs = sum(out.amount_hs for out in outs)
+    rate = max(compute_store_has_tl(outs[0].store)[1], get_current_has_rate(outs[0].store) or Decimal('0'))
+    limit = (total_hs * rate * Decimal('1.10')).quantize(_CENT, ROUND_HALF_UP)
+    if rate > 0 and quote.amount_base > limit:
+        raise InvalidLedgerStateError(
+            f'Ödeme tutarı emanetin güncel değerinden ({limit}) fazla olamaz.')
     left, payments = Decimal(amount).quantize(_CENT, ROUND_HALF_UP), []
     for index, out in enumerate(outs, 1):
         share = left if index == len(outs) else (

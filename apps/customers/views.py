@@ -21,6 +21,7 @@ from apps.settings.models import StoreConfiguration
 from apps.settings.send_mail import *
 from apps.whatsapp.services import wa_preflight, send_whatsapp_template_guarded
 from apps.products.models import Products
+from apps.stores.access import price_products
 from django.db.models import OuterRef, Subquery, Sum, DecimalField, F, Q
 from django.db.models.functions import Coalesce
 from decimal import Decimal, ROUND_HALF_UP
@@ -32,7 +33,7 @@ from apps.stock_management.services.price_service import PriceService
 from django.db.models import Case, When
 from django.db.models.functions import Coalesce
 # --- FAZ 14 UI: Bakiye SSOT (CustomerLedger Subquery) + anlık has kuru ---
-from apps.banking.exchange_rate_service import get_current_has_rate
+from apps.banking.exchange_rate_service import get_current_has_rate, trusted_has_rate
 from apps.banking.models import BankAccount, CashboxLedger
 from apps.customers.services.collection import normalize_payment_currency, quote_payment
 from apps.customers.services.ledger import LedgerService
@@ -1534,10 +1535,10 @@ def save_debt_collection(request):
         direction = request.POST.get('direction', 'collection')
         selected_processes_raw = request.POST.get('selected_processes', '').strip()
 
-        if amount_val <= 0:
+        if not amount_val.is_finite() or amount_val <= 0:
             return JsonResponse({'result': False, 'error_msg': 'Tutar 0 dan büyük olmalıdır.'})
 
-        if currency_type == 'TL' and rate_val <= 0:
+        if currency_type == 'TL' and not rate_val > 0:
             return JsonResponse({'result': False, 'error_msg': 'TL işlemi için geçerli bir kur girilmelidir.'})
 
         # GUVENLIK: store ve is_deleted filtresi zorunlu — baska magazanin
@@ -1605,10 +1606,19 @@ def save_debt_collection(request):
         elif currency_type not in ('TL', 'HS'):
             return JsonResponse({'result': False, 'error_msg': 'Geçersiz para birimi.'})
         elif currency_type == 'TL':
+            if trusted_has_rate(rate_val, store=store, customer=customer) is None:
+                return JsonResponse({
+                    'result': False,
+                    'error_msg': 'Has kuru güncel değil. "Kuru Yenile" ile yenileyip tekrar deneyin.'})
             amount_eur = amount_val
             if rate_val > 0:
                 amount_hs = amount_eur / rate_val
         else:
+            if trusted_has_rate(rate_val, store=store, customer=customer) is None:
+                rate_val = (LedgerService.get_effective_rate_tl(customer)
+                            or get_current_has_rate(store) or Decimal('0'))
+                if rate_val <= 0:
+                    return JsonResponse({'result': False, 'error_msg': 'Has kuru alınamadı.'})
             amount_hs = amount_val
             amount_eur = amount_hs * rate_val
 
@@ -1837,24 +1847,18 @@ def save_debt_collection(request):
         quantity_change = Decimal('0')
 
         if currency_type == 'HS':
-            target_product = Products.objects.filter(
-                name="Has Altın",
-                is_deleted=False
-            ).first()
+            target_product = price_products(store).filter(name="Has Altın").first()
 
             if not target_product:
-                target_product = Products.objects.filter(name__icontains="Has Altın", is_deleted=False).first()
+                target_product = price_products(store).filter(name__icontains="Has Altın").first()
 
             quantity_change = total_paid_hs
 
         elif currency_type == 'TL':
-            target_product = Products.objects.filter(
-                name="TRY - Türk Lirası",
-                is_deleted=False
-            ).first()
+            target_product = price_products(store).filter(name="TRY - Türk Lirası").first()
 
             if not target_product:
-                target_product = Products.objects.filter(name__icontains="TRY", is_deleted=False).first()
+                target_product = price_products(store).filter(name__icontains="TRY").first()
 
             quantity_change = amount_eur
 

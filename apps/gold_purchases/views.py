@@ -14,7 +14,7 @@ from django.utils import timezone
 from django.views.decorators.http import require_http_methods
 
 # Modeller ve diğer importlar
-from apps.stores.access import scope_selection_or_404, scope_to_store
+from apps.stores.access import price_products, scope_selection_or_404, scope_to_store
 from apps.activity_logs.views import write_log
 from apps.gold_purchases.models import GoldPurchases, ProductCategory, BarcodeTemplate
 from apps.helpers.image_resize import process_image
@@ -924,9 +924,7 @@ def gold_purchase_add(request):
                         hs_data = PriceService.get_price('GOLD_24K')
                         hs_rate_eur = hs_data.get('buy_tl', Decimal('0'))
                         if hs_rate_eur <= 0:
-                            hs_prod = Products.objects.filter(
-                                name__icontains='Has Altın'
-                            ).only('buy_price_eur').first()
+                            hs_prod = price_products(record.store).filter(name__icontains='Has Altın').only('buy_price_eur').first()
                             if hs_prod:
                                 hs_rate_eur = Decimal(str(hs_prod.buy_price_eur or 0))
                     except Exception:
@@ -1297,7 +1295,8 @@ def delete(request):
                         # SupplierLedger → pasife çek
                         if proc.process_no:
                             SupplierLedger.objects.filter(
-                                process_no=proc.process_no, is_active=True
+                                process_no=proc.process_no, is_active=True,
+                                supplier__store=proc.store
                             ).update(is_active=False)
 
                         # Process → iptal
