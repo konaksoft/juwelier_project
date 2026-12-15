@@ -3,6 +3,7 @@ import hashlib
 import hmac
 import json
 import logging
+import re
 
 from django.conf import settings
 from django.contrib.auth.decorators import login_required
@@ -41,10 +42,10 @@ def conversation_detail(request, pk: int):
 
 
 def _valid_meta_signature(request):
-    """Uygulama gizli anahtarı tanımlıysa mesajın gerçekten Meta'dan geldiğini doğrular."""
+    """Mesajın gerçekten Meta'dan geldiğini doğrular; gizli anahtar tanımlı değilse hiçbir mesaj kabul edilmez."""
     if not settings.META_APP_SECRET:
-        logger.warning("META_APP_SECRET tanımlı değil; gelen WhatsApp mesajının imzası doğrulanmadı.")
-        return True
+        logger.error("META_APP_SECRET tanımlı değil; gelen WhatsApp mesajı reddedildi.")
+        return False
     expected = 'sha256=' + hmac.new(settings.META_APP_SECRET.encode(), request.body, hashlib.sha256).hexdigest()
     return constant_time_compare(expected, request.headers.get('X-Hub-Signature-256', ''))
 
@@ -92,7 +93,7 @@ def meta_whatsapp_webhook(request):
 
             # Mesajları işle
             for m in value.get("messages") or []:
-                from_number = m.get("from")  # müşteri MSISDN (E.164'suz gelebilir)
+                from_number = re.sub(r'\D', '', str(m.get("from") or ""))[:15]  # müşteri MSISDN (E.164'suz gelebilir)
                 msg_type = m.get("type")
                 text = ""
                 media = {}
@@ -109,7 +110,7 @@ def meta_whatsapp_webhook(request):
                     text = json.dumps(m.get("interactive") or {}, ensure_ascii=False)
 
                 if store and from_number:
-                    from_e164 = "+" + from_number if not str(from_number).startswith("+") else str(from_number)
+                    from_e164 = "+" + from_number
                     conv = get_or_create_conversation(store, from_e164)
                     # unread + son mesaj zamanı
                     conv.unread_count = (conv.unread_count or 0) + 1

@@ -32,7 +32,7 @@ if not SECRET_KEY:
     raise ImproperlyConfigured("SECRET_KEY .env içinde tanımlı olmalı!")
 
 META_VERIFY_TOKEN = os.getenv("META_VERIFY_TOKEN", "")
-META_APP_SECRET = os.getenv("META_APP_SECRET", "")  # doluysa gelen mesajların imzası zorunludur
+META_APP_SECRET = os.getenv("META_APP_SECRET", "")  # boşsa gelen mesajlar reddedilir
 META_PHONE_NUMBER_ID = os.getenv("META_PHONE_NUMBER_ID", "")
 META_ACCESS_TOKEN = os.getenv("META_ACCESS_TOKEN", "")
 META_WABA_ID = os.getenv("META_WABA_ID", "")

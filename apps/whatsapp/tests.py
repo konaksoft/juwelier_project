@@ -70,6 +70,10 @@ class WebhookTests(SimpleTestCase):
             self.assertEqual(self._verify('').status_code, 403)
             self.assertEqual(self._verify('gizli').content, b'42')
 
+    @override_settings(META_APP_SECRET='')
+    def test_unsigned_message_is_refused_without_secret(self):
+        self.assertEqual(self.client.post(self.url, b'{}', content_type='application/json').status_code, 403)
+
     @override_settings(META_APP_SECRET='anahtar')
     def test_signature(self):
         body = b'{"object": "x"'  # imza geçerse bozuk JSON 400 döner

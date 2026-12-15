@@ -12,6 +12,7 @@ from django.shortcuts import render, get_object_or_404, redirect
 from django.utils import timezone
 from django.views.decorators.http import require_POST, require_GET
 
+from apps.helpers.errors import error_text
 from apps.accounts.models import Users
 from apps.activity_logs.views import write_log
 from apps.chambers.models import Chambers, ChamberProductPrice
@@ -45,7 +46,7 @@ def chamber_president_required(view_func):
             return view_func(request, *args, **kwargs)
 
         role = getattr(user, 'role', None)
-        if not role or role.category != 'CHAMBER':
+        if not role or role.category != 'CHAMBER' or not role.is_active or role.is_deleted:
             return HttpResponseForbidden("Bu sayfaya erişim yetkiniz bulunmamaktadır.")
 
         chamber = Chambers.objects.filter(
@@ -58,6 +59,13 @@ def chamber_president_required(view_func):
         return view_func(request, *args, **kwargs)
 
     return _wrapped
+
+
+def _chamber_products(chamber):
+    """Derneğin fiyat verebileceği ürünler: ortak ürünler ve üye mağazaların ürünleri."""
+    return Products.objects.filter(
+        Q(store__isnull=True) | Q(is_protected=True) | Q(store__company__in=chamber.companies.filter(is_deleted=False)),
+        is_active=True, is_deleted=False)
 
 
 def _get_user_chamber(user):
@@ -155,7 +163,7 @@ def chamber_dashboard_products(request):
     search_value = request.GET.get('search[value]', '').strip()
     category_name = request.GET.get('category', '')
 
-    queryset = Products.objects.filter(is_active=True, is_deleted=False)
+    queryset = _chamber_products(chamber)
 
     if category_name:
         queryset = queryset.filter(category__name=category_name)
@@ -182,7 +190,8 @@ def chamber_dashboard_products(request):
             'image': p.image.name if p.image else None,
             'name': p.name,
             'category_name': p.category.name if p.category else '-',
-            'global_buy_hs': float(p.buy_price_hs or 0),
+            # Mağazanın kendi alış fiyatı başkana gösterilmez
+            'global_buy_hs': float(p.buy_price_hs or 0) if not p.store_id or p.is_protected else 0,
             'global_sale_hs': float(p.sale_price_hs or 0),
             'global_labor': float(p.fixed_labor_amount or 0),
             'chamber_buy_hs': float(cp.buy_price_hs) if cp and cp.buy_price_hs is not None else "",
@@ -210,6 +219,7 @@ def chamber_dashboard_save_prices(request):
         return JsonResponse({'status': 'error', 'message': 'Geçersiz JSON.'}, status=400)
 
     updated = 0
+    allowed = _chamber_products(chamber)
     with transaction.atomic():
         for item in items:
             p_id = item.get('product_id')
@@ -224,6 +234,8 @@ def chamber_dashboard_save_prices(request):
             sale_hs = parse_decimal(data.get('chamber_sale_hs'))
             labor = parse_decimal(data.get('chamber_labor'))
 
+            if not allowed.filter(pk=p_id).exists():
+                continue
             if buy_hs is None and sale_hs is None and labor is None:
                 ChamberProductPrice.objects.filter(chamber=chamber, product_id=p_id).delete()
             else:
@@ -345,7 +357,7 @@ def delete_chamber(request):
             write_log(request, "Dernekler", f"DERNEK SİLİNDİ. ID={record.id}")
         return JsonResponse({'result': True})
     except Exception as e:
-        return JsonResponse({'result': False, 'error': True, 'error_msg': str(e)})
+        return JsonResponse({'result': False, 'error': True, 'error_msg': error_text(e)})
 
 
 @login_required(login_url='login')
@@ -363,7 +375,7 @@ def change_status(request):
             record.save(update_fields=['is_active'])
         return JsonResponse({'result': True})
     except Exception as e:
-        return JsonResponse({'result': False, 'error': True, 'error_msg': str(e)})
+        return JsonResponse({'result': False, 'error': True, 'error_msg': error_text(e)})
 
 
 @login_required(login_url='login')
@@ -579,7 +591,7 @@ def update_chamber_prices(request):
         return JsonResponse({'status': 'success', 'updated': updated})
 
     except Exception as e:
-        return JsonResponse({'status': 'error', 'message': str(e)}, status=400)
+        return JsonResponse({'status': 'error', 'message': error_text(e)}, status=400)
 
 
 @login_required(login_url='login')
@@ -728,10 +740,10 @@ def quick_create_president(request):
 
     chamber = get_object_or_404(Chambers, id=chamber_id, is_deleted=False)
 
-    if Users.objects.filter(username=username).exists():
-        return JsonResponse({'error': True, 'error_msg': 'Bu kullanıcı adı zaten kullanılıyor.'})
-    if Users.objects.filter(email=email).exists():
-        return JsonResponse({'error': True, 'error_msg': 'Bu e-posta adresi zaten kullanılıyor.'})
+    for value, message in ((username, 'Bu kullanıcı adı zaten kullanılıyor.'),
+                           (email, 'Bu e-posta adresi zaten kullanılıyor.')):
+        if Users.objects.filter(Q(username__iexact=value) | Q(email__iexact=value), is_deleted=False).exists():
+            return JsonResponse({'error': True, 'error_msg': message})
 
     chamber_role = Roles.objects.filter(category='CHAMBER', is_deleted=False, is_active=True).first()
     if not chamber_role:

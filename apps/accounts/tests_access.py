@@ -77,3 +77,28 @@ class AnonymousAnswerTests(TwoStoreTestCase):
                    for email in ('magaza@test.local', 'olmayan@test.local')]
         self.assertEqual(answers[0], answers[1])
         self.assertTrue(all('magaza@test.local' in m.to for m in mail.outbox))
+
+
+class DuplicateIdentityTests(TwoStoreTestCase):
+    """Başka hesabın aynı e-postayı kullanması kimsenin girişini engelleyemez."""
+
+    def setUp(self):
+        cache.clear()
+
+    def test_login_with_shared_email(self):
+        other = Users.objects.create_user(
+            username='MAGAZA', password='baskaSifre1', email='MAGAZA@test.local', store=self.store_b)
+        for name in ('magaza', 'magaza@test.local'):
+            for password, user in (('pw12345', self.user), ('baskaSifre1', other)):
+                with self.subTest(name=name, user=user.username):
+                    self.client.logout()
+                    self.client.post(reverse('login'), {'username': name, 'password': password})
+                    self.assertEqual(self.client.session.get('_auth_user_id'), str(user.pk))
+
+    def test_taken_identity_is_refused(self):
+        self.client.force_login(self.admin)
+        for data in ({'username': 'MAGAZA', 'email': 'yeni@test.local'}, {'username': 'yeni', 'email': 'Magaza@Test.local'},
+                     {'username': 'magaza@test.local', 'email': 'yeni@test.local'}):
+            with self.subTest(data=data):
+                response = self.client.post(reverse('accounts:add'), {**data, 'store_id': self.store_b.pk}).json()
+                self.assertIn('zaten kullanılıyor', response['error_msg'])

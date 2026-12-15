@@ -23,6 +23,7 @@ from django.views.decorators.http import require_POST, require_GET
 
 from django.db import transaction
 
+from apps.helpers.errors import error_text
 from apps.activity_logs.views import write_log
 from apps.chambers.models import Chambers
 from apps.helpers.attempts import VERIFY_LIMIT, VERIFY_LIMIT_MESSAGE, clear_attempts, try_attempt
@@ -291,12 +292,13 @@ def login_view(request):
                 messages.error(request, 'Doğrulama kodu hatalı veya süresi dolmuş. Lütfen tekrar giriş yapın.')
                 return redirect('login')
         else:
-            try:
-                user = Users.objects.get(
-                    (Q(username__iexact=raw_login) | Q(email__iexact=raw_login)),
-                    is_deleted=False
-                )
-            except ObjectDoesNotExist:
+            # Aynı e-posta birden çok hesapta olabilir; şifresi uyan hesap seçilir, yoksa en eskisi sayılır.
+            matches = list(Users.objects.filter(
+                Q(username__iexact=raw_login) | Q(email__iexact=raw_login), is_deleted=False,
+            ).order_by('date_joined')[:10])
+            user = next((u for u in matches if len(matches) > 1 and u.check_password(password)),
+                        matches[0] if matches else None)
+            if user is None:
                 cache.set(ip_cache_key, ip_fail_count + 1, 900)  # 900 sn = 15 dk
                 make_password(password)  # yanıt süresi hesabın olmadığını belli etmesin
 
@@ -614,7 +616,7 @@ def profile_view(request):
             record.save()
             return JsonResponse({'result': True})
         except Exception as e:
-            return JsonResponse({'error': True, 'error_msg': str(e)})
+            return JsonResponse({'error': True, 'error_msg': error_text(e)})
 
     return render(request, 'management/accounts/profile.html', context)
 
@@ -622,6 +624,21 @@ def profile_view(request):
 def generate_random_password(length=10):
     chars = 'abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789'
     return ''.join(random.choice(chars) for _ in range(length))
+
+
+def _identity_error(record, username, email):
+    """Kullanıcı adı ve e-posta büyük/küçük harf farkıyla bile başka hesapta kullanılamaz.
+
+    Değişmeyen değer denetlenmez; eskiden aynı e-postayı paylaşan hesaplar düzenlenmeye devam eder.
+    """
+    others = Users.objects.filter(is_deleted=False).exclude(pk=record.pk)
+    for value, current, message in (
+            (username, record.username, 'Bu kullanıcı adı zaten kullanılıyor.'),
+            (email, record.email, 'Bu e-posta adresi zaten kullanılıyor.')):
+        if value and value.lower() != (current or '').lower() and others.filter(
+                Q(username__iexact=value) | Q(email__iexact=value)).exists():
+            return message
+    return None
 
 
 @login_required(login_url='login')
@@ -683,8 +700,10 @@ def add_view(request):
             return JsonResponse({"error": True, "error_msg": "Geçersiz e-posta adresi."})
 
         email = (email or "").strip()
-
-        print(email)
+        username = (username or "").strip()
+        identity_error = _identity_error(record, username, email)
+        if identity_error:
+            return JsonResponse({"error": True, "error_msg": identity_error})
 
         should_protect = Stores.objects.filter(
             email=email,
@@ -732,8 +751,6 @@ def add_view(request):
                         ),
                     })
 
-        if should_protect:
-            print("-" * 100)
         if not record_id:
             random_password = generate_random_password()
             send_password = password or random_password
@@ -785,7 +802,7 @@ def add_view(request):
                     return JsonResponse({"error": True, "error_msg": "Bu kullanıcı adı zaten kullanılıyor."})
                 if 'unique constraint "Users_email_key"' in es:
                     return JsonResponse({"error": True, "error_msg": "Bu e-posta adresi zaten kullanılıyor."})
-                return JsonResponse({"error": True, "error_msg": es})
+                return JsonResponse({"error": True, "error_msg": error_text(e)})
 
         else:
             # UPDATE
@@ -836,7 +853,7 @@ def add_view(request):
                     return JsonResponse({"error": True, "error_msg": "Bu kullanıcı adı zaten kullanılıyor."})
                 if 'unique constraint "Users_email_key"' in es:
                     return JsonResponse({"error": True, "error_msg": "Bu e-posta adresi zaten kullanılıyor."})
-                return JsonResponse({"error": True, "error_msg": es})
+                return JsonResponse({"error": True, "error_msg": error_text(e)})
 
     context["record"] = record
     return render(request, "management/accounts/add.html", context)
@@ -936,7 +953,7 @@ def change_two_factor(request, record_id):
                   'İki Faktörlü Doğrulama Tercihi Değiştirildi. ID= ' + str(record.id).upper())
         return JsonResponse({'result': True})
     except Exception as e:
-        return JsonResponse({'error': str(e)})
+        return JsonResponse({'error': error_text(e)})
 
 
 @login_required(login_url='login')
@@ -1108,7 +1125,7 @@ def delete(request):
                 record.save()
             return JsonResponse({'result': True})
         except Exception as e:
-            return JsonResponse({'result': False, 'error': True, 'error_msg': str(e)})
+            return JsonResponse({'result': False, 'error': True, 'error_msg': error_text(e)})
     return JsonResponse({'result': False, 'error': True, 'error_msg': 'Geçersiz istek.'})
 
 
@@ -1126,7 +1143,7 @@ def change_status(request):
                 record.save()
             return JsonResponse({'result': True})
         except Exception as e:
-            return JsonResponse({'result': False, 'error': True, 'error_msg': str(e)})
+            return JsonResponse({'result': False, 'error': True, 'error_msg': error_text(e)})
     return JsonResponse({'result': False, 'error': True, 'error_msg': 'Geçersiz istek.'})
 
 
@@ -1277,10 +1294,9 @@ def staffs_add(request):
         user = get_object_or_404(_platform_staff(request.user), id=record_id)
 
         # Unique kontrolü (kendisi hariç)
-        if Users.objects.filter(username=username).exclude(id=user.id).exists():
-            return JsonResponse({"error": True, "error_msg": "Bu kullanıcı adı kullanımda."})
-        if Users.objects.filter(email=email).exclude(id=user.id).exists():
-            return JsonResponse({"error": True, "error_msg": "Bu e-posta kullanımda."})
+        identity_error = _identity_error(user, username, email)
+        if identity_error:
+            return JsonResponse({"error": True, "error_msg": identity_error})
 
         user.first_name = first_name
         user.last_name = last_name
@@ -1302,10 +1318,9 @@ def staffs_add(request):
         return JsonResponse({"result": True})
 
     # --- YENİ KAYIT İŞLEMİ ---
-    if Users.objects.filter(username=username).exists():
-        return JsonResponse({"error": True, "error_msg": "Bu kullanıcı adı zaten var."})
-    if Users.objects.filter(email=email).exists():
-        return JsonResponse({"error": True, "error_msg": "Bu e-posta zaten kayıtlı."})
+    identity_error = _identity_error(Users(), username, email)
+    if identity_error:
+        return JsonResponse({"error": True, "error_msg": identity_error})
     if not password:
         return JsonResponse({"error": True, "error_msg": "Yeni personel için şifre zorunludur."})
 
@@ -1340,7 +1355,7 @@ def staffs_delete(request):
         _platform_staff(request.user).filter(id__in=ids).update(is_deleted=True, is_active=False)
         return JsonResponse({"result": True})
     except Exception as exc:
-        return JsonResponse({"error": True, "error_msg": str(exc)})
+        return JsonResponse({"error": True, "error_msg": error_text(exc)})
 
 
 @login_required(login_url='login')
@@ -1354,7 +1369,7 @@ def staffs_change_status(request):
             u.save(update_fields=['is_active'])
         return JsonResponse({"result": True})
     except Exception as exc:
-        return JsonResponse({"error": True, "error_msg": str(exc)})
+        return JsonResponse({"error": True, "error_msg": error_text(exc)})
 
 
 @login_required(login_url='login')
