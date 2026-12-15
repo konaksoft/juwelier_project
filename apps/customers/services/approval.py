@@ -96,7 +96,7 @@ def _role_has_permission_code(role, perm_code: str) -> bool:
     if role is None:
         return False
     try:
-        return role.role_details.filter(permission__code=perm_code).exists()
+        return role.role_details.filter(permission__code=perm_code, status=True).exists()
     except Exception:
         try:
             return role.permissions.filter(code=perm_code).exists()

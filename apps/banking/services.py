@@ -1497,10 +1497,10 @@ class POSCommissionService:
         )
         return obj, created
 
-    def delete_rate(self, rate_id):
+    def delete_rate(self, rate_id, store):
         """Komisyon oranını soft-delete yapar (is_active=False)."""
         from apps.banking.models import POSCommissionRate
-        updated = POSCommissionRate.objects.filter(id=rate_id).update(is_active=False)
+        updated = POSCommissionRate.objects.filter(id=rate_id, bank_account__store=store).update(is_active=False)
         return updated > 0
 
 

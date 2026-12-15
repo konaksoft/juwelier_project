@@ -24,6 +24,7 @@ from apps.banking.models import POSCommissionRate
 from apps.customers.models import Customers
 # Invoice kaldırıldı — invoices app Juwelier Plus'ta yok
 from apps.process.models import Payment
+from apps.roles.decorators import MENU_BANK, MENU_CASH, MENU_WHOLESALE, has_menu
 
 log = logging.getLogger(__name__)
 
@@ -528,7 +529,9 @@ def get_bank_accounts(request):
     store = _get_store(request)
 
     # --- FAZ 22: include_balance parametresi ---
-    include_balance = request.GET.get('include_balance', 'false').lower() == 'true'
+    # Bakiye yalnız kasa, banka ya da toptan ekranını kullananlara gösterilir.
+    include_balance = (request.GET.get('include_balance', 'false').lower() == 'true'
+                       and has_menu(request.user, MENU_CASH, MENU_BANK, MENU_WHOLESALE))
 
     if include_balance:
         # FAZ 22 - Circular Import Hatasını Önlemek İçin Local Import:
@@ -897,7 +900,7 @@ def delete_commission_rate(request):
         return JsonResponse({'result': False, 'msg': 'Oran ID gereklidir.'})
 
     svc = POSCommissionService()
-    deleted = svc.delete_rate(rate_id)
+    deleted = svc.delete_rate(rate_id, _get_store(request))
     if deleted:
         return JsonResponse({'result': True, 'msg': 'Komisyon oranı silindi.'})
     return JsonResponse({'result': False, 'msg': 'Oran bulunamadı.'})

@@ -15,6 +15,7 @@ from django.views.decorators.http import require_GET, require_POST
 from django.db.models import Q
 
 # Modeller
+from apps.roles.decorators import MENU_OPERATIONS, menu_required
 from apps.stores.access import scope_to_store
 from apps.stores.models import Stores
 from apps.products.models import Products
@@ -894,6 +895,7 @@ def ops_detail(request):
 
 @login_required
 @require_POST
+@menu_required(MENU_OPERATIONS)
 def cancel_row(request):
     """
     Güçlendirilmiş İptal Fonksiyonu.
@@ -1461,6 +1463,7 @@ def cancel_row(request):
 
 @login_required
 @require_POST
+@menu_required(MENU_OPERATIONS)
 def cancel_group(request):
     """
     TOPLU İPTAL: Bir Process No'ya ait tüm stok hareketlerini ve cari kayıtlarını iptal eder.

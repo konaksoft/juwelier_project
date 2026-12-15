@@ -30,6 +30,7 @@ from django.http import HttpResponse, JsonResponse
 from django.shortcuts import get_object_or_404, render
 from django.template.loader import render_to_string
 from django.utils import timezone
+from django.utils.html import escape
 
 from apps.banking.models import BankAccount
 from apps.banking.services import (
@@ -1272,7 +1273,7 @@ def bank_transfer_detail(request, payment_id):
 
     payment = Payment.objects.select_related(
         'bank_account', 'performed_by',
-    ).filter(id=payment_id).first()
+    ).filter(id=payment_id, bank_account__store=store).first()
 
     if not payment:
         return JsonResponse({'result': False, 'msg': 'Odeme kaydi bulunamadi.'})
@@ -1285,6 +1286,7 @@ def bank_transfer_detail(request, payment_id):
         process_no=payment.process_no,
         is_output=not payment.is_output,
         is_cancelled=False,
+        bank_account__store=store,
     ).first()
 
     # Gondereni ve aliciyi belirle
@@ -1873,7 +1875,7 @@ def pending_payments_list(request):
         for pay in g['payments']:
             direction_icon = '↓' if not pay['is_output'] else '↑'
             detail_parts.append(
-                f"{direction_icon} {pay['amount']:.2f} {pay['currency']} ({pay['bank_name']})"
+                f"{direction_icon} {pay['amount']:.2f} {pay['currency']} ({escape(pay['bank_name'])})"
             )
         detail_html = '<br>'.join(detail_parts)
 

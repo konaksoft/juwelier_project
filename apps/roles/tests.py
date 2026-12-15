@@ -6,6 +6,7 @@ from apps.stores.testing import TwoStoreTestCase
 
 
 class RoleIsolationTests(TwoStoreTestCase):
+    menu_codes = ()
     permission_codes = ('ROLE_MANAGE_VIEW', 'ROLE_MANAGE_ADD', 'ROLES_DETAIL_ROLE', 'ROLES_DELETE',
                         'ROLES_CHANGE_STATUS')
 

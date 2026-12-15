@@ -19,11 +19,21 @@ from functools import wraps
 from urllib.parse import urlencode
 
 from django.contrib import messages
+from django.http import JsonResponse
 from django.shortcuts import redirect
 from django.urls import reverse
 
 from apps.roles.models import Permission, RoleDetail
 from apps.roles.management.commands._permission_utils import EXCLUDED_APPS
+
+# Sol menü kodları
+MENU_DASHBOARD = 'ABC1002D'
+MENU_PRODUCTS = 'ABC1003D'
+MENU_BARCODE = 'ABC1007D'
+MENU_CASH = 'ABC1017D'
+MENU_WHOLESALE = 'ABC1030D'
+MENU_OPERATIONS = 'ABC1062D'
+MENU_BANK = 'ABC1706D'
 
 _ABC_PATTERN = re.compile(r'^[A-Z0-9]{2,5}\d{3,5}[A-Z]?$')
 
@@ -227,6 +237,33 @@ def _redir(request, reason_code):
     base = reverse("accounts:error")
     q = urlencode({"reason": reason_code, "next": request.get_full_path()})
     return redirect(f"{base}?{q}")
+
+
+def has_menu(user, *codes):
+    """Kullanıcının rolünde bu menülerden en az biri açık mı? Süper yönetici hepsini görür."""
+    if user.is_superuser:
+        return True
+    return bool(user.role_id) and RoleDetail.objects.filter(
+        role_id=user.role_id, permission__code__in=codes, status=True).exists()
+
+
+def menu_required(*codes):
+    """Ekranı ve arkasındaki işlemleri, rolünde bu menülerden biri açık olanlara verir.
+
+    Sayfa isteğine hata ekranı, arka plan isteğine JSON döner. login_required görünümün kendisindedir.
+    """
+    def decorator(view_func):
+        @wraps(view_func)
+        def _wrapped(request, *args, **kwargs):
+            if not request.user.is_authenticated or has_menu(request.user, *codes):
+                return view_func(request, *args, **kwargs)
+            if request.method == 'GET' and 'text/html' in request.headers.get('accept', ''):
+                return _redir(request, "perm_denied")
+            message = "Bu işlem için yetkiniz yok."
+            return JsonResponse({'result': False, 'error': True, 'error_msg': message,
+                                 'msg': message, 'message': message}, status=403)
+        return _wrapped
+    return decorator
 
 
 def role_required(permission_code: str, *, require_package=True):
