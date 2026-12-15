@@ -1,4 +1,4 @@
-from apps.accounts.views import platform_admin_required
+from apps.stores.access import platform_admin_required
 from apps.definitions.email_profiles.models import EmailProfiles
 from django.http import JsonResponse, HttpResponseRedirect
 from django.contrib import messages

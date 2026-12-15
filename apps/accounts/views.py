@@ -1,5 +1,4 @@
 from datetime import datetime
-from functools import wraps
 
 from django import forms
 from django.contrib import messages
@@ -30,21 +29,11 @@ from apps.accounts.access import (
     assignable_roles, is_store_manager, manageable_selection_or_404, manageable_users,
 )
 from apps.roles.models import Roles
-from apps.stores.access import can_view_all_stores, scope_to_store
+from apps.stores.access import can_view_all_stores, platform_admin_required, scope_to_store
 from apps.settings.send_mail import *
 
 
 # --- YARDIMCI SABİTLER VE FONKSİYONLAR ---
-
-def platform_admin_required(view_func):
-    """Konasoft personel yönetimi yalnız platform yönetimine açıktır."""
-    @wraps(view_func)
-    def _wrapped(request, *args, **kwargs):
-        if not can_view_all_stores(request.user):
-            raise PermissionDenied
-        return view_func(request, *args, **kwargs)
-    return _wrapped
-
 
 def random_string(string_length=6):
     letters = string.digits

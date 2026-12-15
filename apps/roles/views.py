@@ -1,5 +1,6 @@
 # apps/roles/views.py
 from django.contrib.auth.decorators import login_required
+from django.core.exceptions import PermissionDenied
 from django.db import transaction
 from django.shortcuts import render, redirect, get_object_or_404
 from django.http import JsonResponse
@@ -11,7 +12,24 @@ from apps.roles.models import Roles, Permission, RoleDetail
 from apps.activity_logs.views import write_log
 from apps.roles.decorators import role_required
 from apps.accounts.models import Users
+from apps.stores.access import can_view_all_stores, scope_selection_or_404, scope_to_store
 from apps.stores.services import get_store_effective_permission_ids
+
+
+def _visible_roles(user):
+    """Platform yönetimi tüm rolleri; mağaza, genel mağaza rollerini ve kendi rollerini görür."""
+    roles = Roles.objects.filter(is_deleted=False)
+    if can_view_all_stores(user):
+        return roles
+    visible = Q(category='STORE', store__isnull=True)
+    if user.store_id:
+        visible |= Q(store_id=user.store_id)
+    return roles.filter(visible)
+
+
+def _editable_roles(user):
+    """Platform yönetimi tüm rolleri; mağaza yalnız kendi rollerini değiştirir."""
+    return scope_to_store(Roles.objects.filter(is_deleted=False), user)
 
 
 @login_required
@@ -25,22 +43,7 @@ def roles_view(request):
       - Mağaza kullanıcısı: Global STORE roller (store=NULL, category='STORE')
         + Kendi mağazasına ait izole roller (store=<kendi_store>)
     """
-    user = request.user
-    if user.is_superuser or user.is_staff:
-        roles = Roles.objects.filter(is_deleted=False)
-    else:
-        user_store_id = getattr(user, 'store_id', None)
-        if user_store_id:
-            # Global STORE roller + kendi mağazasına ait izole roller
-            roles = Roles.objects.filter(
-                is_deleted=False
-            ).filter(
-                Q(category='STORE', store__isnull=True) |
-                Q(store_id=user_store_id)
-            )
-        else:
-            # Mağazası olmayan kullanıcı — sadece global STORE roller
-            roles = Roles.objects.filter(is_deleted=False, category='STORE', store__isnull=True)
+    roles = _visible_roles(request.user)
 
     write_log(request, 'Güvenlik Rolleri', 'Görüntülendi.')
     return render(request, 'management/roles/index.html', {
@@ -79,16 +82,14 @@ def add_role(request):
 
         # Mağaza kullanıcısı sadece kendi mağazası için izole rol oluşturabilir
         user = request.user
-        if not (user.is_superuser or user.is_staff):
-            user_store_id = getattr(user, 'store_id', None)
-            if user_store_id:
-                store_id = str(user_store_id)
-                category = 'STORE'  # Mağaza kullanıcısı sadece STORE rolü oluşturabilir
-            else:
-                store_id = None
+        if not can_view_all_stores(user):
+            if not user.store_id:
+                raise PermissionDenied
+            store_id = str(user.store_id)
+            category = 'STORE'  # Mağaza kullanıcısı sadece STORE rolü oluşturabilir
 
         if record_id:
-            record = get_object_or_404(Roles, id=record_id, is_deleted=False)
+            record = get_object_or_404(_editable_roles(user), id=record_id)
             record.name = name
             record.description = description
             record.category = category
@@ -127,18 +128,15 @@ def detail_role(request, record_id):
       - Rol bir mağazaya aitse (store != NULL) ve kullanıcı farklı
         mağazadaysa → Erişim engellenir (404).
     """
-    role = get_object_or_404(Roles, id=record_id, is_deleted=False)
     user = request.user
-
-    # ── Erişim kontrolü: İzole rol sadece sahibi mağaza veya superadmin görebilir ──
-    if role.store_id and not (user.is_superuser or user.is_staff):
-        user_store_id = getattr(user, 'store_id', None)
-        if str(role.store_id) != str(user_store_id):
-            from django.http import Http404
-            raise Http404("Bu rol mağazanıza ait değil.")
+    is_platform = can_view_all_stores(user)
+    role = get_object_or_404(_visible_roles(user), id=record_id)
+    can_edit = _editable_roles(user).filter(pk=role.pk).exists()
+    if request.method == 'POST' and not can_edit:
+        raise PermissionDenied
 
     # ── Yetki listesi (store-scoped filtreleme) ──
-    if user.is_superuser or user.is_staff:
+    if is_platform:
         # Superadmin / Konasoft personeli: Tüm yetkiler
         all_perms = list(Permission.objects.all().order_by('group', 'order', 'code'))
     else:
@@ -170,11 +168,7 @@ def detail_role(request, record_id):
     )
 
     # Rolün kullanıcıları (store filtreli)
-    req_store_id = getattr(request.user, 'store_id', None)
-    if req_store_id:
-        users = Users.objects.filter(role=role, store_id=req_store_id, is_active=True)
-    else:
-        users = Users.objects.filter(role=role, is_active=True)
+    users = scope_to_store(Users.objects.filter(role=role, is_active=True), user)
 
     if request.method == 'POST':
         role.name = (request.POST.get('name') or '').strip()
@@ -190,11 +184,8 @@ def detail_role(request, record_id):
         )
 
         # Mağaza kullanıcısı: Sadece efektif havuzdaki yetkileri atayabilir
-        if not (user.is_superuser or user.is_staff):
-            user_store = getattr(user, 'store', None)
-            if user_store:
-                effective_perm_ids = get_store_effective_permission_ids(user_store)
-                valid_ids = valid_ids & effective_perm_ids
+        if not is_platform:
+            valid_ids = valid_ids & {p.id for p in all_perms}
 
         try:
             with transaction.atomic():
@@ -224,6 +215,7 @@ def detail_role(request, record_id):
         'all_perms': all_perms,
         'checked_perm_ids': checked_perm_ids,
         'users': users,
+        'can_edit': can_edit,
         'title': f'Rol Detay - {role.name}'
     })
 
@@ -233,8 +225,9 @@ def detail_role(request, record_id):
 @require_http_methods(['POST'])
 def delete(request):
     ids = request.POST.getlist('ids[]')
+    records = scope_selection_or_404(Roles.objects.filter(id__in=ids), request.user)
     try:
-        Roles.objects.filter(id__in=ids).update(is_deleted=True)
+        records.update(is_deleted=True)
         return JsonResponse({'result': True})
     except Exception as e:
         return JsonResponse({'result': False, 'error': True, 'error_msg': str(e)})
@@ -245,8 +238,8 @@ def delete(request):
 @require_http_methods(['POST'])
 def change_status(request):
     ids = request.POST.getlist('ids[]')
+    records = scope_selection_or_404(Roles.objects.filter(id__in=ids), request.user)
     try:
-        records = Roles.objects.filter(id__in=ids)
         for r in records:
             r.is_active = not r.is_active
             r.save(update_fields=['is_active'])
@@ -280,20 +273,7 @@ def get_all(request):
         order_column = '-' + order_column
 
     # Faz 12.4: Kullanıcı türüne göre base queryset
-    user = request.user
-    if user.is_superuser or user.is_staff:
-        base_qs = Roles.objects.filter(is_deleted=False).select_related('store')
-    else:
-        user_store_id = getattr(user, 'store_id', None)
-        if user_store_id:
-            base_qs = Roles.objects.filter(is_deleted=False).filter(
-                Q(category='STORE', store__isnull=True) |
-                Q(store_id=user_store_id)
-            ).select_related('store')
-        else:
-            base_qs = Roles.objects.filter(
-                is_deleted=False, category='STORE', store__isnull=True
-            ).select_related('store')
+    base_qs = _visible_roles(request.user).select_related('store')
 
     total_count = base_qs.count()
 
@@ -308,6 +288,7 @@ def get_all(request):
     else:
         qs = qs.order_by(order_column)
 
+    is_platform = can_view_all_stores(request.user)
     data = []
     for r in qs:
         # Faz 12.4: store bilgisi eklendi
@@ -322,6 +303,7 @@ def get_all(request):
             'is_active': r.is_active,
             'category': r.category,
             'store_name': store_name,  # Faz 12.4: Mağaza adı
+            'can_edit': is_platform or (r.store_id is not None and r.store_id == request.user.store_id),
             'is_global': r.store_id is None,  # Faz 12.4: Global mi?
         })
 
@@ -335,7 +317,7 @@ def get_all(request):
 @login_required
 @role_required('ROLE_MANAGE_VIEW')
 def get_users_role(request, record_id):
-    users = Users.objects.filter(role_id=record_id, is_active=True)
+    users = scope_to_store(Users.objects.filter(role_id=record_id, is_active=True), request.user)
     data = [{
         'id': str(u.id),
         'first_name': u.first_name,

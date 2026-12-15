@@ -1,4 +1,7 @@
 """Mağaza izolasyonu için ortak erişim kuralları."""
+from functools import wraps
+
+from django.core.exceptions import PermissionDenied
 from django.db.models import Q
 from django.http import Http404
 
@@ -9,6 +12,16 @@ def can_view_all_stores(user):
         return True
     return (user.is_staff and user.store_id is None
             and getattr(user.role, 'category', None) != 'CHAMBER')
+
+
+def platform_admin_required(view_func):
+    """Ekranı yalnız platform yönetimine açar; login_required altına yazılır."""
+    @wraps(view_func)
+    def _wrapped(request, *args, **kwargs):
+        if not can_view_all_stores(request.user):
+            raise PermissionDenied
+        return view_func(request, *args, **kwargs)
+    return _wrapped
 
 
 def scope_to_store(queryset, user, field='store'):

@@ -18,6 +18,7 @@ from apps.activity_logs.views import write_log
 from apps.crm.packages.forms import SaaSModuleForm
 from apps.crm.packages.models import Packages, PackagePermissionMatrix, SaaSModule, PackageModule
 from apps.crm.packages.services import sync_package_permissions_from_modules
+from apps.stores.access import platform_admin_required
 from apps.roles.models import Permission
 
 
@@ -59,6 +60,7 @@ def _id_set(post, base_name: str) -> set[str]:
 
 # -------------------- Liste (Index) --------------------
 @login_required()
+@platform_admin_required
 def packages_index(request):
     write_log(request, "Paketler", "Paketler sayfası görüntülendi.")
     return render(request, "management/crm/packages/index.html", {"title": "Paketler"})
@@ -69,6 +71,7 @@ package_view = packages_index
 
 # -------------------- DataTables Kaynağı --------------------
 @login_required()
+@platform_admin_required
 def get_all(request):
     draw = _to_int(request.GET.get("draw"), 1)
     length = _to_int(request.GET.get("length"), 10)
@@ -132,6 +135,7 @@ def get_all(request):
 
 # -------------------- Ekle (Sadece İsim) --------------------
 @login_required()
+@platform_admin_required
 @require_http_methods(["POST"])
 def add_package(request):
     """
@@ -178,6 +182,7 @@ def add_package(request):
 
 # -------------------- Sil / Durum Değiştir --------------------
 @login_required()
+@platform_admin_required
 @require_http_methods(["POST"])
 def delete(request):
     ids = request.POST.getlist("ids[]")
@@ -189,6 +194,7 @@ def delete(request):
 
 
 @login_required()
+@platform_admin_required
 @require_http_methods(["POST"])
 def change_status(request):
     ids = request.POST.getlist("ids[]")
@@ -202,8 +208,9 @@ def change_status(request):
 
 
 # -------------------- Detay (Form + Permission + Modül) --------------------
-@transaction.atomic
 @login_required()
+@platform_admin_required
+@transaction.atomic
 def package_detail(request, pk=None):
     # Bu view hem düzenleme hem de detay görüntüleme işini yapar.
     # pk zorunludur çünkü create işlemi index'teki modalda yapılır.
@@ -335,6 +342,7 @@ def package_detail(request, pk=None):
 # ============================================================
 
 @login_required()
+@platform_admin_required
 def saas_module_index(request):
     write_log(request, "SaaS Modüller", "SaaS Modüller sayfası görüntülendi.")
     return render(request, "management/crm/packages/modules_index.html", {
@@ -343,6 +351,7 @@ def saas_module_index(request):
 
 
 @login_required()
+@platform_admin_required
 def saas_module_get_all(request):
     draw = _to_int(request.GET.get("draw"), 1)
     length = _to_int(request.GET.get("length"), 25)
@@ -424,6 +433,7 @@ def _grouped_permissions(checked_ids=None):
 
 
 @login_required()
+@platform_admin_required
 def saas_module_create(request):
     if request.method == "POST":
         form = SaaSModuleForm(request.POST)
@@ -453,6 +463,7 @@ def saas_module_create(request):
 
 
 @login_required()
+@platform_admin_required
 def saas_module_update(request, pk):
     module = get_object_or_404(SaaSModule, pk=pk)
 
@@ -494,6 +505,7 @@ def saas_module_update(request, pk):
 
 
 @login_required()
+@platform_admin_required
 @require_http_methods(["POST"])
 def saas_module_delete(request):
     ids = request.POST.getlist("ids[]")
@@ -505,6 +517,7 @@ def saas_module_delete(request):
 
 
 @login_required()
+@platform_admin_required
 @require_http_methods(["POST"])
 def saas_module_change_status(request):
     ids = request.POST.getlist("ids[]")
