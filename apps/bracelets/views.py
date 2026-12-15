@@ -44,6 +44,7 @@ from django.shortcuts import render, redirect, get_object_or_404
 from django.utils import timezone
 from django.views.decorators.http import require_http_methods
 
+from apps.helpers.errors import error_text
 from apps.stores.access import price_products, scope_selection_or_404
 from apps.process.models import Process
 from apps.helpers.numbers import parse_decimal_locale
@@ -1130,7 +1131,7 @@ def get_all(request):
             "data": data
         })
     except Exception as e:
-        return JsonResponse({"error": True, "error_msg": str(e)}, status=500)
+        return JsonResponse({"error": True, "error_msg": error_text(e)}, status=500)
 
 
 # ============================================================================
@@ -1198,7 +1199,7 @@ def get_pool_sources(request):
             'processes': proc_list,
         })
     except Exception as e:
-        return JsonResponse({'result': False, 'error_msg': str(e)}, status=500)
+        return JsonResponse({'result': False, 'error_msg': error_text(e)}, status=500)
 
 
 # ============================================================================
@@ -1300,7 +1301,7 @@ def get_pool_contents(request):
             'sources': sources,
         })
     except Exception as e:
-        return JsonResponse({'result': False, 'error_msg': str(e)}, status=500)
+        return JsonResponse({'result': False, 'error_msg': error_text(e)}, status=500)
 
 
 # ============================================================================
@@ -1468,9 +1469,9 @@ def delete(request):
 
         return JsonResponse({'result': True})
     except (CancelNotAllowedError, CancelBraceletError) as e:
-        return JsonResponse({'result': False, 'error': True, 'error_msg': str(e)}, status=400)
+        return JsonResponse({'result': False, 'error': True, 'error_msg': error_text(e)}, status=400)
     except Exception as e:
-        return JsonResponse({'result': False, 'error': True, 'error_msg': str(e)}, status=500)
+        return JsonResponse({'result': False, 'error': True, 'error_msg': error_text(e)}, status=500)
 
 
 def _cancel_bracelet_process(*, proc, product, store, user, skip_recalculate=False):
@@ -1587,7 +1588,7 @@ def change_status(request):
                 Products.objects.filter(id=r.product_id).update(is_active=new_state)
         return JsonResponse({'result': True})
     except Exception as e:
-        return JsonResponse({'result': False, 'error': True, 'error_msg': str(e)}, status=500)
+        return JsonResponse({'result': False, 'error': True, 'error_msg': error_text(e)}, status=500)
 
 
 # ═════════════════════════════════════════════════════════════════════════════

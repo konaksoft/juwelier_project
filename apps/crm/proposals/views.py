@@ -3,6 +3,7 @@ from django.http import JsonResponse
 from django.shortcuts import render, get_object_or_404
 from django.views.decorators.http import require_http_methods
 
+from apps.helpers.errors import error_text
 from apps.crm.proposals.models import *
 from apps.helpers.numbers import parse_decimal_locale
 from apps.orders.models import *
@@ -136,7 +137,7 @@ def get_all(request):
             "data": data
         })
     except Exception as e:
-        return JsonResponse({"error": True, "error_msg": str(e)}, status=500)
+        return JsonResponse({"error": True, "error_msg": error_text(e)}, status=500)
 
 
 @login_required(login_url='login')
@@ -230,7 +231,7 @@ def add(request):
             return JsonResponse({'result': True, 'id': proposal.id})
 
         except Exception as e:
-            return JsonResponse({'result': False, 'error': True, 'error_msg': str(e)}, status=500)
+            return JsonResponse({'result': False, 'error': True, 'error_msg': error_text(e)}, status=500)
 
     # GET İsteği
     lead_id = request.GET.get('lead_id')
@@ -288,7 +289,7 @@ def delete(request):
         Proposals.objects.filter(id__in=ids, status='draft').update(is_deleted=True, is_active=False)
         return JsonResponse({'result': True})
     except Exception as e:
-        return JsonResponse({'result': False, 'error': True, 'error_msg': str(e)}, status=500)
+        return JsonResponse({'result': False, 'error': True, 'error_msg': error_text(e)}, status=500)
 
 
 @login_required(login_url='login')
@@ -353,7 +354,7 @@ def update_status(request):
             response_data['store'] = store_info
         return JsonResponse(response_data)
     except Exception as e:
-        return JsonResponse({'result': False, 'error': True, 'error_msg': str(e)})
+        return JsonResponse({'result': False, 'error': True, 'error_msg': error_text(e)})
 
 
 @login_required(login_url='login')
@@ -369,7 +370,7 @@ def change_status(request):
             r.save(update_fields=['is_active'])
         return JsonResponse({'result': True})
     except Exception as e:
-        return JsonResponse({'result': False, 'error': True, 'error_msg': str(e)}, status=500)
+        return JsonResponse({'result': False, 'error': True, 'error_msg': error_text(e)}, status=500)
 
 
 @login_required(login_url='login')
@@ -396,7 +397,7 @@ def get_package_info(request):
             'maintenance': str(pkg.maintenance_percent)
         })
     except Exception as e:
-        return JsonResponse({'result': False, 'error_msg': str(e)})
+        return JsonResponse({'result': False, 'error_msg': error_text(e)})
 
 
 @login_required(login_url='login')
@@ -413,7 +414,7 @@ def get_device_info(request):
             'currency': dev.currency
         })
     except Exception as e:
-        return JsonResponse({'result': False, 'error_msg': str(e)})
+        return JsonResponse({'result': False, 'error_msg': error_text(e)})
 
 
 @login_required(login_url='login')

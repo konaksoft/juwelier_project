@@ -18,6 +18,8 @@ from django.utils import timezone
 from xhtml2pdf import pisa
 
 # Modellerini import etmeyi unutma
+from apps.helpers.spreadsheets import plain_cells
+from apps.helpers.errors import error_text
 from apps.activity_logs.views import write_log
 from apps.gold_purchases.models import GoldPurchases
 from apps.process.models import Process
@@ -1335,7 +1337,7 @@ def cantaci_export(request, record_id):
         )
         filename = f"CantaciEkstre_{s.company_name}_{timezone.localtime(timezone.now()).strftime('%Y%m%d')}.xlsx"
         response['Content-Disposition'] = f'attachment; filename="{filename}"'
-        wb.save(response)
+        plain_cells(wb).save(response)
         return response
 
     else:
@@ -1633,7 +1635,7 @@ def supplier_adjustment_create(request):
                 raise ValueError('expected_balance bir dict olmalı.')
         except (json.JSONDecodeError, ValueError) as exc:
             return JsonResponse(
-                {'error': True, 'error_msg': f'expected_balance JSON parse hatası: {exc}'},
+                {'error': True, 'error_msg': f'expected_balance JSON parse hatası: {error_text(exc)}'},
                 status=400,
             )
 
@@ -1996,7 +1998,7 @@ def supplier_opening_balance_create(request):
         entries = _parse_opening_balance_entries(entries_raw)
     except ValueError as exc:
         return JsonResponse(
-            {'error': True, 'error_msg': str(exc)}, status=400
+            {'error': True, 'error_msg': error_text(exc)}, status=400
         )
 
     if not entries:
@@ -2053,7 +2055,7 @@ def supplier_opening_balance_create(request):
         except Exception:
             pass
         return JsonResponse(
-            {'error': True, 'error_msg': str(exc)}, status=400
+            {'error': True, 'error_msg': error_text(exc)}, status=400
         )
     except Exception as exc:
         try:

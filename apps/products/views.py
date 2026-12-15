@@ -11,6 +11,7 @@ from django.http import JsonResponse
 from django.shortcuts import render, get_object_or_404
 from django.utils import timezone  # Eksik import eklendi
 
+from apps.helpers.errors import error_text
 from apps.definitions.currencies.models import Currencies
 from apps.helpers.image_resize import process_image
 from apps.products.models import Products, Categories
@@ -326,7 +327,7 @@ def product_add(request):
 
             return JsonResponse({'result': True})
         except Exception as e:
-            return JsonResponse({'error': True, 'error_msg': str(e)})
+            return JsonResponse({'error': True, 'error_msg': error_text(e)})
 
     return product_index(request)
 
@@ -565,7 +566,7 @@ def delete(request):
             response_data.update({'result': True, 'error': False})
             return JsonResponse(response_data)
         except Exception as e:
-            response_data['error_msg'] = str(e)
+            response_data['error_msg'] = error_text(e)
             return JsonResponse(response_data)
     response_data['error_msg'] = 'Geçersiz istek.'
     return JsonResponse(response_data)
@@ -749,7 +750,7 @@ def change_status(request):
             response_data.update({'result': True, 'error': False})
             return JsonResponse(response_data)
         except Exception as e:
-            response_data['error_msg'] = str(e)
+            response_data['error_msg'] = error_text(e)
             return JsonResponse(response_data)
     response_data['error_msg'] = 'Geçersiz istek.'
     return JsonResponse(response_data)
@@ -1004,7 +1005,7 @@ def update_inventory_bulk_ajax(request):
 
                 updated += 1
             except Exception as e:
-                failed.append({'product_id': pid, 'reason': str(e)})
+                failed.append({'product_id': pid, 'reason': error_text(e)})
 
     status = 'success' if not failed else 'partial'
     return JsonResponse({'status': status, 'updated': updated, 'failed': failed})
@@ -1495,7 +1496,7 @@ def product_reorder(request):
         if not isinstance(items, list):
             raise ValueError("items bir liste olmalı")
     except (ValueError, json.JSONDecodeError) as e:
-        return JsonResponse({'status': 'error', 'message': f'Geçersiz istek: {e}'}, status=400)
+        return JsonResponse({'status': 'error', 'message': f'Geçersiz istek: {error_text(e)}'}, status=400)
 
     user_store = request.user.store
     if not user_store:

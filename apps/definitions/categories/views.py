@@ -9,6 +9,7 @@ from django.db.models.functions import Coalesce, Cast
 from django.db.models.query import Prefetch
 from django.http import JsonResponse
 # --- FAZ 4: StockSnapshot entegrasyonu ---
+from apps.helpers.errors import error_text
 from apps.stock_management.models import StockSnapshot
 from django.shortcuts import render, get_object_or_404
 
@@ -54,7 +55,7 @@ def category_add(request):
             write_log(request, 'E-Posta Profilleri', 'E-Posta Profili Eklendi. ID= ' + str(record.id).upper())
             return JsonResponse({'result': True})
         except Exception as e:
-            return JsonResponse({'error': True, 'error_msg': str(e)})
+            return JsonResponse({'error': True, 'error_msg': error_text(e)})
     return render(request, 'management/definitions/categories/index.html', context)
 
 
@@ -109,7 +110,7 @@ def delete(request):
                 record.save()
             return JsonResponse({'result': True})
         except Exception as e:
-            return JsonResponse({'result': False, 'error': True, 'error_msg': str(e)})
+            return JsonResponse({'result': False, 'error': True, 'error_msg': error_text(e)})
     return JsonResponse({'result': False, 'error': True, 'error_msg': 'Geçersiz istek.'})
 
 
@@ -125,7 +126,7 @@ def change_status(request):
                 record.save()
             return JsonResponse({'result': True})
         except Exception as e:
-            return JsonResponse({'result': False, 'error': True, 'error_msg': str(e)})
+            return JsonResponse({'result': False, 'error': True, 'error_msg': error_text(e)})
     return JsonResponse({'result': False, 'error': True, 'error_msg': 'Geçersiz istek.'})
 
 

@@ -3,6 +3,7 @@ from django.contrib.auth.decorators import login_required
 from django.http import HttpResponse, JsonResponse
 from django.shortcuts import render, get_object_or_404
 from django.utils import timezone
+from apps.helpers.errors import error_text
 from apps.contact_forms.models import ContactForms
 from apps.activity_logs.views import write_log
 from apps.helpers.attempts import FORM_LIMIT, FORM_LIMIT_MESSAGE, try_attempt
@@ -135,7 +136,7 @@ def add_contact_form(request):
         write_log(request, 'iletişim formu', f'İletişim formu {action}. ID={record.id}')
         return JsonResponse({'result': True})
     except Exception as exc:  # pragma: no cover
-        return JsonResponse({'result': False, 'error': True, 'error_msg': str(exc)})
+        return JsonResponse({'result': False, 'error': True, 'error_msg': error_text(exc)})
 
 
 @login_required(login_url='login')
@@ -188,7 +189,7 @@ def delete(request):
         ContactForms.objects.filter(id__in=ids).update(is_deleted=True)
         return JsonResponse({'result': True})
     except Exception as exc:
-        return JsonResponse({'result': False, 'error': True, 'error_msg': str(exc)})
+        return JsonResponse({'result': False, 'error': True, 'error_msg': error_text(exc)})
 
 
 @login_required(login_url='login')
@@ -205,4 +206,4 @@ def change_status(request):
             cf.save()
         return JsonResponse({'result': True})
     except Exception as exc:
-        return JsonResponse({'result': False, 'error': True, 'error_msg': str(exc)})
+        return JsonResponse({'result': False, 'error': True, 'error_msg': error_text(exc)})

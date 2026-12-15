@@ -1,3 +1,4 @@
+import logging
 import random
 from datetime import datetime  # Sadece bu import kalmalı
 from decimal import InvalidOperation, Decimal
@@ -11,9 +12,12 @@ from django.http import HttpResponse, JsonResponse
 from django.shortcuts import get_object_or_404, render
 from django.core.exceptions import ValidationError as ValidationError_DjangoCore
 from django.utils import timezone
+from django.utils.html import escape
 from django.views.decorators.http import require_http_methods
 
 # Modeller ve diğer importlar
+from apps.helpers.spreadsheets import csv_text, plain_cells
+from apps.helpers.errors import error_text
 from apps.stores.access import price_products, scope_selection_or_404, scope_to_store
 from apps.activity_logs.views import write_log
 from apps.gold_purchases.models import GoldPurchases, ProductCategory, BarcodeTemplate
@@ -54,6 +58,8 @@ from apps.settings.currency import (
     get_store_primary_currency_symbol,
     resolve_default_sale_currency,
 )
+
+logger = logging.getLogger(__name__)
 
 # Pırlanta ve Saat satış fiyatı seçicilerinin kabul ettiği kodlar.
 # Kaynak: DiamondDetail.SaleCurrency / WatchDetail.SaleCurrency (models.py).
@@ -1046,7 +1052,7 @@ def gold_purchase_add(request):
         response_data['rfid_code'] = record.rfid_code or ''
         return JsonResponse(response_data)
     except Exception as e:
-        return JsonResponse({'error': True, 'error_msg': str(e)})
+        return JsonResponse({'error': True, 'error_msg': error_text(e)})
 
 
 @login_required(login_url='login')
@@ -1237,7 +1243,7 @@ def get_all(request):
             "data": list(queryset)
         })
     except Exception as e:
-        return JsonResponse({"error": True, "error_msg": str(e)}, status=500)
+        return JsonResponse({"error": True, "error_msg": error_text(e)}, status=500)
 
 
 @login_required(login_url='login')
@@ -1357,7 +1363,7 @@ def delete(request):
 
             return JsonResponse({'result': True})
         except Exception as e:
-            return JsonResponse({'result': False, 'error': True, 'error_msg': str(e)})
+            return JsonResponse({'result': False, 'error': True, 'error_msg': error_text(e)})
     return JsonResponse({'result': False, 'error': True, 'error_msg': 'Geçersiz istek.'})
 
 
@@ -1374,7 +1380,7 @@ def change_status(request):
                     p.save(update_fields=['is_active'])
                 return JsonResponse({'result': True, 'updated': products.count()})
         except Exception as e:
-            return JsonResponse({'result': False, 'error': True, 'error_msg': str(e)})
+            return JsonResponse({'result': False, 'error': True, 'error_msg': error_text(e)})
     return JsonResponse({'result': False, 'error': True, 'error_msg': 'Geçersiz istek.'})
 
 
@@ -1453,7 +1459,7 @@ def gold_purchases_import_excel(request):
         return JsonResponse({'result': True, **result})
     except Exception as exc:
         return JsonResponse({
-            'result': False, 'error_msg': str(exc)
+            'result': False, 'error_msg': error_text(exc)
         }, status=500)
 
 
@@ -1698,12 +1704,11 @@ def print_barcode_normal(request):
             'barcode_lines': barcode_lines,
         })
 
-    except Exception as e:
-        import traceback
-        return HttpResponse(
-            f"<pre>HATA: {e}\n\n{traceback.format_exc()}</pre>",
-            status=500
-        )
+    except (ValidationError_DjangoCore, ValueError):
+        return HttpResponse('Geçersiz ürün seçimi.', status=400, content_type='text/plain; charset=utf-8')
+    except Exception:
+        logger.exception('Barkod yazdırma hatası')
+        return HttpResponse('Barkod hazırlanamadı.', status=500, content_type='text/plain; charset=utf-8')
 
 
 @login_required(login_url='login')
@@ -1858,7 +1863,7 @@ def gold_purchases_export(request):
                     content_type='application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'
                 )
                 response['Content-Disposition'] = 'attachment; filename="barkodlu-urun-raporu-' + now_str + '.xlsx"'
-                wb.save(response)
+                plain_cells(wb).save(response)
                 return response
             except Exception:
                 fmt = 'csv'
@@ -1881,7 +1886,7 @@ def gold_purchases_export(request):
                 return response
             except Exception:
                 html_rows = ''.join(
-                    ['<tr>' + ''.join(['<td>' + (str(c) if c is not None else '') + '</td>' for c in row]) + '</tr>' for
+                    ['<tr>' + ''.join(['<td>' + escape(c if c is not None else '') + '</td>' for c in row]) + '</tr>' for
                      row in data_list])
                 html_head = ''.join(['<th>' + h + '</th>' for h in headers])
                 html = '<html><head><meta charset="utf-8"><title>Barkodlu Ürün Raporu</title></head><body>' \
@@ -1900,11 +1905,11 @@ def gold_purchases_export(request):
         writer = csv.writer(response, delimiter=';')
         writer.writerow(headers)
         for row in data_list:
-            writer.writerow(row)
+            writer.writerow([csv_text(c) for c in row])
         return response
 
     except Exception as e:
-        return JsonResponse({'result': False, 'error': True, 'error_msg': str(e)}, status=500)
+        return JsonResponse({'result': False, 'error': True, 'error_msg': error_text(e)}, status=500)
 
 
 @login_required
@@ -1919,7 +1924,7 @@ def mark_as_printed(request):
             GoldPurchases.objects.filter(id__in=ids, store=request.user.store).update(is_labeled=True)
         return JsonResponse({'result': True})
     except Exception as e:
-        return JsonResponse({'result': False, 'message': str(e)})
+        return JsonResponse({'result': False, 'message': error_text(e)})
 
 
 # ═══════════════════════════════════════════════════════════════════════════════
@@ -2516,7 +2521,7 @@ def backup_import(request):
 
     except Exception as exc:
         return JsonResponse({
-            'result': False, 'error_msg': str(exc)
+            'result': False, 'error_msg': error_text(exc)
         }, status=500)
 
     finally:
@@ -3593,9 +3598,9 @@ def multi_material_product_add(request):
 
     except ValueError as ve:
         # StockService validation hataları ve parse hataları buraya düşer
-        return JsonResponse({'error': True, 'error_msg': str(ve)}, status=400)
+        return JsonResponse({'error': True, 'error_msg': error_text(ve)}, status=400)
     except Exception as e:
-        return JsonResponse({'error': True, 'error_msg': str(e)}, status=500)
+        return JsonResponse({'error': True, 'error_msg': error_text(e)}, status=500)
 
 
 # ============================================================================
@@ -3906,6 +3911,6 @@ def multi_material_product_update(request):
             ),
         }, status=400)
     except ValueError as ve:
-        return JsonResponse({'error': True, 'error_msg': str(ve)}, status=400)
+        return JsonResponse({'error': True, 'error_msg': error_text(ve)}, status=400)
     except Exception as e:
-        return JsonResponse({'error': True, 'error_msg': str(e)}, status=500)
+        return JsonResponse({'error': True, 'error_msg': error_text(e)}, status=500)

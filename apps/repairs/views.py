@@ -2,6 +2,7 @@
 import re
 from decimal import Decimal, InvalidOperation
 from uuid import uuid4
+from apps.helpers.errors import error_text
 from apps.stores.access import scope_selection_or_404, scope_to_store
 from apps.settings.send_mail import EmailService
 
@@ -292,7 +293,7 @@ def repair_add(request):
     except Exception as e:
         # Sadece kritik hataları logla
         write_log(request, "Tamir İşlemi Hatası", f"Hata oluştu: {str(e)}")
-        return JsonResponse({"error": True, "error_msg": str(e)})
+        return JsonResponse({"error": True, "error_msg": error_text(e)})
 
 
 def public_detail(request, token: str):
@@ -415,7 +416,7 @@ def get_all(request):
         )
 
     except Exception as e:
-        return JsonResponse({"error": True, "error_msg": str(e)}, status=500)
+        return JsonResponse({"error": True, "error_msg": error_text(e)}, status=500)
 
 
 @login_required(login_url="login")
@@ -486,7 +487,7 @@ def get_workshop_product(request):
         )
 
     except Exception as e:
-        return JsonResponse({"error": True, "error_msg": str(e)}, status=500)
+        return JsonResponse({"error": True, "error_msg": error_text(e)}, status=500)
 
 
 @login_required(login_url="login")
@@ -500,7 +501,7 @@ def delete_repairs(request):
                 selection.delete()
             return JsonResponse({"result": True})
         except Exception as e:
-            return JsonResponse({"result": False, "error": True, "error_msg": str(e)})
+            return JsonResponse({"result": False, "error": True, "error_msg": error_text(e)})
     return JsonResponse({"result": False, "error": True, "error_msg": "Geçersiz istek."})
 
 
@@ -515,7 +516,7 @@ def change_repair_status(request):
                 record.save(update_fields=["is_active"])
             return JsonResponse({"result": True})
         except Exception as e:
-            return JsonResponse({"result": False, "error": True, "error_msg": str(e)})
+            return JsonResponse({"result": False, "error": True, "error_msg": error_text(e)})
     return JsonResponse({"result": False, "error": True, "error_msg": "Geçersiz istek."})
 
 
@@ -585,7 +586,7 @@ def change_status(request):
     except Http404:
         raise
     except Exception as e:
-        return JsonResponse({"result": False, "error": True, "error_msg": str(e)})
+        return JsonResponse({"result": False, "error": True, "error_msg": error_text(e)})
 
 
 @login_required(login_url="login")
@@ -649,7 +650,7 @@ def change_status_bulk(request):
 
         return JsonResponse({"result": True, "new_status": status})
     except Exception as e:
-        return JsonResponse({"result": False, "error": True, "error_msg": str(e)})
+        return JsonResponse({"result": False, "error": True, "error_msg": error_text(e)})
 
 
 @login_required(login_url="login")
@@ -685,7 +686,7 @@ def get_repair_details(request, repair_id):
     except Http404:
         raise
     except Exception as e:
-        return JsonResponse({"result": False, "error": True, "error_msg": str(e)})
+        return JsonResponse({"result": False, "error": True, "error_msg": error_text(e)})
 
 
 @login_required(login_url="login")

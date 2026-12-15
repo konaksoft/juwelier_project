@@ -13,6 +13,7 @@ from django.utils import timezone
 from django.db.models import F
 from django.db.models.functions import Greatest
 # invoice_process stub — invoices app Juwelier Plus'ta yok
+from apps.helpers.errors import error_text
 from apps.stores.access import price_products, scope_products, scope_to_store
 from apps.process.invoice_process import create_retail_bulk_invoice
 # --- UYGULAMA İÇİ MODELLER ---
@@ -878,7 +879,7 @@ def add_bracelet_to_retail_process(request):
         })
 
     except Exception as e:
-        return JsonResponse({'result': False, 'error_msg': str(e)}, status=500)
+        return JsonResponse({'result': False, 'error_msg': error_text(e)}, status=500)
 
 
 @login_required(login_url='login')
@@ -925,7 +926,7 @@ def get_sales(request):
         return JsonResponse({"data": data}, safe=False)
 
     except Exception as e:
-        return JsonResponse({"error": str(e)}, status=500)
+        return JsonResponse({"error": error_text(e)}, status=500)
 
 
 @login_required(login_url='login')
@@ -976,7 +977,7 @@ def check_retail_compliance(request):
 
         return JsonResponse({'ok': True})
     except Exception as e:
-        return JsonResponse({'ok': False, 'error_msg': str(e)})
+        return JsonResponse({'ok': False, 'error_msg': error_text(e)})
 
 
 @login_required(login_url='login')
@@ -1295,7 +1296,7 @@ def add_process(request):
         record.save()
         return JsonResponse({'result': True, 'message': 'İşlem başarıyla kaydedildi.', 'process_no': record.process_no})
     except Exception as e:
-        return JsonResponse({'result': False, 'error': True, 'error_msg': str(e)}, status=500)
+        return JsonResponse({'result': False, 'error': True, 'error_msg': error_text(e)}, status=500)
 
 
 @login_required(login_url='login')
@@ -2128,4 +2129,4 @@ def complete_process(request):
         return JsonResponse({'error': True, 'error_msg': ve.messages[0]}, status=400)
     except Exception as e:
         _log.exception("Hata")
-        return JsonResponse({'error': True, 'error_msg': str(e)}, status=500)
+        return JsonResponse({'error': True, 'error_msg': error_text(e)}, status=500)

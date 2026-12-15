@@ -4,6 +4,7 @@ from decimal import Decimal, InvalidOperation, ROUND_HALF_UP
 from django.db import transaction
 from django.http import JsonResponse
 from django.utils import timezone
+from apps.helpers.errors import error_text
 from apps.stores.access import price_products, scope_products, scope_to_store
 from apps.products.models import Products
 from apps.process.models import Process
@@ -529,7 +530,7 @@ def add_scrap_to_wholesale_process(request):
         })
 
     except Exception as e:
-        return JsonResponse({'result': False, 'error_msg': str(e)}, status=500)
+        return JsonResponse({'result': False, 'error_msg': error_text(e)}, status=500)
 
 
 @login_required
@@ -791,7 +792,7 @@ def add_bracelet_to_wholesale_process(request):
         })
 
     except Exception as e:
-        return JsonResponse({'result': False, 'error_msg': str(e)}, status=500)
+        return JsonResponse({'result': False, 'error_msg': error_text(e)}, status=500)
 
 
 @login_required
@@ -862,7 +863,7 @@ def get_process_details(request):
         })
 
     except Exception as e:
-        return JsonResponse({'result': False, 'error_msg': str(e)}, status=500)
+        return JsonResponse({'result': False, 'error_msg': error_text(e)}, status=500)
 
 
 @login_required
@@ -1218,7 +1219,7 @@ def add_wholesale_cash_item(request):
     except BankAccount.DoesNotExist:
         return JsonResponse({'error': True, 'error_msg': 'Kasa bulunamadı veya pasif.'}, status=404)
     except Exception as e:
-        return JsonResponse({'error': True, 'error_msg': f'Sunucu Hatası: {str(e)}'}, status=500)
+        return JsonResponse({'error': True, 'error_msg': f'Sunucu Hatası: {error_text(e)}'}, status=500)
 
 
 @login_required(login_url='login')
@@ -1366,7 +1367,7 @@ def add_wholesale_process(request):
         return JsonResponse({'error': True, 'error_msg': 'Ürün bulunamadı.'}, status=404)
     except Exception as e:
         print(f"Hata detayı: {str(e)}")
-        return JsonResponse({'error': True, 'error_msg': f'Sunucu Hatası: {str(e)}'}, status=500)
+        return JsonResponse({'error': True, 'error_msg': f'Sunucu Hatası: {error_text(e)}'}, status=500)
 
 
 @login_required
@@ -1676,7 +1677,7 @@ def complete_process_wholesale(request):
         })
 
     except ValidationError as e:
-        msg = e.message if hasattr(e, 'message') else str(e)
+        msg = e.message if hasattr(e, 'message') else error_text(e)
         if hasattr(e, 'messages'):
             msg = '<br>'.join(e.messages)
         # FAZ 11 / CAT-03: Hata anında hangi kalemde olduğunu mesaja ekle
@@ -1703,7 +1704,7 @@ def complete_process_wholesale(request):
             _err_logger.error(f"[wholesale-complete] FAILED — error={e}")
         return JsonResponse({
             'error': True,
-            'error_msg': f'Sunucu Hatası: {str(e)}',
+            'error_msg': f'Sunucu Hatası: {error_text(e)}',
             # Hangi kalemin patlattığı kullanıcıya da gösterilir
             'failed_at_index': _processing_index if '_processing_index' in locals() else None,
         }, status=500)

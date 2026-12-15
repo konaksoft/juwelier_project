@@ -32,6 +32,7 @@ Stil:
 ==============================================================================
 """
 
+from apps.helpers.spreadsheets import plain_cells
 import io
 from decimal import Decimal
 
@@ -139,7 +140,7 @@ class XlsxExportService:
         self._sheet_stock_summary(wb)
 
         buf = io.BytesIO()
-        wb.save(buf)
+        plain_cells(wb).save(buf)
         buf.seek(0)
         return buf.read()
 

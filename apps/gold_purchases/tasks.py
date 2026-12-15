@@ -14,6 +14,7 @@
 # polling ile indirme linkini alır.
 # ============================================================================
 
+from apps.helpers.spreadsheets import plain_cells
 import logging
 import os
 import shutil
@@ -184,7 +185,7 @@ def generate_backup_zip_task(self, store_id, user_id):
             ws.column_dimensions[get_column_letter(i)].width = 18
 
         xlsx_path = os.path.join(tmp_dir, 'urunler.xlsx')
-        wb.save(xlsx_path)
+        plain_cells(wb).save(xlsx_path)
 
         # ── 5. ZIP arşivi oluştur ──
         now_str = timezone.now().strftime('%Y%m%d_%H%M')

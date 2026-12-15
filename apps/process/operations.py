@@ -15,6 +15,7 @@ from django.views.decorators.http import require_GET, require_POST
 from django.db.models import Q
 
 # Modeller
+from apps.helpers.errors import error_text
 from apps.roles.decorators import MENU_OPERATIONS, menu_required
 from apps.stores.access import scope_to_store
 from apps.stores.models import Stores
@@ -1457,7 +1458,7 @@ def cancel_row(request):
     except Exception as e:
         import traceback
         traceback.print_exc()
-        return JsonResponse({"result": False, "error_msg": f"Sistem Hatası: {str(e)}"}, status=500)
+        return JsonResponse({"result": False, "error_msg": f"Sistem Hatası: {error_text(e)}"}, status=500)
 
     return JsonResponse({"result": False, "error_msg": "Bilinmeyen işlem türü."}, status=400)
 

@@ -32,6 +32,7 @@ from django.template.loader import render_to_string
 from django.utils import timezone
 from django.utils.html import escape
 
+from apps.helpers.spreadsheets import csv_text, plain_cells
 from apps.banking.models import BankAccount
 from apps.banking.services import (
     FX_SENTINEL_MAP,
@@ -1099,7 +1100,7 @@ def _export_xlsx(context, rows, account):
 
     # Response
     buffer = io.BytesIO()
-    wb.save(buffer)
+    plain_cells(wb).save(buffer)
     buffer.seek(0)
 
     account_name = account.name.replace(' ', '_')
@@ -1129,12 +1130,12 @@ def _export_csv(context, rows, account):
     for row in rows:
         writer.writerow([
             row['date'],
-            row['process_no'],
+            csv_text(row['process_no']),
             row['payment_type_display'],
             row['amount'],
             row['net_amount'],
             row['direction'],
-            row['customer_name'],
+            csv_text(row['customer_name']),
         ])
 
     return response

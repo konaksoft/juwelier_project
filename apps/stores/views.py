@@ -12,6 +12,7 @@ from django.db.models import Q, Min
 from django.http import Http404, JsonResponse, HttpResponseForbidden, HttpRequest, HttpResponse
 from django.shortcuts import render, redirect
 from django.views.decorators.http import require_GET, require_POST, require_http_methods
+from apps.helpers.errors import error_text
 from apps.accounts.access import is_store_manager
 from apps.accounts.views import normalize_tr_msisdn  # Telefon normalize fonksiyonu
 
@@ -309,7 +310,7 @@ def add_store(request):
 
         return JsonResponse({"result": True})
     except Exception as exc:
-        return JsonResponse({"error": True, "error_msg": str(exc)})
+        return JsonResponse({"error": True, "error_msg": error_text(exc)})
 
 
 # ─────────────────────────────────────────────────────────────────────────
@@ -377,7 +378,7 @@ def create_demo_store_view(request):
         )
     except Exception as exc:
         log.exception("create_demo_store_view: servis çağrısı başarısız.")
-        return JsonResponse({"error": True, "error_msg": str(exc)})
+        return JsonResponse({"error": True, "error_msg": error_text(exc)})
 
     if result.get('error'):
         return JsonResponse({"error": True, "error_msg": result['error']})
@@ -447,10 +448,10 @@ def demo_convert_view(request, store_id):
             converted_by=request.user,
         )
     except ValueError as exc:
-        return JsonResponse({"error": True, "error_msg": str(exc)})
+        return JsonResponse({"error": True, "error_msg": error_text(exc)})
     except Exception as exc:
         log.exception("demo_convert_view: dönüşüm başarısız. store_id=%s", store.store_id)
-        return JsonResponse({"error": True, "error_msg": str(exc)})
+        return JsonResponse({"error": True, "error_msg": error_text(exc)})
 
     write_log(
         request, "Demo",
@@ -509,7 +510,7 @@ def demo_extend_view(request, store_id):
             store.save(update_fields=['demo_expires_at', 'is_active'])
     except Exception as exc:
         log.exception("demo_extend_view: uzatma başarısız. store_id=%s", store.store_id)
-        return JsonResponse({"error": True, "error_msg": str(exc)})
+        return JsonResponse({"error": True, "error_msg": error_text(exc)})
 
     write_log(
         request, "Demo",
@@ -649,7 +650,7 @@ def delete(request):  # Firma soft delete
             record.save(update_fields=['is_deleted'])
         return JsonResponse({'result': True})
     except Exception as e:
-        return JsonResponse({'result': False, 'error': True, 'error_msg': str(e)})
+        return JsonResponse({'result': False, 'error': True, 'error_msg': error_text(e)})
 
 
 @login_required(login_url='login')
@@ -668,7 +669,7 @@ def store_delete(request):  # Mağaza soft delete (firma filtresiyle)
         updated = qs.update(is_deleted=True)
         return JsonResponse({'result': True, 'count': updated})
     except Exception as e:
-        return JsonResponse({'error': True, 'error_msg': str(e)})
+        return JsonResponse({'error': True, 'error_msg': error_text(e)})
 
 
 @login_required(login_url='login')
@@ -683,7 +684,7 @@ def hard_delete(request):  # Firma hard delete
         record.delete()
         return JsonResponse({'result': True})
     except Exception as e:
-        return JsonResponse({'result': False, 'error': True, 'error_msg': str(e)})
+        return JsonResponse({'result': False, 'error': True, 'error_msg': error_text(e)})
 
 
 from django.db import transaction
@@ -998,7 +999,7 @@ def hard_data_delete(request):
 
     except Exception as e:
         log.exception("hard_data_delete hatası — store_id=%s", store_id)
-        return JsonResponse({'result': False, 'error': True, 'error_msg': str(e)})
+        return JsonResponse({'result': False, 'error': True, 'error_msg': error_text(e)})
 
 
 @login_required(login_url='login')
@@ -1029,7 +1030,7 @@ def store_hard_delete(request):
         return JsonResponse({'result': True})
 
     except Exception as e:
-        return JsonResponse({'result': False, 'error': True, 'error_msg': str(e)})
+        return JsonResponse({'result': False, 'error': True, 'error_msg': error_text(e)})
 
 
 @login_required(login_url='login')
@@ -1046,7 +1047,7 @@ def change_status(request):
             record.save(update_fields=['is_active'])
         return JsonResponse({'result': True})
     except Exception as e:
-        return JsonResponse({'result': False, 'error': True, 'error_msg': str(e)})
+        return JsonResponse({'result': False, 'error': True, 'error_msg': error_text(e)})
 
 
 @login_required(login_url='login')
@@ -1523,7 +1524,7 @@ def update_store_package_modules(request, store_id):
 
         return JsonResponse({'result': True})
     except Exception as e:
-        return JsonResponse({'error': True, 'error_msg': str(e)})
+        return JsonResponse({'error': True, 'error_msg': error_text(e)})
 
 
 # apps/stores/views.py
@@ -2038,7 +2039,7 @@ def store_role_create(request):
             return redirect('stores:store-roles-list')
 
         except Exception as e:
-            messages.error(request, f'Rol oluşturulurken hata: {e}')
+            messages.error(request, f'Rol oluşturulurken hata: {error_text(e)}')
 
     return render(request, 'management/stores/store_role_form.html', {
         'feature_groups': _get_feature_groups(store),
@@ -2138,7 +2139,7 @@ def store_role_update(request, role_id):
             return redirect('stores:store-roles-list')
 
         except Exception as e:
-            messages.error(request, f'Rol güncellenirken hata: {e}')
+            messages.error(request, f'Rol güncellenirken hata: {error_text(e)}')
             # Hata durumunda mevcut seçimleri koru
             checked_perm_ids = valid_ids
 
@@ -2405,7 +2406,7 @@ def reset_preview_endpoint(request):
         })
     except Exception as e:
         log.exception('reset_preview_endpoint hatası — store_id=%s', store_id)
-        return JsonResponse({'result': False, 'error_msg': str(e)})
+        return JsonResponse({'result': False, 'error_msg': error_text(e)})
 
 
 @login_required(login_url='login')
@@ -2472,4 +2473,4 @@ def reset_execute_endpoint(request):
 
     except Exception as e:
         log.exception('reset_execute_endpoint hatası — store_id=%s', store_id)
-        return JsonResponse({'result': False, 'error_msg': str(e)})
+        return JsonResponse({'result': False, 'error_msg': error_text(e)})

@@ -33,6 +33,7 @@ from django.shortcuts import render, get_object_or_404
 from django.utils import timezone
 from django.views.decorators.http import require_GET, require_POST
 
+from apps.helpers.errors import error_text
 from apps.roles.decorators import role_required
 from apps.stores.models import Stores
 from apps.banking.models import BankAccount
@@ -479,10 +480,10 @@ def transfer_create_action(request):
                 StoreTransferService.dispatch_transfer(transfer, dispatched_by=request.user)
             transfer.refresh_from_db()
     except TransferError as exc:
-        return _err(str(exc))
+        return _err(error_text(exc))
     except Exception as exc:
         log.exception("Transfer create hatası")
-        return _err(f"Beklenmeyen hata: {exc}")
+        return _err(f"Beklenmeyen hata: {error_text(exc)}")
 
     return JsonResponse({
         'result': True,
@@ -522,10 +523,10 @@ def transfer_dispatch_action(request, transfer_id):
     try:
         StoreTransferService.dispatch_transfer(transfer, dispatched_by=request.user)
     except (TransferError, InvalidTransferStateError) as exc:
-        return _err(str(exc))
+        return _err(error_text(exc))
     except Exception as exc:
         log.exception("Transfer dispatch hatası")
-        return _err(f"Beklenmeyen hata: {exc}")
+        return _err(f"Beklenmeyen hata: {error_text(exc)}")
 
     transfer.refresh_from_db()
     return JsonResponse({
@@ -566,10 +567,10 @@ def transfer_accept_action(request, transfer_id):
             partial_decisions=body.get('partial_decisions') or None,
         )
     except (TransferError, InvalidTransferStateError) as exc:
-        return _err(str(exc))
+        return _err(error_text(exc))
     except Exception as exc:
         log.exception("Transfer accept hatası")
-        return _err(f"Beklenmeyen hata: {exc}")
+        return _err(f"Beklenmeyen hata: {error_text(exc)}")
 
     transfer.refresh_from_db()
     return JsonResponse({
@@ -601,10 +602,10 @@ def transfer_reject_action(request, transfer_id):
             transfer, rejected_by=request.user, reason=reason,
         )
     except (TransferError, InvalidTransferStateError) as exc:
-        return _err(str(exc))
+        return _err(error_text(exc))
     except Exception as exc:
         log.exception("Transfer reject hatası")
-        return _err(f"Beklenmeyen hata: {exc}")
+        return _err(f"Beklenmeyen hata: {error_text(exc)}")
 
     transfer.refresh_from_db()
     return JsonResponse({
@@ -632,7 +633,7 @@ def transfer_cancel_action(request, transfer_id):
             transfer, cancelled_by=request.user, reason=body.get('reason') or '',
         )
     except (TransferError, InvalidTransferStateError) as exc:
-        return _err(str(exc))
+        return _err(error_text(exc))
 
     transfer.refresh_from_db()
     return JsonResponse({

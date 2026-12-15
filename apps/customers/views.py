@@ -9,6 +9,7 @@ from django.contrib.auth.decorators import login_required
 from django.http import JsonResponse
 from django.shortcuts import render, get_object_or_404
 
+from apps.helpers.errors import error_text
 from apps.accounts.models import *
 from apps.activity_logs.views import write_log
 from apps.customers.models import Customers, CustomerLedger
@@ -412,7 +413,7 @@ def add_customer(request):
             write_log(request, 'Müşteriler', 'Müşteri Eklendi. ID= ' + str(record.id).upper())
             return JsonResponse({'result': True, 'customer_id': record.id})
         except Exception as e:
-            return JsonResponse({'error': True, 'error_msg': str(e)})
+            return JsonResponse({'error': True, 'error_msg': error_text(e)})
 
     return render(request, 'management/customers/index.html', context)
 
@@ -615,7 +616,7 @@ def delete(request):
                 record.save()
             return JsonResponse({'result': True})
         except Exception as e:
-            return JsonResponse({'result': False, 'error': True, 'error_msg': str(e)})
+            return JsonResponse({'result': False, 'error': True, 'error_msg': error_text(e)})
     return JsonResponse({'result': False, 'error': True, 'error_msg': 'Geçersiz istek.'})
 
 
@@ -633,7 +634,7 @@ def change_status(request):
                 record.save()
             return JsonResponse({'result': True})
         except Exception as e:
-            return JsonResponse({'result': False, 'error': True, 'error_msg': str(e)})
+            return JsonResponse({'result': False, 'error': True, 'error_msg': error_text(e)})
     return JsonResponse({'result': False, 'error': True, 'error_msg': 'Geçersiz istek.'})
 
 
@@ -1193,7 +1194,7 @@ def get_customer_detail_json(request):
     except Customers.DoesNotExist:
         return JsonResponse({'result': False, 'error_msg': 'Müşteri bulunamadı.'}, status=404)
     except Exception as e:
-        return JsonResponse({'result': False, 'error_msg': str(e)}, status=500)
+        return JsonResponse({'result': False, 'error_msg': error_text(e)}, status=500)
 
 
 def generate_process_no():
@@ -1555,7 +1556,7 @@ def save_debt_collection(request):
         except ValidationError as ve:
             return JsonResponse({
                 'result': False,
-                'error_msg': '; '.join(ve.messages) if hasattr(ve, 'messages') else str(ve),
+                'error_msg': '; '.join(ve.messages) if hasattr(ve, 'messages') else error_text(ve),
             })
 
         # ════════════════════════════════════════════════════════════════
@@ -1916,4 +1917,4 @@ def save_debt_collection(request):
         return JsonResponse({'result': True, 'msg': 'İşlem, bakiye ve stok başarıyla güncellendi.'})
 
     except Exception as e:
-        return JsonResponse({'result': False, 'error_msg': f'Hata oluştu: {str(e)}'})
+        return JsonResponse({'result': False, 'error_msg': f'Hata oluştu: {error_text(e)}'})

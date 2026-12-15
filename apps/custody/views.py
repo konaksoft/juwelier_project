@@ -28,6 +28,7 @@ from django.utils import timezone
 from django.contrib.auth.decorators import login_required
 from django.views.decorators.http import require_POST, require_GET
 
+from apps.helpers.errors import error_text
 from apps.stores.access import scope_products, scope_to_store
 from apps.roles.decorators import role_required
 from apps.settings.currency import get_store_primary_currency
@@ -502,7 +503,7 @@ def add_custody(request):
         return JsonResponse({'result': False, 'error_msg': 'Müşteri bulunamadı.'})
     except Exception as e:
         logger.exception("Emanet ekleme hatası")
-        return JsonResponse({'result': False, 'error_msg': f"Hata: {str(e)}"})
+        return JsonResponse({'result': False, 'error_msg': f"Hata: {error_text(e)}"})
 
 
 # ──────────────────────────────────────────────────────────────────
@@ -574,7 +575,7 @@ def delete(request):
             skipped.append(f'{r.id}: {le.message}')
         except Exception as ex:
             logger.exception("custody delete failed (id=%s)", r.id)
-            skipped.append(f'{r.id}: {ex}')
+            skipped.append(f'{r.id}: {error_text(ex)}')
 
     return JsonResponse({
         'result': True,
@@ -616,7 +617,7 @@ def change_status(request):
                 _toggle_full_delivery(request, r, delivery_note)
             except Exception as ex:
                 logger.exception("toggle batch failed (id=%s)", r.id)
-                return JsonResponse({'result': False, 'error_msg': f'{r.id}: {ex}'})
+                return JsonResponse({'result': False, 'error_msg': f'{r.id}: {error_text(ex)}'})
         return JsonResponse({'result': True})
 
     try:
@@ -657,7 +658,7 @@ def change_status(request):
         try:
             _toggle_full_delivery(request, row, delivery_note)
         except Exception as ex:
-            return JsonResponse({'result': False, 'error_msg': str(ex)})
+            return JsonResponse({'result': False, 'error_msg': error_text(ex)})
         return JsonResponse({'result': True})
 
     transfer_amount = _decimal_or_zero(transfer_val)
@@ -682,7 +683,7 @@ def change_status(request):
         try:
             _toggle_full_delivery(request, row, delivery_note)
         except Exception as ex:
-            return JsonResponse({'result': False, 'error_msg': str(ex)})
+            return JsonResponse({'result': False, 'error_msg': error_text(ex)})
         return JsonResponse({'result': True})
 
     # ── Kısmi teslim (APPEND-ONLY) ────────────────────────────────
@@ -1406,7 +1407,7 @@ def custody_to_stock_transfer(request):
         return JsonResponse({'result': False, 'error_msg': e.message}, status=400)
     except Exception as ex:
         logger.exception("custody to stock transfer failed")
-        return JsonResponse({'result': False, 'error_msg': str(ex)}, status=400)
+        return JsonResponse({'result': False, 'error_msg': error_text(ex)}, status=400)
 
     return JsonResponse({
         'result': True,
@@ -1473,7 +1474,7 @@ def custody_to_stock_reverse(request):
         return JsonResponse({'result': False, 'error_msg': e.message}, status=400)
     except Exception as ex:
         logger.exception("custody to stock reverse failed (id=%s)", obj_id)
-        return JsonResponse({'result': False, 'error_msg': str(ex)}, status=400)
+        return JsonResponse({'result': False, 'error_msg': error_text(ex)}, status=400)
 
     return JsonResponse({
         'result': True,
@@ -1775,7 +1776,7 @@ def custody_settlement(request):
     except Exception as ex:
         transaction.set_rollback(True)
         logger.exception("settlement failed")
-        return JsonResponse({'result': False, 'error_msg': str(ex)}, status=500)
+        return JsonResponse({'result': False, 'error_msg': error_text(ex)}, status=500)
 
 
 @login_required

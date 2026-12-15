@@ -1,3 +1,4 @@
+from apps.helpers.errors import error_text
 from apps.definitions.rates.models import *
 from apps.definitions.currencies.models import *
 from django.http import JsonResponse, HttpResponseRedirect
@@ -61,7 +62,7 @@ def add_rate(request):
             write_log(request, 'Kurlar', 'Kur Eklendi. ID= ' + str(record.id).upper())
             return JsonResponse({'result': True})
         except Exception as e:
-            return JsonResponse({'error': True, 'error_msg': str(e)})
+            return JsonResponse({'error': True, 'error_msg': error_text(e)})
 
     return render(request, 'management/definitions/rates/index.html', context)
 
@@ -121,7 +122,7 @@ def delete(request):
                 record.save()
             return JsonResponse({'result': True})
         except Exception as e:
-            return JsonResponse({'result': False, 'error': True, 'error_msg': str(e)})
+            return JsonResponse({'result': False, 'error': True, 'error_msg': error_text(e)})
     return JsonResponse({'result': False, 'error': True, 'error_msg': 'Geçersiz istek.'})
 
 
@@ -137,5 +138,5 @@ def change_status(request):
                 record.save()
             return JsonResponse({'result': True})
         except Exception as e:
-            return JsonResponse({'result': False, 'error': True, 'error_msg': str(e)})
+            return JsonResponse({'result': False, 'error': True, 'error_msg': error_text(e)})
     return JsonResponse({'result': False, 'error': True, 'error_msg': 'Geçersiz istek.'})

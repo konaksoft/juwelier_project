@@ -8,6 +8,7 @@ from django.urls import reverse
 from django.utils import timezone
 from django.views.decorators.http import require_POST
 
+from apps.helpers.errors import error_text
 from apps.repairs.models import Repairs
 from apps.roles.decorators import role_required
 from apps.settings.send_mail import EmailService
@@ -50,7 +51,7 @@ def add_workshop(request):
         record.save()
         return JsonResponse({'result': True, 'workshop_id': record.id})
     except Exception as e:
-        return JsonResponse({'result': False, 'error': str(e)})
+        return JsonResponse({'result': False, 'error': error_text(e)})
 
 
 @login_required(login_url='login')
@@ -70,7 +71,7 @@ def delete(request):
         except Http404:
             raise
         except Exception as e:
-            return JsonResponse({'result': False, 'error': True, 'error_msg': str(e)})
+            return JsonResponse({'result': False, 'error': True, 'error_msg': error_text(e)})
     return JsonResponse({'result': False, 'error': True, 'error_msg': 'Geçersiz istek.'})
 
 
@@ -91,7 +92,7 @@ def change_status(request):
         except Http404:
             raise
         except Exception as e:
-            return JsonResponse({'result': False, 'error': True, 'error_msg': str(e)})
+            return JsonResponse({'result': False, 'error': True, 'error_msg': error_text(e)})
     return JsonResponse({'result': False, 'error': True, 'error_msg': 'Geçersiz istek.'})
 
 
@@ -220,7 +221,7 @@ def send_bulk_report_mail(request):
         return JsonResponse({'result': True, 'message': f'{sent_count} atölyeye rapor maili gönderildi.'})
 
     except Exception as e:
-        return JsonResponse({'result': False, 'error_msg': str(e)})
+        return JsonResponse({'result': False, 'error_msg': error_text(e)})
 
 
 def public_workshop_report_view(request, token):

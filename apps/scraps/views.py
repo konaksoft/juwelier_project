@@ -18,6 +18,7 @@ from django.db.models.functions import Greatest, Coalesce
 
 logger = logging.getLogger(__name__)
 
+from apps.helpers.errors import error_text
 from apps.stores.access import price_products, scope_selection_or_404
 from apps.helpers.numbers import parse_decimal_locale
 from apps.products.models import Products
@@ -747,7 +748,7 @@ def merge_scrap_duplicates_view(request):
         result = merge_scrap_pool_duplicates(store=store, category=None, material_type=mat)
     except Exception as e:
         logger.exception("merge_scrap_duplicates_view: hata")
-        return JsonResponse({'result': False, 'error': str(e)}, status=500)
+        return JsonResponse({'result': False, 'error': error_text(e)}, status=500)
 
     return JsonResponse({
         'result': True,
@@ -1534,7 +1535,7 @@ def get_all(request):
         })
 
     except Exception as e:
-        return JsonResponse({"error": True, "error_msg": str(e)}, status=500)
+        return JsonResponse({"error": True, "error_msg": error_text(e)}, status=500)
 
 
 # ----------------- havuz kaynakları analizi -----------------
@@ -1605,7 +1606,7 @@ def get_pool_sources(request):
             'processes': proc_list,
         })
     except Exception as e:
-        return JsonResponse({'result': False, 'error_msg': str(e)}, status=500)
+        return JsonResponse({'result': False, 'error_msg': error_text(e)}, status=500)
 
 
 # ----------------- havuz içerik detayı (info modal için) -----------------
@@ -1708,7 +1709,7 @@ def get_pool_contents(request):
             'sources': sources,
         })
     except Exception as e:
-        return JsonResponse({'result': False, 'error_msg': str(e)}, status=500)
+        return JsonResponse({'result': False, 'error_msg': error_text(e)}, status=500)
 
 
 # ----------------- sil -----------------
@@ -1920,9 +1921,9 @@ def delete(request):
 
         return JsonResponse({'result': True})
     except (CancelNotAllowedError, CancelScrapError) as e:
-        return JsonResponse({'result': False, 'error': True, 'error_msg': str(e)}, status=400)
+        return JsonResponse({'result': False, 'error': True, 'error_msg': error_text(e)}, status=400)
     except Exception as e:
-        return JsonResponse({'result': False, 'error': True, 'error_msg': str(e)}, status=500)
+        return JsonResponse({'result': False, 'error': True, 'error_msg': error_text(e)}, status=500)
 
 
 def _cancel_single_process(*, proc, product, store, user, skip_recalculate=False):
@@ -2092,7 +2093,7 @@ def change_status(request):
                 Products.objects.filter(id=r.product_id).update(is_active=new_state)
         return JsonResponse({'result': True})
     except Exception as e:
-        return JsonResponse({'result': False, 'error': True, 'error_msg': str(e)}, status=500)
+        return JsonResponse({'result': False, 'error': True, 'error_msg': error_text(e)}, status=500)
 
 
 # ═════════════════════════════════════════════════════════════════════════════

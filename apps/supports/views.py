@@ -8,6 +8,7 @@ from django.db.models import Q
 from django.http import JsonResponse
 from django.shortcuts import redirect, render, get_object_or_404
 
+from apps.helpers.errors import error_text
 from apps.stores.access import (
     can_view_all_stores, platform_admin_required, scope_selection_or_404, scope_to_store,
 )
@@ -161,7 +162,7 @@ def add_supports(request):
         try:
             file = clean_attachment(request.FILES.get("file"))
         except InvalidUpload as exc:
-            return JsonResponse({'error': True, 'error_msg': str(exc)})
+            return JsonResponse({'error': True, 'error_msg': error_text(exc)})
 
         try:
             with transaction.atomic():
@@ -184,7 +185,7 @@ def add_supports(request):
             return JsonResponse({'result': True})
 
         except Exception as e:
-            return JsonResponse({'error': True, 'error_msg': str(e)})
+            return JsonResponse({'error': True, 'error_msg': error_text(e)})
 
     return redirect('supports:index')
 
@@ -448,7 +449,7 @@ def send_message(request):
         try:
             file = clean_attachment(request.FILES.get("file"))
         except InvalidUpload as exc:
-            return JsonResponse({'result': False, 'error': True, 'error_msg': str(exc)})
+            return JsonResponse({'result': False, 'error': True, 'error_msg': error_text(exc)})
 
         requestMessage = RequestMessage(
             sender=request.user,
@@ -465,7 +466,7 @@ def send_message(request):
             requestMessage.save()
             return JsonResponse({'result': True})
         except Exception as e:
-            return JsonResponse({'result': False, 'error': True, 'error_msg': str(e)})
+            return JsonResponse({'result': False, 'error': True, 'error_msg': error_text(e)})
 
     return JsonResponse({'result': False, 'error': True, 'error_msg': 'Geçersiz istek.'})
 
@@ -482,7 +483,7 @@ def delete(request):
                 record.save()
             return JsonResponse({'result': True})
         except Exception as e:
-            return JsonResponse({'result': False, 'error': True, 'error_msg': str(e)})
+            return JsonResponse({'result': False, 'error': True, 'error_msg': error_text(e)})
     return JsonResponse({'result': False, 'error': True, 'error_msg': 'Geçersiz istek.'})
 
 
@@ -498,7 +499,7 @@ def change_status(request):
                 record.save()
             return JsonResponse({'result': True})
         except Exception as e:
-            return JsonResponse({'result': False, 'error': True, 'error_msg': str(e)})
+            return JsonResponse({'result': False, 'error': True, 'error_msg': error_text(e)})
     return JsonResponse({'result': False, 'error': True, 'error_msg': 'Geçersiz istek.'})
 
 
@@ -558,7 +559,7 @@ def support_end(request):
 
             return JsonResponse({'result': True})
         except Exception as e:
-            return JsonResponse({'result': False, 'error': True, 'error_msg': str(e)})
+            return JsonResponse({'result': False, 'error': True, 'error_msg': error_text(e)})
 
     return JsonResponse({'result': False, 'error': True, 'error_msg': 'Geçersiz istek.'})
 
@@ -760,7 +761,7 @@ def get_customer_detail_json(request):
     except Customers.DoesNotExist:
         return JsonResponse({'result': False, 'error_msg': 'Müşteri bulunamadı.'}, status=404)
     except Exception as e:
-        return JsonResponse({'result': False, 'error_msg': str(e)}, status=500)
+        return JsonResponse({'result': False, 'error_msg': error_text(e)}, status=500)
 
 
 @login_required
@@ -924,7 +925,7 @@ def add_training_video(request):
                 }
             })
         except Exception as e:
-            return JsonResponse({'result': False, 'error_msg': str(e)})
+            return JsonResponse({'result': False, 'error_msg': error_text(e)})
 
     return JsonResponse({'result': False, 'error_msg': 'Geçersiz istek.'})
 
@@ -944,6 +945,6 @@ def delete_training_video(request):
         except TrainingVideo.DoesNotExist:
             return JsonResponse({'result': False, 'error_msg': 'Video bulunamadı.'})
         except Exception as e:
-            return JsonResponse({'result': False, 'error_msg': str(e)})
+            return JsonResponse({'result': False, 'error_msg': error_text(e)})
 
     return JsonResponse({'result': False, 'error_msg': 'Geçersiz istek.'})

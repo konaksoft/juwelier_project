@@ -14,6 +14,7 @@ from django.utils import timezone
 from django.views.decorators.http import require_http_methods
 from xhtml2pdf import pisa
 
+from apps.helpers.errors import error_text
 from apps.stores.access import scope_products, scope_to_store
 from apps.counts.models import InventoryCountSession, InventoryCountItem
 from apps.definitions.categories.models import Categories
@@ -330,7 +331,7 @@ def close_session(request):
         session.save()
         return JsonResponse({'result': True, 'message': 'Sayım oturumu kapatıldı.'})
     except Exception as e:
-        return JsonResponse({'error': True, 'error_msg': str(e)})
+        return JsonResponse({'error': True, 'error_msg': error_text(e)})
 
 
 @require_http_methods(["GET"])

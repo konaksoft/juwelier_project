@@ -7,6 +7,7 @@ from django.views.decorators.http import require_http_methods
 from django.db.models import Q
 
 # Önceki adımda oluşturduğumuz model
+from apps.helpers.errors import error_text
 from apps.testimonials.models import Testimonial
 # Rol dekoratörünüz (Eğer henüz bu roller tanımlı değilse bu satırı yorum satırı yapın)
 from apps.roles.decorators import role_required
@@ -145,7 +146,7 @@ def get_all(request):
             "data": data
         })
     except Exception as e:
-        return JsonResponse({"error": True, "error_msg": str(e)}, status=500)
+        return JsonResponse({"error": True, "error_msg": error_text(e)}, status=500)
 
 
 @login_required(login_url='login')
@@ -159,7 +160,7 @@ def delete(request):
         Testimonial.objects.filter(id__in=ids).delete()
         return JsonResponse({'result': True})
     except Exception as e:
-        return JsonResponse({'result': False, 'error': True, 'error_msg': str(e)}, status=500)
+        return JsonResponse({'result': False, 'error': True, 'error_msg': error_text(e)}, status=500)
 
 
 @login_required(login_url='login')
@@ -176,4 +177,4 @@ def change_status(request):
             r.save(update_fields=['is_active'])
         return JsonResponse({'result': True})
     except Exception as e:
-        return JsonResponse({'result': False, 'error': True, 'error_msg': str(e)}, status=500)
+        return JsonResponse({'result': False, 'error': True, 'error_msg': error_text(e)}, status=500)

@@ -12,6 +12,7 @@ from django.urls import reverse
 from django.utils import timezone
 
 # Uygulama içi modeller
+from apps.helpers.errors import error_text
 from apps.stores.access import price_products, scope_products, scope_to_store
 from apps.products.models import Products
 from apps.customers.models import Customers
@@ -1528,4 +1529,4 @@ def add_fast_process(request):
         return JsonResponse({'error': True, 'error_msg': ve.messages[0]}, status=400)
     except Exception as e:
         log.exception("Hızlı İşlem Hatası")
-        return JsonResponse({'error': True, 'error_msg': str(e)}, status=500)
+        return JsonResponse({'error': True, 'error_msg': error_text(e)}, status=500)

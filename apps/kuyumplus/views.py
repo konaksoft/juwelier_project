@@ -8,6 +8,7 @@ from django.http import JsonResponse
 from django.shortcuts import render
 from django.views.decorators.http import require_http_methods
 
+from apps.helpers.errors import error_text
 from apps.helpers.attempts import FORM_LIMIT, FORM_LIMIT_MESSAGE, try_attempt
 from apps.testimonials.models import *
 from apps.crm.packages.models import Packages, PackagePermissionMatrix, SaaSModule
@@ -331,5 +332,5 @@ def basvuru_submit(request):
     except Exception as e:
         return JsonResponse({
             'result': False,
-            'error_msg': f'Bir hata oluştu: {str(e)}'
+            'error_msg': f'Bir hata oluştu: {error_text(e)}'
         }, status=500)

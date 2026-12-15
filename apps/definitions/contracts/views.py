@@ -20,13 +20,14 @@ from django.utils._os import safe_join
 from django.utils.html import escape
 from xhtml2pdf import pisa  # <--- WeasyPrint yerine bunu kullanıyoruz
 
+from apps.helpers.errors import error_text
 from apps.activity_logs.views import write_log
 from apps.stores.access import can_view_all_stores, platform_admin_required
 from apps.crm.packages.models import Packages, Permission, PackagePermissionMatrix
 from apps.crm.proposals.models import *
 # Servisinizi ve Modelleri import edin
 from apps.definitions.sms_profiles.services import NetgsmService
-from apps.helpers.attempts import clear_attempts, try_attempt
+from apps.helpers.attempts import VERIFY_LIMIT, clear_attempts, try_attempt
 from apps.settings.send_mail import *  # PDF gönderimi için gereklifrom django.db import transaction
 from apps.settings.send_mail import EmailService
 from apps.stores.models import Stores, Company
@@ -223,6 +224,10 @@ def public_send_sms(request):
     if process.status == 'SIGNED':
         return JsonResponse({'error': True, 'msg': 'Bu sözleşme zaten imzalanmış.'})
 
+    if not try_attempt(f'contract_sms_{process.pk}', VERIFY_LIMIT):
+        return JsonResponse({'error': True, 'msg': 'Çok fazla kod istendi. Lütfen 15 dakika sonra tekrar deneyin.'},
+                            status=429)
+
     # 1. İmzayı Kaydet
     if signature_data:
         try:
@@ -236,7 +241,7 @@ def public_send_sms(request):
             process.signature_image = data
             process.save()
         except Exception as e:
-            return JsonResponse({'error': True, 'msg': f'İmza kaydedilemedi: {str(e)}'})
+            return JsonResponse({'error': True, 'msg': f'İmza kaydedilemedi: {error_text(e)}'})
     else:
         return JsonResponse({'error': True, 'msg': 'Lütfen imza kutusunu imzalayınız.'})
 
@@ -427,7 +432,7 @@ def public_confirm_contract(request):
         return JsonResponse({'result': True})
 
     except Exception as e:
-        return JsonResponse({'error': True, 'msg': f'Sistem hatası: {str(e)}'})
+        return JsonResponse({'error': True, 'msg': f'Sistem hatası: {error_text(e)}'})
 
 
 @login_required
@@ -469,7 +474,7 @@ def test_sms_send(request):
         # Beklenmeyen hataları yakala
         return JsonResponse({
             'error': True,
-            'msg': f'Sistem Hatası oluştu: {str(e)}'
+            'msg': f'Sistem Hatası oluştu: {error_text(e)}'
         })
 
 
@@ -562,7 +567,7 @@ def save_contract(request):
 
         return JsonResponse({'result': True})
     except Exception as e:
-        return JsonResponse({'error': True, 'error_msg': str(e)})
+        return JsonResponse({'error': True, 'error_msg': error_text(e)})
 
 
 @login_required
@@ -577,7 +582,7 @@ def delete_contract(request):
         write_log(request, 'Sözleşmeler', f'{len(ids)} adet sözleşme silindi.')
         return JsonResponse({'result': True})
     except Exception as e:
-        return JsonResponse({'error': True, 'error_msg': str(e)})
+        return JsonResponse({'error': True, 'error_msg': error_text(e)})
 
 
 @login_required
@@ -591,7 +596,7 @@ def change_status_contract(request):
             r.save()
         return JsonResponse({'result': True})
     except Exception as e:
-        return JsonResponse({'error': True, 'error_msg': str(e)})
+        return JsonResponse({'error': True, 'error_msg': error_text(e)})
 
 
 @login_required
@@ -912,4 +917,4 @@ def resend_contract_mail(request):
 
     except Exception as e:
         # Hata detayını görmek için
-        return JsonResponse({'error': True, 'msg': f'Hata Detayı: {str(e)}'})
+        return JsonResponse({'error': True, 'msg': f'Hata Detayı: {error_text(e)}'})

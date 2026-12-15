@@ -14,6 +14,7 @@ from django.urls import reverse
 from django.utils.text import slugify
 from django.views.decorators.http import require_http_methods
 
+from apps.helpers.errors import error_text
 from apps.activity_logs.views import write_log
 from apps.crm.packages.forms import SaaSModuleForm
 from apps.crm.packages.models import Packages, PackagePermissionMatrix, SaaSModule, PackageModule
@@ -177,7 +178,7 @@ def add_package(request):
             "redirect_url": reverse("packages:detail", args=[pkg.id])
         })
     except Exception as e:
-        return JsonResponse({"error": True, "error_msg": str(e)})
+        return JsonResponse({"error": True, "error_msg": error_text(e)})
 
 
 # -------------------- Sil / Durum Değiştir --------------------
@@ -190,7 +191,7 @@ def delete(request):
         Packages.objects.filter(id__in=ids).delete()
         return JsonResponse({"result": True})
     except Exception as e:
-        return JsonResponse({"result": False, "error": True, "error_msg": str(e)})
+        return JsonResponse({"result": False, "error": True, "error_msg": error_text(e)})
 
 
 @login_required()
@@ -204,7 +205,7 @@ def change_status(request):
             pkg.save(update_fields=["is_active"])
         return JsonResponse({"result": True})
     except Exception as e:
-        return JsonResponse({"result": False, "error": True, "error_msg": str(e)})
+        return JsonResponse({"result": False, "error": True, "error_msg": error_text(e)})
 
 
 # -------------------- Detay (Form + Permission + Modül) --------------------
@@ -233,7 +234,7 @@ def package_detail(request, pk=None):
         try:
             pkg.save()
         except Exception as e:
-            messages.error(request, f"Hata: {str(e)}")
+            messages.error(request, f"Hata: {error_text(e)}")
             return redirect("packages:detail", pk=pkg.pk)
 
         # ──────── Modül Seçimi (Faz 12.2) ────────
@@ -513,7 +514,7 @@ def saas_module_delete(request):
         deleted = SaaSModule.objects.filter(id__in=ids).update(is_active=False)
         return JsonResponse({"result": True, "deactivated": deleted})
     except Exception as e:
-        return JsonResponse({"result": False, "error": True, "error_msg": str(e)})
+        return JsonResponse({"result": False, "error": True, "error_msg": error_text(e)})
 
 
 @login_required()
@@ -527,4 +528,4 @@ def saas_module_change_status(request):
             m.save(update_fields=["is_active"])
         return JsonResponse({"result": True})
     except Exception as e:
-        return JsonResponse({"result": False, "error": True, "error_msg": str(e)})
+        return JsonResponse({"result": False, "error": True, "error_msg": error_text(e)})

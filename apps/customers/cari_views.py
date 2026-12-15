@@ -23,6 +23,7 @@ from django.shortcuts import get_object_or_404, render
 from django.views.decorators.http import require_http_methods, require_POST, require_GET
 from django.utils import timezone
 
+from apps.helpers.errors import error_text
 from apps.banking.exchange_rate_service import (
     get_current_has_rate, get_current_fx_rate,
 )
@@ -945,7 +946,7 @@ def cari_collect_with_products(request, customer_id):
         return _ledger_error_response(exc)
     except Exception as ex:
         return JsonResponse(
-            {'result': False, 'error_msg': f'İşlem hatası: {ex}'},
+            {'result': False, 'error_msg': f'İşlem hatası: {error_text(ex)}'},
             status=400,
         )
 
@@ -1055,7 +1056,7 @@ def cari_reverse_product_collection(request, customer_id):
     except LedgerError as le:
         return _ledger_error_response(le)
     except Exception as ex:
-        return JsonResponse({'success': False, 'error': str(ex)}, status=400)
+        return JsonResponse({'success': False, 'error': error_text(ex)}, status=400)
 
     write_log(
         request, 'CARI_REVERSE_PRODUCT_COLLECTION',

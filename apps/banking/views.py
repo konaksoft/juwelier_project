@@ -11,6 +11,7 @@ from django.http import JsonResponse
 from django.shortcuts import render
 from django.utils import timezone
 
+from apps.helpers.errors import error_text
 from apps.banking.models import BankTransaction, BankAccount, EsurecTenantCredential
 from apps.banking.services import (
     ESurecBankingClient,
@@ -264,7 +265,7 @@ def auto_match_transactions(request):
             'skipped': result['skipped'],
         })
     except Exception as e:
-        return JsonResponse({'result': False, 'msg': str(e)[:300]})
+        return JsonResponse({'result': False, 'msg': error_text(e)[:300]})
 
 
 # ──────────────────────────────────────────────────────
@@ -315,7 +316,7 @@ def match_transaction(request):
     except Customers.DoesNotExist:
         return JsonResponse({'result': False, 'msg': 'Hedef kayıt bulunamadı.'})
     except Exception as e:
-        return JsonResponse({'result': False, 'msg': str(e)[:300]})
+        return JsonResponse({'result': False, 'msg': error_text(e)[:300]})
 
 
 # ──────────────────────────────────────────────────────
@@ -350,7 +351,7 @@ def unmatch_transaction(request):
     except BankTransaction.DoesNotExist:
         return JsonResponse({'result': False, 'msg': 'Banka hareketi bulunamadı.'})
     except Exception as e:
-        return JsonResponse({'result': False, 'msg': str(e)[:300]})
+        return JsonResponse({'result': False, 'msg': error_text(e)[:300]})
 
 
 # ──────────────────────────────────────────────────────
@@ -390,7 +391,7 @@ def mark_as_read(request):
         return JsonResponse({'result': False, 'msg': result.get('msg', 'Hata.')})
 
     except Exception as e:
-        return JsonResponse({'result': False, 'msg': str(e)[:300]})
+        return JsonResponse({'result': False, 'msg': error_text(e)[:300]})
 
 
 # ──────────────────────────────────────────────────────
@@ -455,7 +456,7 @@ def create_invoice_from_transaction(request):
         return JsonResponse(result)
     except Exception as e:
         log.exception(f"[Banking] create_invoice_from_transaction hatası: {e}")
-        return JsonResponse({'result': False, 'msg': str(e)[:300]})
+        return JsonResponse({'result': False, 'msg': error_text(e)[:300]})
 
 
 # ──────────────────────────────────────────────────────
@@ -497,7 +498,7 @@ def suggest_customer_for_transaction(request):
     except BankTransaction.DoesNotExist:
         return JsonResponse({'result': False, 'msg': 'Banka hareketi bulunamadı.'})
     except Exception as e:
-        return JsonResponse({'result': False, 'msg': str(e)[:300]})
+        return JsonResponse({'result': False, 'msg': error_text(e)[:300]})
 
 
 # ──────────────────────────────────────────────────────
@@ -881,7 +882,7 @@ def save_commission_rate(request):
         msg = 'Komisyon oranı eklendi.' if created else 'Komisyon oranı güncellendi.'
         return JsonResponse({'result': True, 'msg': msg, 'id': str(obj.id)})
     except Exception as e:
-        return JsonResponse({'result': False, 'msg': str(e)})
+        return JsonResponse({'result': False, 'msg': error_text(e)})
 
 
 @login_required(login_url='login')
@@ -1119,7 +1120,7 @@ def reconcile_run_all(request):
         })
     except Exception as e:
         log.exception("[Banking] reconcile_run_all hatası: %s", e)
-        return JsonResponse({'result': False, 'msg': str(e)[:300]})
+        return JsonResponse({'result': False, 'msg': error_text(e)[:300]})
 
 
 @login_required(login_url='login')
@@ -1161,7 +1162,7 @@ def reconcile_manual_match(request):
         return JsonResponse({'result': False, 'msg': 'Banka hareketi bulunamadı.'})
     except Exception as e:
         log.exception("[Banking] reconcile_manual_match hatası: %s", e)
-        return JsonResponse({'result': False, 'msg': str(e)[:300]})
+        return JsonResponse({'result': False, 'msg': error_text(e)[:300]})
 
 
 @login_required(login_url='login')
