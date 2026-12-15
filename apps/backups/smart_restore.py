@@ -37,8 +37,8 @@ Dry-run Modu:
 
 import io
 import json
+import logging
 import os
-import traceback
 import uuid
 import zipfile
 from decimal import Decimal
@@ -49,9 +49,12 @@ from django.contrib.contenttypes.models import ContentType
 from django.db import transaction
 from django.utils import timezone
 
+from apps.helpers.errors import error_text
 from apps.backups.id_mapper import IdMapper
 from apps.backups.conflict_resolver import ConflictResolver
-from apps.backups.media_packager import MediaPackager, DEFAULT_IMAGE_PATHS
+from apps.backups.media_packager import DEFAULT_IMAGE_PATHS, extract_renamed
+
+logger = logging.getLogger(__name__)
 
 
 # ZIP magic bytes (PK\x03\x04) — smart restore'da tip tespiti için
@@ -149,31 +152,42 @@ def _parse_smart_package(raw_or_payload):
         raise ValueError(f'Geçersiz JSON / paket: {je}')
 
 
-def _extract_media_from_zip(zip_source):
+def _payload_images(payload):
+    """Paketteki görsel alanları: (kayıt, anahtar, hedef klasör)."""
+    for item in payload.get('items') or []:
+        if payload.get('export_type') == 'gold_purchases_smart':
+            yield item.get('product') or {}, 'image_path', 'Products/CustomProducts'
+        elif payload.get('export_type') == 'customers_smart':
+            images = item.get('identity_images') or {}
+            for side in ('front', 'back'):
+                yield images, side, 'customers/identity'
+
+
+def _attach_images(payload, zip_source, store):
+    """Paketteki görsel yollarını güvenli hale getirir; çıkarılan dosya sayısını döner.
+
+    ZIP'teki dosya yeni adla çıkarılır. ZIP'te olmayan yol ancak bu mağazanın kendi kaydında zaten
+    kullanılıyorsa kalır; aksi halde boşaltılır. Böylece paket, sunucudaki başka bir dosyayı gösteremez.
     """
-    Smart paket ZIP'inden media/ altındaki dosyaları MEDIA_ROOT'a çıkar.
+    from apps.customers.models import Customers
+    from apps.products.models import Products
 
-    ZipSlip korumalı (MediaPackager.extract_from_zip ile aynı mantık).
-
-    Args:
-        zip_source: bytes (RAM-içi) veya str path (büyük dosya).
-
-    Returns:
-        int — başarılı çıkarılan dosya sayısı.
-    """
-    if not zip_source:
-        return 0
-    if isinstance(zip_source, (str, Path)):
-        # Disk üzerinden aç (RAM'e yüklemeden)
-        with zipfile.ZipFile(str(zip_source), 'r') as zf:
-            return MediaPackager.extract_from_zip(
-                zf, dj_settings.MEDIA_ROOT, base_path='media/',
-            )
-    # bytes
-    with zipfile.ZipFile(io.BytesIO(zip_source)) as zf:
-        return MediaPackager.extract_from_zip(
-            zf, dj_settings.MEDIA_ROOT, base_path='media/',
-        )
+    wanted = {str(holder[key]): folder for holder, key, folder in _payload_images(payload)
+              if holder.get(key) and holder[key] not in DEFAULT_IMAGE_PATHS}
+    renamed = {}
+    if zip_source and wanted:
+        source = str(zip_source) if isinstance(zip_source, (str, Path)) else io.BytesIO(zip_source)
+        with zipfile.ZipFile(source) as zf:
+            renamed = extract_renamed(zf, wanted, dj_settings.MEDIA_ROOT)
+    rest = set(wanted) - set(renamed)
+    own = set(Products.objects.filter(store=store, image__in=rest).values_list('image', flat=True))
+    for field in ('identification_front_image', 'identification_back_image'):
+        own |= set(Customers.objects.filter(store=store, **{f'{field}__in': rest}).values_list(field, flat=True))
+    for holder, key, _ in _payload_images(payload):
+        path = str(holder.get(key) or '')
+        if path and path not in DEFAULT_IMAGE_PATHS:
+            holder[key] = renamed.get(path) or (path if path in own else '')
+    return len(renamed)
 
 
 def _to_decimal(val):
@@ -206,7 +220,6 @@ class SmartRestoreService:
         # gerçekten varsa atanır.
         self._zip_has_media = False
         self._media_extracted = 0
-        self._media_extract_error = None
 
     # --------------------------------------------------------------------------
     #  Auto-route — payload export_type'a göre uygun restore çağırır
@@ -220,17 +233,16 @@ class SmartRestoreService:
         try:
             parsed_payload, zip_bytes = _parse_smart_package(payload)
         except Exception as e:
-            return {'success': False, 'error': str(e)}
+            return {'success': False, 'error': error_text(e)}
 
         # Media çıkarma — sadece gerçek restore'da (dry-run değil) yapılır
         media_extracted = 0
-        if zip_bytes and not dry_run:
+        if not dry_run:
             try:
-                media_extracted = _extract_media_from_zip(zip_bytes)
-            except Exception as e:
-                # Media hatası restore'u durdurmasın, sadece raporla
-                media_extracted = 0
-                self._media_extract_error = str(e)
+                media_extracted = _attach_images(parsed_payload, zip_bytes, self.store)
+            except Exception:
+                logger.exception('Yedek görselleri çıkarılamadı')
+                return {'success': False, 'error': 'Paketteki görseller okunamadı.'}
         # Restore akışlarında image path'leri kullanmak için flag
         self._zip_has_media = bool(zip_bytes)
         self._media_extracted = media_extracted
@@ -251,10 +263,6 @@ class SmartRestoreService:
         # Rapora media bilgisi ekle
         report['media_attached'] = bool(zip_bytes)
         report['media_extracted'] = media_extracted
-        if hasattr(self, '_media_extract_error') and self._media_extract_error:
-            report.setdefault('warnings', []).append(
-                f"Media çıkarma hatası: {self._media_extract_error}"
-            )
         return report
 
     # --------------------------------------------------------------------------
@@ -291,8 +299,8 @@ class SmartRestoreService:
             report['success'] = True
         except Exception as e:
             report['success'] = False
-            report['error'] = str(e)
-            report['traceback'] = traceback.format_exc()
+            report['error'] = error_text(e)
+            logger.exception('Akıllı yedek geri yüklenemedi')
         return report
 
     def _dry_run_gold_purchase_item(self, item, report):
@@ -354,7 +362,7 @@ class SmartRestoreService:
         from apps.gold_purchases.models import GoldPurchases
         from apps.definitions.categories.models import Categories
         from apps.suppliers.models import Suppliers, SupplierLedger
-        from apps.customers.models import Customers
+        from apps.customers.models import Customers, CustomerLedger
         from apps.process.models import Process
         from apps.backups.models import RestoreAuditLog
 
@@ -453,7 +461,6 @@ class SmartRestoreService:
             jewelry_type=product_data.get('jewelry_type', ''),
             material_type=product_data.get('material_type', 'GOLD'),
             brand=product_data.get('brand', ''),
-            gold_dry=_to_decimal(product_data.get('gold_dry')),
             gold_rate=_to_decimal(product_data.get('gold_rate')),
             product_mileage=_to_decimal(product_data.get('product_mileage')),
             labor_mileage=_to_decimal(product_data.get('labor_mileage')),
@@ -464,7 +471,7 @@ class SmartRestoreService:
             buy_price_hs=_buy_hs_norm,
             buy_price_eur=_buy_tl_norm,
             product_hs=_to_decimal(product_data.get('product_hs')),
-            is_currency=bool(product_data.get('is_currency', False)),
+            is_currency=False,  # döviz ürünü bütün mağazaların kurunu belirler, paketten gelemez
             is_scrap=bool(product_data.get('is_scrap', False)),
             is_gram_bullion=bool(product_data.get('is_gram_bullion', False)),
             is_completed=bool(product_data.get('is_completed', False)),
@@ -479,7 +486,7 @@ class SmartRestoreService:
             abs_p = Path(dj_settings.MEDIA_ROOT) / img_path
             # ZIP'ten çıkarıldıysa dosya artık mevcut → path'i ata.
             # JSON paket ise dosya yok ama path bilgisi korunur (manuel taşıma).
-            if abs_p.exists() or self._zip_has_media:
+            if abs_p.exists():
                 product_kwargs['image'] = img_path
 
         # Restore verisi kendi sistemimizden geldiği için full_clean() atlanır.
@@ -705,11 +712,11 @@ class SmartRestoreService:
                         )
                         if front_path:
                             abs_p = Path(dj_settings.MEDIA_ROOT) / front_path
-                            if abs_p.exists() or self._zip_has_media:
+                            if abs_p.exists():
                                 cust_kwargs['identification_front_image'] = front_path
                         if back_path:
                             abs_p = Path(dj_settings.MEDIA_ROOT) / back_path
-                            if abs_p.exists() or self._zip_has_media:
+                            if abs_p.exists():
                                 cust_kwargs['identification_back_image'] = back_path
 
                         customer_obj = Customers.objects.create(**cust_kwargs)
@@ -769,8 +776,8 @@ class SmartRestoreService:
             report['success'] = True
         except Exception as e:
             report['success'] = False
-            report['error'] = str(e)
-            report['traceback'] = traceback.format_exc()
+            report['error'] = error_text(e)
+            logger.exception('Akıllı yedek geri yüklenemedi')
         return report
 
     # --------------------------------------------------------------------------
@@ -929,8 +936,8 @@ class SmartRestoreService:
             report['success'] = True
         except Exception as e:
             report['success'] = False
-            report['error'] = str(e)
-            report['traceback'] = traceback.format_exc()
+            report['error'] = error_text(e)
+            logger.exception('Akıllı yedek geri yüklenemedi')
         return report
 
     # --------------------------------------------------------------------------
