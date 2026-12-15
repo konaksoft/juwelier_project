@@ -87,7 +87,7 @@ class TransferPermissionTests(TwoStoreTestCase):
         'TRANSFER_SOURCE_PRODUCTS', 'TRANSFER_DETAIL', 'TRANSFER_CREATE_ACTION'))
 
     def test_page_follows_the_role(self):
-        page = Permission.objects.create(code='STORE_TRANSFERS_TRANSFER_INDEX', name='x')
+        page = Permission.objects.get(code='STORE_TRANSFERS_TRANSFER_INDEX')
         self.user.role = Roles.objects.create(name='Test')
         self.user.save()
         url = reverse('store_transfers:index')

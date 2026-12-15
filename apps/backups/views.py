@@ -45,6 +45,7 @@ from django.shortcuts import get_object_or_404
 from django.utils import timezone
 from django.views.decorators.http import require_POST, require_GET
 
+from apps.helpers.errors import error_text
 from apps.backups.models import CompanyBackup, RestoreAuditLog
 from apps.backups.services import BackupService
 from apps.stores.access import can_view_all_stores
@@ -103,7 +104,7 @@ def _has_perm(user, code):
         if not role_id:
             return False
         return RoleDetail.objects.filter(
-            role_id=role_id,
+            role_id=role_id, role__is_active=True, role__is_deleted=False,
             permission__code=code,
             status=True,
         ).exists()
@@ -252,7 +253,7 @@ def _run_backup_in_background(company_id, user_id, note, backup_record_id,
         try:
             b = CompanyBackup.objects.get(id=backup_record_id)
             b.status = 'FAILED'
-            b.note = f"Hata: {str(e)}"
+            b.note = f"Hata: {error_text(e)}"
             b.save()
         except Exception:
             pass
@@ -362,7 +363,7 @@ def delete_backup(request):
         backup.delete()
     except Exception as e:
         # PROTECT FK: Bu yedekten geri yükleme yapılmış — silinemez
-        err = str(e)
+        err = error_text(e)
         if 'ProtectedError' in type(e).__name__ or 'PROTECT' in err.upper():
             return JsonResponse({
                 'result': False,
@@ -400,7 +401,7 @@ def export_xlsx(request):
         exporter = XlsxExportService(company_id)
         xlsx_bytes = exporter.export()
     except Exception as e:
-        return JsonResponse({'result': False, 'error_msg': f'Excel üretilemedi: {e}'})
+        return JsonResponse({'result': False, 'error_msg': f'Excel üretilemedi: {error_text(e)}'})
 
     filename = f"backup_report_{company_id}_{timezone.now().strftime('%Y%m%d_%H%M%S')}.xlsx"
     response = HttpResponse(
@@ -505,7 +506,7 @@ def smart_export(request):
             filename = f"smart_{kind}_{store_id}_{timestamp}{suffix}.zip"
 
     except Exception as e:
-        return JsonResponse({'result': False, 'error_msg': f'Smart export hatası: {e}'})
+        return JsonResponse({'result': False, 'error_msg': f'Smart export hatası: {error_text(e)}'})
 
     response = HttpResponse(data_bytes, content_type=content_type)
     response['Content-Disposition'] = f'attachment; filename="{filename}"'
@@ -552,15 +553,15 @@ def smart_restore(request):
         # restore_from_payload artık ZIP veya JSON ham bytes'ı kendisi parse eder.
         # ZIP magic byte (PK\x03\x04) ile tespit eder; ZIP ise media/'yı çıkarır.
     except Exception as e:
-        return JsonResponse({'result': False, 'error_msg': f'Dosya okunamadı: {e}'})
+        return JsonResponse({'result': False, 'error_msg': f'Dosya okunamadı: {error_text(e)}'})
 
     try:
         svc = SmartRestoreService(store_id, backup_id=backup_id)
         report = svc.restore_from_payload(raw, user=request.user, dry_run=dry_run)
     except ValueError as ve:
-        return JsonResponse({'result': False, 'error_msg': f'Paket hatası: {ve}'})
+        return JsonResponse({'result': False, 'error_msg': f'Paket hatası: {error_text(ve)}'})
     except Exception as e:
-        return JsonResponse({'result': False, 'error_msg': f'Smart restore hatası: {e}'})
+        return JsonResponse({'result': False, 'error_msg': f'Smart restore hatası: {error_text(e)}'})
 
     return JsonResponse({'result': True, 'report': report, 'dry_run': dry_run})
 
@@ -628,7 +629,7 @@ def chunked_upload_init(request):
         return JsonResponse({'result': False, 'error_msg': str(ce)}, status=400)
     except Exception as e:
         return JsonResponse(
-            {'result': False, 'error_msg': f'Oturum başlatılamadı: {e}'},
+            {'result': False, 'error_msg': f'Oturum başlatılamadı: {error_text(e)}'},
             status=500,
         )
 
@@ -683,7 +684,7 @@ def chunked_upload_chunk(request):
         raw = chunk_file.read()
     except Exception as e:
         return JsonResponse(
-            {'result': False, 'error_msg': f'Chunk okunamadı: {e}'},
+            {'result': False, 'error_msg': f'Chunk okunamadı: {error_text(e)}'},
             status=400,
         )
 
@@ -706,7 +707,7 @@ def chunked_upload_chunk(request):
         return JsonResponse({'result': False, 'error_msg': str(ce)}, status=400)
     except Exception as e:
         return JsonResponse(
-            {'result': False, 'error_msg': f'Beklenmeyen hata: {e}'},
+            {'result': False, 'error_msg': f'Beklenmeyen hata: {error_text(e)}'},
             status=500,
         )
 
@@ -774,15 +775,15 @@ def chunked_upload_finalize(request):
         )
     except ValueError as ve:
         return JsonResponse(
-            {'result': False, 'error_msg': f'Paket hatası: {ve}'},
+            {'result': False, 'error_msg': f'Paket hatası: {error_text(ve)}'},
             status=400,
         )
     except Exception as e:
         ChunkedUploadService.mark_failed(
-            upload_id, error_message=str(e), delete_temp=False,
+            upload_id, error_message=error_text(e), delete_temp=False,
         )
         return JsonResponse(
-            {'result': False, 'error_msg': f'Smart restore hatası: {e}'},
+            {'result': False, 'error_msg': f'Smart restore hatası: {error_text(e)}'},
             status=500,
         )
 
@@ -841,7 +842,7 @@ def chunked_upload_abort(request):
         return JsonResponse({'result': False, 'error_msg': str(ce)}, status=403)
     except Exception as e:
         return JsonResponse(
-            {'result': False, 'error_msg': f'İptal hatası: {e}'},
+            {'result': False, 'error_msg': f'İptal hatası: {error_text(e)}'},
             status=500,
         )
 

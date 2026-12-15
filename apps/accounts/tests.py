@@ -112,6 +112,9 @@ class UserManagementTests(TestCase):
         self.client.force_login(self.staff)
         self.assertEqual(self.client.get(reverse('accounts:detail', args=[self.manager.pk])).status_code, 200)
         self.assertEqual(self.client.get(reverse('accounts:detail', args=[self.foreign.pk])).status_code, 404)
+        url = reverse('accounts:get-all-accounts', args=[self.store.pk])
+        self.assertEqual(self.client.get(url).status_code, 403)
+        self.client.force_login(self.manager)
         for store, total in ((self.store, 2), (self.other, 0)):
             url = reverse('accounts:get-all-accounts', args=[store.pk])
             self.assertEqual(self.client.get(url).json()['recordsTotal'], total)

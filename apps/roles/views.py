@@ -8,6 +8,7 @@ from django.contrib import messages
 from django.db.models import Q
 from django.views.decorators.http import require_http_methods
 
+from apps.helpers.errors import error_text
 from apps.roles.models import Roles, Permission, RoleDetail
 from apps.activity_logs.views import write_log
 from apps.roles.decorators import role_required
@@ -106,7 +107,7 @@ def add_role(request):
             record.save()
             return JsonResponse({'result': True, 'record_id': str(record.id)})
         except Exception as e:
-            return JsonResponse({'error': True, 'error_msg': str(e)})
+            return JsonResponse({'error': True, 'error_msg': error_text(e)})
 
     return redirect('roles:index')
 
@@ -204,8 +205,8 @@ def detail_role(request, record_id):
 
         except Exception as e:
             if request.headers.get('x-requested-with') == 'XMLHttpRequest':
-                return JsonResponse({'error': True, 'error_msg': str(e)})
-            messages.error(request, f'Hata: {e}')
+                return JsonResponse({'error': True, 'error_msg': error_text(e)})
+            messages.error(request, f'Hata: {error_text(e)}')
 
         # POST başarısızsa ekranda işaretlerin kalması için güncelle
         checked_perm_ids = valid_ids
@@ -230,7 +231,7 @@ def delete(request):
         records.update(is_deleted=True)
         return JsonResponse({'result': True})
     except Exception as e:
-        return JsonResponse({'result': False, 'error': True, 'error_msg': str(e)})
+        return JsonResponse({'result': False, 'error': True, 'error_msg': error_text(e)})
 
 
 @login_required(login_url='login')
@@ -245,7 +246,7 @@ def change_status(request):
             r.save(update_fields=['is_active'])
         return JsonResponse({'result': True})
     except Exception as e:
-        return JsonResponse({'result': False, 'error': True, 'error_msg': str(e)})
+        return JsonResponse({'result': False, 'error': True, 'error_msg': error_text(e)})
 
 
 @login_required

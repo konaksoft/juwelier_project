@@ -91,7 +91,7 @@ def _role_perm_codes(user) -> Set[str]:
     else:
         codes = set(
             RoleDetail.objects.filter(
-                role_id=role_id, status=True
+                role_id=role_id, role__is_active=True, role__is_deleted=False, status=True
             ).values_list("permission__code", flat=True).distinct()
         )
 

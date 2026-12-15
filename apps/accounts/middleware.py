@@ -1,8 +1,9 @@
-"""Silinen kullanıcının ve askıya alınan mağazanın açık oturumlarını keser."""
+"""Silinen kullanıcının ve askıya alınan mağazanın açık oturumlarını keser; personeli rolündeki bölümlerle sınırlar."""
 from django.contrib.auth import logout
 from django.http import JsonResponse
 from django.shortcuts import redirect, render
 
+from apps.roles.sections import section_allows
 from apps.stores.models import Stores
 
 # Mağazası kapalı kullanıcıya açık kalan ekranlar: çıkış, tanıtım sitesi, destek ve sözleşme imzalama
@@ -11,6 +12,8 @@ OPEN_VIEWS = {
     '', 'login', 'accounts:login', 'accounts:logout', 'contact-page',
     'contracts:public_view', 'contracts:public_send_sms', 'contracts:public_confirm', 'contracts:download_pdf',
 }
+CLOSED_VIEWS = {'supports:get-customers'}  # açık bölümde olsa da kapalı mağazaya verilmez
+ROLE_MESSAGE = 'Bu işlem için rolünüzde yetki yok.'
 CLOSED_MESSAGE = 'Mağazanız kullanıma kapalı. Lütfen KuyumPlus ile iletişime geçin.'
 
 
@@ -35,7 +38,8 @@ def _wants_json(request):
 
 
 def _refuse(request, message, status):
-    return JsonResponse({'result': False, 'error': True, 'error_msg': message, 'msg': message}, status=status)
+    return JsonResponse({'result': False, 'error': True, 'error_msg': message, 'msg': message, 'message': message},
+                        status=status)
 
 
 class AccountAccessMiddleware:
@@ -57,14 +61,20 @@ class AccountAccessMiddleware:
             return redirect('login')
 
         match = request.resolver_match
-        if match.view_name in OPEN_VIEWS or OPEN_NAMESPACES.intersection(match.namespaces):
-            return None
-        if is_store_closed(user):
+        is_open = match.view_name in OPEN_VIEWS or (
+            OPEN_NAMESPACES.intersection(match.namespaces) and match.view_name not in CLOSED_VIEWS)
+        if not is_open and is_store_closed(user):
             if _wants_json(request):
                 return _refuse(request, CLOSED_MESSAGE, 403)
             return render(request, 'management/accounts/error.html', {
                 'error_title': 'Mağaza Kullanıma Kapalı',
                 'error_summary': CLOSED_MESSAGE,
                 'show_logout': True,
+            }, status=403)
+        if not section_allows(user, match.view_name, request.method):
+            if _wants_json(request) or 'text/html' not in request.headers.get('accept', ''):
+                return _refuse(request, ROLE_MESSAGE, 403)
+            return render(request, 'management/accounts/error.html', {
+                'error_title': 'Yetkiniz Yok', 'error_summary': ROLE_MESSAGE,
             }, status=403)
         return None

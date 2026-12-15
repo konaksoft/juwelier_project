@@ -16,6 +16,7 @@ from django.template.loader import render_to_string
 from django.utils import timezone
 from django.views.decorators.http import require_POST
 
+from apps.helpers.errors import error_text
 from apps.accounts.models import *
 from apps.activity_logs.views import write_log
 from apps.crm.leads.models import *
@@ -42,7 +43,7 @@ def check_can_assign(user):
         return False
 
     return RoleDetail.objects.filter(
-        role=user.role,
+        role=user.role, role__is_active=True, role__is_deleted=False,
         permission__code='LEAD_ASSIGN_STAFF',
         status=True
     ).exists()
@@ -217,7 +218,7 @@ def add_lead(request):
             return JsonResponse({'result': False, 'error': True, 'error_msg': 'Telefon veya E-posta sistemde kayıtlı.'},
                                 status=400)
         except Exception as e:
-            return JsonResponse({'result': False, 'error': True, 'error_msg': str(e)}, status=400)
+            return JsonResponse({'result': False, 'error': True, 'error_msg': error_text(e)}, status=400)
 
     # GET isteği
     users = Users.objects.filter(store=store, is_active=True).order_by('first_name', 'last_name')
@@ -434,7 +435,7 @@ def delete(request):
                 record.save(update_fields=['is_deleted'])
             return JsonResponse({'result': True})
         except Exception as e:
-            return JsonResponse({'result': False, 'error': True, 'error_msg': str(e)})
+            return JsonResponse({'result': False, 'error': True, 'error_msg': error_text(e)})
     return JsonResponse({'result': False, 'error': True, 'error_msg': 'Geçersiz istek.'})
 
 
@@ -455,7 +456,7 @@ def change_status(request):
                 record.save(update_fields=['is_active'])
             return JsonResponse({'result': True})
         except Exception as e:
-            return JsonResponse({'result': False, 'error': True, 'error_msg': str(e)})
+            return JsonResponse({'result': False, 'error': True, 'error_msg': error_text(e)})
     return JsonResponse({'result': False, 'error': True, 'error_msg': 'Geçersiz istek.'})
 
 
@@ -1072,7 +1073,7 @@ def application_update_status(request):
         app.save(update_fields=['status'])
         return JsonResponse({'result': True})
     except Exception as e:
-        return JsonResponse({'result': False, 'error_msg': str(e)}, status=500)
+        return JsonResponse({'result': False, 'error_msg': error_text(e)}, status=500)
 
 
 @login_required(login_url='login')
@@ -1157,4 +1158,4 @@ def application_convert_to_proposal(request):
         })
 
     except Exception as e:
-        return JsonResponse({'result': False, 'error_msg': str(e)}, status=500)
+        return JsonResponse({'result': False, 'error_msg': error_text(e)}, status=500)

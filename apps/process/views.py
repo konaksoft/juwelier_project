@@ -21,6 +21,7 @@ from decimal import Decimal
 from django.shortcuts import render
 from django.contrib.auth.decorators import login_required
 from django.http import HttpResponse
+from apps.helpers.errors import error_text
 from apps.process.models import Process, Payment
 from apps.custody.models import CustomerCustodyLedger
 from reportlab.pdfbase import pdfmetrics
@@ -35,8 +36,8 @@ from apps.stock_management.services.price_service import PriceService
 # Eski import: from apps.inventories.models import Inventories, InventoryMovement  # KALDIRILDI
 from apps.process.models import Process, Payment
 from apps.products.models import Products
-from apps.roles.decorators import role_required
-from apps.stores.access import price_products, scope_selection_or_404, scope_to_store
+from apps.roles.decorators import MENU_STORE, has_menu, role_required
+from apps.stores.access import can_view_all_stores, price_products, scope_selection_or_404, scope_to_store
 from apps.whatsapp.services import wa_preflight, send_whatsapp_template_guarded
 
 logger = logging.getLogger(__name__)
@@ -669,9 +670,14 @@ def delete(request):
 
         ids = request.POST.getlist('ids[]')
         selection = scope_selection_or_404(Process.objects.filter(id__in=ids), request.user)
+        if not (can_view_all_stores(request.user) or has_menu(request.user, MENU_STORE)) and selection.exclude(
+                is_status='IN_PROGRESS', employee=request.user).exists():
+            return JsonResponse({'result': False, 'error': True, 'error_msg':
+                                 'Yalnız kendi tamamlanmamış satışınızı silebilirsiniz.'}, status=403)
         try:
             with _txn.atomic():
-                records = selection.select_related('product__category', 'store')
+                records = selection.filter(is_deleted=False).select_for_update(of=('self',)).select_related(
+                    'product__category', 'store')
 
                 affected_stores = set()
 
@@ -775,7 +781,7 @@ def delete(request):
             return JsonResponse({'result': True})
 
         except Exception as e:
-            return JsonResponse({'result': False, 'error': True, 'error_msg': str(e)})
+            return JsonResponse({'result': False, 'error': True, 'error_msg': error_text(e)})
 
     return JsonResponse({'result': False, 'error': True, 'error_msg': 'Geçersiz istek.'})
 
@@ -1904,7 +1910,7 @@ def process_detail_modal_json(request, process_no):
         return JsonResponse({
             'result': False,
             'error_msg': 'İşlem detayı yüklenirken bir hata oluştu.',
-            'debug': str(e)[:200] if settings.DEBUG else None,
+            'debug': error_text(e)[:200] if settings.DEBUG else None,
         }, status=500)
 
 
@@ -2039,10 +2045,10 @@ def fulfill_waiting_stock(request):
         except Process.DoesNotExist:
             errors.append(f'{pid}: İşlem bulunamadı veya zaten tamamlanmış.')
         except InsufficientStockError as e:
-            errors.append(f'{pid}: Yetersiz stok — {str(e)[:100]}')
+            errors.append(f'{pid}: Yetersiz stok — {error_text(e)[:100]}')
         except Exception as e:
             logger.exception(f"fulfill_waiting_stock hatası: pid={pid}")
-            errors.append(f'{pid}: {str(e)[:100]}')
+            errors.append(f'{pid}: {error_text(e)[:100]}')
 
     msg = f'{fulfilled} bekleyen stok kalemi tamamlandı.'
     if errors:

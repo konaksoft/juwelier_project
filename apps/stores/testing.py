@@ -10,7 +10,11 @@ from apps.stores.models import Company, Stores
 class TwoStoreTestCase(TestCase):
     permission_codes = ()
     # Mağaza Admin rolündeki menüler: Ana Sayfa, Ürün, Barkod, Kasa, Toptan, İşlemler, Banka
-    menu_codes = ('ABC1002D', 'ABC1003D', 'ABC1007D', 'ABC1017D', 'ABC1030D', 'ABC1062D', 'ABC1706D')
+    # Mağaza Admin rolündeki menüler
+    menu_codes = (
+        'ABC1001D', 'ABC1002D', 'ABC1003D', 'ABC1006D', 'ABC1007D', 'ABC1008D', 'ABC1009D', 'ABC1011D', 'ABC1012D',
+        'ABC1015D', 'ABC1016D', 'ABC1017D', 'ABC1030D', 'ABC1062D', 'ABC1310D', 'ABC1544D', 'ABC1706D', 'ABC1908D',
+        'ABC9008D', 'ABCD005D', 'STORE_TRANSFERS_TRANSFER_INDEX')
 
     @classmethod
     def setUpTestData(cls):

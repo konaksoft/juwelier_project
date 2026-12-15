@@ -25,7 +25,7 @@ from django.conf import settings
 from django.http import HttpResponse
 from django.template import engines
 from django.utils import timezone
-from apps.roles.decorators import role_required
+from apps.roles.decorators import MENU_STORE, has_menu, role_required
 from django.template.loader import render_to_string
 from reportlab.pdfbase import pdfmetrics
 from reportlab.pdfbase.ttfonts import TTFont
@@ -1807,6 +1807,8 @@ def queue_report(request):
     report_type = request.GET.get('report_type') or request.POST.get('report_type')
     if not report_type:
         return JsonResponse({'error': True, 'message': 'report_type gerekli'}, status=400)
+    if report_type == 'profit' and request.user.store_id and not has_menu(request.user, MENU_STORE):
+        return JsonResponse({'error': True, 'message': 'Kar raporu için yetkiniz yok.'}, status=403)
 
     start_date = request.GET.get('start_date') or request.POST.get('start_date', '')
     end_date = request.GET.get('end_date') or request.POST.get('end_date', '')

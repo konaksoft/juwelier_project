@@ -17,8 +17,8 @@ class RepairIsolationTests(TwoStoreTestCase):
         cls.user.role = Roles.objects.create(name='r', category='STORE')
         cls.user.save()
         from apps.roles.decorators import MAIN_PAGE_TO_ABC_MAP
-        menu = Permission.objects.create(code=MAIN_PAGE_TO_ABC_MAP['REPAIRS_REPAIR_INDEX'], name='Tamir')
-        RoleDetail.objects.create(role=cls.user.role, permission=menu, status=True)
+        for code in (MAIN_PAGE_TO_ABC_MAP['REPAIRS_REPAIR_INDEX'], 'ABC1016D'):
+            RoleDetail.objects.create(role=cls.user.role, permission=Permission.objects.get(code=code), status=True)
         customer = Customers.objects.create(first_name='A', last_name='B')
         cls.own, cls.foreign = (
             Repairs.objects.create(store=store, customer=customer, price=1) for store in (cls.store_a, cls.store_b))
