@@ -8,6 +8,7 @@ from apps.helpers.numbers import parse_decimal_locale
 from apps.orders.models import *
 from apps.crm.packages.models import *
 from apps.roles.decorators import role_required
+from apps.stores.access import platform_admin_required
 
 
 # ----------------- yardımcılar -----------------
@@ -33,6 +34,7 @@ def create_proposal_log(proposal, user, action, description=""):
 
 
 @login_required(login_url='login')
+@platform_admin_required
 def index(request):
     """Teklifler listesi sayfası"""
     return render(request, 'management/crm/proposals/index.html', {
@@ -44,6 +46,7 @@ def index(request):
 # Mevcut get_all fonksiyonunu bu şekilde güncelleyin:
 
 @login_required(login_url='login')
+@platform_admin_required
 @require_http_methods(["GET"])
 def get_all(request):
     """DataTable için JSON listesi döndürür (Sekmeli Yapı Destekli)"""
@@ -137,6 +140,7 @@ def get_all(request):
 
 
 @login_required(login_url='login')
+@platform_admin_required
 @transaction.atomic
 def add(request):
     """Teklif Ekleme ve Güncelleme İşlemi"""
@@ -260,6 +264,7 @@ def add(request):
 
 
 @login_required(login_url='login')
+@platform_admin_required
 @require_http_methods(["POST"])
 @transaction.atomic
 def delete(request):
@@ -287,6 +292,7 @@ def delete(request):
 
 
 @login_required(login_url='login')
+@platform_admin_required
 @require_http_methods(["POST"])
 def update_status(request):
     """
@@ -351,6 +357,7 @@ def update_status(request):
 
 
 @login_required(login_url='login')
+@platform_admin_required
 @transaction.atomic
 def change_status(request):
     """Aktif/Pasif durumunu değiştir (Liste butonu için)"""
@@ -366,6 +373,7 @@ def change_status(request):
 
 
 @login_required(login_url='login')
+@platform_admin_required
 def detail(request, pk):
     """Teklif Önizleme / Detay Sayfası"""
     proposal = get_object_or_404(Proposals, pk=pk)
@@ -375,6 +383,7 @@ def detail(request, pk):
 
 
 @login_required(login_url='login')
+@platform_admin_required
 def get_package_info(request):
     """AJAX: Paket fiyatını getir"""
     pkg_id = request.GET.get('id')
@@ -391,6 +400,7 @@ def get_package_info(request):
 
 
 @login_required(login_url='login')
+@platform_admin_required
 def get_device_info(request):
     """AJAX: Cihaz fiyatını getir"""
     dev_id = request.GET.get('id')
@@ -407,6 +417,7 @@ def get_device_info(request):
 
 
 @login_required(login_url='login')
+@platform_admin_required
 def package_details(request, pk):
     """
     Belirli bir teklif için Modül Bazlı Paket Karşılaştırma ve Detay Tablosu (Sözleşme Eki).
@@ -427,6 +438,7 @@ def package_details(request, pk):
 
 
 @login_required(login_url='login')
+@platform_admin_required
 def history(request, pk):
     """Teklifin tarihçesini gösteren sayfa"""
     proposal = get_object_or_404(Proposals, pk=pk)

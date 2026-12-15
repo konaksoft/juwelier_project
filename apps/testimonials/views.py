@@ -10,9 +10,11 @@ from django.db.models import Q
 from apps.testimonials.models import Testimonial
 # Rol dekoratörünüz (Eğer henüz bu roller tanımlı değilse bu satırı yorum satırı yapın)
 from apps.roles.decorators import role_required
+from apps.stores.access import platform_admin_required
 
 
 @login_required(login_url='login')
+@platform_admin_required
 # @role_required('TESTIMONIALS_INDEX') # Rol tanımlarını veritabanına eklediyseniz açın
 def index(request):
     return render(request, 'management/testimonials/index.html', {
@@ -21,6 +23,7 @@ def index(request):
 
 
 @login_required(login_url='login')
+@platform_admin_required
 @require_http_methods(["POST"])
 @transaction.atomic
 # @role_required('TESTIMONIALS_ADD')
@@ -73,6 +76,7 @@ def add(request):
 
 
 @login_required(login_url='login')
+@platform_admin_required
 # @role_required('TESTIMONIALS_GET_ALL')
 def get_all(request):
     try:
@@ -145,6 +149,7 @@ def get_all(request):
 
 
 @login_required(login_url='login')
+@platform_admin_required
 @require_http_methods(["POST"])
 @transaction.atomic
 # @role_required('TESTIMONIALS_DELETE')
@@ -158,6 +163,7 @@ def delete(request):
 
 
 @login_required(login_url='login')
+@platform_admin_required
 @require_http_methods(["POST"])
 @transaction.atomic
 # @role_required('TESTIMONIALS_CHANGE_STATUS')

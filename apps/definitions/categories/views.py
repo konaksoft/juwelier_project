@@ -14,10 +14,12 @@ from django.shortcuts import render, get_object_or_404
 
 from apps.accounts.models import *
 from apps.activity_logs.views import write_log
+from apps.stores.access import platform_admin_required
 from apps.products.models import *
 
 
 @login_required(login_url='login')
+@platform_admin_required
 def categories_index(request):
     category_types = Categories.objects.filter(is_deleted=False, is_active=True)
     context = {
@@ -28,6 +30,7 @@ def categories_index(request):
 
 
 @login_required()
+@platform_admin_required
 def category_add(request):
     context = {
         'title': 'Kategori Ekle',
@@ -56,6 +59,7 @@ def category_add(request):
 
 
 @login_required(login_url='login')
+@platform_admin_required
 def get_all(request):
     draw = int(request.GET['draw'])
     length = int(request.GET['length'])
@@ -94,6 +98,7 @@ def get_all(request):
 
 
 @login_required(login_url='login')
+@platform_admin_required
 def delete(request):
     if request.method == 'POST':
         ids = request.POST.getlist('ids[]')
@@ -109,6 +114,7 @@ def delete(request):
 
 
 @login_required(login_url='login')
+@platform_admin_required
 def change_status(request):
     if request.method == 'POST':
         ids = request.POST.getlist('ids[]')

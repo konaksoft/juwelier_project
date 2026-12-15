@@ -5,6 +5,7 @@ from django.shortcuts import render, get_object_or_404
 from django.utils import timezone
 from apps.contact_forms.models import ContactForms
 from apps.activity_logs.views import write_log
+from apps.stores.access import platform_admin_required
 
 from django.conf import settings
 from django.core.mail import send_mail
@@ -89,6 +90,7 @@ def contact_page(request):
 
 
 @login_required(login_url='login')
+@platform_admin_required
 def contact_forms_view(request):
     context = {
         'title': 'İletişim Formu',
@@ -98,6 +100,7 @@ def contact_forms_view(request):
 
 
 @login_required(login_url='login')
+@platform_admin_required
 def add_contact_form(request):
     if request.method != 'POST':
         return JsonResponse({'result': False, 'error': True, 'error_msg': 'Geçersiz istek.'})
@@ -133,6 +136,7 @@ def add_contact_form(request):
 
 
 @login_required(login_url='login')
+@platform_admin_required
 def get_all(request):
     draw = int(request.GET.get('draw', 0))
     length = int(request.GET.get('length', 10))
@@ -171,6 +175,7 @@ def get_all(request):
 
 
 @login_required(login_url='login')
+@platform_admin_required
 def delete(request):
     if request.method != 'POST':
         return JsonResponse({'result': False, 'error': True, 'error_msg': 'Geçersiz istek.'})
@@ -184,6 +189,7 @@ def delete(request):
 
 
 @login_required(login_url='login')
+@platform_admin_required
 def change_status(request):
     if request.method != 'POST':
         return JsonResponse({'result': False, 'error': True, 'error_msg': 'Geçersiz istek.'})

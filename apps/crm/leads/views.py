@@ -23,6 +23,7 @@ from apps.crm.packages.models import SaaSModule
 from apps.crm.proposals.models import Proposals, ProposalItems, ProposalLogs
 from apps.process.models import Process, Payment
 from apps.roles.decorators import role_required
+from apps.stores.access import platform_admin_required
 from apps.whatsapp.services import wa_preflight, send_whatsapp_template_guarded
 from apps.definitions.locations.models import *
 from django.db.models import OuterRef, Subquery
@@ -61,6 +62,7 @@ def fmt_ts(dt):
 
 
 @login_required()
+@platform_admin_required
 def leads_view(request):
     users = Users.objects.filter(
         store=request.user.store,
@@ -81,6 +83,7 @@ def leads_view(request):
 
 
 @login_required()
+@platform_admin_required
 def add_lead(request):
     store = request.user.store
 
@@ -223,6 +226,7 @@ def add_lead(request):
 
 
 @login_required(login_url='login')
+@platform_admin_required
 def get_leads(request):
     store = request.user.store
     qs = Lead.objects.filter(is_deleted=False, is_active=True, store=store)
@@ -237,6 +241,7 @@ def get_leads(request):
 
 
 @login_required(login_url='login')
+@platform_admin_required
 def get_all(request):
     draw = int(request.GET.get('draw', 1))
     length = int(request.GET.get('length', 10))
@@ -366,6 +371,7 @@ def get_all(request):
 
 
 @login_required()
+@platform_admin_required
 def quick_field_update(request):
     if request.method != 'POST':
         return JsonResponse({'result': False, 'error_msg': 'Geçersiz istek'})
@@ -412,6 +418,7 @@ def quick_field_update(request):
 
 
 @login_required(login_url='login')
+@platform_admin_required
 def delete(request):
     if request.method == 'POST':
         ids = request.POST.getlist('ids[]')
@@ -432,6 +439,7 @@ def delete(request):
 
 
 @login_required(login_url='login')
+@platform_admin_required
 def change_status(request):
     if request.method == 'POST':
         ids = request.POST.getlist('ids[]')
@@ -452,6 +460,7 @@ def change_status(request):
 
 
 @login_required()
+@platform_admin_required
 def lead_detail_view(request, lead_id):
     qs = Lead.objects.filter(id=lead_id, is_deleted=False, store=request.user.store)
 
@@ -512,6 +521,7 @@ def lead_detail_view(request, lead_id):
 
 
 @login_required()
+@platform_admin_required
 def add_note(request, lead_id):
     qs = Lead.objects.filter(id=lead_id, is_deleted=False, store=request.user.store)
     # GÜVENLİK
@@ -546,6 +556,7 @@ def add_note(request, lead_id):
 
 
 @login_required()
+@platform_admin_required
 def add_tag(request, lead_id):
     qs = Lead.objects.filter(id=lead_id, is_deleted=False, store=request.user.store)
     # GÜVENLİK
@@ -571,6 +582,7 @@ def add_tag(request, lead_id):
 
 
 @login_required()
+@platform_admin_required
 def remove_tag(request, lead_id):
     qs = Lead.objects.filter(id=lead_id, is_deleted=False, store=request.user.store)
     # GÜVENLİK
@@ -590,6 +602,7 @@ def remove_tag(request, lead_id):
 
 
 @login_required()
+@platform_admin_required
 def change_stage(request, lead_id):
     qs = Lead.objects.filter(id=lead_id, is_deleted=False, store=request.user.store)
     # GÜVENLİK
@@ -635,6 +648,7 @@ def change_stage(request, lead_id):
 
 
 @login_required()
+@platform_admin_required
 def change_state(request, lead_id):
     qs = Lead.objects.filter(id=lead_id, is_deleted=False, store=request.user.store)
     # GÜVENLİK
@@ -672,6 +686,7 @@ def change_state(request, lead_id):
 
 
 @login_required()
+@platform_admin_required
 def import_csv(request):
     """
     CSV İçe Aktarma:
@@ -868,6 +883,7 @@ def import_csv(request):
 
 
 @login_required()
+@platform_admin_required
 def add_activity(request, lead_id):
     qs = Lead.objects.filter(id=lead_id, store=request.user.store)
     # GÜVENLİK
@@ -922,6 +938,7 @@ def add_activity(request, lead_id):
 
 
 @login_required(login_url='login')
+@platform_admin_required
 def applications_view(request):
     return render(request, 'management/crm/leads/applications.html', {
         'title': 'Paket Başvuruları',
@@ -930,6 +947,7 @@ def applications_view(request):
 
 
 @login_required(login_url='login')
+@platform_admin_required
 def applications_get_all(request):
     draw = int(request.GET.get('draw', 1))
     start = int(request.GET.get('start', 0))
@@ -1013,6 +1031,7 @@ def applications_get_all(request):
 
 
 @login_required(login_url='login')
+@platform_admin_required
 def application_detail_view(request, pk):
     app = get_object_or_404(
         PackageApplication.objects.select_related('lead', 'proposal').prefetch_related('selected_modules'),
@@ -1042,6 +1061,7 @@ def application_detail_view(request, pk):
 
 
 @login_required(login_url='login')
+@platform_admin_required
 @require_POST
 def application_update_status(request):
     try:
@@ -1056,6 +1076,7 @@ def application_update_status(request):
 
 
 @login_required(login_url='login')
+@platform_admin_required
 @require_POST
 def application_convert_to_proposal(request):
     try:

@@ -4,11 +4,13 @@ from django.contrib.auth.decorators import login_required
 from django.shortcuts import render, redirect, get_object_or_404
 from django.shortcuts import redirect, render
 from apps.activity_logs.views import write_log
+from apps.stores.access import platform_admin_required
 from django.utils import timezone
 from django.contrib import messages
 
 
 @login_required()
+@platform_admin_required
 def brands_view(request):
     context = {
         'title': 'Markalar',
@@ -18,6 +20,7 @@ def brands_view(request):
 
 
 @login_required()
+@platform_admin_required
 def add_brand(request):
     context = {
         'title': 'Marka Ekle',
@@ -47,6 +50,7 @@ def add_brand(request):
 
 
 @login_required(login_url='login')
+@platform_admin_required
 def get_all(request):
     draw = int(request.GET['draw'])
     length = int(request.GET['length'])
@@ -86,6 +90,7 @@ def get_all(request):
 
 
 @login_required(login_url='login')
+@platform_admin_required
 def delete(request):
     if request.method == 'POST':
         ids = request.POST.getlist('ids[]')
@@ -101,6 +106,7 @@ def delete(request):
 
 
 @login_required(login_url='login')
+@platform_admin_required
 def change_status(request):
     if request.method == 'POST':
         ids = request.POST.getlist('ids[]')
