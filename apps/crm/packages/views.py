@@ -220,7 +220,7 @@ def package_detail(request, pk=None):
     if request.method == "POST":
         pkg.name = request.POST.get("name") or pkg.name
         pkg.code = request.POST.get("code") or pkg.code
-        pkg.currency = request.POST.get("currency") or "TRY"
+        pkg.currency = request.POST.get("currency") or "EUR"
 
         # Sayısal Alanlar
         pkg.price_license = _to_decimal(request.POST.get("price_license")) or Decimal('0.00')
@@ -401,8 +401,8 @@ def saas_module_get_all(request):
             "description": (m.description or "")[:80],
             "license_price": f"{sym}{m.license_price:,.2f}",
             "currency": m.currency,
-            "price_monthly": f"₺{m.price_monthly:,.2f}",
-            "price_yearly": f"₺{m.price_yearly:,.2f}",
+            "price_monthly": f"{sym}{m.price_monthly:,.2f}",
+            "price_yearly": f"{sym}{m.price_yearly:,.2f}",
             "is_core": m.is_core,
             "is_active": m.is_active,
             "order": m.order,

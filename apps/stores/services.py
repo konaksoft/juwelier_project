@@ -491,7 +491,7 @@ def create_demo_store(
                 created_by=created_by,
                 title=f"[DEMO] {business_name}",
                 status='accepted',
-                currency='TRY',
+                currency='EUR',
                 notes='Otomatik oluşturulmuş demo teklifi. Fast-Track akışı.',
                 discount_amount=Decimal('0.00'),
                 tax_rate=Decimal('0.00'),

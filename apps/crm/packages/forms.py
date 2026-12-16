@@ -80,3 +80,6 @@ class SaaSModuleForm(forms.ModelForm):
             self.fields['dependencies'].queryset = SaaSModule.objects.filter(
                 is_active=True
             ).exclude(pk=self.instance.pk)
+        else:
+            self.fields['currency'].initial = 'EUR'
+            self.initial['currency'] = 'EUR'

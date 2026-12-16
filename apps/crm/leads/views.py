@@ -49,6 +49,12 @@ def check_can_assign(user):
     ).exists()
 
 
+def _modules_currency_symbol(modules):
+    """Modüllerin ortak para birimi simgesi; karışıksa veya modül yoksa euro."""
+    symbols = {m.currency_symbol for m in modules}
+    return symbols.pop() if len(symbols) == 1 else '€'
+
+
 def fmt_ts(dt):
     if not dt:
         return ''
@@ -1000,6 +1006,7 @@ def applications_get_all(request):
     data = []
     for r in records:
         s_label, s_class = status_badges.get(r.status, ('—', 'badge-light'))
+        currency_symbol = _modules_currency_symbol(r.selected_modules.all())
         modules = ', '.join(m.name for m in r.selected_modules.all()[:5])
         if r.selected_modules.count() > 5:
             modules += f' +{r.selected_modules.count() - 5}'
@@ -1010,8 +1017,8 @@ def applications_get_all(request):
             'full_name': f"{r.first_name} {r.last_name}",
             'business_name': r.business_name or '—',
             'phone': r.phone or '—',
-            'monthly_total': f"₺{r.monthly_total:,.2f}",
-            'yearly_total': f"₺{r.yearly_total:,.2f}",
+            'monthly_total': f"{currency_symbol}{r.monthly_total:,.2f}",
+            'yearly_total': f"{currency_symbol}{r.yearly_total:,.2f}",
             'modules_summary': modules,
             'module_count': r.selected_modules.count(),
             'created_on': r.created_on.strftime('%d.%m.%Y %H:%M') if r.created_on else '—',
@@ -1052,6 +1059,7 @@ def application_detail_view(request, pk):
         'title': f'Başvuru Detay — {app.application_no}',
         'app': app,
         'status_choices': PackageApplication.APPLICATION_STATUSES,
+        'currency_symbol': _modules_currency_symbol(selected),
         'license_total': license_total,
         'modules_monthly_total': modules_monthly_total,
         'modules_yearly_total': modules_yearly_total,
@@ -1096,7 +1104,7 @@ def application_convert_to_proposal(request):
 
         modules = list(app.selected_modules.all())
         currencies_used = set(m.currency for m in modules if m.license_price > 0)
-        proposal_currency = currencies_used.pop() if len(currencies_used) == 1 else 'TRY'
+        proposal_currency = currencies_used.pop() if len(currencies_used) == 1 else 'EUR'
 
         with transaction.atomic():
             proposal = Proposals.objects.create(
@@ -1105,6 +1113,7 @@ def application_convert_to_proposal(request):
                 title=f"{app.business_name} — Özel Paket Teklifi",
                 status='draft',
                 currency=proposal_currency,
+                tax_rate=Decimal('19.00'),
                 notes=f"Başvuru No: {app.application_no}\n"
                       f"Kaynak: {app.utm_source or 'Website'}\n"
                       f"Müşteri Notu: {app.notes or '—'}",

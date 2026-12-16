@@ -552,10 +552,10 @@
                     <div class="tab1-cash-title">Kasa Durumu</div>
                     <div class="tab1-cash-chips">
                         <span class="tab1-cash-chip">
-                            <i class="bi bi-cash-stack"></i> Nakit (TRY): <b id="tab1-kasa-try">₺0,00</b>
+                            <i class="bi bi-cash-stack"></i> Nakit (<span id="tab1-kasa-cur">EUR</span>): <b id="tab1-kasa-try">€0,00</b>
                         </span>
                         <span class="tab1-cash-chip">
-                            <i class="bi bi-credit-card-2-front-fill"></i> Banka / POS: <b id="tab1-banka-pos">₺0,00</b>
+                            <i class="bi bi-credit-card-2-front-fill"></i> Banka / POS: <b id="tab1-banka-pos">€0,00</b>
                         </span>
                         <span id="tab1-kasa-fx-wrap" style="display:contents;">
                             <!-- Döviz nakit chip'leri buraya enjekte edilir -->
@@ -686,8 +686,8 @@
                                     <div class="pixel-card-content">
                                         <div class="stat-icon-wrap"><i class="bi bi-cash-stack"></i></div>
                                         <div>
-                                            <div class="stat-value" id="assets-cash-try" style="font-size:1.1rem;">₺0</div>
-                                            <div class="stat-label">Nakit (TRY)</div>
+                                            <div class="stat-value" id="assets-cash-try" style="font-size:1.1rem;">€0</div>
+                                            <div class="stat-label">Nakit (<span class="assets-primary-cur">EUR</span>)</div>
                                         </div>
                                     </div>
                                 </div>
@@ -696,8 +696,8 @@
                                     <div class="pixel-card-content">
                                         <div class="stat-icon-wrap"><i class="bi bi-credit-card-2-front-fill"></i></div>
                                         <div>
-                                            <div class="stat-value" id="assets-pos-bank-try" style="font-size:1.1rem;">₺0</div>
-                                            <div class="stat-label">Banka / POS (TRY)</div>
+                                            <div class="stat-value" id="assets-pos-bank-try" style="font-size:1.1rem;">€0</div>
+                                            <div class="stat-label">Banka / POS (<span class="assets-primary-cur">EUR</span>)</div>
                                         </div>
                                     </div>
                                 </div>
@@ -2348,18 +2348,20 @@
             const btn = document.getElementById('assets-refresh-btn');
             if (btn) btn.disabled = true;
             fetch('/dashboard/assets-summary/').then(r => r.json()).then(data => {
-                // TRY nakit toplamı
+                // Ana para birimindeki nakit toplamı
                 const cashByCur = data.cash_total_by_currency || {};
-                const tryCash = cashByCur['TRY'] || 0;
+                const primaryCur = data.primary_currency || 'EUR';
+                const primaryCash = cashByCur[primaryCur] || 0;
+                document.querySelectorAll('.assets-primary-cur').forEach(el => { el.textContent = primaryCur; });
                 const elById = (id) => document.getElementById(id);
-                if (elById('assets-cash-try')) elById('assets-cash-try').textContent = '₺' + formatTL(tryCash);
+                if (elById('assets-cash-try')) elById('assets-cash-try').textContent = formatCurrencyAmount(primaryCash, primaryCur);
 
-                // TRY Banka/POS toplamı
-                let posBankTry = 0;
+                // Ana para birimindeki Banka/POS toplamı
+                let posBankPrimary = 0;
                 (data.pos_bank_accounts || []).forEach(a => {
-                    if ((a.currency || 'TRY') === 'TRY') posBankTry += parseFloat(a.balance) || 0;
+                    if ((a.currency || primaryCur) === primaryCur) posBankPrimary += parseFloat(a.balance) || 0;
                 });
-                if (elById('assets-pos-bank-try')) elById('assets-pos-bank-try').textContent = '₺' + formatTL(posBankTry);
+                if (elById('assets-pos-bank-try')) elById('assets-pos-bank-try').textContent = formatCurrencyAmount(posBankPrimary, primaryCur);
 
                 // Stok HAS + Toplam Gram
                 const stock = data.stock_summary || {};
@@ -2369,7 +2371,7 @@
                 // Döviz kasa chip'leri
                 const fxWrap = elById('assets-fx-chips');
                 if (fxWrap) {
-                    const fxEntries = Object.entries(cashByCur).filter(([k]) => k !== 'TRY');
+                    const fxEntries = Object.entries(cashByCur).filter(([k]) => k !== primaryCur);
                     if (fxEntries.length === 0) {
                         fxWrap.innerHTML = '<span style="color:var(--text-muted); font-size:0.8rem;">Döviz hesabı yok</span>';
                     } else {
@@ -2525,19 +2527,18 @@
 
                 // ─── Kasa şeridi ─────────────────────────────────────────
                 const kasa = data.kasa || {};
-                const tryAmt = parseFloat(kasa.TRY) || 0;
-                _tab1SetText('tab1-kasa-try', '₺' + tryAmt.toLocaleString('tr-TR', {minimumFractionDigits: 2, maximumFractionDigits: 2}));
+                const primaryCur = data.primary_currency || 'EUR';
+                _tab1SetText('tab1-kasa-cur', primaryCur);
+                _tab1SetText('tab1-kasa-try', formatCurrencyAmount(kasa[primaryCur], primaryCur));
                 const bankaPos = parseFloat(data.banka_pos_toplam_try) || 0;
-                _tab1SetText('tab1-banka-pos', '₺' + bankaPos.toLocaleString('tr-TR', {minimumFractionDigits: 2, maximumFractionDigits: 2}));
+                _tab1SetText('tab1-banka-pos', formatCurrencyAmount(bankaPos, primaryCur));
 
-                // Döviz nakit chip'leri (TRY hariç)
+                // Döviz nakit chip'leri (ana para birimi hariç)
                 const fxWrap = document.getElementById('tab1-kasa-fx-wrap');
                 if (fxWrap) {
-                    const fxEntries = Object.entries(kasa).filter(([k]) => k !== 'TRY');
+                    const fxEntries = Object.entries(kasa).filter(([k]) => k !== primaryCur);
                     fxWrap.innerHTML = fxEntries.map(([code, amt]) => {
-                        const symbol = ({USD:'$', EUR:'€', GBP:'£', CHF:'₣', CAD:'C$', AUD:'A$', QAR:'ر.ق', SAR:'ر.س'})[code] || (code + ' ');
-                        const n = parseFloat(amt) || 0;
-                        const fmt = symbol + n.toLocaleString('tr-TR', {minimumFractionDigits: 2, maximumFractionDigits: 2});
+                        const fmt = formatCurrencyAmount(amt, code);
                         return '<span class="tab1-cash-chip"><i class="bi bi-currency-exchange"></i> ' + code + ': <b>' + fmt + '</b></span>';
                     }).join('');
                 }
