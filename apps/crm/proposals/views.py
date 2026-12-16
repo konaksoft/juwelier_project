@@ -1,6 +1,7 @@
 from django.contrib.auth.decorators import login_required
 from django.http import JsonResponse
 from django.shortcuts import render, get_object_or_404
+from django.utils import timezone
 from django.views.decorators.http import require_http_methods
 
 from apps.helpers.errors import error_text
@@ -127,7 +128,7 @@ def get_all(request):
                 'status': p.get_status_display(),
                 'status_code': p.status,
                 'grand_total': f"{p.grand_total:,.2f} {p.currency}",
-                'created_at': p.created_at.strftime('%d.%m.%Y %H:%M'),
+                'created_at': timezone.localtime(p.created_at).strftime('%d.%m.%Y %H:%M'),
             })
 
         return JsonResponse({

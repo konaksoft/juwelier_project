@@ -1021,7 +1021,7 @@ def applications_get_all(request):
             'yearly_total': f"{currency_symbol}{r.yearly_total:,.2f}",
             'modules_summary': modules,
             'module_count': r.selected_modules.count(),
-            'created_on': r.created_on.strftime('%d.%m.%Y %H:%M') if r.created_on else '—',
+            'created_on': fmt_ts(r.created_on) or '—',
             'status': s_label,
             'status_code': r.status,
             'status_class': s_class,
