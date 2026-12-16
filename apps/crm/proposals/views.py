@@ -156,11 +156,11 @@ def add(request):
             date = request.POST.get('date')
             valid_until = request.POST.get('valid_until')
             status = request.POST.get('status', 'draft')
-            currency = request.POST.get('currency', 'USD')
+            currency = request.POST.get('currency', 'EUR')
             notes = request.POST.get('notes')
 
             discount_amount = parse_decimal_locale(request.POST.get('discount_amount'), default="0")
-            tax_rate = parse_decimal_locale(request.POST.get('tax_rate'), default="20")
+            tax_rate = parse_decimal_locale(request.POST.get('tax_rate'), default="19")
 
             defaults = {
                 'lead_id': lead_id if lead_id else None,
