@@ -426,27 +426,12 @@ def _reverse_cashbox_for_process(*, process_no: str, audit: dict) -> int:
     """
     FAZ 52 (S-03) — Kasa İptali Karşı Girişi.
 
-    Verilen process_no'ya bağlı tüm aktif (parent=None, REVERSAL DEĞİL)
-    CashboxLedger satırlarını bulur ve her biri için bir REVERSAL satırı
-    yazar. Bakiye snapshot orijinalin yönüne göre hesaplanır:
-      - Original is_inflow=True (INCOME/TRANSFER_IN/DAILY_OPEN) →
-        REVERSAL outflow olarak sayıldığı için bakiye DÜŞER.
-      - Original is_outflow (EXPENSE/TRANSFER_OUT) → REVERSAL outflow
-        kategorisinde ama parent ile eşleşip net etkisi (out - out =
-        out farkı oluşturmaz çünkü parent zaten outflow). Açıklama:
-        get_balance() outflow_types arasında REVERSAL'ı içerir →
-        REVERSAL eklenirse bakiye DÜŞER. Bu sebeple original EXPENSE
-        bir kayıt için REVERSAL yazmak bakiyeyi 2× düşürür → YANLIŞ.
+    Verilen process_no'ya bağlı her orijinal CashboxLedger satırı için
+    parent=orijinal olan bir karşı satır yazar; tipini
+    CashboxLedger.counter_movement_type belirler: giriş iptali REVERSAL
+    (kasadan çıkar), çıkış iptali INCOME (kasaya geri döner).
 
-    Bu nedenle yalnızca INCOME yönlü (kasa girişi) orijinaller için
-    REVERSAL yazıyoruz; EXPENSE yönlü orijinaller için ayrı bir
-    pozitif düzeltme satırı (henüz desteklenmiyor) gerekir. Toptan
-    kasa kalemi PURCHASE = ENTRY = INCOME olduğu için raporlanan
-    hata bu yolla düzelir; SALE = EXPENSE durumu kapsam dışı —
-    cancel_row PROC dalına özel uyarı log'u ile bilgilendirilir.
-
-    Idempotency: Aynı parent için ikinci REVERSAL yazılmaz (parent FK
-    üzerinden kontrol). reversed_count döner.
+    Idempotency: karşı satırı olan orijinal atlanır. reversed_count döner.
     """
     if not process_no:
         return 0
@@ -468,31 +453,18 @@ def _reverse_cashbox_for_process(*, process_no: str, audit: dict) -> int:
     )
 
     for _orig in _originals:
-        # Idempotent: bu original için zaten REVERSAL yazıldı mı?
-        if CashboxLedger.objects.filter(
-            parent=_orig,
-            movement_type=CashboxLedger.MovementType.REVERSAL,
-        ).exists():
+        # Idempotent: bu orijinalin karşı satırı (REVERSAL ya da INCOME) var mı?
+        if _orig.reversals.exists():
+            continue
+        # Gün kapanış düzeltmesi giriş/çıkış hareketi değildir.
+        if not (_orig.is_inflow or _orig.is_outflow):
             continue
 
-        # Yön kontrolü: yalnızca is_inflow (INCOME) için REVERSAL yaz.
-        # EXPENSE yönlü originaller (SALE → kasadan çıkış) için
-        # REVERSAL eklemek bakiyeyi yanlış yönde değiştirir → atla
-        # ve audit logu yaz.
-        if not _orig.is_inflow:
-            logger.warning(
-                "_reverse_cashbox_for_process: outflow-original atlandı "
-                "(process_no=%s, cb_id=%s, movement_type=%s) — kapsam dışı.",
-                process_no, _orig.pk, _orig.movement_type,
-            )
-            continue
-
-        # Bakiye snapshot: REVERSAL outflow_types içinde sayıldığı için
-        # kasanın bakiyesi orijinal tutar kadar düşer.
+        # Bakiye snapshot: karşı satır orijinalin bakiye etkisini geri alır.
         try:
             _new_bal = (
                 Decimal(str(_orig.cashbox.get_balance(_orig.currency)))
-                - Decimal(str(_orig.amount))
+                - _orig.signed_amount
             ).quantize(Decimal('0.01'))
         except Exception:
             _new_bal = Decimal('0.00')
@@ -501,7 +473,7 @@ def _reverse_cashbox_for_process(*, process_no: str, audit: dict) -> int:
             CashboxLedger.objects.create(
                 cashbox=_orig.cashbox,
                 store=_orig.store,
-                movement_type=CashboxLedger.MovementType.REVERSAL,
+                movement_type=_orig.counter_movement_type,
                 amount=_orig.amount,
                 currency=_orig.currency,
                 amount_eur_equivalent=_orig.amount_eur_equivalent,
@@ -1268,9 +1240,7 @@ def cancel_row(request):
                     # iptalinde Payment.is_cancelled=True yapıyoruz; ama
                     # CashboxLedger SSOT olduğu için karşı bir REVERSAL
                     # satırı yazılmazsa kasa bakiyesi şişiyordu. Helper
-                    # idempotent: aynı parent için ikinci REVERSAL yazmaz.
-                    # Outflow-yönlü originaller (SALE) kapsam dışı (yön
-                    # düzeltmesi ileri faza bırakıldı).
+                    # idempotent: aynı parent için ikinci karşı satır yazmaz.
                     try:
                         _cb_audit = extract_audit_context(request)
                         _reverse_cashbox_for_process(
