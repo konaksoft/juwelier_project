@@ -43,6 +43,11 @@ def create_retail_bulk_invoice(
     return None
 
 
+def create_expense_voucher_from_processes(processes, user, note=''):
+    """Stub — invoices app kaldırıldı."""
+    return None
+
+
 def _create_single_doc(store, customer, processes, doc_type, is_pos_flow, pavo_data, paid_amount):
     """Stub — invoices app kaldırıldı."""
     return None

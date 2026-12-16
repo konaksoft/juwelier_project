@@ -22,6 +22,7 @@ from django.shortcuts import get_object_or_404
 from django.utils import timezone
 
 from apps.process.models import Process
+from apps.process.invoice_process import create_expense_voucher_from_processes  # stub
 from apps.process.process_utils import _get_approval_status
 from apps.process.views import (
     _visible_processes, generate_process_no, own_process_no_or_new, update_product_stock,
@@ -1640,40 +1641,27 @@ def complete_process_wholesale(request):
                 'product_id': str(getattr(p.product, 'id', '') or ''),
             })
 
-        # 3. OTOMATİK FATURA / GİDER PUSULASI OLUŞTURMA
-        generated_invoice_id = None
-
-        # Alış (Gider Pusulası) gerektirenleri filtrele — sadece ürün kalemleri
+        # 3. GİDER PUSULASI — sadece alış yönlü ürün kalemleri
         purchase_items = [
             x for x in processed_rows
             if x.transaction_type in ('PURCHASE', 'STOCK_IN', 'RETURN')
         ]
-
+        invoice = None
         if purchase_items:
-            # ARTIK YENİ FONKSİYONU KULLANIYORUZ
-            try:
-                invoice = create_expense_voucher_from_processes(
-                    processes=purchase_items,
-                    user=request.user,
-                    note=f"Toptan İşlem No: {proc_no}"
-                )
-
-                generated_invoice_id = str(invoice.id)
-
-                # Oluşan Fatura Numarasını Process satırlarına geri yaz
+            # Bu sürümde fatura modülü yok; fonksiyon None döner ve belge oluşmaz.
+            invoice = create_expense_voucher_from_processes(
+                processes=purchase_items, user=request.user, note=f'Toptan İşlem No: {proc_no}')
+            if invoice:
                 for pp in purchase_items:
                     pp.invoice_no = invoice.invoice_no
                     pp.save(update_fields=['invoice_no'])
 
-            except Exception as e:
-                # Fatura oluşmazsa bile işlemi durdurma, logla
-                print(f"Fatura oluşturma hatası: {e}")
-
         return JsonResponse({
             'result': True,
-            'message': 'İşlem tamamlandı, cariye işlendi ve gider pusulası oluştu.',
-            'invoice_id': generated_invoice_id,
-            'has_invoice': bool(generated_invoice_id)
+            'message': ('İşlem tamamlandı, cariye işlendi ve gider pusulası oluştu.' if invoice
+                        else 'İşlem tamamlandı ve cariye işlendi.'),
+            'invoice_id': str(invoice.id) if invoice else None,
+            'has_invoice': bool(invoice),
         })
 
     except ValidationError as e:
