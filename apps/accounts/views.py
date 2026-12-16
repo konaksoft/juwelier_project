@@ -420,7 +420,7 @@ def login_view(request):
                                 # Adminleri bul
                                 admins = Users.objects.filter(store=user_info.store, role__name__iexact="admin",
                                                               is_active=True)
-                                login_time = timezone.now().strftime('%Y-%m-%d %H:%M:%S')
+                                login_time = timezone.localtime().strftime('%Y-%m-%d %H:%M:%S')
 
                                 for admin in admins:
                                     EmailService.send(

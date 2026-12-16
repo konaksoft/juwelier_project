@@ -1164,7 +1164,7 @@ def detail_view(request, record_id):
                 'efatura_active': bool(cred and cred.efatura_active),
                 'banking_active': bool(cred and cred.banking_active),
                 'last_check': (
-                    cred.last_health_check_at.strftime('%d.%m.%Y %H:%M')
+                    timezone.localtime(cred.last_health_check_at).strftime('%d.%m.%Y %H:%M')
                     if cred and cred.last_health_check_at else None
                 ),
             })

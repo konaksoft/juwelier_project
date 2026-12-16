@@ -3056,7 +3056,7 @@ def export_detailed_report_pdf(request):
         or getattr(store, 'name', None)
         or 'Kuyum Plus'
     )
-    report_date = timezone.now().strftime('%d/%m/%Y %H:%M')
+    report_date = timezone.localtime().strftime('%d/%m/%Y %H:%M')
 
     html_string = render_to_string(
         'management/gold_purchases/detailed_report_pdf.html',
