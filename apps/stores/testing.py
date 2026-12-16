@@ -9,7 +9,6 @@ from apps.stores.models import Company, Stores
 
 class TwoStoreTestCase(TestCase):
     permission_codes = ()
-    # Mağaza Admin rolündeki menüler: Ana Sayfa, Ürün, Barkod, Kasa, Toptan, İşlemler, Banka
     # Mağaza Admin rolündeki menüler
     menu_codes = (
         'ABC1001D', 'ABC1002D', 'ABC1003D', 'ABC1006D', 'ABC1007D', 'ABC1008D', 'ABC1009D', 'ABC1011D', 'ABC1012D',

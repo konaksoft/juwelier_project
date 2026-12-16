@@ -7,7 +7,7 @@ Test Senaryosu:
 
 Assertions:
   1. İşlem başarıyla kaydedilmeli.
-  2. Payment: amount=10500, commission_amount=500, net_amount=10000
+  2. Payment: amount=10500, commission_amount=525 (çekilen tutarın %5'i), net_amount=9975
   3. Müşterinin cari bakiyesinde (payable_hs, receivable_hs) değişiklik OLMAMALI.
 """
 
@@ -39,7 +39,7 @@ class POSCommissionBalanceTest(TestCase):
         """Test veritabanı kurulumu"""
         # Şirket
         self.company = Company.objects.create(
-            company_name='Test Kuyumcu A.Ş.',
+            title='Test Kuyumcu A.Ş.',
             tax_number='1234567890',
         )
 
@@ -50,11 +50,8 @@ class POSCommissionBalanceTest(TestCase):
             title='Test Mağazası',
         )
 
-        # Mağaza konfigürasyonu
-        self.config = StoreConfiguration.objects.create(
-            store=self.store,
-            is_safe_approval_required=False,
-        )
+        # Mağaza konfigürasyonu (mağazayla birlikte otomatik oluşur)
+        StoreConfiguration.objects.filter(store=self.store).update(is_safe_approval_required=False)
 
         # Kullanıcı
         self.user = User.objects.create_user(
@@ -199,10 +196,11 @@ class POSCommissionBalanceTest(TestCase):
         self.assertIsNotNone(payment, "Kart Payment kaydı oluşturulmalı")
         self.assertEqual(payment.amount, Decimal('10500.00'),
                          "Payment.amount = 10.500 TL (komisyon dahil)")
-        self.assertEqual(payment.commission_amount, Decimal('500.00'),
-                         "Payment.commission_amount = 500 TL")
-        self.assertEqual(payment.net_amount, Decimal('10000.00'),
-                         "Payment.net_amount = 10.000 TL")
+        # Banka payını sunucu, çekilen tutarın tamamı üzerinden hesaplar (POSCommissionService).
+        self.assertEqual(payment.commission_amount, Decimal('525.00'),
+                         "Payment.commission_amount = 10.500 x %5 = 525 TL")
+        self.assertEqual(payment.net_amount, Decimal('9975.00'),
+                         "Payment.net_amount = 9.975 TL")
 
         # ── ASSERTION 3 (EN ÖNEMLİ): Müşteri bakiyesi DEĞİŞMEMELİ ──
         self.customer.refresh_from_db()
