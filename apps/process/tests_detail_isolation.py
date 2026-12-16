@@ -36,13 +36,19 @@ class ProcessDetailIsolationTests(TestCase):
     def _assert_status(self, process_no, status):
         for name in self.NAMES:
             with self.subTest(name=name, process_no=process_no):
-                self.assertEqual(self.client.get(reverse(name, args=[process_no])).status_code, status)
+                response = self.client.get(reverse(name, args=[process_no]), follow=True)
+                self.assertEqual(response.status_code, status)
 
     def test_store_user_sees_only_own(self):
         self._login('magaza', 'STORE', store=self.stores[0])
         self._assert_status('P1', 200)
         self._assert_status('P2', 404)
         self._assert_status('YOK', 404)
+
+    def test_old_address_redirects_to_detail(self):
+        self._login('eski', 'STORE', store=self.stores[0])
+        response = self.client.get(reverse('process:process_detail', args=['P1']))
+        self.assertRedirects(response, reverse('process:detail', args=['P1']))
 
     def test_platform_sees_all(self):
         for username, fields in (('personel', {'is_staff': True}), ('super', {'is_superuser': True})):
