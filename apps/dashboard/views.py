@@ -14,6 +14,8 @@ from apps.products.models import Products
 from apps.stores.access import price_products
 from apps.suppliers.models import Suppliers
 from apps.process.models import Process, Payment
+from apps.banking.bank_views import get_bank_balance_qs
+from apps.settings.currency import get_store_primary_currency
 from apps.definitions.categories.models import Categories
 # --- FAZ 4: StockSnapshot ve StockLedger entegrasyonu ---
 from apps.stock_management.models import StockSnapshot, StockLedger
@@ -1167,36 +1169,32 @@ def generate_bank_balance_report(request):
     else:
         return HttpResponse("Geçersiz periyot seçildi.", status=400)
 
-    try:
-        installment = int(request.GET.get("installment", "1"))
-        if installment not in (1, 3, 6, 9, 12):
-            installment = 1
-    except Exception:
-        installment = 1
-
-    active_bank_ids = (
-        Payment.objects
-        .filter(
-            bank_account__store=store,
-            date__date__gte=start_date,
-            date__date__lte=today
-        )
-        .values_list('bank_account_id', flat=True)
-        .distinct()
-    )
-
-    items = []
-    total_in = D(0)
-    total_out = D(0)
-
-    total_cc_gross_in = D(0)
-    total_cc_commission = D(0)
-    total_cc_net_in = D(0)
-
+    # Bakiye ölçüsü kasa listesiyle aynı. Dönem sonu bugün olduğundan kapanış güncel bakiyedir.
+    period_rows = {account.pk: account for account in get_bank_balance_qs(store, since=start_date)}
+    primary_currency = get_store_primary_currency(store)
     grouped_rows = []
-    if items:
-        grouped_rows.append({"is_group": True, "group": "BANKA HESAPLARI"})
-        grouped_rows.extend(items)
+    total_in = total_out = D(0)
+    for account_type, group in (('BANK', 'BANKA HESAPLARI'), ('POS', 'POS HESAPLARI'), ('CASH', 'KASALAR')):
+        rows = []
+        for account in get_bank_balance_qs(store).filter(account_type=account_type).order_by('name'):
+            money_in, money_out = period_rows[account.pk].total_in, period_rows[account.pk].total_out
+            closing = account.total_in - account.total_out
+            if not (closing or money_in or money_out):
+                continue
+            rows.append({
+                "stok_kodu": f"{account.name} ({account.currency})",
+                "ilk_stok": fmt_tr(closing - money_in + money_out),
+                "giren": fmt_tr(money_in),
+                "cikan": fmt_tr(money_out),
+                "olmali": fmt_tr(closing),
+                "stok_durum": fmt_tr(closing),
+            })
+            # Özet tek para birimindedir; döviz hesapları yalnız kendi satırında görünür.
+            if account.currency == primary_currency:
+                total_in += money_in
+                total_out += money_out
+        if rows:
+            grouped_rows += [{"is_group": True, "group": group}, *rows]
 
     net_total_tl = total_in - total_out
 
@@ -1233,10 +1231,6 @@ def generate_bank_balance_report(request):
         "store_id": store_id_text,
         "store_display_id": store_id_text,
 
-        "cc_installment_used": installment,
-        "cc_period_gross_in": fmt_tr(total_cc_gross_in, 2),
-        "cc_period_est_commission": fmt_tr(total_cc_commission, 2),
-        "cc_period_est_net_in": fmt_tr(total_cc_net_in, 2),
     }
 
     html = render_to_string("management/dashboard/bank_balance_report.html", context, request=request)

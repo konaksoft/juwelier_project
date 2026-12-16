@@ -1,9 +1,14 @@
 """Açık Bankacılık hareket tablosu ve eşleşme kaldırma."""
 import json
+from datetime import timedelta
 from decimal import Decimal
+from unittest import mock
 
+from django.template.loader import render_to_string
 from django.urls import reverse
+from django.utils import timezone
 
+from apps.banking.bank_views import get_account_summary, get_bank_balance_qs
 from apps.banking.models import BankAccount, BankTransaction, CashboxLedger, IncomeExpenseLedger
 from apps.customers.models import Customers
 from apps.process.models import Payment
@@ -56,3 +61,46 @@ class ExpenseReverseTests(TwoStoreTestCase):
                 self.assertEqual(register.get_balance(), Decimal('0'))
                 self.assertFalse(self.client.post(url, {'entry_id': entry.id}).json()['result'])
                 self.assertEqual(register.get_balance(), Decimal('0'))
+
+
+class AccountSummaryTests(TwoStoreTestCase):
+    """Hesap detayı ve banka raporu kasa listesiyle aynı bakiyeyi gösterir."""
+
+    def setUp(self):
+        super().setUp()
+        self.pos = BankAccount.objects.create(store=self.store_a, name='POS', account_type='POS', currency='EUR')
+        self.usd = BankAccount.objects.create(store=self.store_a, name='Dolar', account_type='CASH', currency='USD')
+        old = timezone.now() - timedelta(days=3)
+        for data in (
+                # Euro kuru bulunduğunda currency_amount brüt tutarla dolar; bankaya giren yine net tutardır.
+                dict(amount=100, currency_amount=100, commission_amount=5, net_amount=95),
+                dict(amount=40, commission_amount=2, net_amount=38, date=old),
+                dict(amount=10, is_output=True),
+                dict(amount=999, is_cancelled=True), dict(amount=888, is_approved=False)):
+            Payment.objects.create(payment_type='CREDIT_CARD', bank_account=self.pos, **data)
+        Payment.objects.create(payment_type='CASH', bank_account=self.usd, amount=90, currency_amount=100)
+
+    def test_summary_matches_the_list(self):
+        for account, gross, net, commission in ((self.pos, 130, 123, 7), (self.usd, 100, 100, 0)):
+            with self.subTest(account=account.name):
+                summary = get_account_summary(account)
+                listed = get_bank_balance_qs(self.store_a).get(pk=account.pk)
+                self.assertEqual((summary['balance'], summary['balance_net'], summary['total_commission']),
+                                 (gross, net, commission))
+                self.assertEqual(listed.total_in - listed.total_out, net)
+
+    def test_report_rows(self):
+        url = reverse('dashboard:generate_bank_balance_report')
+        for period, opening, money_in, total in (('daily', '38,00', '95,00', '85,00'),
+                                                 ('weekly', '0,00', '133,00', '123,00')):
+            with self.subTest(period=period), mock.patch(
+                    'apps.dashboard.views.render_to_string', wraps=render_to_string) as render:
+                self.assertEqual(self.client.get(url, {'period': period}).status_code, 200)
+                context = render.call_args.args[1]
+                rows = {row['stok_kodu']: row for row in context['rows'] if not row.get('is_group')}
+                self.assertEqual(set(rows), {'POS (EUR)', 'Dolar (USD)'})
+                row = rows['POS (EUR)']
+                self.assertEqual([row[k] for k in ('ilk_stok', 'giren', 'cikan', 'olmali', 'stok_durum')],
+                                 [opening, money_in, '10,00', '123,00', '123,00'])
+                # Dolar hesabı euro özetine karışmaz.
+                self.assertEqual(context['sum_net_total_tl'], total)
