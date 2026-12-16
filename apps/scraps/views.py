@@ -2235,7 +2235,7 @@ def pool_detail(request, scrap_id):
         'total_value_hs': d_fmt(total_value_hs, 3),
         'ledger_count': ledger_count,
         'total_sold_hs': d_fmt(total_sold_hs, 3),
-        'last_activity_date': last_activity_date.strftime('%d %b %Y · %H:%M') if last_activity_date else '-',
+        'last_activity_date': timezone.localtime(last_activity_date).strftime('%d %b %Y · %H:%M') if last_activity_date else '-',
 
         # Filtre dropdown'u
         'suppliers': suppliers,
@@ -2785,7 +2785,7 @@ def pool_ledger(request, scrap_id):
             'id': str(row.id),
             'ledger_id': str(row.id),  # FAZ 13.1 — frontend fallback için
             'date_iso': row.created_on.isoformat() if row.created_on else None,
-            'date_short': row.created_on.strftime('%d %b %Y · %H:%M') if row.created_on else '-',
+            'date_short': timezone.localtime(row.created_on).strftime('%d %b %Y · %H:%M') if row.created_on else '-',
             'direction': row.direction,
             'reason': row.reason,
             'type_label': type_label,

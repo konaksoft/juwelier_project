@@ -162,7 +162,7 @@ def get_company_backups(request):
 
         data.append({
             'id': str(b.id),
-            'created_at': b.created_at.strftime('%Y-%m-%d %H:%M'),
+            'created_at': timezone.localtime(b.created_at).strftime('%Y-%m-%d %H:%M'),
             'file_size': b.file_size or '0 MB',
             'created_by': b.created_by_user or '-',
             'note': b.note or '-',
@@ -891,10 +891,10 @@ def get_audit_log(request):
     for ral in qs[:500]:  # son 500 kayıt
         data.append({
             'id': str(ral.id),
-            'restored_at': ral.restored_at.strftime('%Y-%m-%d %H:%M:%S'),
+            'restored_at': timezone.localtime(ral.restored_at).strftime('%Y-%m-%d %H:%M:%S'),
             'restore_type': ral.restore_type,
             'backup_id': str(ral.backup_id),
-            'backup_date': ral.backup.created_at.strftime('%Y-%m-%d %H:%M') if ral.backup else '-',
+            'backup_date': timezone.localtime(ral.backup.created_at).strftime('%Y-%m-%d %H:%M') if ral.backup else '-',
             'company': ral.backup.company.title if ral.backup and ral.backup.company else '-',
             'restored_by': str(ral.restored_by) if ral.restored_by else '-',
             'content_type': ral.content_type.model if ral.content_type else '-',

@@ -1105,7 +1105,7 @@ def get_stock_movements_log(request):
         user_name = f"{ledger.created_by.first_name} {ledger.created_by.last_name}" if ledger.created_by else "-"
         direction_display = "Giriş" if ledger.direction == StockLedger.Direction.IN else "Çıkış"
         reason_display = ledger.get_reason_display() if hasattr(ledger, 'get_reason_display') else str(ledger.reason)
-        date_str = ledger.created_on.strftime('%d.%m.%Y %H:%M')
+        date_str = timezone.localtime(ledger.created_on).strftime('%d.%m.%Y %H:%M')
 
         is_weight_based = False
         if ledger.quantity_gram and ledger.quantity_gram != 0:

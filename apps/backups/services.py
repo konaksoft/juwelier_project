@@ -596,7 +596,7 @@ class BackupService:
                     restore_notes=(
                         f"[JSON] Tam firma geri yüklemesi tamamlandı. "
                         f"{deserialized_count} kayıt yüklendi. "
-                        f"Yedek tarihi: {backup.created_at.strftime('%d.%m.%Y %H:%M')}."
+                        f"Yedek tarihi: {timezone.localtime(backup.created_at).strftime('%d.%m.%Y %H:%M')}."
                     ),
                 )
 
@@ -791,7 +791,7 @@ class BackupService:
                 notes_lines = [
                     f"[ZIP] Tam firma geri yüklemesi tamamlandı.",
                     f"{deserialized_count} kayıt yüklendi.",
-                    f"Yedek tarihi: {backup.created_at.strftime('%d.%m.%Y %H:%M')}.",
+                    f"Yedek tarihi: {timezone.localtime(backup.created_at).strftime('%d.%m.%Y %H:%M')}.",
                     f"Manifest version: {manifest.get('version', '?')}.",
                 ]
                 if media_included:

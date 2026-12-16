@@ -117,7 +117,7 @@ def get_all(request):
     for entry in queryset:
         created_on = entry['created_on']
         if created_on:
-            entry['created_on'] = created_on.strftime('%d/%m/%Y %H:%M')
+            entry['created_on'] = timezone.localtime(created_on).strftime('%d/%m/%Y %H:%M')
         data.append(entry)
 
     return JsonResponse({

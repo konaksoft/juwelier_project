@@ -3,6 +3,7 @@ from django.contrib.auth.decorators import login_required
 from django.db import transaction
 from django.http import JsonResponse
 from django.shortcuts import render
+from django.utils import timezone
 from django.views.decorators.http import require_http_methods
 from django.db.models import Q
 
@@ -136,7 +137,7 @@ def get_all(request):
                 'order': r.order,
                 'is_active': r.is_active,
                 'image_url': img_url,
-                'created_at': r.created_at.strftime('%d.%m.%Y %H:%M')
+                'created_at': timezone.localtime(r.created_at).strftime('%d.%m.%Y %H:%M')
             })
 
         return JsonResponse({
