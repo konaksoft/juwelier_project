@@ -290,6 +290,64 @@
             color: #5b6b80; font-weight: 600; font-size: .72rem;
             text-decoration: underline; margin-left: 6px;
         }
+
+        /* ── TR düzeni: Tahsilat / Ödeme modalı (yalnız görünüm) ── */
+        #debtCollectionModal .modal-content { border-radius: 12px; border: 1px solid var(--kp-border, #e6ebf2); }
+        #debtCollectionModal .ctx-head {
+            display: flex; align-items: flex-start; justify-content: space-between;
+            padding: 16px 22px; border-bottom: 1px solid var(--kp-border, #e6ebf2); background: #fff;
+        }
+        #debtCollectionModal .ctx-title { font-size: 19px; font-weight: 700; color: #0f172a; margin: 0 0 2px; }
+        #debtCollectionModal .ctx-sub { font-size: 13px; color: #64748b; display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+        #debtCollectionModal .modal-body { padding: 18px 22px !important; }
+        #debtCollectionModal .balance-card,
+        #debtCollectionModal .balance-card.is-debt,
+        #debtCollectionModal .balance-card.is-credit,
+        #debtCollectionModal .balance-card.is-zero {
+            background: #fbfcfe; border: 1px solid var(--kp-border, #e6ebf2); border-radius: 10px; padding: 12px 14px;
+        }
+        #debtCollectionModal .balance-card #modalBalanceIcon {
+            width: 34px; height: 34px; border-radius: 50%; display: inline-flex; align-items: center; justify-content: center;
+            font-size: 14px !important; background: #f1f5f9;
+        }
+        #debtCollectionModal .balance-card.is-credit #modalBalanceIcon { background: #dcfce7; }
+        #debtCollectionModal .balance-card.is-debt #modalBalanceIcon { background: #fee2e2; }
+        #debtCollectionModal .balance-card.is-credit #modalBalanceDisplay { color: #16a34a; }
+        #debtCollectionModal .balance-card.is-debt #modalBalanceDisplay { color: #dc2626; }
+        #debtCollectionModal .ctx-step__label {
+            display: flex; align-items: center; gap: 8px;
+            font-size: 13px; font-weight: 700; color: #0f172a; margin-bottom: 7px;
+        }
+        #debtCollectionModal .ctx-step__no {
+            display: inline-flex; align-items: center; justify-content: center; flex: 0 0 auto;
+            width: 19px; height: 19px; border-radius: 50%;
+            background: #e2e8f0; color: #334155; font-size: 11px; font-weight: 700;
+        }
+        #debtCollectionModal #directionFullRow label[data-direction] {
+            position: relative; align-items: center; height: 100%;
+            padding: 11px 14px !important; border: 1px solid var(--kp-border, #e6ebf2) !important;
+            border-radius: 9px; background: #fff !important;
+        }
+        #debtCollectionModal #directionFullRow label[data-direction]:hover { border-color: #cbd5e1 !important; background: #f8fafc !important; }
+        #debtCollectionModal #directionFullRow label[data-direction] .form-check {
+            position: absolute; opacity: 0; width: 1px; height: 1px; overflow: hidden; margin: 0 !important;
+        }
+        #debtCollectionModal #directionFullRow label[data-direction] .ms-3 { margin-left: 0 !important; }
+        #debtCollectionModal #directionFullRow label[data-direction="collection"].active { border-color: #86c9a3 !important; background: #f6fbf8 !important; }
+        #debtCollectionModal #directionFullRow label[data-direction="payment"].active { border-color: #cbd5e1 !important; background: #f8fafc !important; }
+        #debtCollectionModal #directionFullRow label[data-direction] .fs-8 { font-size: 11.5px !important; color: #64748b !important; }
+        #debtCollectionModal .ctx-foot {
+            padding: 14px 22px !important; border-top: 1px solid var(--kp-border, #e6ebf2); background: #fbfcfe !important;
+        }
+        #debtCollectionModal .ctx-btn {
+            display: inline-flex; align-items: center; gap: 8px;
+            padding: 10px 18px; border-radius: 8px; border: 1px solid transparent;
+            font-size: 14px; font-weight: 600; line-height: 1.2;
+        }
+        #debtCollectionModal .ctx-btn--ghost { background: #fff; border-color: var(--kp-border, #e6ebf2); color: #334155; }
+        #debtCollectionModal .ctx-btn--ghost:hover { background: #f8fafc; }
+        #debtCollectionModal #btnSaveDebtCollection.ctx-btn--go { background: #16a34a; border-color: #16a34a; color: #fff; }
+        #debtCollectionModal #btnSaveDebtCollection.ctx-btn--go:hover { background: #15803d; }
     </style>
 {% endblock header %}
 
@@ -1206,19 +1264,13 @@
          data-customer-id="{{ customer.id }}">
         <div class="modal-dialog modal-dialog-centered modal-lg modal-dialog-scrollable">
             <div class="modal-content">
-                <div class="modal-header bg-light-primary py-3">
-                    <div class="d-flex align-items-center gap-3 flex-grow-1">
-                        <div class="symbol symbol-40px">
-                            <span class="symbol-label bg-primary text-white">
-                                <i class="fa-solid fa-cash-register fs-3 text-white"></i>
-                            </span>
-                        </div>
-                        <div>
-                            <h3 class="modal-title fw-bold text-primary mb-0">Cari Hesap İşlemi</h3>
-                            <span class="text-muted fw-semibold fs-7">Tahsilat / Ödeme &middot;
-                                <span id="modalModeBadge" class="mode-pill mode-pill--customer">
-                                    <i class="fa-solid fa-user fs-9"></i> Müşteri Modu
-                                </span>
+                <div class="modal-header ctx-head">
+                    <div>
+                        <h3 class="modal-title ctx-title">Tahsilat / Ödeme</h3>
+                        <div class="ctx-sub">
+                            <span>Müşteri: {{ customer.first_name }} {{ customer.last_name }}{% if customer.customer_number %} · {{ customer.customer_number }}{% endif %}</span>
+                            <span id="modalModeBadge" class="mode-pill mode-pill--customer">
+                                <i class="fa-solid fa-user fs-9"></i> Müşteri Modu
                             </span>
                         </div>
                     </div>
@@ -1260,7 +1312,7 @@
                              Bakiye sıfır değilse büyük seçim kartları gizlenir; yalnızca
                              rozet görünür. "Değiştir" linki tıklanırsa kartlar geri gelir. -->
                         <div class="mb-3" id="directionPillRow" style="display:none;">
-                            <label class="form-label fw-bold mb-1">İşlem Yönü</label>
+                            <label class="ctx-step__label mb-1"><span class="ctx-step__no">1</span> İşlem Yönü</label>
                             <div>
                                 <span class="direction-pill" id="directionPill">
                                     <i class="fa-solid fa-arrow-down"></i>
@@ -1270,7 +1322,7 @@
                             </div>
                         </div>
                         <div class="mb-4" id="directionFullRow">
-                            <label class="form-label fw-bold form-required">İşlem Yönü</label>
+                            <label class="ctx-step__label"><span class="ctx-step__no">1</span> İşlem Yönü</label>
                             <div class="row g-3" data-kt-buttons="true">
                                 <div class="col-6">
                                     <label class="btn btn-outline btn-outline-dashed btn-active-light-success d-flex text-start p-3 active"
@@ -1309,9 +1361,10 @@
 
                         <!-- 3) KASA / BANKA HESABI SEÇİCİ — FAZ 22 KÖR NOKTA KAPATMA -->
                         <div class="mb-4">
-                            <label class="form-label fw-bold form-required">
-                                Kasa / Banka Hesabı
-                                <i class="fa-solid fa-circle-info text-muted small ms-1"
+                            <label class="ctx-step__label">
+                                <span class="ctx-step__no">2</span> Kasa / Banka Hesabı
+                                <span class="text-danger">*</span>
+                                <i class="fa-solid fa-circle-info text-muted small"
                                    title="Tahsilatın yazılacağı kasa. Para birimi seçimine göre uygun kasalar listelenir."></i>
                             </label>
                             <select class="form-select form-select-solid fw-bold" id="bankAccountSel"
@@ -1322,6 +1375,7 @@
                         </div>
 
                         <!-- 4) PARA BİRİMİ + KUR + TUTAR -->
+                        <div class="ctx-step__label"><span class="ctx-step__no">3</span> Tutar</div>
                         <div class="row g-3 mb-3">
                             <div class="col-md-4">
                                 <label class="form-label fw-bold form-required">Para Birimi</label>
@@ -1538,15 +1592,11 @@
                     </form>
                 </div>
 
-                <div class="modal-footer bg-light py-3">
-                    <div class="me-auto fs-8 text-muted">
-                        <i class="fa-solid fa-shield-halved me-1"></i>
-                        Tüm işlem atomik olarak Payment + CashboxLedger + CustomerLedger defterlerine yazılır.
-                    </div>
-                    <button type="button" class="btn btn-light btn-active-light-primary" data-bs-dismiss="modal">
-                        <i class="fa-solid fa-xmark me-1"></i> İptal
+                <div class="modal-footer ctx-foot">
+                    <button type="button" class="ctx-btn ctx-btn--ghost" data-bs-dismiss="modal">
+                        <i class="fa-solid fa-xmark"></i> İptal
                     </button>
-                    <button type="button" class="btn btn-success" id="btnSaveDebtCollection">
+                    <button type="button" class="btn ctx-btn ctx-btn--go" id="btnSaveDebtCollection">
                         <span class="indicator-label">
                             <i class="fa-solid fa-circle-check me-1"></i> Kaydet ve Bitir
                         </span>
@@ -3373,7 +3423,8 @@
                 const $delta   = document.getElementById('reconcileDelta');
                 if (!$row || !$banner) return;
 
-                $row.style.display = '';
+                // TR düzeni: normal (tutarlı) durumda şerit hiç görünmez; yalnız fark varsa açılır.
+                $row.style.display = drift <= 0.005 ? 'none' : '';
                 $banner.classList.remove('reconcile-banner--ok','reconcile-banner--warn','reconcile-banner--err');
 
                 if (drift <= 0.005) {

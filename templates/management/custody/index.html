@@ -1052,6 +1052,66 @@
             .emanet-management-page .emn-kpis { grid-template-columns: minmax(0, 1fr); }
             .emanet-management-page .emn-switch { flex: 1 1 100%; }
         }
+
+        /* ── TR düzeni: satır rozetleri / işlem düğmeleri / müşteri adı (yalnız görünüm) ── */
+        .emanet-management-page #custody_table a.cust-link { color: #1e293b !important; font-weight: 700; }
+        .emanet-management-page #custody_table a.cust-link:hover { color: var(--emn-primary-text, #6531c8) !important; }
+        .emanet-management-page .emn-status {
+            display: inline-flex; align-items: center; gap: 6px; padding: 5px 10px; border-radius: 8px;
+            font-size: 11px; font-weight: 700; white-space: nowrap;
+        }
+        .emanet-management-page .emn-status::before {
+            content: ''; width: 6px; height: 6px; border-radius: 50%; background: currentColor;
+        }
+        .emanet-management-page .emn-status--held { background: var(--emn-primary-soft); color: #6531c8; }
+        .emanet-management-page .emn-status--done { background: var(--emn-green-soft); color: #0b8a5f; }
+        .emanet-management-page .emn-status--offset { background: #fff4dd; color: #a26b0a; }
+        .emanet-management-page .emn-status--void { background: #fdecef; color: #cf3355; }
+        .emanet-management-page .emn-status--muted { background: var(--emn-slate-soft); color: #6b7996; }
+        .emanet-management-page #custody_table td .btn.btn-sm {
+            height: 32px; min-width: 32px; padding: 0 10px !important; border-radius: 8px;
+            display: inline-flex; align-items: center; justify-content: center; gap: 4px;
+            background: #fff; border: 1px solid var(--emn-line, #e6eaf2); color: #4b5873;
+            font-size: 12px; font-weight: 600; box-shadow: none;
+        }
+        .emanet-management-page #custody_table td .btn.btn-sm i { color: inherit; }
+        .emanet-management-page #custody_table td .btn.btn-sm:hover { background: #f6f8fc; border-color: #cfd6e4; color: #1e293b; }
+        .emanet-management-page #custody_table td .btn.btn-light-success { color: #0b8a5f; border-color: #bfe8d4; background: #f3fbf7; }
+        .emanet-management-page #custody_table td .btn.btn-emanet-reverse { color: #cf3355; border-color: #f6c9d3; background: #fff7f9; }
+        .emanet-management-page #custody_table td .btn.btn-emanet-reverse:hover { background: #cf3355; color: #fff; }
+        .emanet-management-page #custody_table td.emn-num { font-variant-numeric: tabular-nums; color: #1e293b; font-weight: 600; }
+        .emanet-management-page #custody_table td.emn-num-hs { color: var(--emn-primary-text, #6531c8); font-weight: 700; }
+
+        /* ── addCustodyModal: TR düzeni (segment tür seçici, tek satır ürün alanı, kompakt toplam şeridi) ── */
+        #addCustodyModal .cs-type-seg {
+            display: flex; gap: 4px; padding: 4px; margin: 0;
+            background: #f1f5f9; border: 1px solid #e2e8f0; border-radius: 10px;
+        }
+        #addCustodyModal .cs-type-seg > .col-4 { flex: 1 1 0; width: auto; max-width: none; padding: 0; margin: 0; }
+        #addCustodyModal .cs-type-seg label[data-custody-type] {
+            position: relative; justify-content: center; align-items: center; width: 100%;
+            padding: 8px 10px !important; border: 0 !important; border-radius: 8px;
+            background: transparent !important; box-shadow: none !important;
+        }
+        #addCustodyModal .cs-type-seg label[data-custody-type] .form-check {
+            position: absolute; opacity: 0; width: 1px; height: 1px; overflow: hidden; margin: 0 !important;
+        }
+        #addCustodyModal .cs-type-seg label[data-custody-type] .ms-3 { margin-left: 0 !important; }
+        #addCustodyModal .cs-type-seg label[data-custody-type] .fs-8 { display: none !important; }
+        #addCustodyModal .cs-type-seg label[data-custody-type] .fs-6 { font-size: 13.5px !important; color: #475569 !important; }
+        #addCustodyModal .cs-type-seg label[data-custody-type] .fs-6 i { color: #94a3b8 !important; }
+        #addCustodyModal .cs-type-seg label[data-custody-type]:hover { background: rgba(255,255,255,.6) !important; }
+        #addCustodyModal .cs-type-seg label[data-custody-type].active {
+            background: #fff !important; box-shadow: 0 1px 3px rgba(15,23,42,.10) !important;
+        }
+        #addCustodyModal .cs-type-seg label[data-custody-type].active .fs-6,
+        #addCustodyModal .cs-type-seg label[data-custody-type].active .fs-6 i { color: var(--bs-primary, #1b84ff) !important; }
+        #addCustodyModal .custody-preview-card { padding: 10px 16px; }
+        #addCustodyModal .custody-preview-card > .d-flex > div:first-child {
+            display: flex; align-items: center; justify-content: space-between; width: 100%; gap: 12px;
+        }
+        #addCustodyModal .custody-preview-card #custody_amount_hs_display { font-size: 17px !important; margin-top: 0 !important; }
+        #addCustodyModal .custody-preview-card > .d-flex > i { display: none; }
     </style>
     <link href="{% static 'management/plugins/custom/datatables/datatables.bundle.css' %}" rel="stylesheet"/>
 {% endblock header %}
@@ -1136,7 +1196,7 @@
                 </div>
 
                 <div class="emn-kpi emn-kpi--blue">
-                    <div class="emn-kpi__icon"><i class="fa-solid fa-lira-sign"></i></div>
+                    <div class="emn-kpi__icon"><i class="fa-solid fa-euro-sign"></i></div>
                     <div class="emn-kpi__body">
                         <div class="emn-kpi__label">€ Karşılığı (Bugün)</div>
                         <div class="emn-kpi__value" id="kpi_tl_today">0,00</div>
@@ -1158,12 +1218,12 @@
             <div class="emn-card">
 
                 <div class="emn-tabs" id="custodyTabs" role="tablist">
-                    <button class="emn-tab active" data-tab="IN" type="button">Emanet</button>
-                    <button class="emn-tab" data-tab="OUT" type="button">Teslim Edilenler</button>
+                    <button class="emn-tab active" data-tab="IN" type="button">Emanette <span class="emn-tab__count" data-tab-count="IN"></span></button>
+                    <button class="emn-tab" data-tab="OUT" type="button">Teslim Edilenler <span class="emn-tab__count" data-tab-count="OUT"></span></button>
                     <!-- FAZ 22 — OFFSET / REVERSAL / Tümü -->
-                    <button class="emn-tab" data-tab="OFFSET" type="button">Mahsuplaşmalar</button>
-                    <button class="emn-tab" data-tab="REVERSAL" type="button">İptaller</button>
-                    <button class="emn-tab" data-tab="ALL" type="button">Tümü</button>
+                    <button class="emn-tab" data-tab="OFFSET" type="button">Mahsuplaşmalar <span class="emn-tab__count" data-tab-count="OFFSET"></span></button>
+                    <button class="emn-tab" data-tab="REVERSAL" type="button">İptaller <span class="emn-tab__count" data-tab-count="REVERSAL"></span></button>
+                    <button class="emn-tab" data-tab="ALL" type="button">Tümü <span class="emn-tab__count" data-tab-count="ALL"></span></button>
                 </div>
 
                 <div class="emn-toolbar" id="tableToolbar">
@@ -1258,7 +1318,7 @@
                         <!-- 2) EMANET TÜRÜ — kart seçici (tahsilat yönü kartları gibi) -->
                         <div class="mb-4">
                             <label class="form-label fw-bold form-required">Emanet Türü</label>
-                            <div class="row g-3" data-kt-buttons="true">
+                            <div class="row g-3 cs-type-seg" data-kt-buttons="true">
                                 <div class="col-4">
                                     <label class="btn btn-outline btn-outline-dashed btn-active-light-primary d-flex text-start p-3 active"
                                            data-custody-type="ziynet">
@@ -1312,9 +1372,10 @@
                              buy_price_hs otomatik gelir; kuyumcu özel anlaşma yaptıysa
                              değiştirebilir. Backend amount_hs'i kendi hesaplar. -->
                         <div id="alan_ziynet" class="custody-panel p-4 rounded mb-3">
-                            <div class="mb-3">
+                            <div class="row g-3">
+                            <div class="col-md-6">
                                 <label class="form-label fw-bold">
-                                    <i class="fa-solid fa-coins text-primary me-1"></i> Ürün Seçiniz
+                                    <i class="fa-solid fa-coins text-primary me-1"></i> Ürün
                                 </label>
                                 <select name="product_id" id="custody_product_id"
                                         class="form-select form-select-solid"
@@ -1329,18 +1390,15 @@
                                     {% endfor %}
                                 </select>
                             </div>
-                            <div class="row g-3">
-                                <div class="col-6">
+                                <div class="col-6 col-md-3">
                                     <label class="form-label fw-bold" id="lbl_custody_qty">Adet</label>
-                                    <input type="number" class="form-control form-control-solid"
+                                    <input type="number" class="form-control form-control-solid text-end"
                                            id="custody_quantity_piece" name="quantity_piece" value="0" min="0">
                                 </div>
-                                <div class="col-6">
+                                <div class="col-6 col-md-3">
                                     <label class="form-label fw-bold d-flex align-items-center gap-1">
                                         Birim Has
-                                        <span class="badge badge-light-primary fs-9 fw-bold ms-1">
-                                            <i class="fa-solid fa-pen-to-square fs-10 me-1"></i>Düzenlenebilir
-                                        </span>
+                                        <i class="fa-solid fa-pen-to-square fs-8 text-primary" title="Düzenlenebilir"></i>
                                     </label>
                                     <div class="input-group input-group-solid">
                                         <input type="number" step="0.001"
@@ -1899,9 +1957,20 @@
                         $('#custody_table_filter')
                             .appendTo('#dataTableSearch')
                             .addClass('mb-0');
+                        $('#custody_table_filter input').attr('placeholder', 'Ara… müşteri, işlem no, ürün');
 
                         loadCustodyKpis();
                         initExportButtons();
+                    },
+                    drawCallback: function () {
+                        // TR düzeni: sekme sayaçları "(n)" — get_all tab_counts alanından
+                        const j = this.api().ajax.json();
+                        if (j && j.tab_counts) {
+                            $('#custodyTabs [data-tab-count]').each(function () {
+                                const v = j.tab_counts[$(this).data('tab-count')];
+                                $(this).text('(' + (v == null ? 0 : v) + ')');
+                            });
+                        }
                     },
                     language: {url: '/static/management/plugins/custom/datatables/TR.json'},
                     ajax: {
@@ -1980,9 +2049,9 @@
                         },
 
                         {data: 'product', render: kpText},
-                        {data: 'quantity_piece', className: 'text-end'},
-                        {data: 'quantity_gram', className: 'text-end'},
-                        {data: 'amount_hs', className: 'text-end'},
+                        {data: 'quantity_piece', className: 'text-end emn-num'},
+                        {data: 'quantity_gram', className: 'text-end emn-num'},
+                        {data: 'amount_hs', className: 'text-end emn-num emn-num-hs'},
                         {data: 'created_on'},
                         {
                             // FAZ 22 — Durum kolonu zenginleştirildi
@@ -1990,13 +2059,13 @@
                             className: 'text-center',
                             orderable: false,
                             render: function (_d, _t, row) {
-                                if (row.is_deleted) return "<span class='badge bg-secondary'>Silindi</span>";
-                                if (!row.is_active) return "<span class='badge bg-secondary'>Pasif</span>";
-                                if (row.has_reversal) return "<span class='badge bg-danger'>İptal Edildi</span>";
-                                if (row.custody_type === 'REVERSAL') return "<span class='badge bg-danger'>İPTAL</span>";
-                                if (row.custody_type === 'OFFSET') return "<span class='badge bg-warning'>Mahsuplaştı</span>";
-                                if (row.is_returned) return "<span class='badge bg-success'>Teslim Edildi</span>";
-                                return "<span class='badge bg-info'>Emanette</span>";
+                                if (row.is_deleted) return "<span class='emn-status emn-status--muted'>Silindi</span>";
+                                if (!row.is_active) return "<span class='emn-status emn-status--muted'>Pasif</span>";
+                                if (row.has_reversal) return "<span class='emn-status emn-status--void'>İptal Edildi</span>";
+                                if (row.custody_type === 'REVERSAL') return "<span class='emn-status emn-status--void'>İptal</span>";
+                                if (row.custody_type === 'OFFSET') return "<span class='emn-status emn-status--offset'>Mahsuplaştı</span>";
+                                if (row.is_returned) return "<span class='emn-status emn-status--done'>Teslim Edildi</span>";
+                                return "<span class='emn-status emn-status--held'>Emanette</span>";
                             }
                         },
                         {

@@ -19,7 +19,7 @@ import logging
 from decimal import Decimal, InvalidOperation
 
 from django.db import transaction
-from django.db.models import Q, Sum
+from django.db.models import Count, Q, Sum
 from django.db.models.functions import Coalesce
 from django.http import JsonResponse
 from django.shortcuts import get_object_or_404, render
@@ -966,6 +966,17 @@ def custody_get_all(request):
     if customer_id:
         qs = qs.filter(customer_id=customer_id)
 
+    # TR düzeni: sekme sayaçları "Emanette (n)" — arama/sekme filtresinden ÖNCEKİ
+    # (mağaza + iptal/pasif + müşteri kapsamlı) kümeden tek sorguda sayılır.
+    _CL = CustomerCustodyLedger
+    tab_counts = qs.aggregate(
+        IN=Count('id', filter=Q(custody_type=_CL.CUSTODY_IN, is_returned=False)),
+        OUT=Count('id', filter=Q(custody_type='OUT', is_returned=True)),
+        OFFSET=Count('id', filter=Q(custody_type='OFFSET')),
+        REVERSAL=Count('id', filter=Q(custody_type='REVERSAL')),
+        ALL=Count('id'),
+    )
+
     if ctype:
         # B-7: Birden çok tip desteği (virgülle ayrılmış)
         types = [t.strip() for t in ctype.split(',') if t.strip()]
@@ -1042,6 +1053,7 @@ def custody_get_all(request):
         "recordsTotal": total,
         "recordsFiltered": total,
         "data": data,
+        "tab_counts": tab_counts,
     })
 
 
