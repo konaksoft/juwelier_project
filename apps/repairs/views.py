@@ -8,6 +8,7 @@ from apps.settings.send_mail import EmailService
 
 from django.conf import settings
 from django.contrib.auth.decorators import login_required
+from django.views.decorators.clickjacking import xframe_options_sameorigin
 from django.core.mail import send_mail
 from django.db import transaction
 from django.db.models import Q
@@ -689,6 +690,7 @@ def get_repair_details(request, repair_id):
         return JsonResponse({"result": False, "error": True, "error_msg": error_text(e)})
 
 
+@xframe_options_sameorigin  # fiş, tamir listesindeki pencerede (iframe) gösterilir
 @login_required(login_url="login")
 @role_required("REPAIRS_REPAIR_INDEX")
 def repair_receipt_view(request, repair_id):
