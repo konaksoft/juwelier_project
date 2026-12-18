@@ -293,14 +293,8 @@
         @media (max-width: 430px) {
             #custody_table th:nth-child(4),
             #custody_table td:nth-child(4),
-            #custody_table th:nth-child(6),
-            #custody_table td:nth-child(6),
-            #custody_table th:nth-child(7),
-            #custody_table td:nth-child(7),
-            #custody_table th:nth-child(8),
-            #custody_table td:nth-child(8),
-            #custody_table th:nth-child(9),
-            #custody_table td:nth-child(9) {
+            #custody_table th:nth-child(5),
+            #custody_table td:nth-child(5) {
                 display: none;
             }
 
@@ -1102,6 +1096,20 @@
         .emanet-management-page .emn-rowbtn--ok:hover { background: #0b8a5f; color: #fff; }
         .emanet-management-page .emn-tabs { scrollbar-width: none; }
         .emanet-management-page .emn-tabs::-webkit-scrollbar { display: none; }
+        .emanet-management-page #custody_table .emn-stack { display: flex; flex-direction: column; gap: 3px; min-width: 0; }
+        .emanet-management-page #custody_table .emn-strong { font-size: 13px; font-weight: 700; color: #1e293b; line-height: 1.3; }
+        .emanet-management-page #custody_table .emn-sub-line { display: inline-flex; align-items: center; gap: 6px; font-size: 11px; color: #7c8aa5; line-height: 1.3; white-space: nowrap; }
+        .emanet-management-page #custody_table .emn-th { display: block; }
+        .emanet-management-page #custody_table .emn-th-sub { display: block; font-size: 10.5px; font-weight: 500; color: #b3bdcd; text-transform: none; letter-spacing: 0; }
+        .emanet-management-page #custody_table .emn-amount-main { font-size: 13px; font-weight: 600; color: #1e293b; white-space: nowrap; font-variant-numeric: tabular-nums; }
+        .emanet-management-page #custody_table .emn-amount-sub { font-size: 11px; font-weight: 700; color: #b7791f; white-space: nowrap; font-variant-numeric: tabular-nums; }
+        .emanet-management-page #custody_table .emn-warn { color: #6531c8; font-weight: 700; white-space: nowrap; }
+        .emanet-management-page #custody_table .emn-ok { color: #0f9d6e; font-weight: 700; white-space: nowrap; }
+        .emanet-management-page #custody_table .emn-dash { color: #b7c0d0; }
+        .emanet-management-page #custody_table .emn-pno { font-weight: 700; color: #2563eb; cursor: pointer; }
+        .emanet-management-page #custody_table .emn-pno:hover { text-decoration: underline; }
+        .emanet-management-page #custody_table .emn-chip { display: inline-flex; padding: 1px 7px; border-radius: 6px; background: #eef2ff; color: #3f5db8; font-size: 10.5px; font-weight: 600; }
+        .emanet-management-page #custody_table .align-items-end { align-items: flex-end; }
         .emn-rowmenu { min-width: 190px; padding: 6px; border-radius: 10px; font-size: 13px; }
         .emn-rowmenu .dropdown-item { border-radius: 7px; padding: 8px 10px; font-weight: 600; }
 
@@ -1279,16 +1287,14 @@
                                                            type="checkbox">
                                                 </div>
                                             </th>
-                                            <th>Müşteri</th>
-                                            <th>İşlem No</th>
-                                            <th>Personel</th>
-                                            <th>Ürün</th>
-                                            <th class="text-end">Adet</th>
-                                            <th class="text-end">Gram</th>
-                                            <th class="text-end">HS</th>
+                                            <th><span class="emn-th">Müşteri</span><span class="emn-th-sub">Personel · Tarih</span></th>
+                                            <th><span class="emn-th">Emanet Türü</span><span class="emn-th-sub">Ürün · Fiş</span></th>
+                                            <th class="text-end"><span class="emn-th">İlk Emanet</span><span class="emn-th-sub">Bırakılan</span></th>
+                                            <th class="text-end"><span class="emn-th">Kullanılan / Çıkan</span><span class="emn-th-sub">Teslim · Stok · Mahsup</span></th>
+                                            <th class="text-end"><span class="emn-th">Güncel Kalan</span><span class="emn-th-sub">Emanette</span></th>
+                                            <th class="text-center"><span class="emn-th">Durum</span></th>
+                                            <th class="text-end emn-col-act"><span class="emn-th">İşlemler</span></th>
                                             <th>Tarih</th>
-                                            <th class="text-center">Durum</th>
-                                            <th class="text-end emn-col-act">İşlemler</th>
                                         </tr>
                                         </thead>
                                         <tbody class="text-gray-600 fw-semibold"></tbody>
@@ -1955,6 +1961,10 @@
 
                 $('#dataTableSearch').empty();
 
+            // Sayı biçimleri (TR düzeni hücreleri için)
+            function _emnNum(v) { const n = parseFloat(String(v == null ? '0' : v).replace(',', '.')); return isFinite(n) ? n : 0; }
+            function _emnGr(v) { return _emnNum(v).toLocaleString('tr-TR', {minimumFractionDigits: 3, maximumFractionDigits: 3}); }
+            function _emnHs(v) { return _emnNum(v).toLocaleString('tr-TR', {minimumFractionDigits: 3, maximumFractionDigits: 3}); }
                 tbl = $("#custody_table").DataTable({
                     destroy: true,
                     dom: '<\'top d-flex justify-content-end\'f>' +
@@ -2030,52 +2040,75 @@
                         },
 
                         {
+                            // MÜŞTERİ — alt satırda personel ve tarih (TR düzeni)
                             data: 'customer_full',
                             render: function (data, type, row) {
                                 if (type !== 'display') return data;
                                 const id = row.customer_id;
-                                const name = data || '-';
-                                if (!id) return kpEscape(name);
-                                return `<a href="/customers/detail/${id}" class="cust-link">${kpEscape(name)}</a>`;
+                                const name = kpEscape(data || '-');
+                                const main = id ? `<a href="/customers/detail/${id}" class="cust-link emn-strong">${name}</a>`
+                                                : `<span class="emn-strong">${name}</span>`;
+                                let staff = kpEscape(row.staff_received || '-');
+                                if (row.is_returned && row.staff_delivered) staff += ' → ' + kpEscape(row.staff_delivered);
+                                return `<div class="emn-stack">${main}<span class="emn-sub-line"><i class="fa-regular fa-user"></i>${staff} · ${kpEscape(row.created_on || '')}</span></div>`;
                             }
                         },
 
                         {
-                            data: 'process_no',
-                            render: pno => {
-                                if (!pno || pno === '-') return '<span class="text-muted">-</span>';
-                                return `
-                                      <span class="open-process-modal text-primary fw-bold"
-                                            style="cursor:pointer"
-                                            data-process-no="${pno}">
-                                        ${pno}
-                                      </span>`;
+                            // EMANET TÜRÜ — ürün + fiş numarası (tıklayınca işlem detayı)
+                            data: 'product', orderable: false,
+                            render: function (data, type, row) {
+                                if (type !== 'display') return data;
+                                const typeLbl = {IN: 'Emanet', OUT: 'Teslim', OFFSET: 'Mahsup', REVERSAL: 'İptal'}[row.custody_type] || row.custody_type;
+                                const pno = row.process_no && row.process_no !== '-'
+                                    ? `<span class="open-process-modal emn-pno" data-process-no="${kpEscape(row.process_no)}">${kpEscape(row.process_no)}</span>` : '';
+                                return `<div class="emn-stack"><span class="emn-strong">${kpEscape(data || '-')}</span>` +
+                                       `<span class="emn-sub-line"><span class="emn-chip">${typeLbl}</span>${pno}</span></div>`;
                             }
                         },
 
                         {
-                            data: null,
-                            render: function (_data, type, row) {
-                                if (type !== 'display') {
-                                    if (row.is_returned) {
-                                        return `${row.staff_received || ''} ${row.staff_delivered || ''}`.trim();
-                                    }
-                                    return row.staff_received || '';
-                                }
-                                if (row.is_returned) {
-                                    const a = kpEscape(row.staff_received || '-');
-                                    const b = kpEscape(row.staff_delivered || '-');
-                                    return `<span class="text-muted">${a}</span> <span class="mx-1">→</span> <span class="fw-semibold">${b}</span>`;
-                                }
-                                return kpEscape(row.staff_received || '-');
+                            // İLK EMANET — bırakılan miktar
+                            data: 'amount_hs', orderable: false, className: 'text-end',
+                            render: function (data, type, row) {
+                                if (type !== 'display') return data;
+                                const pc = parseInt(row.quantity_piece || 0, 10) || 0;
+                                return `<div class="emn-stack align-items-end"><span class="emn-amount-main">${_emnGr(row.quantity_gram)} gr${pc ? ' · ' + pc + ' ad' : ''}</span>` +
+                                       `<span class="emn-amount-sub">${_emnHs(data)} HS</span></div>`;
                             }
                         },
 
-                        {data: 'product', render: kpText},
-                        {data: 'quantity_piece', className: 'text-end emn-num'},
-                        {data: 'quantity_gram', className: 'text-end emn-num'},
-                        {data: 'amount_hs', className: 'text-end emn-num emn-num-hs'},
-                        {data: 'created_on', className: 'emn-nowrap'},
+                        {
+                            // KULLANILAN / ÇIKAN — emanette: bırakılan − kalan; hareket satırında kendi tutarı
+                            data: null, orderable: false, className: 'text-end',
+                            render: function (_d, type, row) {
+                                if (type !== 'display') return '';
+                                let g, h;
+                                if (row.custody_type === 'IN') {
+                                    g = _emnNum(row.quantity_gram) - _emnNum(row.remaining_gram);
+                                    h = _emnNum(row.amount_hs) - _emnNum(row.remaining_amount_hs);
+                                } else {
+                                    g = _emnNum(row.quantity_gram); h = _emnNum(row.amount_hs);
+                                }
+                                if (Math.abs(h) < 0.0005 && Math.abs(g) < 0.0005) return '<span class="emn-dash">—</span>';
+                                return `<div class="emn-stack align-items-end"><span class="emn-amount-main">${_emnGr(g)} gr</span>` +
+                                       `<span class="emn-amount-sub">${_emnHs(h)} HS</span></div>`;
+                            }
+                        },
+
+                        {
+                            // GÜNCEL KALAN — yalnız emanet kalemi (IN)
+                            data: null, orderable: false, className: 'text-end',
+                            render: function (_d, type, row) {
+                                if (type !== 'display') return row.remaining_amount_hs;
+                                if (row.custody_type !== 'IN') return '<span class="emn-dash">—</span>';
+                                const h = _emnNum(row.remaining_amount_hs);
+                                const cls = h > 0.0005 ? 'emn-warn' : 'emn-ok';
+                                return `<div class="emn-stack align-items-end"><span class="emn-amount-main">${_emnGr(row.remaining_gram)} gr</span>` +
+                                       `<span class="${cls}" style="font-size:11px;">${_emnHs(h)} HS</span></div>`;
+                            }
+                        },
+
                         {
                             // FAZ 22 — Durum kolonu zenginleştirildi
                             data: null,
@@ -2114,15 +2147,14 @@
                                 const remHs         = isFinite(_remParsed) ? _remParsed : 0;
                                 const hasRemaining  = remHs > 0.0005;
 
-                                // TR düzeni: [Teslim Et] [Fiş] [⋮ diğer işlemler] — tek tip 32px düğmeler.
+                                // TR düzeni: [Fiş] [⋮ Teslim Et / Mahsup / Stoğa / İptal] — tek tip 32px düğmeler.
                                 // Fonksiyonlar ve parametreler değişmedi; yalnız yerleşim.
                                 const canAct = !isInactive && !isReversed && !isReversal && !isOffset && !isReturned
                                         && row.custody_type === 'IN' && hasRemaining;
                                 let buttons = '';
                                 let menu = '';
                                 if (canAct) {
-                                    buttons += `<button type="button" class="emn-rowbtn emn-rowbtn--ok" title="Emaneti Teslim Et"
-                                                onclick="toggle_custody_status('${row.id}')"><i class="fa-solid fa-circle-check"></i><span>Teslim Et</span></button>`;
+                                    menu += `<li><a href="#" class="dropdown-item text-success" onclick="toggle_custody_status('${row.id}'); return false;"><i class="fa-solid fa-circle-check me-2"></i>Teslim Et</a></li>`;
                                     menu += `<li><a href="#" class="dropdown-item" onclick="custody_open_settlement('${row.customer_id}',${kpJsArg(row.customer_full)}); return false;"><i class="fa-solid fa-handshake me-2"></i>Kapat (Mahsup)</a></li>`;
                                     menu += `<li><a href="#" class="dropdown-item" onclick="custody_open_to_stock('${row.id}',${kpJsArg(row.product)},'${row.remaining_gram || row.quantity_gram}','${row.remaining_amount_hs || row.amount_hs}',${kpJsArg(row.customer_full)}); return false;"><i class="fa-solid fa-warehouse me-2"></i>Stoğa Transfer Et</a></li>`;
                                 }
@@ -2146,7 +2178,9 @@
                                 }
                                 return buttons;
                             }
-                        }
+                        },
+                        // Gizli sıralama anahtarı (sunucuda 8. sütun = tarih)
+                        {data: 'created_on', visible: false, searchable: false}
                     ]
                 });
             };
