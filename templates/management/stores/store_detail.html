@@ -3,6 +3,10 @@
 {% block header %}
     <link href="{% static 'management/css/kp-detail.css' %}?v=20261214a" rel="stylesheet" type="text/css"/>
     <style>
+        /* Personel ekleme (#addModal, .kp-form-modal) — boş fotoğraf yer tutucusu. */
+        #addModal .image-input-placeholder {
+            background-image: var(--kp-fm-placeholder-img, url('/static/management/media/svg/files/blank-image.svg')) !important;
+        }
         .mini-stat-row {
             display: flex;
             flex-wrap: wrap;
@@ -1721,33 +1725,41 @@
 
     </div><!-- /.kp-store -->
 
-    <div class="modal fade kp-cd-modal" id="verifyModal" tabindex="-1" aria-hidden="true">
+    <div class="modal fade kp-form-modal" id="verifyModal" tabindex="-1" aria-hidden="true">
         <div class="modal-dialog modal-dialog-centered">
             <div class="modal-content">
-                <div class="modal-header"><h5 class="modal-title">Doğrulama Kodu</h5>
-                    <button type="button" class="btn btn-icon btn-sm btn-active-light-primary" data-bs-dismiss="modal">
-                        <i class="ki-duotone ki-cross fs-2"><span class="path1"></span><span class="path2"></span></i></button>
+                <div class="modal-header">
+                    <div class="kp-fm-icon" aria-hidden="true"><i class="fa-solid fa-shield-halved"></i></div>
+                    <div class="kp-fm-heading">
+                        <h5 class="modal-title">Doğrulama Kodu</h5>
+                        <p class="kp-fm-subtitle">Gönderilen 6 haneli kodu girin.</p>
+                    </div>
+                    <button type="button" class="kp-fm-close" data-bs-dismiss="modal" aria-label="Kapat">
+                        <i class="fa-solid fa-xmark"></i></button>
                 </div>
                 <div class="modal-body">
                     <input type="text" id="verifyCodeInput" class="form-control" placeholder="6 haneli kod"
                            maxlength="6" inputmode="numeric" pattern="[0-9]*">
                 </div>
                 <div class="modal-footer">
-                    <button class="btn btn-light" data-bs-dismiss="modal">Kapat</button>
-                    <button class="btn btn-primary" id="btnConfirmVerify">Onayla</button>
+                    <button class="btn kp-fm-btn-ghost" data-bs-dismiss="modal">Kapat</button>
+                    <button class="btn kp-fm-btn-primary" id="btnConfirmVerify"><i class="fa-solid fa-check"></i>Onayla</button>
                 </div>
             </div>
         </div>
     </div>
     <!-- ═══ FAZ 4-5 Ek 3: Personel Rol Değiştirme Modal'ı ═══ -->
-    <div class="modal fade kp-cd-modal" tabindex="-1" id="changeRoleModal">
+    <div class="modal fade kp-form-modal" tabindex="-1" id="changeRoleModal">
         <div class="modal-dialog modal-dialog-centered modal-md">
             <div class="modal-content">
                 <div class="modal-header">
-                    <h3 class="modal-title">Rol Değiştir</h3>
-                    <div class="btn btn-icon btn-sm btn-active-light-primary ms-2" data-bs-dismiss="modal"
-                         aria-label="Kapat"><i class="ki-duotone ki-cross fs-1"><span class="path1"></span><span
-                            class="path2"></span></i></div>
+                    <div class="kp-fm-icon" aria-hidden="true"><i class="fa-solid fa-user-shield"></i></div>
+                    <div class="kp-fm-heading">
+                        <h3 class="modal-title">Rol Değiştir</h3>
+                        <p class="kp-fm-subtitle">Personelin yetkileri atanan rolden gelir.</p>
+                    </div>
+                    <button type="button" class="kp-fm-close" data-bs-dismiss="modal" aria-label="Kapat">
+                        <i class="fa-solid fa-xmark"></i></button>
                 </div>
                 <div class="modal-body">
                     <input type="hidden" id="cr_user_id">
@@ -1770,85 +1782,118 @@
                     </div>
                 </div>
                 <div class="modal-footer">
-                    <a href="#" class="btn btn-light-danger" data-bs-dismiss="modal">İptal</a>
-                    <button type="button" id="btnChangeRole" class="btn btn-primary">
-                        <i class="fa-solid fa-user-shield me-1"></i> Rol Ata
+                    <button type="button" class="btn kp-fm-btn-ghost" data-bs-dismiss="modal">İptal</button>
+                    <button type="button" id="btnChangeRole" class="btn kp-fm-btn-primary">
+                        <i class="fa-solid fa-user-shield"></i> Rol Ata
                     </button>
                 </div>
             </div>
         </div>
     </div>
 
-    <div class="modal fade kp-cd-modal" tabindex="-1" id="addModal">
-        <div class="modal-dialog modal-dialog-centered mw-900px">
+    <!-- Personel ekleme — .kp-form-modal (components.css), TR düzeni. YALNIZ GÖRÜNÜM:
+         id/name/required/type değerleri ve #btnSave akışı aynen korunur. -->
+    <div class="modal fade kp-form-modal" tabindex="-1" id="addModal" aria-labelledby="addModalLabel" aria-hidden="true">
+        <div class="modal-dialog modal-dialog-centered mw-800px">
             <div class="modal-content">
                 <div class="modal-header">
-                    <h3 class="modal-title">Yeni</h3>
-                    <div class="btn btn-icon btn-sm btn-active-light-primary ms-2" data-bs-dismiss="modal"
-                         aria-label="Kapat"><i class="ki-duotone ki-cross fs-1"><span class="path1"></span><span
-                            class="path2"></span></i></div>
+                    <div class="kp-fm-icon" aria-hidden="true"><i class="fa-solid fa-user-plus"></i></div>
+                    <div class="kp-fm-heading">
+                        <h3 class="modal-title" id="addModalLabel">Yeni Personel</h3>
+                        <p class="kp-fm-subtitle">Personel bu bilgilerle sisteme giriş yapar; yetkileri seçtiğiniz rolden gelir.</p>
+                    </div>
+                    <button type="button" class="kp-fm-close" data-bs-dismiss="modal" aria-label="Kapat">
+                        <i class="fa-solid fa-xmark"></i>
+                    </button>
                 </div>
                 <form id="add-form" method="post" autocomplete="off" enctype="multipart/form-data" role="form">
                     {% csrf_token %}
                     <input type="hidden" id="record_id" name="record_id">
-                    <div class="row">
-                        <div class="col-md-6">
-                            <div class="form-floating mb-3"><input type="text" class="form-control" id="first_name"
-                                                                   name="first_name" required><label
-                                    for="first_name">Ad</label></div>
-                        </div>
-                        <div class="col-md-6">
-                            <div class="form-floating mb-3"><input type="text" class="form-control" id="last_name"
-                                                                   name="last_name" required><label for="last_name">Soyad</label>
+                    <div class="modal-body">
+                        <div class="kp-fm-layout">
+                            <div class="kp-fm-photo">
+                                <label class="form-label">Fotoğraf <span class="kp-fm-opt">isteğe bağlı</span></label>
+                                <div class="image-input image-input-empty image-input-outline image-input-placeholder"
+                                     data-kt-image-input="true">
+                                    <div class="image-input-wrapper"></div>
+                                    <label class="btn btn-icon btn-circle btn-active-color-primary w-25px h-25px bg-body shadow"
+                                           data-kt-image-input-action="change" data-bs-toggle="tooltip" title="Fotoğraf seç"
+                                           aria-label="Fotoğraf seç">
+                                        <i class="fa-solid fa-pen-to-square fs-7"></i>
+                                        <input type="file" name="avatar" id="avatar" accept="image/*">
+                                    </label>
+                                    <span class="btn btn-icon btn-circle btn-active-color-primary w-25px h-25px bg-body shadow"
+                                          data-kt-image-input-action="cancel" data-bs-toggle="tooltip" title="Vazgeç"
+                                          aria-label="Vazgeç">
+                                        <i class="fa-solid fa-xmark fs-2"></i>
+                                    </span>
+                                </div>
+                                <p class="kp-fm-help">PNG, JPG veya WEBP</p>
                             </div>
-                        </div>
-                    </div>
-                    <div class="row">
-                        <div class="col-md-6">
-                            <div class="form-floating mb-3"><input type="email" class="form-control" id="email"
-                                                                   name="email" autocomplete="off" required><label
-                                    for="email">E-posta</label></div>
-                        </div>
-                        <div class="col-md-6">
-                            <div class="form-floating mb-3"><input type="number" class="form-control" id="mobile_phone"
-                                                                   name="mobile_phone" autocomplete="off"
-                                                                   oninput="if(this.value.length>11)this.value=this.value.slice(0,11);"
-                                                                   required><label for="mobile_phone">Telefon
-                                Numarası</label></div>
-                        </div>
-                    </div>
-                    <div class="row">
-                        <div class="col-md-6">
-                            <div class="form-floating mg-3"><input type="text" class="form-control" id="username"
-                                                                   name="username" autocomplete="off" required><label
-                                    for="username">Kullanıcı Adı</label></div>
-                        </div>
-                        <div class="col-md-6">
-                            <div class="form-floating mb-3">
-                                <select class="form-select" name="role_id" id="role_id" required>
-                                    <option value="" selected>Seçiniz</option>
-                                    {% for role in roles %}
-                                        <option value="{{ role.id }}">{{ role.name }}</option>{% endfor %}
-                                </select>
-                                <label for="role_id">Rol</label>
-                            </div>
-                        </div>
-                    </div>
-                    <div class="row mt-2">
-                        <div class="col-md-6"><label>Avatar</label><input type="file" name="avatar" id="avatar"
-                                                                          class="form-control" accept="image/*"></div>
-                    </div>
-                    <div class="row">
-                        <div class="col-12">
-                            <div class="d-md-flex align-items-center mt-3">
-                                <div class="ms-auto mt-3 mt-md-0">
-                                    <a href="#" class="btn btn-light-danger" data-bs-dismiss="modal">İptal</a>
-                                    <button type="button" id="btnSave"
-                                            class="btn btn-light-info font-medium text-primary px-4">Kaydet
-                                    </button>
+
+                            <div>
+                                <div class="kp-fm-section">
+                                    <div class="kp-fm-section-title">Kişisel bilgiler</div>
+                                    <div class="kp-fm-grid">
+                                        <div class="kp-fm-field">
+                                            <label for="first_name" class="form-label kp-fm-required">Ad</label>
+                                            <input type="text" class="form-control" id="first_name" name="first_name" required>
+                                        </div>
+                                        <div class="kp-fm-field">
+                                            <label for="last_name" class="form-label kp-fm-required">Soyad</label>
+                                            <input type="text" class="form-control" id="last_name" name="last_name" required>
+                                        </div>
+                                        <div class="kp-fm-field">
+                                            <label for="mobile_phone" class="form-label kp-fm-required">Telefon</label>
+                                            <div class="input-group">
+                                                <span class="input-group-text"><i class="fa-solid fa-phone"></i></span>
+                                                <input type="number" class="form-control" id="mobile_phone" name="mobile_phone"
+                                                       autocomplete="off"
+                                                       oninput="if(this.value.length>11)this.value=this.value.slice(0,11);"
+                                                       required>
+                                            </div>
+                                        </div>
+                                        <div class="kp-fm-field">
+                                            <label for="email" class="form-label kp-fm-required">E-posta</label>
+                                            <div class="input-group">
+                                                <span class="input-group-text"><i class="fa-solid fa-envelope"></i></span>
+                                                <input type="email" class="form-control" id="email" name="email"
+                                                       autocomplete="off" placeholder="ornek@magaza.com" required>
+                                            </div>
+                                        </div>
+                                    </div>
+                                </div>
+
+                                <div class="kp-fm-section">
+                                    <div class="kp-fm-section-title">Hesap ve yetki</div>
+                                    <div class="kp-fm-grid">
+                                        <div class="kp-fm-field">
+                                            <label for="username" class="form-label kp-fm-required">Kullanıcı adı</label>
+                                            <div class="input-group">
+                                                <span class="input-group-text"><i class="fa-solid fa-at"></i></span>
+                                                <input type="text" class="form-control" id="username" name="username"
+                                                       autocomplete="off" required>
+                                            </div>
+                                            <p class="kp-fm-help">Girişte kullanılır.</p>
+                                        </div>
+                                        <div class="kp-fm-field">
+                                            <label for="role_id" class="form-label kp-fm-required">Rol</label>
+                                            <select class="form-select" name="role_id" id="role_id" required>
+                                                <option value="" selected>Seçiniz</option>
+                                                {% for role in roles %}
+                                                    <option value="{{ role.id }}">{{ role.name }}</option>{% endfor %}
+                                            </select>
+                                            <p class="kp-fm-help">Yetkiler seçilen rolden gelir.</p>
+                                        </div>
+                                    </div>
                                 </div>
                             </div>
                         </div>
+                    </div>
+                    <div class="modal-footer">
+                        <span class="kp-fm-hint">* zorunlu alan</span>
+                        <button type="button" class="btn kp-fm-btn-ghost" data-bs-dismiss="modal">İptal</button>
+                        <button type="button" id="btnSave" class="btn kp-fm-btn-primary"><i class="fa-solid fa-check"></i>Kaydet</button>
                     </div>
                 </form>
             </div>
@@ -2649,7 +2694,9 @@
                 $('#add-form')[0].reset();
                 $('#add-form').removeClass('was-validated');
                 $('#record_id').val('');
-                $("#addModal .modal-title").text("Yeni");
+                $("#addModal .modal-title").text("Yeni Personel");
+                // Fotoğraf önizlemesi de sıfırlansın (form.reset dosyayı siler, önizlemeyi silmez).
+                $('#addModal .image-input').addClass('image-input-empty').find('.image-input-wrapper').css('background-image', '');
             });
 
             $('#btnSave').click(function () {

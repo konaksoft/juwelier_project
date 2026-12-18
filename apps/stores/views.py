@@ -1958,16 +1958,36 @@ def store_roles_list(request):
     if store is None:
         return HttpResponseForbidden("Mağaza bilgisi bulunamadı.")
 
+    from django.db.models import Count
+
+    # Rozet için: rolün BU mağazadaki aktif personel sayısı (yalnız görünüm).
+    _user_count = Count(
+        'roles',
+        filter=Q(roles__store=store, roles__is_active=True),
+        distinct=True,
+    )
+
     roles = Roles.objects.filter(
         store=store,
         category='STORE',
         is_deleted=False,
-    ).order_by('-is_active', 'name')
+    ).annotate(user_count=_user_count).order_by('-is_active', 'name')
+
+    # "Sistem Rolleri" sekmesi (salt-okunur): tüm mağazalarda ortak STORE
+    # rolleri (store=NULL). Personel atamasında zaten seçilebilen rollerle aynı
+    # küme (store_detail_view ile aynı filtre); burada düzenleme/silme yok.
+    system_roles = Roles.objects.filter(
+        store__isnull=True,
+        category='STORE',
+        is_deleted=False,
+        is_active=True,
+    ).annotate(user_count=_user_count).order_by('name')
 
     write_log(request, 'Mağaza Rolleri', 'Görüntülendi.')
 
     return render(request, 'management/stores/store_roles_list.html', {
         'roles': roles,
+        'system_roles': system_roles,
         'store': store,
         'title': 'Mağaza Rolleri',
     })
