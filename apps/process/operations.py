@@ -68,20 +68,9 @@ def _q3(x: Any) -> Decimal:
 
 
 def _current_store(request) -> Stores | None:
-    """Kullanıcının aktif mağazasını bulur."""
-    store = getattr(request.user, "store", None)
-    if store:
-        return store
-    sid = getattr(request.user, "store_id", None) or request.session.get("active_store_id")
-    if sid:
-        try:
-            return Stores.objects.get(id=sid)
-        except Stores.DoesNotExist:
-            pass
-    try:
-        return Stores.objects.first()
-    except Exception:
-        return None
+    """Kullanıcının aktif mağazasını bulur; mağazası yoksa None (başka mağazaya düşmez)."""
+    from apps.accounts.store_context import get_active_store
+    return get_active_store(request)
 
 
 def _parse_meta(desc: str) -> Dict[str, Any]:

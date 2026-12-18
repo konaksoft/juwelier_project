@@ -11,12 +11,14 @@ from django.utils import timezone
 from django.views.decorators.http import require_GET, require_POST
 
 from apps.orders.models import *
+from apps.stores.access import can_view_all_stores
 from apps.stores.models import Stores
 from apps.whatsapp.models import WhatsAppCreditRequest
 
 
 def _is_orders_admin(u):
-    return u.is_superuser or u.is_staff
+    # Mağazaya bağlı is_staff hesap tüm mağazaların siparişlerini göremez.
+    return can_view_all_stores(u)
 
 
 @login_required(login_url="login")
@@ -239,6 +241,7 @@ def api_orders_delete(request):
 
 
 @login_required(login_url="login")
+@user_passes_test(_is_orders_admin)
 @require_POST
 def api_order_set_paid(request):
     """

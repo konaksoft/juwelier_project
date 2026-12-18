@@ -71,6 +71,7 @@ MANAGER_VIEWS = {
 
 # Yazma isteği olmasa da denetlenen ekranlar
 GUARDED_READS = {
+    'process:ops_detail': (MENU_OPERATIONS,),
     'process:profit_report': (MENU_STORE,),
     'process:profit_report_pdf': (MENU_STORE,),
     'dashboard:generate_profit_report': (MENU_STORE,),

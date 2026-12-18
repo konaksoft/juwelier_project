@@ -6,6 +6,8 @@ import string
 from datetime import timedelta
 
 from django.contrib import messages
+from apps.helpers.image_resize import clean_image_upload
+from apps.helpers.uploads import InvalidUpload
 from django.contrib.auth import get_user_model
 from django.contrib.auth.decorators import login_required, user_passes_test
 from django.db.models import Q, Min
@@ -116,6 +118,10 @@ def add_store(request):
     subscription_start = (request.POST.get("subscription_start") or "").strip()
     description = (request.POST.get("description") or "").strip()
     avatar = request.FILES.get("avatar")
+    try:
+        avatar = clean_image_upload(avatar)
+    except InvalidUpload as exc:
+        return JsonResponse({"error": True, "result": False, "error_msg": str(exc)})
     package_id = request.POST.get("package_id")
     chamber_ids = request.POST.getlist("chambers")
     company_title = (request.POST.get("company_title") or title or "").strip()
@@ -1448,19 +1454,11 @@ def store_detail_view(request, store_id):
 
 
 def _user_store(request: HttpRequest) -> Stores:
-    st = getattr(request.user, "store", None)
+    from apps.accounts.store_context import get_active_store
+    st = get_active_store(request)
     if st:
         return st
-    sid = getattr(request.user, "store_id", None) or request.session.get("active_store_id")
-    if sid:
-        try:
-            return Stores.objects.get(id=sid)
-        except Stores.DoesNotExist:
-            pass
-    try:
-        return Stores.objects.get()
-    except Stores.DoesNotExist:
-        raise ValueError("Kullanıcıya bağlı mağaza bulunamadı.")
+    raise ValueError("Kullanıcıya bağlı mağaza bulunamadı.")
 
 
 # store_pavo_settings_view kaldırıldı — pavo app Juwelier Plus'ta yok
@@ -2301,10 +2299,14 @@ def store_personnel_change_role(request):
         return JsonResponse({'result': False, 'error_msg': 'Personel bilgisi eksik.'})
 
     # Hedef personeli bul — aynı mağazaya ait olmalı
+    from apps.accounts.access import manageable_users
     try:
-        target_user = Users.objects.get(id=user_id, store=store)
+        target_user = manageable_users(Users.objects.filter(store=store), request.user).get(id=user_id)
     except Users.DoesNotExist:
         return JsonResponse({'result': False, 'error_msg': 'Personel bu mağazada bulunamadı.'})
+    # Kişi kendi rolünü, korumalı hesabın (mağaza sahibi) rolünü değiştiremez.
+    if not request.user.is_superuser and (target_user.pk == request.user.pk or target_user.is_protected):
+        return JsonResponse({'result': False, 'error_msg': 'Bu personelin rolü buradan değiştirilemez.'})
 
     # Rol atama veya kaldırma
     if not role_id:

@@ -186,3 +186,16 @@ def _make_filename(ext: str) -> str:
     # tutarlılığı (yaz saati geçişlerinde dahi) garantilenir.
     now_str = timezone.localtime(timezone.now()).strftime("%Y%m%d_%H%M%S")
     return with_random_suffix(f"{now_str}{ext}")
+
+
+def clean_image_upload(file):
+    """Yüklenen görseli doğrular ve yeniden kodlar; model alanına doğrudan atanabilir.
+
+    Boşsa None döner. Görsel değilse InvalidUpload fırlatır (ham dosya, HTML ya da SVG
+    media altına yazılmaz).
+    """
+    if not file:
+        return None
+    filename, processed = process_image(file)
+    processed.name = filename
+    return processed

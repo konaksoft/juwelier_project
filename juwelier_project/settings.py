@@ -161,6 +161,12 @@ WSGI_APPLICATION = 'juwelier_project.wsgi.application'
 SESSION_COOKIE_AGE = 86400
 SESSION_EXPIRE_AT_BROWSER_CLOSE = False
 SESSION_SAVE_EVERY_REQUEST = True
+
+# HTTPS çerez / vekil sunucu bayrakları: varsayılan kapalı, canlıda env ile açılır.
+SESSION_COOKIE_SECURE = env_bool('SESSION_COOKIE_SECURE', False)
+CSRF_COOKIE_SECURE = env_bool('CSRF_COOKIE_SECURE', False)
+if env_bool('SECURE_PROXY_SSL_HEADER_ENABLED', False):
+    SECURE_PROXY_SSL_HEADER = ('HTTP_X_FORWARDED_PROTO', 'https')
 LOGIN_URL = "/login/"
 LOGIN_REDIRECT_URL = "/"
 

@@ -1198,9 +1198,10 @@ def generate_report_task(self, report_type, user_id, start_date_str, end_date_st
         return {"status": "SUCCESS", "task_id": task_id}
     except Exception as e:
         rec.status = 'FAILED'
-        rec.error_message = str(e)
+        from apps.helpers.errors import error_text
+        rec.error_message = error_text(e)
         rec.save()
-        return {"status": "FAILED", "error": str(e)}
+        return {"status": "FAILED", "error": rec.error_message}
 
 
 # ============================================================================

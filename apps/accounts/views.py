@@ -2,6 +2,8 @@ import secrets
 from datetime import datetime
 
 from django import forms
+from apps.helpers.image_resize import clean_image_upload
+from apps.helpers.uploads import InvalidUpload
 from django.contrib import messages
 from django.contrib.auth import authenticate, login, logout
 from django.contrib.auth.decorators import user_passes_test, login_required
@@ -678,6 +680,10 @@ def add_view(request):
         chamber_id = request.POST.get("chamber_id") if is_platform else None
         password = request.POST.get("password")
         avatar = request.FILES.get("avatar")
+        try:
+            avatar = clean_image_upload(avatar)
+        except InvalidUpload as exc:
+            return JsonResponse({"error": True, "result": False, "error_msg": str(exc)})
 
         if not is_platform:
             # Mağaza kullanıcısı mağaza değiştiremez, kendi rolünü değiştiremez,
@@ -1278,6 +1284,10 @@ def staffs_add(request):
     role_id = request.POST.get('role_id')
     password = (request.POST.get('password') or '').strip()
     avatar = request.FILES.get('avatar')
+    try:
+        avatar = clean_image_upload(avatar)
+    except InvalidUpload as exc:
+        return JsonResponse({"error": True, "result": False, "error_msg": str(exc)})
 
     if not username or not email:
         return JsonResponse({"error": True, "error_msg": "Kullanıcı adı ve e-posta zorunludur."})

@@ -3,6 +3,8 @@ import logging
 from decimal import Decimal
 
 from django.shortcuts import render, redirect
+from apps.helpers.image_resize import clean_image_upload
+from apps.helpers.uploads import InvalidUpload
 from django.http import JsonResponse
 from django.contrib.auth.decorators import login_required
 
@@ -19,9 +21,8 @@ logger = logging.getLogger('live_board')
 
 def _get_store_and_config(request):
     """Ortak mağaza + config çekme yardımcısı."""
+    # Mağazası olmayan hesap başka bir mağazanın panosuna düşmez.
     current_store = getattr(request.user, 'store', None)
-    if not current_store:
-        current_store = Stores.objects.filter(is_active=True, is_deleted=False).first()
 
     config = None
     if current_store:
@@ -146,7 +147,10 @@ def live_board_settings_api(request):
 
     if 'multipart/form-data' in content_type:
         if 'custom_board_logo' in request.FILES:
-            lb_settings.custom_board_logo = request.FILES['custom_board_logo']
+            try:
+                lb_settings.custom_board_logo = clean_image_upload(request.FILES['custom_board_logo'])
+            except InvalidUpload as exc:
+                return JsonResponse({'status': 'error', 'message': str(exc)}, status=400)
         if 'custom_board_name' in request.POST:
             lb_settings.custom_board_name = request.POST.get('custom_board_name', '').strip()
         if 'show_custom_name' in request.POST:

@@ -5,7 +5,7 @@ from django.contrib.auth.decorators import login_required
 from django.core.mail import send_mail
 from django.http import JsonResponse
 from django.shortcuts import render
-from apps.stores.access import scope_selection_or_404, scope_to_store
+from apps.stores.access import platform_admin_required, scope_selection_or_404, scope_to_store
 from apps.activity_logs.models import ActivityLogs
 from django.utils import timezone
 from django.http import JsonResponse
@@ -128,6 +128,7 @@ def get_all(request):
     })
 
 @login_required(login_url='login')
+@platform_admin_required  # işlem kayıtları mağaza tarafında silinemez
 @role_required('ACTIVITY_LOGS_DELETE')
 def delete(request):
     if request.method == 'POST':
@@ -145,6 +146,7 @@ def delete(request):
 
 
 @login_required(login_url='login')
+@platform_admin_required
 @role_required('ACTIVITY_LOGS_CHANGE_STATUS')
 def change_status(request):
     if request.method == 'POST':

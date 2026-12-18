@@ -31,8 +31,14 @@ class SetPaidLoginTest(TestCase):
         self.assertEqual(self.order.payment_status, Order.PaymentStatus.UNPAID)
         self.assertEqual(self.order.paid_total, 0)
 
-    def test_logged_in_user_can_mark_and_undo(self):
+    def test_store_user_cannot_mark_paid(self):
         self.client.force_login(self.user)
+        self.assertNotEqual(self.post().status_code, 200)
+        self.assertEqual(self.order.payment_status, Order.PaymentStatus.UNPAID)
+
+    def test_platform_admin_can_mark_and_undo(self):
+        self.client.force_login(get_user_model().objects.create_superuser(
+            username='yonetici', password='x', email='yonetici@test.local'))
         self.assertEqual(self.post().json(), {'result': True})
         self.assertEqual(self.order.payment_status, Order.PaymentStatus.PAID)
         self.assertEqual(self.post(paid=False).json(), {'result': True})

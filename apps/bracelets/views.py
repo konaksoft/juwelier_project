@@ -31,6 +31,8 @@ from decimal import Decimal, ROUND_HALF_UP
 import logging
 
 from django.urls import reverse
+from apps.helpers.image_resize import clean_image_upload
+from apps.helpers.uploads import InvalidUpload
 from django.contrib import messages
 from django.contrib.auth.decorators import login_required
 from django.db import transaction
@@ -453,6 +455,10 @@ def bracelet_add(request):
     buy_price_hs_per_gram = d_quantize(product_mileage / Decimal('1000'), 3)
 
     image_file = request.FILES.get('image')
+    try:
+        image_file = clean_image_upload(image_file)
+    except InvalidUpload as exc:
+        return JsonResponse({"error": True, "result": False, "error_msg": str(exc)})
 
     # ============================================================
     # GÜNCELLE dalı (B-Faz 3 — full_clean bypass)
