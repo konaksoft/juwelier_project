@@ -533,6 +533,7 @@
             color: var(--bs-gray-500, #99a1b7);
             pointer-events: none;
         }
+        #gpSearchRow .kp-gp-search-btn { flex: 0 0 auto; height: 44px; border-radius: var(--kp-radius-md, 10px); white-space: nowrap; }
         #tableToolbar { margin-top: .25rem; }
         #tableToolbar .btn,
         #tableToolbar .form-select { border-radius: var(--kp-radius-md, 10px); }
@@ -1315,6 +1316,10 @@
                                                  (motor aynı), burada tam genişlikte kendi satırında durur. -->
                                             <div id="gpSearchRow" class="d-flex align-items-center gap-2 mb-3">
                                                 <div id="dataTableSearch" class="flex-grow-1 kp-gp-searchbox"></div>
+                                                <!-- TR: aramanın yanında "Ara" düğmesi (aynı DataTables araması) -->
+                                                <button type="button" id="gpSearchBtn" class="btn btn-primary fw-bold px-6 kp-gp-search-btn">
+                                                    <i class="fa-solid fa-magnifying-glass me-1"></i> Ara
+                                                </button>
                                             </div>
 
                                             <div id="tableToolbar"
@@ -3654,7 +3659,12 @@
                             var filterDiv = $('#kt_datatable_example_1_filter');
                             filterDiv.appendTo('#dataTableSearch').addClass('mb-0');
                             var searchInput = filterDiv.find('input');
-                            searchInput.attr('placeholder', 'RFID / Barkod...').removeClass('form-control-sm');
+                            searchInput.attr('placeholder', 'Barkod, RFID veya ürün adı ile ara...').removeClass('form-control-sm');
+                            // TR: "Ara" düğmesi Enter ile aynı aramayı çalıştırır
+                            $('#gpSearchBtn').off('click.gp').on('click.gp', function () {
+                                dt.search(searchInput.val()).draw();
+                                searchInput.focus().select();
+                            });
 
                             // Barkod Okuyucu Enter Yakalama
                             searchInput.off('keydown').on('keydown', function (e) {

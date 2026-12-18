@@ -426,6 +426,7 @@ def get_all(request):
         'inv_use_custom_int', 'inv_buy_hs', 'inv_sale_hs', 'inv_labor',
         'chamber_buy_hs', 'chamber_sale_hs', 'chamber_labor',
         'display_order',  # T2: drag-drop sıralama için
+        'store',  # is_global: mağazası olmayan (sistem) ürün etiketi için
     ))
 
     data = []
@@ -496,6 +497,7 @@ def get_all(request):
             'is_currency': row.get('is_currency', False),  # FAZ 19.1: UI'da stok input koruması için
             'is_protected': bool(row.get('is_protected')),  # UAT V3 P2: silme buton koşulu için
             'display_order': int(row.get('display_order') or 0),  # T2: drag-drop sıralama
+            'is_global': row.get('store') is None,  # Sistem ürünü etiketi / filtresi (yalnız görünüm)
         })
 
     return JsonResponse({
