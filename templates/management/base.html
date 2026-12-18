@@ -160,6 +160,20 @@
             color: #FFCD02 !important;
         }
 
+        /* Aktif sayfa — sol menüde bulunduğun sayfanın satırı (TR'deki gibi altın vurgu) */
+        #kt_app_sidebar_menu .menu-item > .menu-link.kp-active {
+            background-color: rgba(255, 205, 2, .22) !important;
+            box-shadow: inset 4px 0 0 0 #FFCD02, 0 2px 10px rgba(0, 0, 0, .18);
+            border-radius: 8px;
+        }
+        #kt_app_sidebar_menu .menu-item > .menu-link.kp-active .menu-title {
+            color: #fff !important;
+            font-weight: 700;
+        }
+        #kt_app_sidebar_menu .menu-item > .menu-link.kp-active .menu-icon i {
+            color: #FFCD02 !important;
+        }
+
         input[type="number"]::-webkit-outer-spin-button,
         input[type="number"]::-webkit-inner-spin-button {
             -webkit-appearance: none !important;
@@ -1494,6 +1508,38 @@
     });
 
 
+</script>
+
+<script>
+    /* Sol menü: bulunulan sayfanın menü satırını işaretle (alt/detay sayfalarda
+       aynı bölümün ana satırı). Yalnız sınıf ekler; menü yapısı değişmez. */
+    (function () {
+        try {
+            var menu = document.getElementById('kt_app_sidebar_menu');
+            if (!menu) return;
+            var ALIAS = {'process': '/transactions-board/operations'};
+            var segs = function (p) { return (p || '').split('?')[0].split('#')[0].split('/').filter(Boolean); };
+            var here = segs(location.pathname);
+            var best = null, bestScore = 0, tie = false;
+            menu.querySelectorAll('.menu-item > .menu-link[href]').forEach(function (a) {
+                var href = (a.getAttribute('href') || '').trim();
+                if (!href || href.charAt(0) !== '/' || /logout/.test(href)) return;
+                var s = segs(href), n = 0;
+                while (n < s.length && n < here.length && s[n] === here[n]) n++;
+                if (!n) return;
+                var score = n * 10 + (n === s.length && n === here.length ? 5 : 0);
+                if (score > bestScore) { best = a; bestScore = score; tie = false; }
+                else if (score === bestScore) { tie = true; }
+            });
+            if ((!best || tie) && here.length && ALIAS[here[0]]) {
+                best = menu.querySelector('.menu-link[href="' + ALIAS[here[0]] + '"]'); tie = false;
+            }
+            if (best && !tie) {
+                best.classList.add('kp-active');
+                best.setAttribute('aria-current', 'page');
+            }
+        } catch (e) { /* vurgu opsiyonel */ }
+    })();
 </script>
 
 <script>
