@@ -669,6 +669,28 @@
                 font-size: 1.1rem;
             }
         }
+        /* ── ÜST FİNANSAL ÖZET (TR kpc-summary) ── */
+        .kp-cash-page .kpc-summary { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 10px; margin-bottom: 12px; }
+        .kp-cash-page .kpc-card { background: var(--kpc-bg); border: 1px solid var(--kpc-border); border-radius: var(--kpc-radius); box-shadow: var(--kpc-shadow); }
+        .kp-cash-page .kpc-sum-card { display: block; padding: 11px 12px; min-height: 100px; min-width: 0; }
+        .kp-cash-page .kpc-sum-top { display: flex; align-items: center; gap: 8px; margin-bottom: 7px; min-width: 0; }
+        .kp-cash-page .kpc-sum-ico { width: 28px; height: 28px; border-radius: 8px; display: inline-flex; align-items: center; justify-content: center; font-size: 12px; flex: 0 0 28px; }
+        .kp-cash-page .kpc-sum-label { font-size: 11.5px; color: var(--kpc-text-2); font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
+        .kp-cash-page .kpc-sum-value { font-size: clamp(14px, 1.2vw, 19px); font-weight: 700; letter-spacing: -.02em; line-height: 1.15; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; color: var(--kpc-text); }
+        .kp-cash-page .kpc-sum-value.neg { color: var(--kpc-red); }
+        .kp-cash-page .kpc-sum-foot { margin-top: 6px; font-size: 10.5px; color: var(--kpc-muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+        .kp-cash-page .kpc-fx-rows { display: flex; flex-direction: column; gap: 2px; margin-top: 1px; }
+        .kp-cash-page .kpc-fx-row { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; font-size: 11.5px; }
+        .kp-cash-page .kpc-fx-code { color: var(--kpc-text-2); font-weight: 600; }
+        .kp-cash-page .kpc-fx-val { font-weight: 700; font-size: 12px; }
+        .kp-cash-page .kpc-fx-val.pos { color: var(--kpc-green); }
+        .kp-cash-page .kpc-fx-val.neg { color: var(--kpc-red); }
+        .kp-cash-page table.kpc-table thead th:first-child,
+        .kp-cash-page table.kpc-table tbody td:first-child { padding-left: 16px !important; }
+        .kp-cash-page table.kpc-table thead th:last-child,
+        .kp-cash-page table.kpc-table tbody td:last-child { padding-right: 16px !important; }
+        @media (max-width: 1279.98px) { .kp-cash-page .kpc-summary { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+        @media (max-width: 767.98px) { .kp-cash-page .kpc-summary { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
     </style>
 {% endblock header %}
 
@@ -713,17 +735,60 @@
                     </div>
                 </div>
 
+                <!-- =============== ÜST FİNANSAL ÖZET (Genel Durum verisinden) =============== -->
+                <div class="kpc-summary" id="kpcSummary">
+                    <div class="kpc-card kpc-sum-card">
+                        <div class="kpc-sum-top">
+                            <span class="kpc-sum-ico" style="background:#e8f0fe;color:#2563eb;"><i class="fa-solid fa-wallet"></i></span>
+                            <span class="kpc-sum-label">Toplam € Varlığı</span>
+                        </div>
+                        <div class="kpc-sum-value" id="sumTotalEur">—</div>
+                        <div class="kpc-sum-foot">Nakit + Banka + Net POS</div>
+                    </div>
+                    <div class="kpc-card kpc-sum-card">
+                        <div class="kpc-sum-top">
+                            <span class="kpc-sum-ico" style="background:#e8f7ef;color:#0f9d58;"><i class="fa-solid fa-money-bill-wave"></i></span>
+                            <span class="kpc-sum-label">Nakit Kasalar</span>
+                        </div>
+                        <div class="kpc-sum-value" id="sumCashEur">—</div>
+                        <div class="kpc-sum-foot" id="sumCashCount">—</div>
+                    </div>
+                    <div class="kpc-card kpc-sum-card">
+                        <div class="kpc-sum-top">
+                            <span class="kpc-sum-ico" style="background:#eef2ff;color:#3f4ea8;"><i class="fa-solid fa-building-columns"></i></span>
+                            <span class="kpc-sum-label">Banka Hesapları</span>
+                        </div>
+                        <div class="kpc-sum-value" id="sumBankEur">—</div>
+                        <div class="kpc-sum-foot" id="sumBankCount">—</div>
+                    </div>
+                    <div class="kpc-card kpc-sum-card">
+                        <div class="kpc-sum-top">
+                            <span class="kpc-sum-ico" style="background:#f1eafe;color:#7c3aed;"><i class="fa-solid fa-credit-card"></i></span>
+                            <span class="kpc-sum-label">POS Kasaları (Net)</span>
+                        </div>
+                        <div class="kpc-sum-value" id="sumPosEur">—</div>
+                        <div class="kpc-sum-foot" id="sumPosCount" title="POS bakiyesi komisyon düşülmüş NET tutardır.">—</div>
+                    </div>
+                    <div class="kpc-card kpc-sum-card">
+                        <div class="kpc-sum-top">
+                            <span class="kpc-sum-ico" style="background:#fdeaf3;color:#db2777;"><i class="fa-solid fa-coins"></i></span>
+                            <span class="kpc-sum-label">Döviz Varlıkları</span>
+                        </div>
+                        <div class="kpc-fx-rows" id="sumFxRows"><div class="kpc-fx-row"><span class="kpc-fx-code">—</span></div></div>
+                    </div>
+                </div>
+
                 <!-- =============== KASA LİSTESİ =============== -->
                 <div class="kpc-table-card">
                     <div class="kpc-toolbar">
                         <div class="kpc-chips" id="typeFilterBtns" role="group">
-                            <button type="button" class="btn kpc-chip active" data-type="ALL">Tümünü Göster
+                            <button type="button" class="btn kpc-chip active" data-type="ALL">Tümü
                             </button>
-                            <button type="button" class="btn kpc-chip" data-type="BANK">Havale/EFT
+                            <button type="button" class="btn kpc-chip" data-type="BANK">Havale/EFT Kasaları
                             </button>
-                            <button type="button" class="btn kpc-chip" data-type="POS">POS Kasası
+                            <button type="button" class="btn kpc-chip" data-type="POS">POS Kasaları
                             </button>
-                            <button type="button" class="btn kpc-chip" data-type="CASH">Nakit Kasasi
+                            <button type="button" class="btn kpc-chip" data-type="CASH">Nakit Kasalar
                             </button>
                             <button type="button" class="btn kpc-chip" data-type="PENDING">
                                 <i class="fa-solid fa-hourglass-half"></i> Onay Bekleyenler
@@ -1232,6 +1297,58 @@
             createdRow: function (row, data) {
                 $(row).attr('data-id', data.id);
             }
+        });
+
+        // =====================================================================
+        // ÜST FİNANSAL ÖZET — mevcut "Genel Durum" (consolidated) ucundan
+        // =====================================================================
+        function kpcFmtEur(v) {
+            var n = parseFloat(v) || 0;
+            return n.toLocaleString('tr-TR', {minimumFractionDigits: 2, maximumFractionDigits: 2}) + ' €';
+        }
+        function kpcSetVal(id, v) {
+            var el = document.getElementById(id);
+            if (!el) return;
+            el.textContent = kpcFmtEur(v);
+            el.classList.toggle('neg', (parseFloat(v) || 0) < 0);
+        }
+        var _kpcSumTimer = null;
+        function loadCashSummary() {
+            fetch(URLS.consolidated, {credentials: 'same-origin'})
+                .then(function (r) { return r.json(); })
+                .then(function (res) {
+                    if (!res || !res.result || !res.data) return;
+                    var d = res.data, bt = d.by_type || {};
+                    var g = function (k) { return bt[k] || {balance_net: 0, account_count: 0}; };
+                    var cash = g('CASH'), bank = g('BANK'), pos = g('POS');
+                    var total = (parseFloat(cash.balance_net) || 0) + (parseFloat(bank.balance_net) || 0) + (parseFloat(pos.balance_net) || 0);
+                    kpcSetVal('sumTotalEur', total);
+                    kpcSetVal('sumCashEur', cash.balance_net);
+                    kpcSetVal('sumBankEur', bank.balance_net);
+                    kpcSetVal('sumPosEur', pos.balance_net);
+                    $('#sumCashCount').text(cash.account_count + ' aktif kasa');
+                    $('#sumBankCount').text(bank.account_count + ' kasa');
+                    $('#sumPosCount').text(pos.account_count + ' kasa');
+                    var fx = d.fx_summary || {};
+                    var codes = Object.keys(fx);
+                    var box = document.getElementById('sumFxRows');
+                    if (!codes.length) {
+                        box.innerHTML = '<div class="kpc-fx-row"><span class="kpc-fx-code">Döviz kasası yok</span></div>';
+                        return;
+                    }
+                    box.innerHTML = codes.slice(0, 3).map(function (c) {
+                        var n = parseFloat(fx[c].net) || 0;
+                        return '<div class="kpc-fx-row"><span class="kpc-fx-code">' + kpEscape(c) + '</span>' +
+                            '<span class="kpc-fx-val ' + (n < 0 ? 'neg' : (n > 0 ? 'pos' : '')) + '">' +
+                            n.toLocaleString('tr-TR', {minimumFractionDigits: 2, maximumFractionDigits: 2}) + '</span></div>';
+                    }).join('') + (codes.length > 3 ? '<div class="kpc-fx-row"><span class="kpc-fx-code" style="color:#8a94a6;">+' + (codes.length - 3) + ' döviz</span></div>' : '');
+                })
+                .catch(function () {});
+        }
+        // Kasa kaydı / silme / transfer sonrası tablo yenilenince özet de tazelenir
+        $('#tableBanks').on('xhr.dt', function () {
+            clearTimeout(_kpcSumTimer);
+            _kpcSumTimer = setTimeout(loadCashSummary, 300);
         });
 
         // Satira tiklaninca detay sayfasina git (butonlar disinda)

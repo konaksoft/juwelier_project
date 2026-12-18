@@ -39,6 +39,29 @@
         }
         #testResultArea.show { display: block; }
 
+        /* ── TR "Fatura ve Belge Ayarları" düzeni ── */
+        .bs-head {
+            display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap;
+            background: #fff; border: 1px solid #eef0f4; border-radius: 12px; padding: 16px 18px; margin-bottom: 18px;
+        }
+        .bs-title { font-size: 19px; font-weight: 700; color: #101828; margin: 0; }
+        .bs-sub { font-size: 12.5px; color: #667085; margin-top: 3px; }
+        .bs-back {
+            display: inline-flex; align-items: center; gap: 8px; height: 38px; padding: 0 14px; border-radius: 8px;
+            background: #f5f6f8; color: #101828; font-weight: 600; font-size: 13px; text-decoration: none; white-space: nowrap;
+        }
+        .bs-back:hover { background: #eceef2; color: #101828; }
+        .status-card .card-label { font-size: 17px; }
+        .bs-kv {
+            display: flex; align-items: center; justify-content: space-between; gap: 12px;
+            padding: 12px 0; border-bottom: 1px solid #f0f2f5;
+        }
+        .bs-kv:last-child { border-bottom: 0; }
+        .bs-kv-k { display: inline-flex; align-items: center; gap: 10px; font-weight: 600; color: #344054; font-size: 13px; }
+        .bs-kv-v { color: #475467; font-size: 13px; text-align: right; }
+        .bs-kv .status-icon { width: 28px; height: 28px; border-radius: 8px; font-size: .8rem; }
+        .bs-pill { padding: 3px 9px; border-radius: 6px; border: 1px solid #e4e7ec; font-size: 11.5px; font-weight: 600; }
+
         /* ── Son Kontrol Bilgisi ── */
         .last-check-info {
             font-size: 0.8rem;
@@ -52,16 +75,14 @@
 
     <div class="container-fluid px-4 px-md-5 py-5">
 
-    <div class="d-flex flex-wrap flex-stack mb-6">
-        <h3 class="fw-bolder my-2">
-            <i class="fas fa-cogs text-primary me-2"></i>
-            e-Süreç Entegrasyon Ayarları
-        </h3>
-        <div class="d-flex align-items-center my-2">
-            <a href="{% url 'banking:index' %}" class="btn btn-sm btn-light-primary">
-                <i class="fas fa-arrow-left me-1"></i> Banka Hareketleri
-            </a>
+    <div class="bs-head">
+        <div>
+            <h1 class="bs-title"><i class="fas fa-satellite-dish text-primary me-2"></i>e-Süreç Entegrasyon Ayarları</h1>
+            <div class="bs-sub">Açık bankacılık bağlantısı, token ve bağlantı testi ayarları.</div>
         </div>
+        <a href="{% url 'banking:index' %}" class="bs-back">
+            <i class="fas fa-arrow-left"></i> Banka Hareketlerine Dön
+        </a>
     </div>
 
     {% if error_msg %}
@@ -97,57 +118,45 @@
                 </div>
                 <div class="card-body pt-2">
 
-                    <div class="d-flex align-items-center mb-5">
-                        <div class="status-icon {% if credential.is_active and has_token %}bg-success-light{% else %}bg-gray-light{% endif %} me-4">
-                            <i class="fas fa-link"></i>
-                        </div>
-                        <div class="flex-grow-1">
-                            <span class="text-gray-800 fw-bold d-block fs-6">Bağlantı</span>
-                            <span class="text-muted fw-bold d-block fs-7">
-                                {% if credential.is_active and has_token %}Token tanımlı ve aktif{% elif has_token %}Token tanımlı ama entegrasyon pasif{% else %}Token tanımlı değil{% endif %}
-                            </span>
-                        </div>
+                    <div class="bs-kv">
+                        <span class="bs-kv-k">
+                            <span class="status-icon {% if credential.is_active and has_token %}bg-success-light{% else %}bg-gray-light{% endif %}"><i class="fas fa-link"></i></span>
+                            Bağlantı
+                        </span>
+                        <span class="bs-kv-v">
+                            {% if credential.is_active and has_token %}Token tanımlı ve aktif{% elif has_token %}Token tanımlı ama entegrasyon pasif{% else %}Token tanımlı değil{% endif %}
+                        </span>
                     </div>
 
-                    <div class="d-flex align-items-center mb-5">
-                        <div class="status-icon {% if credential.efatura_active %}bg-success-light{% else %}bg-gray-light{% endif %} me-4" id="efaturaIcon">
-                            <i class="fas fa-file-invoice"></i>
-                        </div>
-                        <div class="flex-grow-1">
-                            <span class="text-gray-800 fw-bold d-block fs-6">e-Fatura Modülü</span>
-                            <span class="text-muted fw-bold d-block fs-7" id="efaturaStatus">
-                                {% if credential.efatura_active %}Aktif{% else %}Bilinmiyor / Pasif{% endif %}
-                            </span>
-                        </div>
+                    <div class="bs-kv">
+                        <span class="bs-kv-k">
+                            <span class="status-icon {% if credential.efatura_active %}bg-success-light{% else %}bg-gray-light{% endif %}" id="efaturaIcon"><i class="fas fa-file-invoice"></i></span>
+                            e-Fatura Modülü
+                        </span>
+                        <span class="bs-kv-v bs-pill" id="efaturaStatus">{% if credential.efatura_active %}Aktif{% else %}Bilinmiyor / Pasif{% endif %}</span>
                     </div>
 
-                    <div class="d-flex align-items-center mb-5">
-                        <div class="status-icon {% if credential.banking_active %}bg-success-light{% else %}bg-gray-light{% endif %} me-4" id="bankingIcon">
-                            <i class="fas fa-building-columns"></i>
-                        </div>
-                        <div class="flex-grow-1">
-                            <span class="text-gray-800 fw-bold d-block fs-6">Açık Bankacılık Modülü</span>
-                            <span class="text-muted fw-bold d-block fs-7" id="bankingStatus">
-                                {% if credential.banking_active %}Aktif{% else %}Bilinmiyor / Pasif{% endif %}
-                            </span>
-                        </div>
+                    <div class="bs-kv">
+                        <span class="bs-kv-k">
+                            <span class="status-icon {% if credential.banking_active %}bg-success-light{% else %}bg-gray-light{% endif %}" id="bankingIcon"><i class="fas fa-building-columns"></i></span>
+                            Açık Bankacılık Modülü
+                        </span>
+                        <span class="bs-kv-v bs-pill" id="bankingStatus">{% if credential.banking_active %}Aktif{% else %}Bilinmiyor / Pasif{% endif %}</span>
                     </div>
 
-                    <div class="d-flex align-items-center">
-                        <div class="status-icon bg-gray-light me-4">
-                            <i class="fas fa-clock"></i>
-                        </div>
-                        <div class="flex-grow-1">
-                            <span class="text-gray-800 fw-bold d-block fs-6">Son Kontrol</span>
-                            <span class="text-muted fw-bold d-block fs-7 last-check-info" id="lastCheckInfo">
-                                {% if credential.last_health_check_at %}
-                                    {{ credential.last_health_check_at|date:"d.m.Y H:i" }}
-                                    — Durum: {{ credential.last_health_status }}
-                                {% else %}
-                                    Henüz kontrol yapılmadı
-                                {% endif %}
-                            </span>
-                        </div>
+                    <div class="bs-kv">
+                        <span class="bs-kv-k">
+                            <span class="status-icon bg-gray-light"><i class="fas fa-clock"></i></span>
+                            Son Kontrol
+                        </span>
+                        <span class="bs-kv-v last-check-info" id="lastCheckInfo">
+                            {% if credential.last_health_check_at %}
+                                {{ credential.last_health_check_at|date:"d.m.Y H:i" }}
+                                — Durum: {{ credential.last_health_status }}
+                            {% else %}
+                                Henüz kontrol yapılmadı
+                            {% endif %}
+                        </span>
                     </div>
 
                 </div>
@@ -247,7 +256,7 @@
                         </div>
                     </div>
 
-                    <button type="button" class="btn btn-success fw-bold w-100 mb-3" id="btnSaveToken">
+                    <button type="button" class="btn btn-primary fw-bold w-100 mb-3" id="btnSaveToken">
                         <i class="fas fa-save me-2"></i>
                         {% if has_token %}Token'ı Güncelle{% else %}Token'ı Kaydet ve Etkinleştir{% endif %}
                     </button>
