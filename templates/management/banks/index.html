@@ -716,7 +716,7 @@
                             <span class="kpc-btn-label">Hızlı Gider</span>
                         </a>
                         <button type="button" id="btnConsolidated" class="kpc-btn"
-                                title="Tum kasalarin genel durumu">
+                                title="Tüm kasaların genel durumu">
                             <i class="fa-solid fa-chart-pie"></i>
                             <span class="kpc-btn-label">Genel Durum</span>
                         </button>
@@ -1077,44 +1077,48 @@
     <!-- ================================================================== -->
     <!-- MODAL: Konsolide Rapor (Tum Kasalar Genel Durum)                  -->
     <!-- ================================================================== -->
-    <div class="modal fade" id="modalConsolidated" tabindex="-1" aria-hidden="true">
-        <div class="modal-dialog modal-dialog-centered modal-lg">
+    <style>
+        /* Tüm Kasalar — Genel Durum (Türkiye düzeni, yalnız görünüm) */
+        #modalConsolidated .kgd-stats { display: grid; grid-template-columns: repeat(4, minmax(0,1fr)); gap: 10px; margin-bottom: 18px; }
+        #modalConsolidated .kgd-stat { border: 1px solid var(--bs-gray-200); border-radius: 10px; padding: 12px 14px; background: var(--bs-gray-100); }
+        #modalConsolidated .kgd-stat--net { background: var(--bs-primary-light); border-color: transparent; }
+        #modalConsolidated .kgd-stat-label { font-size: 11px; font-weight: 700; letter-spacing: .04em; text-transform: uppercase; color: var(--bs-gray-600); margin-bottom: 4px; }
+        #modalConsolidated .kgd-stat-val { font-size: 18px; font-weight: 700; font-variant-numeric: tabular-nums; white-space: nowrap; }
+        #modalConsolidated .kgd-types { display: grid; grid-template-columns: repeat(3, minmax(0,1fr)); gap: 10px; }
+        #modalConsolidated .kgd-type { border: 1px solid var(--bs-gray-200); border-radius: 10px; padding: 14px; }
+        #modalConsolidated .kgd-type-head { display: flex; align-items: center; gap: 10px; margin-bottom: 10px; }
+        #modalConsolidated .kgd-type-ico { width: 36px; height: 36px; border-radius: 10px; display: inline-flex; align-items: center; justify-content: center; font-size: 15px; flex: none; }
+        #modalConsolidated .kgd-row { display: flex; justify-content: space-between; gap: 8px; font-size: 13px; padding: 3px 0; }
+        #modalConsolidated .kgd-row span:last-child { font-weight: 600; font-variant-numeric: tabular-nums; }
+        #modalConsolidated .kgd-row--net { border-top: 1px dashed var(--bs-gray-300); margin-top: 6px; padding-top: 8px; font-weight: 700; }
+        #modalConsolidated .kgd-section-title { font-size: 12px; font-weight: 700; color: var(--bs-gray-700); text-transform: uppercase; letter-spacing: .04em; margin: 4px 0 10px; }
+        @media (max-width: 767.98px) {
+            #modalConsolidated .kgd-stats { grid-template-columns: repeat(2, minmax(0,1fr)); }
+            #modalConsolidated .kgd-types { grid-template-columns: minmax(0,1fr); }
+        }
+    </style>
+    <div class="modal fade kp-form-modal" id="modalConsolidated" tabindex="-1" aria-hidden="true"
+         aria-labelledby="modalConsolidatedTitle">
+        <div class="modal-dialog modal-dialog-centered modal-lg modal-fullscreen-sm-down">
             <div class="modal-content">
                 <div class="modal-header">
-                    <h3 class="modal-title fw-bold">
-                        <i class="fa-solid fa-chart-pie me-2 text-success"></i>Tum Kasalar — Genel Durum
-                    </h3>
-                    <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+                    <div class="kp-fm-icon" aria-hidden="true"><i class="fa-solid fa-chart-pie"></i></div>
+                    <div class="kp-fm-heading">
+                        <h3 class="modal-title" id="modalConsolidatedTitle">Tüm Kasalar — Genel Durum</h3>
+                        <p class="kp-fm-subtitle">Kasa türlerine göre giriş, çıkış, komisyon ve net durum</p>
+                    </div>
+                    <button type="button" class="kp-fm-close" data-bs-dismiss="modal" aria-label="Kapat">
+                        <i class="fa-solid fa-xmark"></i>
+                    </button>
                 </div>
-                <div class="modal-body py-4 px-lg-6">
+                <div class="modal-body">
 
-                    <!-- Sirket Geneli Ozet -->
-                    <div class="row g-3 mb-5">
-                        <div class="col-6 col-md-3">
-                            <div class="border rounded-3 p-3 text-center h-100">
-                                <div class="text-muted small fw-semibold text-uppercase mb-1">Toplam Giris</div>
-                                <div class="fs-4 fw-bold text-success" id="crGrandIn">0,00 €</div>
-                            </div>
-                        </div>
-                        <div class="col-6 col-md-3">
-                            <div class="border rounded-3 p-3 text-center h-100">
-                                <div class="text-muted small fw-semibold text-uppercase mb-1">Toplam Cikis</div>
-                                <div class="fs-4 fw-bold text-danger" id="crGrandOut">0,00 €</div>
-                            </div>
-                        </div>
-                        <div class="col-6 col-md-3">
-                            <div class="border rounded-3 p-3 text-center h-100">
-                                <div class="text-muted small fw-semibold text-uppercase mb-1">Toplam Komisyon</div>
-                                <div class="fs-4 fw-bold text-warning" id="crGrandComm">0,00 €</div>
-                            </div>
-                        </div>
-                        <div class="col-6 col-md-3">
-                            <div class="border rounded-3 p-3 text-center h-100"
-                                 style="background: rgba(0,123,255,0.05);">
-                                <div class="text-muted small fw-semibold text-uppercase mb-1">Net Kasa</div>
-                                <div class="fs-3 fw-bold text-primary" id="crGrandNet">0,00 €</div>
-                            </div>
-                        </div>
+                    <!-- Şirket geneli özet (mağaza para birimi) -->
+                    <div class="kgd-stats">
+                        <div class="kgd-stat"><div class="kgd-stat-label">Toplam Giriş</div><div class="kgd-stat-val text-success" id="crGrandIn">0,00 €</div></div>
+                        <div class="kgd-stat"><div class="kgd-stat-label">Toplam Çıkış</div><div class="kgd-stat-val text-danger" id="crGrandOut">0,00 €</div></div>
+                        <div class="kgd-stat"><div class="kgd-stat-label">Toplam Komisyon</div><div class="kgd-stat-val text-warning" id="crGrandComm">0,00 €</div></div>
+                        <div class="kgd-stat kgd-stat--net"><div class="kgd-stat-label">Net Kasa</div><div class="kgd-stat-val text-primary" id="crGrandNet">0,00 €</div></div>
                     </div>
 
                     <!-- FAZ 20.2: Döviz Varlıkları -->
@@ -1127,14 +1131,15 @@
                         </div>
                     </div>
 
-                    <!-- Tip Bazli Detay -->
+                    <!-- Tür bazlı detay -->
+                    <div class="kgd-section-title"><i class="fa-solid fa-layer-group me-1"></i>Kasa Türleri</div>
                     <div id="crTypeDetails">
-                        <div class="text-center text-muted py-4">Yukleniyor...</div>
+                        <div class="text-center text-muted py-4">Yükleniyor...</div>
                     </div>
 
                 </div>
                 <div class="modal-footer">
-                    <button type="button" class="btn btn-light" data-bs-dismiss="modal">Kapat</button>
+                    <button type="button" class="btn kp-fm-btn-ghost" data-bs-dismiss="modal">Kapat</button>
                 </div>
             </div>
         </div>
@@ -1831,13 +1836,13 @@
         }
 
         var typeIcons = {
-            'CASH': {icon: 'fa-solid fa-coins', color: '#28a745', label: 'Nakit Kasalari'},
-            'POS': {icon: 'fa-solid fa-credit-card', color: '#7c3aed', label: 'POS Kasalari'},
-            'BANK': {icon: 'fa-solid fa-building-columns', color: '#0d6efd', label: 'Havale/EFT Kasalari'}
+            'CASH': {icon: 'fa-solid fa-coins', color: '#28a745', label: 'Nakit Kasaları'},
+            'POS': {icon: 'fa-solid fa-credit-card', color: '#7c3aed', label: 'POS Kasaları'},
+            'BANK': {icon: 'fa-solid fa-building-columns', color: '#0d6efd', label: 'Havale/EFT Kasaları'}
         };
 
         function loadConsolidatedReport() {
-            $('#crTypeDetails').html('<div class="text-center text-muted py-4">Yukleniyor...</div>');
+            $('#crTypeDetails').html('<div class="text-center text-muted py-4">Yükleniyor...</div>');
 
             fetch(URLS.consolidated)
                 .then(function (r) {
@@ -1851,7 +1856,7 @@
 
                     var d = res.data;
 
-                    // Grand kartlari guncelle (TL)
+                    // Genel özet kartları (mağaza para birimi)
                     $('#crGrandIn').text(fmtMoney(d.grand.total_in));
                     $('#crGrandOut').text(fmtMoney(d.grand.total_out));
                     $('#crGrandComm').text(fmtMoney(d.grand.total_commission));
@@ -1890,34 +1895,30 @@
                     }
 
                     // Tip bazli detay kartlari
-                    var html = '<div class="row g-3">';
+                    var html = '<div class="kgd-types">';
                     var types = ['CASH', 'POS', 'BANK'];
                     types.forEach(function (t) {
                         var info = typeIcons[t] || {};
                         var td = d.by_type[t];
                         if (!td) return;
-
                         var balNet = parseFloat(td.balance_net) || 0;
                         var balCls = balNet >= 0 ? 'text-success' : 'text-danger';
-
-                        html += '<div class="col-md-4">' +
-                            '<div class="border rounded-3 p-3 h-100">' +
-                            '<div class="d-flex align-items-center gap-2 mb-3">' +
-                            '<i class="' + info.icon + ' fs-3" style="color:' + info.color + ';"></i>' +
+                        html += '<div class="kgd-type">' +
+                            '<div class="kgd-type-head">' +
+                            '<span class="kgd-type-ico" style="background:' + info.color + '1a;color:' + info.color + ';"><i class="' + info.icon + '"></i></span>' +
                             '<div><div class="fw-bold">' + info.label + '</div>' +
                             '<div class="text-muted small">' + td.account_count + ' hesap</div></div></div>' +
-                            '<div class="d-flex justify-content-between mb-1"><span class="text-muted small">Giris:</span><span class="fw-semibold text-success">' + fmtMoney(td.total_in) + '</span></div>' +
-                            '<div class="d-flex justify-content-between mb-1"><span class="text-muted small">Cikis:</span><span class="fw-semibold text-danger">' + fmtMoney(td.total_out) + '</span></div>' +
-                            '<div class="d-flex justify-content-between mb-1"><span class="text-muted small">Komisyon:</span><span class="fw-semibold text-warning">' + fmtMoney(td.total_commission) + '</span></div>' +
-                            '<hr class="my-2">' +
-                            '<div class="d-flex justify-content-between"><span class="fw-bold">Net:</span><span class="fw-bold ' + balCls + '">' + fmtMoney(td.balance_net) + '</span></div>' +
-                            '</div></div>';
+                            '<div class="kgd-row"><span class="text-muted">Giriş</span><span class="text-success">' + fmtMoney(td.total_in) + '</span></div>' +
+                            '<div class="kgd-row"><span class="text-muted">Çıkış</span><span class="text-danger">' + fmtMoney(td.total_out) + '</span></div>' +
+                            '<div class="kgd-row"><span class="text-muted">Komisyon</span><span class="text-warning">' + fmtMoney(td.total_commission) + '</span></div>' +
+                            '<div class="kgd-row kgd-row--net"><span>Net</span><span class="' + balCls + '">' + fmtMoney(td.balance_net) + '</span></div>' +
+                            '</div>';
                     });
                     html += '</div>';
                     $('#crTypeDetails').html(html);
                 })
                 .catch(function () {
-                    $('#crTypeDetails').html('<div class="alert alert-danger">Rapor yuklenemedi.</div>');
+                    $('#crTypeDetails').html('<div class="alert alert-danger">Rapor yüklenemedi.</div>');
                 });
         }
 
