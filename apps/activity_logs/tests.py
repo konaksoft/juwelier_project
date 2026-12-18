@@ -20,14 +20,14 @@ class ActivityLogIsolationTests(TwoStoreTestCase):
             for u in (self.user, other))
         url = reverse('activity-logs:get-all')
         self.assertEqual([r['title'] for r in self.client.get(url).json()['data']], ['magaza'])
+        # İşlem kayıtları mağaza tarafında silinemez / pasifleştirilemez (iz silinmesin).
         delete = reverse('activity-logs:delete')
-        self.assertEqual(self.client.post(delete, {'ids[]': [own.pk, foreign.pk]}).status_code, 404)
+        self.assertEqual(self.client.post(delete, {'ids[]': [own.pk]}).status_code, 403)
         self.assertEqual(
-            self.client.post(reverse('activity-logs:change-status'), {'ids[]': [foreign.pk]}).status_code, 404)
+            self.client.post(reverse('activity-logs:change-status'), {'ids[]': [own.pk]}).status_code, 403)
         self.assertFalse(ActivityLogs.objects.filter(is_deleted=True).exists())
-        self.assertTrue(self.client.post(delete, {'ids[]': [own.pk]}).json()['result'])
         self.client.force_login(self.admin)
-        self.assertEqual([r['title'] for r in self.client.get(url).json()['data']], ['diger'])
+        self.assertEqual(sorted(r['title'] for r in self.client.get(url).json()['data']), ['diger', 'magaza'])
 
     def test_time_is_shown_in_store_time_zone(self):
         """Kayıt UTC tutulur, ekranda Almanya saati görünür (kışın +1, yazın +2)."""

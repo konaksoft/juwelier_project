@@ -721,7 +721,8 @@ def ops_detail(request):
             "qty": qty_disp,
             "amount": formatted_amount,  # Düzeltilmiş tutar
             "amount_eur": float(_q2(amount_val)),
-            "currency": curr,  # Düzeltilmiş para birimi
+            # Almanya: ana para birimi EUR (eski kayıtlarda kod "TRY" olarak duruyor)
+            "currency": "EUR" if curr == "TRY" else curr,  # Düzeltilmiş para birimi
             "process_no": _proc_no(p),
             "can_cancel": can,
             "disable_reason": reason,

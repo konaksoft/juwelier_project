@@ -119,7 +119,7 @@ def expense_quick_index(request):
         BankAccount.objects.filter(
             store=store, is_active=True, is_deleted=False,
             is_inter_branch_transit_account=False,
-        )
+        ).exclude(currency='FX')  # hızlı girişte döviz seçimi yok: döviz kasası listelenmez
         .order_by('account_type', 'name')
         .values('id', 'name', 'bank_name', 'account_type', 'currency')
     )
@@ -244,6 +244,12 @@ def expense_bulk_save(request):
             return JsonResponse({
                 'result': False,
                 'msg': f'Satır {idx}: kasa bulunamadı veya aktif değil.',
+                'row': idx,
+            }, status=400)
+        if account.currency == 'FX' and (not currency or currency == 'TRY'):
+            return JsonResponse({
+                'result': False,
+                'msg': f'Satır {idx}: döviz kasası için para birimi belirtilmeli.',
                 'row': idx,
             }, status=400)
 
