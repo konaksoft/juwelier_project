@@ -152,7 +152,7 @@ def add_package(request):
     # Code (slug) üretimi
     code = slugify(name)
     if not code:
-        code = f"pkg-{uuid.uuid4().hex[:8]}"
+        code = f"pkg-{_uuid.uuid4().hex[:8]}"
 
     # Unique Code kontrolü (Basit)
     original_code = code

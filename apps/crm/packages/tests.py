@@ -50,3 +50,13 @@ class PackageAccessTests(TwoStoreTestCase):
     def test_transaction_screen_categories_stay_open(self):
         for name in ('categories:get-categories', 'categories:get-categories-wholesale'):
             self.assertEqual(self.client.get(reverse(name)).status_code, 200)
+
+
+class PackageCodeTests(TwoStoreTestCase):
+    def test_name_without_letters_gets_generated_code(self):
+        from apps.crm.packages.models import Packages
+        self.client.force_login(self.admin)
+        response = self.client.post(reverse('packages:add'), {'name': '★★★'})
+        self.assertEqual(response.status_code, 200)
+        self.assertFalse(response.json().get('error'))
+        self.assertTrue(Packages.objects.get(name='★★★').code.startswith('pkg-'))

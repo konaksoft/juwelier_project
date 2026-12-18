@@ -147,6 +147,9 @@ def send_meta_template_test(request):
     """
     if not settings.DEBUG:
         return HttpResponseForbidden("Disabled in production")
+    # Gerçek mesaj gönderir: yalnız platform yöneticisi deneyebilir.
+    if not request.user.is_superuser:
+        return HttpResponseForbidden("Not allowed")
 
     user = request.user
     store = getattr(user, "store", None)
@@ -158,10 +161,12 @@ def send_meta_template_test(request):
     if not (to and store):
         return HttpResponseBadRequest("to/store missing")
 
-    ok = send_whatsapp_template_guarded(
+    # Mesaj tipi şablon adından servis içinde belirlenir (message_type parametresi yok).
+    ok, reason = send_whatsapp_template_guarded(
         store=store, user=user, to=to, template=name, language=lang,
-        message_type=typ, header_params=None, body_params=None, button_params=None, validate=False
+        header_params=None, body_params=None, button_params=None, validate=False,
+        return_reason=True,
     )
-    return JsonResponse({"sent": ok, "to": to, "template": name, "language": lang, "type": typ})
+    return JsonResponse({"sent": ok, "reason": reason, "to": to, "template": name, "language": lang, "type": typ})
 
 
