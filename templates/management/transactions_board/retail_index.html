@@ -2130,6 +2130,46 @@
             color: var(--rx-dim);
         }
 
+        /* Yükleniyor / hata / boş durumu ve "Daha fazla" düğmesi (Türkiye düzeni) */
+        .retail-pos-page #productList > p.rt-state-loading::before {
+            content: "";
+            display: inline-block;
+            width: 14px;
+            height: 14px;
+            margin-right: 8px;
+            vertical-align: -2px;
+            border: 2px solid rgba(255, 215, 0, .25);
+            border-top-color: var(--rx-gold);
+            border-radius: 50%;
+            animation: rtSpin .8s linear infinite;
+        }
+
+        @keyframes rtSpin { to { transform: rotate(360deg); } }
+
+        .retail-pos-page .rt-list-more {
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 8px;
+            width: 100%;
+            margin-top: 8px;
+            padding: 9px 12px;
+            border: 1px solid rgba(255, 255, 255, .12);
+            border-radius: 10px;
+            background: rgba(255, 255, 255, .04);
+            color: var(--rx-dim);
+            font-size: .8rem;
+            font-weight: 600;
+            flex: none;
+        }
+
+        .retail-pos-page .rt-list-more[hidden] { display: none; }
+
+        .retail-pos-page .rt-list-more:hover {
+            border-color: rgba(255, 215, 0, .35);
+            color: #fff;
+        }
+
         .retail-pos-page .product-list {
             display: grid;
             grid-template-columns: repeat(auto-fill, minmax(122px, 1fr));
@@ -3066,6 +3106,11 @@
                     </div>
                     <ul id="categoryList" class="rtx-cats"></ul>
                     <div class="productList" id="productList"></div>
+                    <!-- Türkiye düzeni: liste parça parça çizilir; kalan ürün varsa düğme görünür -->
+                    <button type="button" class="rt-list-more" id="rtListMore" hidden>
+                        <i class="fa-solid fa-chevron-down" aria-hidden="true"></i>
+                        <span>Daha fazla ürün göster</span>
+                    </button>
                 </div>
             </section>
 
@@ -5505,6 +5550,9 @@
                         : null
                 );
 
+                if (!productList.querySelector('.product-item')) {
+                    _rtRenderState('loading', 'Ürünler yükleniyor…');
+                }
                 fetch('/categories/get-categories')
                     .then(response => {
                         if (!response.ok) throw new Error('Kategoriler yüklenirken bir hata oluştu!');
@@ -5512,6 +5560,7 @@
                     })
                     .then(data => {
                         categoryList.innerHTML = '';
+                        if (!data.data.length) _rtRenderState('empty', 'Tanımlı ürün kategorisi bulunamadı.');
                         if (data.data.length > 0) {
                             // FIX 4B (resetForms döngü bug'ı): Form sıfırlama
                             // forEach DIŞINDA bir kez yapılır. Eski kod her
@@ -5571,11 +5620,71 @@
                             });
                         }
                     })
-                    .catch(error => console.error('Hata:', error.message));
+                    .catch(error => {
+                        console.error('Hata:', error.message);
+                        if (!productList.querySelector('.product-item')) {
+                            _rtRenderState('error', 'Ürünler yüklenemedi. Bağlantınızı kontrol edip tekrar deneyin.');
+                        }
+                    });
             }
+
+            // ── Liste durumu ve parça parça çizim (Türkiye düzeni) ──────────
+            // Tüm ürünler yine tek istekte gelir (uç değişmedi); yalnız ekrana
+            // ilk RT_PAGE_SIZE kart basılır, kalanı kaydırınca / düğmeyle eklenir.
+            const RT_PAGE_SIZE = 60;
+            let _rtPending = [];
+            let _rtMakeCard = null;
+
+            function _rtRenderState(kind, text) {
+                _rtPending = [];
+                productList.innerHTML = '';
+                const el = document.createElement('p');
+                el.className = 'rt-empty rt-state-' + kind;
+                el.setAttribute('data-rt-state', kind);
+                el.innerText = text;
+                productList.appendChild(el);
+                if (kind === 'error') {
+                    const rb = document.createElement('button');
+                    rb.type = 'button';
+                    rb.className = 'rt-list-more';
+                    rb.innerHTML = '<i class="fa-solid fa-rotate-right" aria-hidden="true"></i><span>Tekrar Dene</span>';
+                    rb.addEventListener('click', function () { window.loadCategories(); });
+                    productList.appendChild(rb);
+                }
+                _rtSyncListMore();
+            }
+
+            function _rtSyncListMore() {
+                const btn = document.getElementById('rtListMore');
+                if (!btn) return;
+                if (_rtPending.length) {
+                    btn.querySelector('span').textContent = 'Daha fazla ürün göster (' + _rtPending.length + ')';
+                    btn.removeAttribute('hidden');
+                } else {
+                    btn.setAttribute('hidden', '');
+                }
+            }
+
+            function _rtAppendChunk() {
+                const ul = productList.querySelector('ul.product-list');
+                if (!ul || !_rtPending.length || !_rtMakeCard) { _rtSyncListMore(); return; }
+                const chunk = _rtPending.splice(0, RT_PAGE_SIZE);
+                const frag = document.createDocumentFragment();
+                chunk.forEach(p => { const li = _rtMakeCard(p); if (li) frag.appendChild(li); });
+                ul.appendChild(frag);
+                _rtSyncListMore();
+            }
+
+            document.getElementById('rtListMore').addEventListener('click', _rtAppendChunk);
+            productList.addEventListener('scroll', function () {
+                if (_rtPending.length && (productList.scrollTop + productList.clientHeight) >= (productList.scrollHeight - 240)) {
+                    _rtAppendChunk();
+                }
+            }, {passive: true});
 
             window.loadProducts = function (products) {
                 allProducts = products || [];
+                productList.scrollTop = 0;
                 filterProducts();
             }
 
@@ -5758,25 +5867,27 @@
                     return (a.name || '').localeCompare(b.name || '', 'tr');
                 });
 
+                _rtPending = [];
                 productList.innerHTML = '';
                 if (!filtered.length) {
-                    const emptyMessage = document.createElement('p');
-                    emptyMessage.innerText = 'Bu kategoride ürün bulunamadı.';
-                    productList.appendChild(emptyMessage);
+                    const _term = (productSearch.value || '').trim();
+                    _rtRenderState('empty', _term
+                        ? ('"' + _term + '" için ürün bulunamadı.')
+                        : 'Bu kategoride ürün bulunamadı.');
                     return;
                 }
 
                 const ul = document.createElement('ul');
                 ul.classList.add('product-list');
 
-                filtered.forEach(product => {
+                _rtMakeCard = function (product) {
                     const isUnique = _isUniqueSingle(product);
                     const displayName = _buildDisplayName(product);
                     const sold = _isSold(product);
 
                     // FAZ 6: Sıfır stoktaki bilezikleri gösterme
                     const _sg = Number(product.stock_gram || 0);
-                    if (_isBracelet(product) && _sg <= 0) return;
+                    if (_isBracelet(product) && _sg <= 0) return null;
 
                     // FAZ 6: stock_weight → stock_gram düzeltmesi
                     // YOL 2 (SSOT): Döviz ürünleri artık StockSnapshot yerine FX kasa Payment bakiyesinden okunuyor.
@@ -5858,10 +5969,12 @@
                         );
                     });
 
-                    ul.appendChild(li);
-                });
+                    return li;
+                };
 
                 productList.appendChild(ul);
+                _rtPending = filtered.slice();
+                _rtAppendChunk();
             }
 
             window.loadCategories();
