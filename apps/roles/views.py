@@ -282,6 +282,16 @@ def get_all(request):
     if search_value:
         qs = qs.filter(Q(name__icontains=search_value) | Q(description__icontains=search_value))
 
+    # Liste ekranındaki tür / durum süzgeçleri (görünür roller içinde)
+    category_filter = request.GET.get('category', '').strip()
+    if category_filter in ('STORE', 'SYSTEM', 'CHAMBER'):
+        qs = qs.filter(category=category_filter)
+    status_filter = request.GET.get('status', '').strip()
+    if status_filter == 'active':
+        qs = qs.filter(is_active=True)
+    elif status_filter == 'passive':
+        qs = qs.filter(is_active=False)
+
     filtered_count = qs.count()
 
     if length != -1:

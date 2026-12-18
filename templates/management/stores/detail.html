@@ -67,12 +67,18 @@
         .kp-firm .kp-cd__chips .kp-firm-chambers { max-width: 320px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
         .kp-firm .card-footer { display: flex; justify-content: flex-end; gap: 8px; }
         .kp-cd-modal .modal-content > form:not(:has(.modal-body)) { padding: 18px 22px; }
+        .kp-firm .kp-firm-back { display: inline-flex; align-items: center; gap: 6px; font-size: 12.5px; font-weight: 600; color: #64748b; margin: 0 0 10px 2px; text-decoration: none; }
+        .kp-firm .kp-firm-back:hover { color: #2563eb; }
+        .kp-firm .kp-firm-ids { display: flex; flex-wrap: wrap; gap: 4px 16px; margin-top: 8px; font-size: 12px; color: #64748b; }
+        .kp-firm .kp-firm-ids b { color: #334155; font-weight: 600; }
+        [data-bs-theme="dark"] .kp-firm .kp-firm-ids b { color: #cbd5e1; }
         @media (max-width: 991.98px) { .kp-firm { padding: 26px 12px 90px; } }
     </style>
 {% endblock header %}
 
 {% block body %}
     <div class="kp-cd kp-firm">
+    <a href="{% url 'stores:index' %}" class="kp-firm-back"><i class="fa-solid fa-arrow-left"></i> Firmalar'a Dön</a>
     <div class="kp-cd__panel">
         <div class="kp-cd__hero align-items-center">
             <div class="kp-cd__avatar">
@@ -94,6 +100,11 @@
                     <span class="kp-cd__meta-item"><i class="fa-solid fa-landmark"></i><span class="kp-firm-chambers"
                           title="{% for c in record.chambers.all %}{{ c.name }}{% if not forloop.last %}, {% endif %}{% endfor %}">{% for chamber in record.chambers.all %}{{ chamber.name }}{% if not forloop.last %}, {% endif %}{% empty %}Dernek tanımsız{% endfor %}</span></span>
                 </div>
+                <div class="kp-firm-ids">
+                    <span>VKN: <b>{{ record.tax_number|default:"-" }}</b></span>
+                    <span>E-posta: <b>{{ record.email|default:"-" }}</b></span>
+                    <span>Telefon: <b>{{ record.phone|default:"-" }}</b></span>
+                </div>
             </div>
             <div class="kp-cd__hero-acts">
                 <button type="button" class="kp-cd__btn kp-cd__btn--quiet kp-cd__btn--sm" title="Derneğe Ata"
@@ -109,6 +120,12 @@
                                     </button>
                                     <div class="menu menu-sub menu-sub-dropdown menu-column menu-rounded menu-gray-800 menu-state-bg-light-primary fw-semibold w-200px py-3"
                                          data-kt-menu="true">
+                                        <div class="menu-item px-3">
+                                            <a href="#" class="menu-link px-3" id="kpFirmToggleStatus"
+                                               data-active="{{ record.is_active|yesno:'1,0' }}">
+                                                {% if record.is_active %}Firmayı Pasife Al{% else %}Firmayı Aktifleştir{% endif %}
+                                            </a>
+                                        </div>
                                         <div class="menu-item px-3">
                                             <a href="#" onclick="hard_delete_company('{{ record.id }}')"
                                                class="menu-link px-3">Firmayı Sil (Kalıcı)</a>
@@ -1456,6 +1473,26 @@
                 });
             });
         }
+
+        // Firma durumunu değiştir (stores:change-status — Aktif ↔ Pasif)
+        $(document).on('click', '#kpFirmToggleStatus', function (e) {
+            e.preventDefault();
+            const toPassive = this.dataset.active === '1';
+            Swal.fire({
+                icon: 'question',
+                title: toPassive ? 'Firma pasife alınsın mı?' : 'Firma aktifleştirilsin mi?',
+                showCancelButton: true, confirmButtonText: 'Evet', cancelButtonText: 'Vazgeç'
+            }).then(res => {
+                if (!res.isConfirmed) return;
+                $.ajax({
+                    url: '{% url "stores:change-status" %}', type: 'POST',
+                    data: {'ids[]': ['{{ record.id }}'], csrfmiddlewaretoken: document.querySelector('input[name="csrfmiddlewaretoken"]')?.value}
+                }).done(js => {
+                    if (js.result) window.location.reload();
+                    else Swal.fire('Hata', js.error_msg || 'Durum değiştirilemedi', 'error');
+                }).fail(() => Swal.fire('Hata', 'Sunucu hatası', 'error'));
+            });
+        });
 
         // Firma Hard Delete
         function hard_delete_company(companyId) {
