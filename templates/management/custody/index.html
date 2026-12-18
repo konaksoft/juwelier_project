@@ -1082,6 +1082,29 @@
         .emanet-management-page #custody_table td.emn-num { font-variant-numeric: tabular-nums; color: #1e293b; font-weight: 600; }
         .emanet-management-page #custody_table td.emn-num-hs { color: var(--emn-primary-text, #6531c8); font-weight: 700; }
 
+        /* ── TR düzeni: hizalı sütunlar ve tek tip satır düğmeleri ── */
+        .emanet-management-page #custody_table thead th.text-end { text-align: right !important; }
+        .emanet-management-page #custody_table thead th.text-center { text-align: center !important; }
+        .emanet-management-page #custody_table .emn-col-act { width: 1%; white-space: nowrap; }
+        .emanet-management-page #custody_table td.emn-nowrap,
+        .emanet-management-page #custody_table td.emn-num { white-space: nowrap; }
+        .emanet-management-page #custody_table tbody td { padding-top: 14px; padding-bottom: 14px; }
+        .emanet-management-page .emn-rowact { display: inline-flex; align-items: center; justify-content: flex-end; gap: 6px; }
+        .emanet-management-page .emn-rowbtn {
+            appearance: none; display: inline-flex; align-items: center; gap: 6px; height: 32px; padding: 0 11px;
+            border-radius: 8px; border: 1px solid var(--emn-line-2, #dfe5f0); background: #fff;
+            font-size: 12px; font-weight: 600; color: var(--emn-ink-soft, #46567a); cursor: pointer; white-space: nowrap;
+            transition: background-color .15s, border-color .15s, color .15s;
+        }
+        .emanet-management-page .emn-rowbtn:hover { background: #f6f8fc; color: #1e293b; }
+        .emanet-management-page .emn-rowbtn--icon { width: 32px; padding: 0; justify-content: center; }
+        .emanet-management-page .emn-rowbtn--ok { color: #0b8a5f; border-color: #bfe8d4; background: #f3fbf7; }
+        .emanet-management-page .emn-rowbtn--ok:hover { background: #0b8a5f; color: #fff; }
+        .emanet-management-page .emn-tabs { scrollbar-width: none; }
+        .emanet-management-page .emn-tabs::-webkit-scrollbar { display: none; }
+        .emn-rowmenu { min-width: 190px; padding: 6px; border-radius: 10px; font-size: 13px; }
+        .emn-rowmenu .dropdown-item { border-radius: 7px; padding: 8px 10px; font-weight: 600; }
+
         /* ── addCustodyModal: TR düzeni (segment tür seçici, tek satır ürün alanı, kompakt toplam şeridi) ── */
         #addCustodyModal .cs-type-seg {
             display: flex; gap: 4px; padding: 4px; margin: 0;
@@ -1260,12 +1283,12 @@
                                             <th>İşlem No</th>
                                             <th>Personel</th>
                                             <th>Ürün</th>
-                                            <th>Adet</th>
-                                            <th>Gram</th>
-                                            <th>HS</th>
+                                            <th class="text-end">Adet</th>
+                                            <th class="text-end">Gram</th>
+                                            <th class="text-end">HS</th>
                                             <th>Tarih</th>
-                                            <th>Durum</th>
-                                            <th>İşlem</th>
+                                            <th class="text-center">Durum</th>
+                                            <th class="text-end emn-col-act">İşlemler</th>
                                         </tr>
                                         </thead>
                                         <tbody class="text-gray-600 fw-semibold"></tbody>
@@ -2052,7 +2075,7 @@
                         {data: 'quantity_piece', className: 'text-end emn-num'},
                         {data: 'quantity_gram', className: 'text-end emn-num'},
                         {data: 'amount_hs', className: 'text-end emn-num emn-num-hs'},
-                        {data: 'created_on'},
+                        {data: 'created_on', className: 'emn-nowrap'},
                         {
                             // FAZ 22 — Durum kolonu zenginleştirildi
                             data: null,
@@ -2078,7 +2101,7 @@
                             //   yanlışlıkla aktif kalıyordu. hasRemaining ile bloklanır.
                             data: "id",
                             orderable: false,
-                            className: "text-end",
+                            className: "text-end emn-col-act",
                             render: function (_data, _type, row) {
                                 const isReturned    = !!row.is_returned;
                                 const isInactive    = !row.is_active || row.is_deleted;
@@ -2091,59 +2114,35 @@
                                 const remHs         = isFinite(_remParsed) ? _remParsed : 0;
                                 const hasRemaining  = remHs > 0.0005;
 
+                                // TR düzeni: [Teslim Et] [Fiş] [⋮ diğer işlemler] — tek tip 32px düğmeler.
+                                // Fonksiyonlar ve parametreler değişmedi; yalnız yerleşim.
+                                const canAct = !isInactive && !isReversed && !isReversal && !isOffset && !isReturned
+                                        && row.custody_type === 'IN' && hasRemaining;
                                 let buttons = '';
-
-                                // Aktif IN + KALAN BAKİYE > 0 için Teslim Et
-                                if (!isInactive && !isReversed && !isReversal && !isOffset && !isReturned
-                                        && row.custody_type === 'IN' && hasRemaining) {
-                                    buttons += `
-                                        <button type="button" class="btn btn-light-success btn-sm me-1"
-                                                title="Emaneti Teslim Et"
-                                                onclick="toggle_custody_status('${row.id}')">
-                                            <i class="fa-solid fa-circle-check me-1"></i>Teslim Et
-                                        </button>`;
-                                    // FAZ 24 — GEREKSİNİM-3: Settlement (kapatma) butonu
-                                    buttons += `
-                                        <button type="button" class="btn btn-light-primary btn-sm me-1"
-                                                title="Kapat (Settlement)"
-                                                onclick="custody_open_settlement('${row.customer_id}',${kpJsArg(row.customer_full)})">
-                                            <i class="fa-solid fa-handshake"></i>
-                                        </button>`;
+                                let menu = '';
+                                if (canAct) {
+                                    buttons += `<button type="button" class="emn-rowbtn emn-rowbtn--ok" title="Emaneti Teslim Et"
+                                                onclick="toggle_custody_status('${row.id}')"><i class="fa-solid fa-circle-check"></i><span>Teslim Et</span></button>`;
+                                    menu += `<li><a href="#" class="dropdown-item" onclick="custody_open_settlement('${row.customer_id}',${kpJsArg(row.customer_full)}); return false;"><i class="fa-solid fa-handshake me-2"></i>Kapat (Mahsup)</a></li>`;
+                                    menu += `<li><a href="#" class="dropdown-item" onclick="custody_open_to_stock('${row.id}',${kpJsArg(row.product)},'${row.remaining_gram || row.quantity_gram}','${row.remaining_amount_hs || row.amount_hs}',${kpJsArg(row.customer_full)}); return false;"><i class="fa-solid fa-warehouse me-2"></i>Stoğa Transfer Et</a></li>`;
                                 }
-
-                                // Fiş Yazdır — her aktif kayıt için
                                 if (!isInactive) {
-                                    buttons += `
-                                        <button type="button" class="btn btn-light-primary btn-sm me-1"
-                                                title="Makbuz/Fiş Yazdır"
-                                                onclick="custody_print_receipt('${row.id}')">
-                                            <i class="fa-solid fa-receipt"></i>
-                                        </button>`;
+                                    buttons += `<button type="button" class="emn-rowbtn" title="Makbuz/Fiş Yazdır"
+                                                onclick="custody_print_receipt('${row.id}')"><i class="fa-solid fa-receipt"></i><span>Fiş</span></button>`;
                                 }
-
-                                // FAZ 24 — GEREKSİNİM-2: Stoğa Transfer (aktif IN + kalan > 0)
-                                if (!isInactive && !isReversed && !isReversal && !isOffset && !isReturned
-                                        && row.custody_type === 'IN' && hasRemaining) {
-                                    buttons += `
-                                        <button type="button" class="btn btn-light-warning btn-sm me-1"
-                                                title="Stoğa Transfer Et"
-                                                onclick="custody_open_to_stock('${row.id}',${kpJsArg(row.product)},'${row.remaining_gram || row.quantity_gram}','${row.remaining_amount_hs || row.amount_hs}',${kpJsArg(row.customer_full)})">
-                                            <i class="fa-solid fa-warehouse"></i>
-                                        </button>`;
-                                }
-
-                                // REVERSAL butonu — REVERSAL/Pasif/Silinmiş hariç hepsi
                                 if (!isInactive && !isReversed && !isReversal) {
-                                    buttons += `
-                                        <button type="button" class="btn btn-emanet-reverse btn-sm"
-                                                title="İptal (REVERSAL)"
-                                                onclick="custody_open_reverse('${row.id}','${row.custody_type}','${row.amount_hs}','${row.quantity_gram}',${kpJsArg(row.customer_full)})">
-                                            <i class="fa-solid fa-undo"></i>
-                                        </button>`;
+                                    menu += `<li><a href="#" class="dropdown-item text-danger" onclick="custody_open_reverse('${row.id}','${row.custody_type}','${row.amount_hs}','${row.quantity_gram}',${kpJsArg(row.customer_full)}); return false;"><i class="fa-solid fa-undo me-2"></i>İptal Et</a></li>`;
                                 }
-
+                                if (menu) {
+                                    buttons += `<div class="dropdown d-inline-block">
+                                        <button type="button" class="emn-rowbtn emn-rowbtn--icon emn-kebab" aria-expanded="false"
+                                                title="Diğer işlemler" aria-label="Diğer işlemler"><i class="fa-solid fa-ellipsis-vertical"></i></button>
+                                        <ul class="dropdown-menu dropdown-menu-end emn-rowmenu">${menu}</ul></div>`;
+                                }
                                 if (!buttons) {
                                     buttons = '<span class="text-muted">—</span>';
+                                } else {
+                                    buttons = '<div class="emn-rowact">' + buttons + '</div>';
                                 }
                                 return buttons;
                             }
@@ -3241,5 +3240,27 @@
                 <div class="rcpt-warning">${_esc(warningText)}</div>
             `;
         }
-    </script>
+    
+        // Satır "⋮" menüsü (TR düzeni). Sayfada Bootstrap tıklama dinleyicisi iki kez bağlı
+        // olduğundan data-bs-toggle yerine menü burada açılıp kapatılır.
+        (function () {
+            function closeAll(except) {
+                document.querySelectorAll('#custody_table .emn-kebab').forEach(function (b) {
+                    if (b === except) return;
+                    var d = bootstrap.Dropdown.getInstance(b);
+                    if (d) d.hide();
+                });
+            }
+            $(document).on('click.emnKebab', '#custody_table .emn-kebab', function (e) {
+                e.preventDefault();
+                e.stopPropagation();
+                closeAll(this);
+                bootstrap.Dropdown.getOrCreateInstance(this, {popperConfig: {strategy: 'fixed'}}).toggle();
+            });
+            $(document).on('click.emnKebab', function (e) {
+                if (!$(e.target).closest('.emn-rowmenu').length) closeAll(null);
+            });
+            $(document).on('click.emnKebab', '#custody_table .emn-rowmenu .dropdown-item', function () { closeAll(null); });
+        })();
+</script>
 {% endblock footer %}
