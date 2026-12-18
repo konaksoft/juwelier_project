@@ -348,6 +348,19 @@
         #debtCollectionModal .ctx-btn--ghost:hover { background: #f8fafc; }
         #debtCollectionModal #btnSaveDebtCollection.ctx-btn--go { background: #16a34a; border-color: #16a34a; color: #fff; }
         #debtCollectionModal #btnSaveDebtCollection.ctx-btn--go:hover { background: #15803d; }
+
+        /* Sekme tablolarında arama kutusu — Türkiye düzeni (etiketsiz, simgeli) */
+        .kp-cd .dataTables_filter label { font-size: 0; margin: 0 0 12px; position: relative; }
+        .kp-cd .dataTables_filter input {
+            font-size: 13px; height: 38px; min-width: 260px; margin-left: 0 !important;
+            padding: 0 12px 0 34px; border: 1px solid var(--kp-border, #e6ebf2); border-radius: 8px;
+            background: #fff url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='14' height='14' viewBox='0 0 24 24' fill='none' stroke='%2394a3b8' stroke-width='2.5' stroke-linecap='round'%3E%3Ccircle cx='11' cy='11' r='7'/%3E%3Cpath d='m20 20-3.5-3.5'/%3E%3C/svg%3E") no-repeat 12px center;
+        }
+        .kp-cd .dataTables_filter input:focus { border-color: #93c5fd; outline: 0; box-shadow: 0 0 0 3px rgba(59,130,246,.12); }
+        .kp-cd .kp-cd__sec-head { gap: 10px; flex-wrap: wrap; }
+        @media (max-width: 575.98px) {
+            .kp-cd .dataTables_filter, .kp-cd .dataTables_filter label, .kp-cd .dataTables_filter input { width: 100%; min-width: 0; }
+        }
     </style>
 {% endblock header %}
 
@@ -389,6 +402,10 @@
                                 </div>
                             </div>
                             <div class="kp-cd__hero-acts">
+                                <!-- TR düzeni: Düzenle → mevcut "Ayarlar" sekmesini açar (yeni akış yok) -->
+                                <button type="button" class="kp-cd__btn kp-cd__btn--quiet js-cd-edit" title="Müşteri bilgilerini düzenle">
+                                    <i class="fa-solid fa-pen-to-square"></i> Düzenle
+                                </button>
                                 <a href="{% url 'customers:cari-detail-page' customer.id %}"
                                    class="kp-cd__btn kp-cd__btn--quiet"
                                    title="Yeni cari hesap merkezini aç (emanet mahsuplaşma + onay kuyruğu + canlı ledger)">
@@ -401,7 +418,9 @@
                     <!-- 2) Cari bakiye -->
                     <div class="kp-cd__panel">
                         <div class="kp-cd__bal-head flex-wrap">
-                            <h2 class="kp-cd__bal-title">Cari Bakiye</h2>
+                            <h2 class="kp-cd__bal-title">Cari Bakiye
+                                <i class="fa-solid fa-circle-info text-muted fs-7 ms-1" data-bs-toggle="tooltip"
+                                   title="Bakiye has (HS) üzerinden tutulur; Euro karşılığı bilgi amaçlıdır."></i></h2>
                             <div class="kp-cd__bal-acts">
                                 <button type="button" class="kp-cd__btn kp-cd__btn--quiet"
                                         data-bs-toggle="modal"
@@ -453,12 +472,21 @@
                                         </div>
                                     </div>
                             {% else %}
-                                    <div class="kp-cd__bal kp-cd__bal--zero kp-cd__bal--try">
-                                        <div class="kp-cd__bal-ic"><i class="fa-solid fa-check-double"></i></div>
+                                    <!-- TR düzeni: bakiye yokken de has ve Euro kartları görünür -->
+                                    <div class="kp-cd__bal kp-cd__bal--zero kp-cd__bal--gold">
+                                        <div class="kp-cd__bal-ic"><i class="fa-solid fa-coins"></i></div>
                                         <div class="kp-cd__bal-body">
-                                            <div class="kp-cd__bal-label">Bakiye Durumu</div>
-                                            <div class="kp-cd__bal-val">Borç / Alacak Yok</div>
-                                            <div class="kp-cd__bal-dir">Hesap dengede</div>
+                                            <div class="kp-cd__bal-label">Has Bakiye (HS)</div>
+                                            <div class="kp-cd__bal-val">0,000 HS</div>
+                                            <div class="kp-cd__bal-dir">Bakiye yok · hesap dengede</div>
+                                        </div>
+                                    </div>
+                                    <div class="kp-cd__bal kp-cd__bal--zero kp-cd__bal--eur">
+                                        <div class="kp-cd__bal-ic"><i class="fa-solid fa-euro-sign"></i></div>
+                                        <div class="kp-cd__bal-body">
+                                            <div class="kp-cd__bal-label">Euro Karşılığı</div>
+                                            <div class="kp-cd__bal-val">0,00 €</div>
+                                            <div class="kp-cd__bal-dir">Bakiye yok</div>
                                         </div>
                                     </div>
                             {% endif %}
@@ -522,6 +550,9 @@
                             <div class="kp-cd__panel" id="kt_profile_details_view">
                                 <div class="kp-cd__sec-head">
                                     <h3 class="kp-cd__sec-title">Müşteri Bilgileri</h3>
+                                    <button type="button" class="kp-cd__btn kp-cd__btn--quiet js-cd-edit">
+                                        <i class="fa-solid fa-pen-to-square"></i> Bilgileri Düzenle
+                                    </button>
                                 </div>
                                 <div class="kp-cd__sec-body">
                                     <div class="kp-cd__facts">
@@ -4893,6 +4924,30 @@
             });
 
         })();
+    </script>
+    <script>
+        // TR düzeni: Düzenle düğmeleri mevcut "Ayarlar" sekmesini açar; tablo aramalarına yer tutucu.
+        $(document).on('click', '.js-cd-edit', function () {
+            const tab = document.querySelector('.kp-cd__tabs a[href="#settings"]');
+            if (!tab) return;
+            bootstrap.Tab.getOrCreateInstance(tab).show();
+            const pane = document.getElementById('settings');
+            if (pane) pane.scrollIntoView({block: 'start'});
+            window.scrollBy(0, -90);
+        });
+        // Sekme tablolarının arama kutusuna yer tutucu (tablolar sonradan kurulduğu için gözlemciyle)
+        (function () {
+            const root = document.querySelector('.kp-cd');
+            if (!root || !window.MutationObserver) return;
+            const fill = function () {
+                root.querySelectorAll('.dataTables_filter input').forEach(function (i) { if (!i.placeholder) i.placeholder = 'Ara…'; });
+            };
+            new MutationObserver(fill).observe(root, {childList: true, subtree: true});
+            fill();
+        })();
+        document.querySelectorAll('.kp-cd [data-bs-toggle="tooltip"]').forEach(function (el) {
+            bootstrap.Tooltip.getOrCreateInstance(el);
+        });
     </script>
 
 {% endblock footer %}
