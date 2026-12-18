@@ -1088,7 +1088,7 @@
                                       <span class="label">Tezgahta</span>
                                       <span class="value"><span
                                               id="stat_active">{{ gp_total_has_active|floatformat:3 }}</span> <small
-                                              class="text-muted">Gr</small></span>
+                                              class="text-muted" title="Has altın karşılığı (maliyet)">Has</small></span>
                                     </span>
                                     <span class="mini-stat">
                                       <i class="fa-solid fa-hashtag text-success"></i>
@@ -1102,7 +1102,7 @@
                                       <span class="label">Satılan</span>
                                       <span class="value"><span
                                               id="stat_sold">{{ gp_total_has_sold|floatformat:3 }}</span> <small
-                                              class="text-muted">Gr</small></span>
+                                              class="text-muted" title="Has altın karşılığı (maliyet)">Has</small></span>
                                     </span>
                                     <span class="mini-stat">
                                       <i class="fa-solid fa-hashtag text-warning"></i>
@@ -2693,11 +2693,30 @@
                         </div>
 
                         <!-- ─────── 4. Satış Fiyatı (Döviz bazlı) ─────── -->
+                        <!-- Türkiye sürümündeki gibi: Maliyet + Kâr % → Satış otomatik; satış elle
+                             girilirse kâr % geri hesaplanır. sale_price_eur ürünün mağaza para
+                             birimindeki satış karşılığıdır (kâr hesabı buradan yapılır). -->
+                        <input type="hidden" name="sale_price_eur" id="wat_sale_price_eur" value="0">
                         <div class="border rounded p-3 mb-4 bg-light-success">
                             <h6 class="mb-3 text-success fw-bold">
                                 <i class="fa-solid fa-tag me-2"></i> Satış Fiyatı
+                                <small class="text-muted fw-normal">(Maliyet + Kâr % → Satış otomatik)</small>
                             </h6>
                             <div class="row">
+                                <div class="col-md-4">
+                                    <div class="form-floating mb-3">
+                                        <input type="text" class="form-control" name="buy_price_eur"
+                                               id="wat_buy_price_eur" placeholder="0,00" value="0">
+                                        <label for="wat_buy_price_eur">Alış {{ store_currency|default:'EUR' }} (Maliyet)</label>
+                                    </div>
+                                </div>
+                                <div class="col-md-2">
+                                    <div class="form-floating mb-3">
+                                        <input type="text" class="form-control" name="profit"
+                                               id="wat_profit" placeholder="0" value="0">
+                                        <label for="wat_profit">Kâr %</label>
+                                    </div>
+                                </div>
                                 <div class="col-md-3">
                                     <div class="form-floating mb-3">
                                         <select class="form-select" name="sale_currency" id="wat_sale_currency"
@@ -2711,21 +2730,19 @@
                                         <label for="wat_sale_currency">Para Birimi</label>
                                     </div>
                                 </div>
-                                <div class="col-md-4">
+                                <div class="col-md-3">
                                     <div class="form-floating mb-3">
                                         <input type="text" class="form-control" name="sale_price"
                                                id="wat_sale_price" placeholder="8500,00" value="0">
-                                        <label for="wat_sale_price">Satış Fiyatı (Döviz)</label>
-                                    </div>
-                                </div>
-                                <div class="col-md-5">
-                                    <div class="form-floating mb-3">
-                                        <input type="text" class="form-control" name="buy_price_eur"
-                                               id="wat_buy_price_eur" placeholder="0,00" value="0">
-                                        <label for="wat_buy_price_eur">Alış {{ store_currency|default:'EUR' }} Karşılığı (Maliyet)</label>
+                                        <label for="wat_sale_price">Satış Fiyatı</label>
                                     </div>
                                 </div>
                             </div>
+                            <small class="text-muted d-block">
+                                <i class="fa-solid fa-circle-info me-1"></i>
+                                Kâr % girince satış güncel kurla otomatik hesaplanır; satışı elle girerseniz kâr % hesaplanır.
+                                <span id="wat_fx_indicator" class="ms-2 text-info"></span>
+                            </small>
                         </div>
 
                         <!-- ─────── 5. Tedarikçi Carisine İşle Toggle ─────── -->
@@ -3576,6 +3593,8 @@
             // Pırlanta/Saat seçildiğinde goldRateTabs (Ayar filtresi) gizlenir
             // — bu tab'lar için ayar filtresi anlamsız.
             window.currentMaterialFilter = '';  // '' = Tümü (default; regression yok)
+            // Pırlanta/Saat tutarlarında mağaza para birimi simgesi (Almanya: €)
+            window._gpStoreSym = '{{ store_currency_symbol|default:"€"|escapejs }}';
 
             // FAZ DIA-DT (2026-04-28): Materyal türüne göre kolon başlıklarını
             // dinamik değiştir. Renderer'lar zaten r.product__material_type'a
@@ -3597,7 +3616,7 @@
                         'gram':        'Gram',
                         'buy_price':   'Maliyet',
                         'sale_price':  'Satış',
-                        'profit':      'Kar'
+                        'profit':      'Kar (%)'
                     };
                 } else {
                     labels = {
@@ -3730,6 +3749,14 @@
                             {
                                 /* Maliyet (Has) GOLD ↔ Renk/Berraklık özet DIAMOND */
                                 data: "product__buy_price_hs", className: "text-end", render: function (d, t, r) {
+                                    if (r.product__material_type === 'WATCH') {
+                                        /* Saat: maliyet mağaza para biriminde (Türkiye sürümündeki gibi) */
+                                        var wc = r['product__buy_price_eur'];
+                                        if (wc && parseFloat(wc) > 0) {
+                                            return parseFloat(wc).toLocaleString('tr-TR', {minimumFractionDigits:2, maximumFractionDigits:2}) + ' ' + window._gpStoreSym;
+                                        }
+                                        return '-';
+                                    }
                                     if (r.product__material_type === 'DIAMOND') {
                                         var col = r['product__diamond_detail__color_grade'] || '';
                                         var clr = r['product__diamond_detail__clarity_grade'] || '';
@@ -3742,16 +3769,17 @@
                             {
                                 /* Satış (Has) GOLD ↔ Satış (Döviz) DIAMOND */
                                 data: "product__sale_price_hs", className: "text-end", render: function (d, t, r) {
-                                    if (r.product__material_type === 'DIAMOND') {
-                                        var p = r['product__diamond_detail__sale_price'];
-                                        var ccy = (r['product__diamond_detail__sale_currency'] || '').toUpperCase();
+                                    if (r.product__material_type === 'DIAMOND' || r.product__material_type === 'WATCH') {
+                                        var _dk = (r.product__material_type === 'WATCH') ? 'product__watch_detail__' : 'product__diamond_detail__';
+                                        var p = r[_dk + 'sale_price'];
+                                        var ccy = (r[_dk + 'sale_currency'] || '').toUpperCase();
                                         var sym = {'TRY':'₺','USD':'$','EUR':'€','GBP':'£'}[ccy] || ccy || '';
                                         if (p && parseFloat(p) > 0) {
                                             return parseFloat(p).toLocaleString('tr-TR', {minimumFractionDigits:2, maximumFractionDigits:2}) + ' ' + sym;
                                         }
                                         var tl = r['product__sale_price_eur'];
                                         if (tl && parseFloat(tl) > 0) {
-                                            return parseFloat(tl).toLocaleString('tr-TR', {minimumFractionDigits:2, maximumFractionDigits:2}) + ' ₺';
+                                            return parseFloat(tl).toLocaleString('tr-TR', {minimumFractionDigits:2, maximumFractionDigits:2}) + ' ' + window._gpStoreSym;
                                         }
                                         return '-';
                                     }
@@ -3760,7 +3788,7 @@
                             },
                             {
                                 data: "product__profit", render: function (d, t, r) {
-                                    if (r.product__material_type === 'DIAMOND') {
+                                    if (r.product__material_type === 'DIAMOND' || r.product__material_type === 'WATCH') {
                                         return d ? '%' + parseFloat(d).toFixed(2) : '-';
                                     }
                                     return d != null ? d : '0';
@@ -5521,6 +5549,90 @@
             }
         })();
 
+        // SAAT: Maliyet + Kâr % → Satış (Türkiye sürümündeki gibi).
+        //   sale_price_eur = maliyet × (1 + kâr/100)  (mağaza para birimi)
+        //   satış (seçili birim) = sale_price_eur / kur
+        // Satış elle girilirse: sale_price_eur = satış × kur, kâr % geri hesaplanır.
+        (function _initWatchProfitAutoCalc() {
+            var buyEl  = document.getElementById('wat_buy_price_eur');
+            var profEl = document.getElementById('wat_profit');
+            var curEl  = document.getElementById('wat_sale_currency');
+            var saleEl = document.getElementById('wat_sale_price');
+            var eurEl  = document.getElementById('wat_sale_price_eur');
+            var indEl  = document.getElementById('wat_fx_indicator');
+            if (!buyEl || !profEl || !curEl || !saleEl || !eurEl) return;
+
+            var _fx = null, _base = 'EUR', _pending = null;
+            function _num(v) { var n = parseFloat(normNum(v)); return isFinite(n) ? n : 0; }
+            function _fmt(n) { return (isFinite(n) && n > 0) ? n.toFixed(2).replace('.', ',') : ''; }
+            function _rates() {
+                if (_fx) return Promise.resolve(_fx);
+                if (_pending) return _pending;
+                _pending = fetch('/products/get-fx-rates?currencies=USD,EUR,GBP,CHF,TRY', {credentials: 'same-origin'})
+                    .then(function (r) { return r.ok ? r.json() : Promise.reject(r); })
+                    .then(function (j) {
+                        _fx = (j && j.rates) || {};
+                        _base = ((j && j.base) || 'EUR').toUpperCase();
+                        _fx[_base] = 1.0;
+                        return _fx;
+                    })
+                    .catch(function () { return {}; })
+                    .finally(function () { _pending = null; });
+                return _pending;
+            }
+            function _rateOf(rates, ccy) { return ccy === _base ? 1.0 : (rates[ccy] || 0); }
+            function _ind(ccy, rate, manual) {
+                if (!indEl) return;
+                if (!rate) { indEl.textContent = '(' + ccy + ' kuru bulunamadı)'; return; }
+                indEl.textContent = (manual ? '(manuel satış) ' : '')
+                    + (ccy === _base ? '' : '(' + ccy + '/' + _base + ': ' + rate.toFixed(4).replace('.', ',') + ')');
+            }
+
+            // Maliyet / kâr değişti → satışı hesapla
+            function _fromProfit() {
+                var buy = _num(buyEl.value), prc = _num(profEl.value);
+                if (buy <= 0) return;
+                var saleBase = buy * (1 + prc / 100);
+                eurEl.value = saleBase.toFixed(2);
+                var ccy = (curEl.value || _base).toUpperCase();
+                _rates().then(function (rates) {
+                    var rate = _rateOf(rates, ccy);
+                    _ind(ccy, rate, false);
+                    if (rate > 0) saleEl.value = _fmt(saleBase / rate);
+                });
+            }
+            // Satış elle girildi → mağaza karşılığı ve kâr %
+            function _fromSale() {
+                var sale = _num(saleEl.value), ccy = (curEl.value || _base).toUpperCase();
+                _rates().then(function (rates) {
+                    var rate = _rateOf(rates, ccy);
+                    _ind(ccy, rate, true);
+                    if (!(rate > 0)) return;
+                    var saleBase = sale * rate;
+                    eurEl.value = saleBase.toFixed(2);
+                    var buy = _num(buyEl.value);
+                    if (buy > 0 && sale > 0) {
+                        profEl.value = (((saleBase / buy) - 1) * 100).toFixed(2).replace('.', ',');
+                    }
+                });
+            }
+
+            buyEl.addEventListener('input', _fromProfit);
+            profEl.addEventListener('input', _fromProfit);
+            curEl.addEventListener('change', function () {
+                // Birim değişince aynı mağaza karşılığını yeni birime çevir
+                if (_num(buyEl.value) > 0) { _fromProfit(); } else { _fromSale(); }
+            });
+            saleEl.addEventListener('input', _fromSale);
+
+            var _watForm = document.getElementById('addWatchForm');
+            if (_watForm) {
+                _watForm.addEventListener('reset', function () {
+                    setTimeout(function () { if (indEl) indEl.textContent = ''; eurEl.value = '0'; }, 0);
+                });
+            }
+        })();
+
         // ─────────────────────────────────────────────────────────────────
         // 3) Yardımcı: TR locale sayı normalize (mevcut window.normalizeLocaleNumber
         //    fonksiyonu varsa onu kullan; yoksa basit fallback)
@@ -5971,6 +6083,8 @@
             if (boxEl) boxEl.checked = !!w.box_papers;
             _mmSelect(form, '#wat_sale_currency', w.sale_currency || '');
             _mmVal(form, '#wat_sale_price', _mmToTr(w.sale_price));
+            _mmVal(form, '#wat_profit', _mmToTr(d.profit));
+            _mmVal(form, '#wat_sale_price_eur', d.sale_price_eur || '0');
 
             _mmSetCostField(form.querySelector('#wat_buy_price_eur'),
                             !!d.can_view_cost, d.buy_price_eur);

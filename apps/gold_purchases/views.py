@@ -1215,6 +1215,10 @@ def get_all(request):
             'product__diamond_detail__cut_grade',
             'product__diamond_detail__certificate_lab',
             'product__diamond_detail__certificate_no',
+            # Saat: listede maliyet / satış / kâr görünsün (Türkiye sürümündeki gibi).
+            'product__buy_price_eur',
+            'product__watch_detail__sale_price',
+            'product__watch_detail__sale_currency',
         ).annotate(
             diamond_stones_total_carat=Sum('product__diamond_detail__stones__carat_weight'),
             diamond_stones_count=Count('product__diamond_detail__stones'),
@@ -1236,11 +1240,15 @@ def get_all(request):
         else:
             queryset = queryset.order_by(order_column)
 
+        rows = list(queryset)
+        if not user_can_view_cost(request.user):
+            for r in rows:
+                r['product__buy_price_eur'] = None
         return JsonResponse({
             "draw": draw,
             "recordsFiltered": filtered_records,
             "recordsTotal": total_records,
-            "data": list(queryset)
+            "data": rows
         })
     except Exception as e:
         return JsonResponse({"error": True, "error_msg": error_text(e)}, status=500)
