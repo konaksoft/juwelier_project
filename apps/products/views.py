@@ -225,13 +225,19 @@ def product_add(request):
             filename, processed = process_image(image)
             record.image.save(filename, processed, save=False)
 
+        # Döviz kategorisinden eklenen ürün bir para birimi ürünüdür: formunda
+        # gram alanı yoktur, stoğu döviz kasası bakiyesinden gelir.
+        if not record_id and record.category_id and Categories.objects.filter(
+                id=record.category_id, name='Döviz').exists():
+            record.is_currency = True
+
         # ─── UAT V3 P3 (2026-04-29): Adet bazlı ürünlerde gram validasyonu ────
         # is_gram_bullion=False (Adet Bazlı, örn. Reşat) ürünlerde `gram` (birim
         # ağırlık) > 0 olmak zorundadır. Aksi halde stok hesabı yanlış işler:
         # WAC için quantity_gram=0, snapshot.stock_gram=0 → satışta SALE
         # ledger'ı doğru maliyet üretemez. Frontend modal validation yapsa da
         # backend'de de zorla — bypass koruması.
-        if not record.is_gram_bullion:
+        if not record.is_gram_bullion and not record.is_currency:
             try:
                 _g = Decimal(str(record.gram or 0))
             except (InvalidOperation, TypeError, ValueError):
