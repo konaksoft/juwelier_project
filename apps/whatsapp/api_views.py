@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+from django.utils.translation import gettext as _kpt
 import json
 from typing import Tuple
 
@@ -55,18 +56,18 @@ def _get_store_or_400(request) -> Tuple[Stores | None, JsonResponse | None]:
     if not can_view_all_stores(request.user):
         own_id = str(request.user.store_id or "")
         if not own_id or sid not in ("", own_id):
-            return None, JsonResponse({"error": True, "error_msg": "Mağaza bulunamadı."}, status=404)
+            return None, JsonResponse({"error": True, "error_msg": _kpt("Mağaza bulunamadı.")}, status=404)
         sid = own_id
     if sid:
         s = Stores.objects.filter(id=sid, is_deleted=False).first()
         if not s:
-            return None, JsonResponse({"error": True, "error_msg": "store_id geçersiz."}, status=400)
+            return None, JsonResponse({"error": True, "error_msg": _kpt("store_id geçersiz.")}, status=400)
         return s, None
 
     s = resolve_default_store()
     if not s:
         return None, JsonResponse(
-            {"error": True, "error_msg": "WABA mağazası bulunamadı (PHONE_NUMBER_ID eşlemesi yapılandırılmalı)."},
+            {"error": True, "error_msg": _kpt("WABA mağazası bulunamadı (PHONE_NUMBER_ID eşlemesi yapılandırılmalı).")},
             status=400
         )
     return s, None
@@ -537,10 +538,10 @@ def api_credit_request_create(request):
     try:
         amount = int(body.get("amount") or 0)
     except Exception:
-        return JsonResponse({"error": True, "error_msg": "Geçersiz miktar"}, status=400)
+        return JsonResponse({"error": True, "error_msg": _kpt("Geçersiz miktar")}, status=400)
 
     if amount <= 0:
-        return JsonResponse({"error": True, "error_msg": "Miktar > 0 olmalı"}, status=400)
+        return JsonResponse({"error": True, "error_msg": _kpt("Miktar > 0 olmalı")}, status=400)
 
     note = (body.get("note") or "").strip()
 
