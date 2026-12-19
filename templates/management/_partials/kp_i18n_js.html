@@ -1,0 +1,63 @@
+{% load i18n kp_i18n %}{% get_current_language as KP_LANG %}
+{% comment %} Ortak dil kancaları: etkin dil, sayı biçimi yardımcıları ve üçüncü taraf eklentilerin dili.
+   Türkçe seçiliyken hiçbir şeyi değiştirmez (mevcut görünüm birebir korunur). {% endcomment %}
+<script>
+    window.KP_LANG = "{{ KP_LANG|default:'de'|escapejs }}";
+    window.KP_LOCALE = "{% kp_js_locale %}";
+    /* Sayı biçimi: etkin dile göre (tr/de: 1.234,56 · en: 1,234.56) */
+    window.kpFmtNum = function (v, dec) {
+        var n = Number(v);
+        if (!isFinite(n)) n = 0;
+        var d = (typeof dec === 'number') ? dec : 2;
+        return n.toLocaleString(window.KP_LOCALE, {minimumFractionDigits: d, maximumFractionDigits: d});
+    };
+    (function () {
+        var L = window.KP_LANG;
+        if (L === 'tr') return;
+        var DT = (L === 'de') ? 'DE' : 'EN';
+        /* DataTables: sayfalar TR.json adresini sabit yazıyor → seçili dile çevir */
+        try {
+            if (window.jQuery && jQuery.ajaxPrefilter) {
+                jQuery.ajaxPrefilter(function (o) {
+                    if (o && typeof o.url === 'string' &&
+                        (/\/plugins\/custom\/datatables\/TR\.json(\?|$)/i.test(o.url) || /datatables\.net\/plug-ins\/[^/]+\/i18n\/tr\.json$/i.test(o.url))) {
+                        o.url = '/static/management/plugins/custom/datatables/' + DT + '.json';
+                        o.crossDomain = false;
+                    }
+                });
+            }
+        } catch (e) { /* dil dosyası opsiyonel */ }
+
+        /* flatpickr: sayfalardaki locale:'tr' çağrıları seçili dile yönlendirilir */
+        function patchFlatpickr() {
+            var fp = window.flatpickr;
+            if (!fp || !fp.l10ns || fp.__kpLangPatched) return;
+            var target = (L === 'de' && fp.l10ns.de) ? fp.l10ns.de : fp.l10ns.default;
+            if (!target) return;
+            try {
+                Object.defineProperty(fp.l10ns, 'tr', {
+                    configurable: true, enumerable: true,
+                    get: function () { return target; }, set: function () { /* yoksay */ }
+                });
+                fp.localize(target);
+                fp.__kpLangPatched = true;
+            } catch (e) { /* yoksay */ }
+        }
+        patchFlatpickr();
+        document.addEventListener('DOMContentLoaded', patchFlatpickr);
+
+        /* select2: varsayılan mesaj dili */
+        try {
+            if (window.jQuery && jQuery.fn && jQuery.fn.select2 && jQuery.fn.select2.defaults && L === 'de') {
+                jQuery.fn.select2.defaults.set('language', {
+                    noResults: function () { return 'Keine Übereinstimmungen gefunden'; },
+                    searching: function () { return 'Suche…'; },
+                    loadingMore: function () { return 'Lade mehr Ergebnisse…'; },
+                    inputTooShort: function (a) { return 'Bitte ' + (a.minimum - a.input.length) + ' Zeichen mehr eingeben'; },
+                    errorLoading: function () { return 'Die Ergebnisse konnten nicht geladen werden.'; },
+                    removeAllItems: function () { return 'Entferne alle Elemente'; }
+                });
+            }
+        } catch (e) { /* yoksay */ }
+    })();
+</script>

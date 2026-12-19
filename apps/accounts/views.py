@@ -5,6 +5,7 @@ from django import forms
 from apps.helpers.image_resize import clean_image_upload
 from apps.helpers.uploads import InvalidUpload
 from django.contrib import messages
+from django.utils.translation import gettext as _
 from django.contrib.auth import authenticate, login, logout
 from django.contrib.auth.decorators import user_passes_test, login_required
 from django.contrib.auth.hashers import make_password
@@ -46,8 +47,12 @@ LOGIN_IP_LIMIT = 20
 LOGIN_USER_LIMIT = 5
 LOGIN_LOCK_SECONDS = 15 * 60
 TWO_FACTOR_SECONDS = 5 * 60
-LOGIN_ERROR = ('Kullanıcı adı/e-posta veya parola hatalı. '
-               f'{LOGIN_USER_LIMIT} hatalı denemede hesap 15 dakika kilitlenir.')
+def _login_error():
+    return _('Kullanıcı adı/e-posta veya parola hatalı. %(n)s hatalı denemede hesap 15 dakika kilitlenir.') % {
+        'n': LOGIN_USER_LIMIT}
+
+
+LOGIN_ERROR = _login_error  # geriye uyum: çağrıldığında etkin dilde metin döner
 RESET_LIMIT = 5
 
 
@@ -275,7 +280,7 @@ def login_view(request):
 
         if ip_fail_count >= LOGIN_IP_LIMIT:
             messages.error(request,
-                           'Çok fazla başarısız giriş denemesi. IP adresiniz güvenlik nedeniyle geçici olarak engellenmiştir.')
+                           _('Çok fazla başarısız giriş denemesi. IP adresiniz güvenlik nedeniyle geçici olarak engellenmiştir.'))
             return render(request, 'management/accounts/login.html', context)
 
         raw_login = (request.POST.get('username') or '').strip()
@@ -291,7 +296,7 @@ def login_view(request):
                 login(request, user_info)
                 return _resolve_post_login_redirect(user_info)
             else:
-                messages.error(request, 'Doğrulama kodu hatalı veya süresi dolmuş. Lütfen tekrar giriş yapın.')
+                messages.error(request, _('Doğrulama kodu hatalı veya süresi dolmuş. Lütfen tekrar giriş yapın.'))
                 return redirect('login')
         else:
             # Aynı e-posta birden çok hesapta olabilir; şifresi uyan hesap seçilir, yoksa en eskisi sayılır.
@@ -304,7 +309,7 @@ def login_view(request):
                 cache.set(ip_cache_key, ip_fail_count + 1, 900)  # 900 sn = 15 dk
                 make_password(password)  # yanıt süresi hesabın olmadığını belli etmesin
 
-                messages.error(request, LOGIN_ERROR)
+                messages.error(request, _login_error())
                 return redirect('login')
 
             if user.blocked_until and user.blocked_until > timezone.now():
@@ -312,7 +317,7 @@ def login_view(request):
                 if wait_minutes < 1: wait_minutes = 1
 
                 messages.error(request,
-                               f'Çok fazla hatalı giriş. Hesabınız {wait_minutes} dakika süreyle kilitlenmiştir.')
+                               _('Çok fazla hatalı giriş. Hesabınız %(m)s dakika süreyle kilitlenmiştir.') % {'m': wait_minutes})
                 return render(request, 'management/accounts/login.html', context)
 
             user_info = authenticate(request, username=user.username, password=password)
@@ -329,14 +334,14 @@ def login_view(request):
 
                     user.save(update_fields=['failed_login_attempts', 'blocked_until'])
 
-                    messages.error(request, '5 defa hatalı giriş yaptınız. Hesabınız 15 dakika süreyle kilitlenmiştir.')
+                    messages.error(request, _('5 defa hatalı giriş yaptınız. Hesabınız 15 dakika süreyle kilitlenmiştir.'))
                 else:
                     user.save(update_fields=['failed_login_attempts'])
 
                     if not user.is_active and user.check_password(password):
-                        messages.error(request, 'Hesabınız pasif. Lütfen yöneticinizle iletişime geçin!')
+                        messages.error(request, _('Hesabınız pasif. Lütfen yöneticinizle iletişime geçin!'))
                     else:
-                        messages.error(request, LOGIN_ERROR)
+                        messages.error(request, _login_error())
 
                 return redirect('login')
 
@@ -350,7 +355,7 @@ def login_view(request):
                 if user.activate_2fa:
                     if cache.get(_two_factor_key(user), 0) >= LOGIN_USER_LIMIT:
                         messages.error(request,
-                                       'Çok fazla hatalı doğrulama kodu girildi. Lütfen 15 dakika sonra tekrar deneyin.')
+                                       _('Çok fazla hatalı doğrulama kodu girildi. Lütfen 15 dakika sonra tekrar deneyin.'))
                         return redirect('login')
 
                     otp_string = random_string()

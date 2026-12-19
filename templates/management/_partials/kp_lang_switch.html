@@ -1,0 +1,59 @@
+{% load i18n %}{% get_current_language as KP_LANG %}
+{% comment %} Dil seçici (TR / DE / EN). Seçim tarayıcıda saklanır; yoksa mağaza dili geçerlidir.
+   Kullanım: (include 'management/_partials/kp_lang_switch.html' with kp_ls_class='...' ) {% endcomment %}
+<div class="dropdown kp-lang-switch {{ kp_ls_class|default:'' }}">
+    <button type="button" class="kp-lang-btn" aria-haspopup="true" aria-expanded="false"
+            title="{% trans 'Dil' %}" aria-label="{% trans 'Dil' %}">
+        <i class="fa-solid fa-globe" aria-hidden="true"></i><span class="kp-lang-code">{{ KP_LANG|upper }}</span>
+    </button>
+    <form method="post" action="{% url 'kp-set-language' %}" class="kp-lang-menu" role="menu">
+        {% csrf_token %}
+        <input type="hidden" name="next" value="{{ request.get_full_path }}">
+        <button type="submit" name="language" value="tr" class="dropdown-item{% if KP_LANG == 'tr' %} active{% endif %}" lang="tr">
+            <span class="kp-lang-flag">TR</span> Türkçe</button>
+        <button type="submit" name="language" value="de" class="dropdown-item{% if KP_LANG == 'de' %} active{% endif %}" lang="de">
+            <span class="kp-lang-flag">DE</span> Deutsch</button>
+        <button type="submit" name="language" value="en" class="dropdown-item{% if KP_LANG == 'en' %} active{% endif %}" lang="en">
+            <span class="kp-lang-flag">EN</span> English</button>
+    </form>
+</div>
+<style>
+    .kp-lang-switch { display: inline-flex; align-items: center; position: relative; }
+    .kp-lang-menu { display: none; position: absolute; top: calc(100% + 6px); right: 0; z-index: 1080; background: #fff;
+        box-shadow: 0 10px 30px rgba(15, 23, 42, .18); border: 1px solid #e2e8f0; margin: 0; }
+    .kp-lang-switch.kp-open .kp-lang-menu { display: block; }
+    [data-bs-theme="dark"] .kp-lang-menu { background: #1b2433; border-color: #2b3648; }
+    [data-bs-theme="dark"] .kp-lang-switch .kp-lang-menu .dropdown-item { color: #e2e8f0; }
+    [data-bs-theme="dark"] .kp-lang-switch .kp-lang-menu .dropdown-item:hover { background: #243044; }
+    .kp-lang-btn { height: 36px; min-width: 36px; padding: 0 10px; border-radius: 9px; display: inline-flex; align-items: center; gap: 6px;
+        border: 1px solid rgba(255, 205, 2, .45); background: rgba(255, 205, 2, .08); color: #FFCD02; font-size: 12px; font-weight: 800; letter-spacing: .03em; }
+    .kp-lang-btn:hover { background: rgba(255, 205, 2, .18); }
+    .kp-lang-switch.is-light .kp-lang-btn { border-color: #e2e8f0; background: #fff; color: #0f172a; }
+    .kp-lang-menu { min-width: 170px; padding: 6px; border-radius: 12px; }
+    .kp-lang-switch .kp-lang-menu .dropdown-item { color: #0f172a; background: transparent; }
+    .kp-lang-menu .dropdown-item { display: flex; align-items: center; gap: 10px; border-radius: 8px; font-weight: 600; font-size: 13px; padding: 8px 10px; }
+    .kp-lang-switch .kp-lang-menu .dropdown-item:hover { background: #f1f5f9; }
+    .kp-lang-switch .kp-lang-menu .dropdown-item.active, .kp-lang-switch .kp-lang-menu .dropdown-item:active { background: rgba(255, 205, 2, .2); color: #0f172a; }
+    .kp-lang-flag { display: inline-block; min-width: 28px; text-align: center; font-size: 10.5px; font-weight: 800; padding: 2px 4px; border-radius: 5px; background: #0f1b2b; color: #FFCD02; }
+</style>
+<script>
+    (function () {
+        if (window.__kpLangSwitchBound) return;
+        window.__kpLangSwitchBound = true;
+        /* Bootstrap'a bağlı değil: sayfada eklenti iki kez yüklense de menü tek tıkla açılır */
+        document.addEventListener('click', function (e) {
+            var btn = e.target.closest && e.target.closest('.kp-lang-btn');
+            document.querySelectorAll('.kp-lang-switch.kp-open').forEach(function (w) {
+                if (!btn || w !== btn.parentElement) { w.classList.remove('kp-open'); w.querySelector('.kp-lang-btn').setAttribute('aria-expanded', 'false'); }
+            });
+            if (btn) {
+                var w = btn.parentElement, open = !w.classList.contains('kp-open');
+                w.classList.toggle('kp-open', open);
+                btn.setAttribute('aria-expanded', open ? 'true' : 'false');
+            }
+        });
+        document.addEventListener('keydown', function (e) {
+            if (e.key === 'Escape') document.querySelectorAll('.kp-lang-switch.kp-open').forEach(function (w) { w.classList.remove('kp-open'); });
+        });
+    })();
+</script>
