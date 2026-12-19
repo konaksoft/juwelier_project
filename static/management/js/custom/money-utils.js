@@ -15,8 +15,15 @@
     'use strict';
 
     // ─── Formatlayıcılar ──────────────────────────────────────────────────────
-    const _fmt2 = new Intl.NumberFormat('tr-TR', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
-    const _fmt3 = new Intl.NumberFormat('tr-TR', { minimumFractionDigits: 3, maximumFractionDigits: 3 });
+    // Arayüz dili İngilizce ise 1,234.56; diğer dillerde (TR/DE) 1.234,56
+    const _isEn = function () { return global.KP_LANG === 'en'; };
+    const _fmtCache = {};
+    function _fmt(d) {
+        const loc = _isEn() ? 'en-GB' : 'tr-TR';
+        const k = loc + d;
+        if (!_fmtCache[k]) _fmtCache[k] = new Intl.NumberFormat(loc, { minimumFractionDigits: d, maximumFractionDigits: d });
+        return _fmtCache[k];
+    }
 
     /**
      * Float-güvenli yuvarlama.
@@ -35,8 +42,11 @@
      */
     function fmtMoney(val, decimals) {
         const d = parseInt(decimals, 10);
-        const n = safeRound(parseFloat(String(val || 0).replace(/[^0-9,.\-]/g, '').replace(',', '.')) || 0, isNaN(d) ? 2 : d);
-        return isNaN(d) || d === 2 ? _fmt2.format(n) : _fmt3.format(n);
+        const raw = (typeof val === 'number') ? val
+            : (_isEn() ? parseMoney(String(val || 0).replace(/[^0-9,.\-]/g, ''))
+                : parseFloat(String(val || 0).replace(/[^0-9,.\-]/g, '').replace(',', '.')));
+        const n = safeRound(raw || 0, isNaN(d) ? 2 : d);
+        return isNaN(d) || d === 2 ? _fmt(2).format(n) : _fmt(3).format(n);
     }
 
     /**
@@ -76,7 +86,7 @@
         if (!e.target.classList.contains('js-money')) return;
         const raw = parseMoney(e.target.value);
         // Düzenleme için sadece virgüllü sayı göster: "6875,05"
-        e.target.value = raw !== 0 ? String(safeRound(raw, 2)).replace('.', ',') : '';
+        e.target.value = raw !== 0 ? (_isEn() ? String(safeRound(raw, 2)) : String(safeRound(raw, 2)).replace('.', ',')) : '';
     });
 
     document.addEventListener('focusout', function (e) {

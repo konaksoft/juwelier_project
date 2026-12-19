@@ -1,5 +1,6 @@
 # file: apps/process/views/operations.py
 
+from django.utils.translation import gettext as _kpt
 import json
 from datetime import datetime, timedelta
 from decimal import Decimal, InvalidOperation
@@ -588,7 +589,7 @@ def ops_detail(request):
     """
     store = _current_store(request)
     if not store:
-        return JsonResponse({"error_msg": "Mağaza bulunamadı."}, status=400)
+        return JsonResponse({"error_msg": _kpt("Mağaza bulunamadı.")}, status=400)
 
     # --- Filtre Parametreleri ---
     kind = (request.GET.get("kind") or "ALL").upper()
@@ -878,7 +879,7 @@ def cancel_row(request):
     row_type = (request.POST.get("row_type") or "PROC").upper()
 
     if not row_id:
-        return JsonResponse({"result": False, "error_msg": "Kayıt ID bulunamadı."}, status=400)
+        return JsonResponse({"result": False, "error_msg": _kpt("Kayıt ID bulunamadı.")}, status=400)
 
     processes = scope_to_store(Process.objects.all(), request.user)
     ledger = scope_to_store(SupplierLedger.objects.all(), request.user, 'supplier__store')
@@ -907,7 +908,7 @@ def cancel_row(request):
                     # Müşteri ürünü zaten dükkandan teslim almışsa satış iptalini engelliyoruz!
                     if c_rec.is_returned:
                         return JsonResponse({"result": False,
-                                             "error_msg": f"'{p.product.name}' isimli ürün emanetten teslim alınmış. Satış iptali için önce emanet teslimini geri almalısınız!"},
+                                             "error_msg": _kpt("'%(p_product_name)s' isimli ürün emanetten teslim alınmış. Satış iptali için önce emanet teslimini geri almalısınız!") % {'p_product_name': p.product.name}},
                                             status=400)
 
                     # R-FAZ 5: Custody reversal — cancel_stock_entry ile
@@ -1312,7 +1313,7 @@ def cancel_row(request):
                                 p.id, getattr(p.product, 'id', None),
                             )
 
-            return JsonResponse({"result": True, "msg": "Ürün işlemi iptal edildi."})
+            return JsonResponse({"result": True, "msg": _kpt("Ürün işlemi iptal edildi.")})
 
         # =========================================================
         # SENARYO 2: CARİ / BAĞLAMA / ÇEVİRİ (SUPPLIERLEDGER TABLOSU)
@@ -1340,10 +1341,10 @@ def cancel_row(request):
                         with transaction.atomic():
                             ledger_item.is_active = False
                             ledger_item.save(update_fields=["is_active"])
-                        return JsonResponse({"result": True, "msg": "Tekil cari satırı silindi."})
+                        return JsonResponse({"result": True, "msg": _kpt("Tekil cari satırı silindi.")})
 
                 except SupplierLedger.DoesNotExist:
-                    return JsonResponse({"result": False, "error_msg": "Kayıt bulunamadı."}, status=404)
+                    return JsonResponse({"result": False, "error_msg": _kpt("Kayıt bulunamadı.")}, status=404)
 
             # --- TOPLU TEMİZLİK (CLEANUP) ---
             # Eğer bir Process No bulduysak (OB..., C..., veya P...), o numaraya ait
@@ -1392,11 +1393,11 @@ def cancel_row(request):
 
                 if updated_count > 0:
                     return JsonResponse(
-                        {"result": True, "msg": f"İşlem grubu temizlendi ({updated_count} satır)."})
+                        {"result": True, "msg": _kpt('İşlem grubu temizlendi (%(updated_count)s satır).') % {'updated_count': updated_count}})
                 else:
                     return JsonResponse({
                         "result": False,
-                        "error_msg": "Silinecek aktif kayıt bulunamadı (Zaten silinmiş olabilir)."
+                        "error_msg": _kpt("Silinecek aktif kayıt bulunamadı (Zaten silinmiş olabilir).")
                     }, status=400)
 
     except Http404:
@@ -1418,9 +1419,9 @@ def cancel_row(request):
     except Exception as e:
         import traceback
         traceback.print_exc()
-        return JsonResponse({"result": False, "error_msg": f"Sistem Hatası: {error_text(e)}"}, status=500)
+        return JsonResponse({"result": False, "error_msg": _kpt('Sistem Hatası: %(error_text_e)s') % {'error_text_e': error_text(e)}}, status=500)
 
-    return JsonResponse({"result": False, "error_msg": "Bilinmeyen işlem türü."}, status=400)
+    return JsonResponse({"result": False, "error_msg": _kpt("Bilinmeyen işlem türü.")}, status=400)
 
 
 @login_required
@@ -1433,7 +1434,7 @@ def cancel_group(request):
     """
     pn = (request.POST.get("process_no") or "").strip()
     if not pn:
-        return JsonResponse({"result": False, "error_msg": "İşlem Numarası zorunlu."}, status=400)
+        return JsonResponse({"result": False, "error_msg": _kpt("İşlem Numarası zorunlu.")}, status=400)
 
     # Kayıtları Bul
     rows = list(scope_to_store(Process.objects.filter(process_no=pn), request.user))
@@ -1441,7 +1442,7 @@ def cancel_group(request):
         SupplierLedger.objects.filter(process_no=pn, is_active=True), request.user, 'supplier__store'))
 
     if not rows and not ledger_rows:
-        return JsonResponse({"result": False, "error_msg": "Bu numaraya ait kayıt bulunamadı."}, status=404)
+        return JsonResponse({"result": False, "error_msg": _kpt("Bu numaraya ait kayıt bulunamadı.")}, status=404)
 
     # FAZ 52 (A-3+A-5+S-04): StockReversalRequired guard + sentinel pattern.
     # Stok başarısızlığında transaction.set_rollback(True) + flag kontrolü ile

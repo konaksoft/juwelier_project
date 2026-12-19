@@ -2,6 +2,7 @@
 Perakende ve toptan süreçleri için ortak utility fonksiyonları.
 fast_views.py'den taşındı — Pavo/Invoice bağımlılığı olmayan saf yardımcılar.
 """
+from django.utils.translation import gettext as _kpt
 import logging
 from decimal import Decimal, ROUND_HALF_UP
 from django.conf import settings as _dj_settings
@@ -120,7 +121,7 @@ def _process_currency_exchange(
 ):
     store = getattr(user, 'store', None)
     if not store:
-        raise ValidationError("Mağaza bilgisi bulunamadı.")
+        raise ValidationError(_kpt("Mağaza bilgisi bulunamadı."))
 
     product_name = (product.name or '').upper().strip()
     fx_currency = None
@@ -131,8 +132,7 @@ def _process_currency_exchange(
 
     if not fx_currency:
         raise ValidationError(
-            f"Döviz kodu tespit edilemedi: '{product.name}'. "
-            "Ürün adı USDTRY, EURTRY vb. formatında olmalı."
+            _kpt("Döviz kodu tespit edilemedi: '%(product_name)s'. Ürün adı USDTRY, EURTRY vb. formatında olmalı.") % {'product_name': product.name}
         )
 
     from apps.banking.models import BankAccount
@@ -147,8 +147,7 @@ def _process_currency_exchange(
         fx_account, fx_count = _resolve_or_create_cash_account(store, fx_currency)
         if not fx_account:
             raise ValidationError(
-                f"{fx_currency} para biriminde birden fazla nakit kasa bulundu ({fx_count} adet). "
-                "Lütfen kasa seçimi yapınız."
+                _kpt('%(fx_currency)s para biriminde birden fazla nakit kasa bulundu (%(fx_count)s adet). Lütfen kasa seçimi yapınız.') % {'fx_currency': fx_currency, 'fx_count': fx_count}
             )
 
     try_account = None
@@ -162,8 +161,7 @@ def _process_currency_exchange(
         try_account, try_count = _resolve_or_create_cash_account(store, 'TRY')
         if not try_account:
             raise ValidationError(
-                f"TRY para biriminde birden fazla nakit kasa bulundu ({try_count} adet). "
-                "Lütfen kasa seçimi yapınız."
+                _kpt('TRY para biriminde birden fazla nakit kasa bulundu (%(try_count)s adet). Lütfen kasa seçimi yapınız.') % {'try_count': try_count}
             )
 
     _is_approved = not needs_approval

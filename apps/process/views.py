@@ -1,3 +1,4 @@
+from django.utils.translation import gettext as _
 import re
 import os
 import random
@@ -89,7 +90,7 @@ def parse_commission(raw, card_amount):
     except InvalidOperation:
         commission = Decimal('0')
     if not commission.is_finite() or commission < 0 or commission > max(card_amount, Decimal('0')):
-        raise ValidationError('Komisyon tutarı kart ödemesiyle uyumlu değil.')
+        raise ValidationError(_('Komisyon tutarı kart ödemesiyle uyumlu değil.'))
     return commission
 
 
@@ -307,12 +308,10 @@ def update_product_stock(product, transaction_type, quantity_pieces, quantity_we
                 if _deficit is not None:
                     _detail += f"<br>Eksik: {_deficit}{_unit}"
             raise ValidationError(
-                "Yetersiz stok!<br>"
-                f"Ürün adı: {product.name}"
-                f"{_detail}"
+                _('Yetersiz stok!<br>Ürün adı: %(product_name)s%(detail)s') % {'product_name': product.name, 'detail': _detail}
             )
     else:
-        raise ValueError(f"Geçersiz işlem türü: {transaction_type}")
+        raise ValueError(_('Geçersiz işlem türü: %(transaction_type)s') % {'transaction_type': transaction_type})
 
 
 def calc_process_summary(process_no):
@@ -673,7 +672,7 @@ def delete(request):
         if not (can_view_all_stores(request.user) or has_menu(request.user, MENU_STORE)) and selection.exclude(
                 is_status='IN_PROGRESS', employee=request.user).exists():
             return JsonResponse({'result': False, 'error': True, 'error_msg':
-                                 'Yalnız kendi tamamlanmamış satışınızı silebilirsiniz.'}, status=403)
+                                 _('Yalnız kendi tamamlanmamış satışınızı silebilirsiniz.')}, status=403)
         try:
             with _txn.atomic():
                 records = selection.filter(is_deleted=False).select_for_update(of=('self',)).select_related(
@@ -783,7 +782,7 @@ def delete(request):
         except Exception as e:
             return JsonResponse({'result': False, 'error': True, 'error_msg': error_text(e)})
 
-    return JsonResponse({'result': False, 'error': True, 'error_msg': 'Geçersiz istek.'})
+    return JsonResponse({'result': False, 'error': True, 'error_msg': _('Geçersiz istek.')})
 
 
 def whatsapp_phone(raw):
@@ -1633,7 +1632,7 @@ def process_detail_modal_json(request, process_no):
 
         if not qs.exists():
             return JsonResponse(
-                {'result': False, 'error_msg': f'"{process_no}" numaralı işlem bulunamadı.'},
+                {'result': False, 'error_msg': _('"%(process_no)s" numaralı işlem bulunamadı.') % {'process_no': process_no}},
                 status=404
             )
 
@@ -1708,7 +1707,7 @@ def process_detail_modal_json(request, process_no):
         logger.exception(f"process_detail_modal_json failed: process_no={process_no}")
         return JsonResponse({
             'result': False,
-            'error_msg': 'İşlem detayı yüklenirken bir hata oluştu.',
+            'error_msg': _('İşlem detayı yüklenirken bir hata oluştu.'),
             'debug': error_text(e)[:200] if settings.DEBUG else None,
         }, status=500)
 
@@ -1732,7 +1731,7 @@ def fulfill_waiting_stock(request):
     POST JSON: { "process_ids": ["uuid1", "uuid2", ...] }
     """
     if request.method != 'POST':
-        return JsonResponse({'result': False, 'error_msg': 'Geçersiz istek.'}, status=405)
+        return JsonResponse({'result': False, 'error_msg': _('Geçersiz istek.')}, status=405)
 
     import json
     try:
@@ -1742,11 +1741,11 @@ def fulfill_waiting_stock(request):
 
     process_ids = body.get('process_ids', [])
     if not process_ids:
-        return JsonResponse({'result': False, 'error_msg': 'İşlem seçilmedi.'})
+        return JsonResponse({'result': False, 'error_msg': _('İşlem seçilmedi.')})
 
     store = getattr(request.user, 'store', None)
     if not store:
-        return JsonResponse({'result': False, 'error_msg': 'Mağaza bulunamadı.'})
+        return JsonResponse({'result': False, 'error_msg': _('Mağaza bulunamadı.')})
 
     fulfilled = 0
     errors = []
