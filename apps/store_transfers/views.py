@@ -21,6 +21,7 @@
 #   POST /store-transfers/<uuid>/cancel             → transfer_cancel_action
 # ============================================================================
 
+from django.utils.translation import gettext as _
 import json
 import logging
 from decimal import Decimal, InvalidOperation
@@ -62,7 +63,7 @@ def _parse_decimal(value, *, field: str = '') -> Decimal:
     try:
         return Decimal(str(value).replace(',', '.'))
     except (InvalidOperation, ValueError, AttributeError):
-        raise TransferError(f"Geçersiz sayı: {field} = {value!r}")
+        raise TransferError(_('Geçersiz sayı: %(field)s = %(value)s') % {'field': field, 'value': repr(value)})
 
 
 def _serialize_transfer(t: StoreTransfer, *, include_items: bool = False) -> dict:
@@ -416,20 +417,20 @@ def transfer_create_action(request):
     """
     user_store = request.user.store
     if user_store is None:
-        return _err("Aktif şube bulunamadı.")
+        return _err(_("Aktif şube bulunamadı."))
 
     try:
         body = json.loads(request.body.decode('utf-8') or '{}')
     except json.JSONDecodeError:
-        return _err("Geçersiz istek gövdesi (JSON beklenir).")
+        return _err(_("Geçersiz istek gövdesi (JSON beklenir)."))
 
     dest_id = body.get('destination_store_id')
     if not dest_id:
-        return _err("Hedef şube zorunludur.")
+        return _err(_("Hedef şube zorunludur."))
     try:
         dest_store = Stores.objects.get(id=dest_id, is_active=True, is_deleted=False)
     except Stores.DoesNotExist:
-        return _err("Hedef şube bulunamadı.")
+        return _err(_("Hedef şube bulunamadı."))
 
     items = body.get('items') or []
     if not items:
@@ -451,7 +452,7 @@ def transfer_create_action(request):
         )
         if not has_stock_perm:
             return _err(
-                "Stok transferi yetkiniz yok. Yöneticinizle iletişime geçin.",
+                _("Stok transferi yetkiniz yok. Yöneticinizle iletişime geçin."),
                 status=403,
             )
 
@@ -460,7 +461,7 @@ def transfer_create_action(request):
         try:
             expected_date = timezone.datetime.fromisoformat(expected).date()
         except (TypeError, ValueError):
-            return _err("expected_arrival_date geçersiz (YYYY-MM-DD bekleniyor).")
+            return _err(_("expected_arrival_date geçersiz (YYYY-MM-DD bekleniyor)."))
     else:
         expected_date = None
 
@@ -504,7 +505,7 @@ def transfer_detail(request, transfer_id):
     )
     # Yetki: sadece kaynak veya hedef şube personeli görebilir
     if user_store and transfer.source_store_id != user_store.id and transfer.destination_store_id != user_store.id:
-        return _err("Bu transferi görme yetkiniz yok.", status=403)
+        return _err(_("Bu transferi görme yetkiniz yok."), status=403)
 
     return JsonResponse({
         'result': True,
@@ -519,7 +520,7 @@ def transfer_dispatch_action(request, transfer_id):
     """DRAFT → IN_TRANSIT geçişi (taslak yola çıkar)."""
     transfer = get_object_or_404(StoreTransfer, id=transfer_id)
     if request.user.store_id != transfer.source_store_id:
-        return _err("Sadece kaynak şube transferi yola çıkarabilir.", status=403)
+        return _err(_("Sadece kaynak şube transferi yola çıkarabilir."), status=403)
     try:
         StoreTransferService.dispatch_transfer(transfer, dispatched_by=request.user)
     except (TransferError, InvalidTransferStateError) as exc:
@@ -552,7 +553,7 @@ def transfer_accept_action(request, transfer_id):
     """
     transfer = get_object_or_404(StoreTransfer, id=transfer_id)
     if request.user.store_id != transfer.destination_store_id:
-        return _err("Sadece hedef şube transferi kabul edebilir.", status=403)
+        return _err(_("Sadece hedef şube transferi kabul edebilir."), status=403)
 
     try:
         body = json.loads(request.body.decode('utf-8') or '{}')
@@ -586,7 +587,7 @@ def transfer_reject_action(request, transfer_id):
     """IN_TRANSIT → REJECTED (tüm transfer reddedilir, kaynağa iade)."""
     transfer = get_object_or_404(StoreTransfer, id=transfer_id)
     if request.user.store_id != transfer.destination_store_id:
-        return _err("Sadece hedef şube transferi reddedebilir.", status=403)
+        return _err(_("Sadece hedef şube transferi reddedebilir."), status=403)
 
     try:
         body = json.loads(request.body.decode('utf-8') or '{}')
@@ -621,7 +622,7 @@ def transfer_cancel_action(request, transfer_id):
     """DRAFT → CANCELLED (sadece henüz yola çıkmamış taslaklar)."""
     transfer = get_object_or_404(StoreTransfer, id=transfer_id)
     if request.user.store_id != transfer.source_store_id:
-        return _err("Sadece kaynak şube taslağı iptal edebilir.", status=403)
+        return _err(_("Sadece kaynak şube taslağı iptal edebilir."), status=403)
 
     try:
         body = json.loads(request.body.decode('utf-8') or '{}')
