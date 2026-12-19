@@ -23,12 +23,15 @@ from django.shortcuts import get_object_or_404, render
 from django.views.decorators.http import require_http_methods, require_POST, require_GET
 from django.utils import timezone
 
+from apps.helpers.errors import error_text
 from apps.banking.exchange_rate_service import (
     get_current_has_rate, get_current_fx_rate,
 )
 from apps.banking.models import BankAccount
 from apps.customers.models import Customers, CustomerLedger
 from apps.custody.models import CustomerCustodyLedger
+from apps.customers.services.collection import normalize_payment_currency
+from apps.settings.currency import get_store_primary_currency
 from apps.customers.services import (
     CollectionService,
     CustodyOffsetService,
@@ -639,6 +642,7 @@ def cari_detail_page(request, customer_id):
         'title': f'Cari Hesap — {customer}',
         'customer': customer,
         'has_rate': str(has_rate),
+        'base_currency': get_store_primary_currency(store),
     }
     return render(request, 'management/customers/cari_detail.html', context)
 
@@ -744,7 +748,7 @@ def cari_preview_close(request, customer_id):
     store = request.user.store
 
     amount = _decimal_or_none(request.GET.get('amount'), Decimal('0'))
-    currency = (request.GET.get('currency') or 'TRY').upper()
+    currency = normalize_payment_currency(request.GET.get('currency'), store)
     target_close_hs = _decimal_or_none(request.GET.get('target_close_hs'))
 
     # ──────────────────────────────────────────────────────────────
@@ -942,7 +946,7 @@ def cari_collect_with_products(request, customer_id):
         return _ledger_error_response(exc)
     except Exception as ex:
         return JsonResponse(
-            {'result': False, 'error_msg': f'İşlem hatası: {ex}'},
+            {'result': False, 'error_msg': f'İşlem hatası: {error_text(ex)}'},
             status=400,
         )
 
@@ -1052,7 +1056,7 @@ def cari_reverse_product_collection(request, customer_id):
     except LedgerError as le:
         return _ledger_error_response(le)
     except Exception as ex:
-        return JsonResponse({'success': False, 'error': str(ex)}, status=400)
+        return JsonResponse({'success': False, 'error': error_text(ex)}, status=400)
 
     write_log(
         request, 'CARI_REVERSE_PRODUCT_COLLECTION',

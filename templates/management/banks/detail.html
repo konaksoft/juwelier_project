@@ -3,97 +3,24 @@
 
 {% block header %}
     <link href="{% static 'management/plugins/custom/datatables/datatables.bundle.css' %}" rel="stylesheet"/>
+    <link href="{% static 'management/css/kp-detail.css' %}?v=20261214a" rel="stylesheet" type="text/css"/>
     <style>
         /* --- KPI KARTLARI --- */
-        .kpi {
-            display: flex;
-            align-items: center;
-            gap: 12px;
-            padding: 14px 16px;
-            border-radius: 14px;
-            border: 1px solid #e9eef5;
-            background: linear-gradient(180deg, #ffffff 0%, #fafbff 100%);
-            box-shadow: 0 4px 12px rgba(18, 38, 63, 0.05);
-            transition: transform .18s ease, box-shadow .18s ease;
-            height: 74px;
-        }
+        .kp-cd .kp-cd__avatar { width: 64px; height: 64px; border-radius: 14px; font-size: 24px; background: #eef4ff; color: #2563eb; }
+        .kp-cd .kp-cd__name { font-size: 24px; margin-bottom: 8px; }
+        .kp-cd .kp-cd__avatar i { font-size: 26px; }
+        .kp-cd td.text-end { white-space: nowrap; }
+        .kp-cd .ks-strip { padding: 22px 28px; }
+        .kp-cd .ks-fx { padding: 0 28px 22px; display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
+        .kp-cd .ks-fx__item { border: 1px solid var(--kp-cd-line); border-radius: 9px; padding: 8px 16px; min-width: 120px; }
+        .kp-cd .ks-filters { display: flex; flex-wrap: wrap; gap: 10px; align-items: flex-end; margin-bottom: 16px; }
+        .kp-cd .ks-filters > div { flex: 0 1 160px; }
+        .kp-cd .ks-filters > div > .form-control, .kp-cd .ks-filters > div > .form-select { width: 100% !important; }
+        .kp-cd .ks-filters .btn { min-height: 36px; }
+        .kp-cd .ks-filters .form-label { font-size: 12px; font-weight: 600; color: var(--kp-cd-muted); }
+        .kp-cd .ks-close { background: #fff8e6; border-color: #f7dfa5; color: #92600a; }
+        .kp-cd .ks-close:hover { background: #fef1cd; border-color: #efcd7a; color: #7c5108; }
 
-        .kpi:hover {
-            transform: translateY(-2px);
-            box-shadow: 0 8px 20px rgba(18, 38, 63, 0.08);
-        }
-
-        .kpi__icon {
-            width: 44px;
-            height: 44px;
-            display: flex;
-            align-items: center;
-            justify-content: center;
-            border-radius: 12px;
-            font-size: 18px;
-        }
-
-        .kpi__body {
-            line-height: 1.15;
-        }
-
-        .kpi__label {
-            font-size: .85rem;
-            font-weight: 700;
-            letter-spacing: .02em;
-            opacity: .85;
-            margin-bottom: 2px;
-            white-space: nowrap;
-        }
-
-        .kpi__value {
-            font-size: 1.35rem;
-            font-weight: 800;
-            letter-spacing: .01em;
-            white-space: nowrap;
-        }
-
-        .kpi--green .kpi__icon {
-            background: rgba(40, 167, 69, .12);
-            color: #28a745;
-        }
-
-        .kpi--green .kpi__label, .kpi--green .kpi__value {
-            color: #1f8d3d;
-        }
-
-        .kpi--red .kpi__icon {
-            background: rgba(220, 53, 69, .12);
-            color: #dc3545;
-        }
-
-        .kpi--red .kpi__label, .kpi--red .kpi__value {
-            color: #b11e2b;
-        }
-
-        .kpi--blue .kpi__icon {
-            background: rgba(0, 123, 255, .12);
-            color: #007bff;
-        }
-
-        .kpi--blue .kpi__label {
-            color: #1661c1;
-        }
-
-        .kpi--blue .kpi__value {
-            color: #0d47a1;
-        }
-
-        .kpi--orange .kpi__icon {
-            background: rgba(255, 165, 0, .12);
-            color: #f59e0b;
-        }
-
-        .kpi--orange .kpi__label, .kpi--orange .kpi__value {
-            color: #d97706;
-        }
-
-        /* --- TABLOLAR --- */
         table.dataTable td, table.dataTable th {
             vertical-align: middle !important;
         }
@@ -132,28 +59,6 @@
         }
 
         /* Hesap bilgi karti */
-        .account-info-card {
-            background: linear-gradient(135deg, #f8f9ff 0%, #eef1f6 100%);
-            border: 1px solid #e2e6ed;
-            border-radius: 12px;
-            padding: 16px 20px;
-        }
-
-        .account-info-card .info-label {
-            font-size: .78rem;
-            font-weight: 600;
-            color: #7e8299;
-            text-transform: uppercase;
-            letter-spacing: .04em;
-        }
-
-        .account-info-card .info-value {
-            font-size: .95rem;
-            font-weight: 700;
-            color: #181c32;
-        }
-
-        /* Badge */
         .recon-badge-MATCHED {
             background: rgba(40, 167, 69, .12);
             color: #28a745;
@@ -184,238 +89,206 @@
             color: #6c757d;
         }
 
-        /* --- MOBIL BUTON DUZENLEMESI (Kare Butonlar) --- */
-        @media (max-width: 767.98px) {
-            .mobile-square-btns {
-                flex-wrap: nowrap !important;
-            }
-
-            .mobile-square-btns .btn {
-                width: 36px !important;
-                height: 36px !important;
-                padding: 0 !important;
-                display: inline-flex !important;
-                align-items: center !important;
-                justify-content: center !important;
-            }
-
-            .mobile-square-btns .btn i {
-                margin: 0 !important;
-                font-size: 1.1rem;
-            }
+        /* ── TR düzeni: breadcrumb üst bar + 4 özet kartı ── */
+        .kp-cd .ks-topbar {
+            display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap;
+            background: #fff; border: 1px solid #eef0f4; border-radius: 12px; padding: 12px 14px; margin-bottom: 14px;
         }
+        .kp-cd .ks-crumb { display: flex; align-items: center; gap: 12px; min-width: 0; }
+        .kp-cd .ks-back {
+            display: inline-flex; align-items: center; gap: 8px; height: 34px; padding: 0 14px; border-radius: 8px;
+            background: #eef4ff; color: #2563eb; font-weight: 600; font-size: 13px; white-space: nowrap; text-decoration: none;
+        }
+        .kp-cd .ks-back:hover { background: #e0eaff; color: #1d4ed8; }
+        .kp-cd .ks-sep { color: #98a2b3; }
+        .kp-cd .ks-name { margin: 0; font-size: 18px; font-weight: 600; color: #101828; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+        .kp-cd .ks-top-right { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+        .kp-cd .ks-pill { display: inline-flex; align-items: center; padding: 3px 10px; border-radius: 6px; font-size: 12px; font-weight: 600; white-space: nowrap; }
+        .kp-cd .ks-pill--ok { background: #e8f7ef; color: #0f9d58; }
+        .kp-cd .ks-pill--off { background: #fdecea; color: #d92d20; }
+        .kp-cd .ks-pill--pos { background: #f1eafe; color: #7c3aed; }
+        .kp-cd .ks-pill--bank { background: #e8f0fe; color: #2563eb; }
+        .kp-cd .ks-kpis { display: grid; grid-template-columns: 1fr 1.4fr 1.2fr 1fr; gap: 14px; margin-bottom: 14px; }
+        .kp-cd .ks-kpi { background: #fff; border: 1px solid #eef0f4; border-radius: 12px; padding: 16px; display: flex; flex-direction: column; min-width: 0; min-height: 140px; }
+        .kp-cd .ks-kpi-label { font-size: 11px; font-weight: 700; letter-spacing: .04em; text-transform: uppercase; color: #667085; margin-bottom: 8px; }
+        .kp-cd .ks-kpi-big { font-size: 26px; font-weight: 700; color: #101828; line-height: 1.2; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+        .kp-cd .ks-kpi-big.neg { color: #d92d20; }
+        .kp-cd .ks-kpi-cols { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+        .kp-cd .ks-kpi-k { font-size: 10.5px; font-weight: 700; text-transform: uppercase; color: #667085; }
+        .kp-cd .ks-kpi-v { font-size: 13px; font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+        .kp-cd .ks-kpi-v.pos { color: #0f9d58; }
+        .kp-cd .ks-kpi-v.neg { color: #d92d20; }
+        .kp-cd .ks-kpi-v.warn { color: #d97706; }
+        .kp-cd .ks-kpi-foot { margin-top: auto; padding-top: 10px; font-size: 11px; color: #667085; display: flex; align-items: center; gap: 6px; }
+        .kp-cd .ks-kpi-meta { display: grid; gap: 4px; font-size: 12px; }
+        .kp-cd .ks-kpi-meta div { display: flex; justify-content: space-between; gap: 8px; min-width: 0; }
+        .kp-cd .ks-kpi-meta span { color: #667085; white-space: nowrap; }
+        .kp-cd .ks-kpi-meta b { color: #101828; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+        .kp-cd .ks-kpi-empty { font-size: 14px; font-weight: 600; color: #98a2b3; }
+        .kp-cd .ks-kpi-empty + .ks-kpi-sub, .kp-cd .ks-kpi-sub { font-size: 11px; color: #667085; margin-top: 4px; }
+        @media (max-width: 1199.98px) { .kp-cd .ks-kpis { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+        @media (max-width: 575.98px) {
+            .kp-cd .ks-kpis { grid-template-columns: minmax(0, 1fr); }
+            .kp-cd .ks-top-right .ks-btn-label { display: none; }
+            .kp-cd .ks-crumb { width: 100%; }
+        }
+
+        .kp-cd .ks-quick { display: flex; flex-wrap: wrap; gap: 8px; }
+        .kp-cd .ks-q { height: 34px; padding: 0 14px; border-radius: 8px; border: 1px solid #e4e7ec; background: #fff; color: #344054; font-size: 12.5px; font-weight: 600; }
+        .kp-cd .ks-q:hover { background: #f5f7fa; }
+        .kp-cd .ks-q.active { background: #1d2333; border-color: #1d2333; color: #fff; }
+        .kp-cd #tablePayments thead th, .kp-cd #tableCloses thead th { font-size: 10.5px !important; font-weight: 700; letter-spacing: .03em; color: #98a2b3 !important; background: #fafbfc; }
+
+        /* TR modal başlık renkleri: Bakiye Düzelt mor, Manuel Gider kırmızı */
+        #modalAdjustment .modal-header { background: #7c3aed !important; border-bottom: 0; }
+        #modalManualExpense .modal-header { background: #f1416c !important; border-bottom: 0; }
+        #modalAdjustment .modal-header .modal-title, #modalManualExpense .modal-header .modal-title,
+        #modalAdjustment .modal-header .modal-title i, #modalManualExpense .modal-header .modal-title i { color: #fff !important; }
+        #modalAdjustment .modal-header .btn-close, #modalManualExpense .modal-header .btn-close { filter: invert(1) grayscale(1) brightness(2); opacity: .85; }
+
+        /* --- MOBIL BUTON DUZENLEMESI (Kare Butonlar) --- */
     </style>
 {% endblock header %}
 
 {% block body %}
     <div class="app-main flex-column flex-row-fluid" id="kt_app_main">
         <div class="d-flex flex-column flex-column-fluid">
-            <div class="container-fluid px-2 px-md-5 py-3 py-lg-6">
+            <div class="container-fluid px-2 px-md-5 py-3 py-lg-6 kp-cd">
 
                 {% if error %}
                     <div class="alert alert-danger">{{ error }}</div>
                 {% else %}
 
-                    <!-- =============== BREADCRUMB =============== -->
-                    <div class="card shadow-sm mb-4 border-0">
-                        <div class="card-body p-2 p-md-4">
-                            <div class="d-flex align-items-center flex-nowrap gap-2 gap-md-3">
-
-                                <a href="{% url 'bank-management:index' %}"
-                                   class="btn btn-sm btn-light-primary flex-shrink-0"
-                                   style="display: inline-flex; align-items: center; justify-content: center; width: auto; min-width: 32px;"
-                                   title="Kasa Yönetimine Dön">
-                                    <i class="fa-solid fa-arrow-left"></i>
-                                    <span class="ms-2 d-none d-md-inline">Kasa Yönetimi</span>
-                                </a>
-
-                                <span class="text-muted d-none d-md-inline">/</span>
-
-                                <h1 class="fw-bold text-dark fs-5 fs-md-4 my-0 text-truncate">{{ account.name }}</h1>
-
-                                <div class="ms-auto flex-shrink-0">
-                                    {% if account.account_type == 'POS' %}
-                                        <span class="badge px-2 px-md-3 py-2 rounded-pill"
-                                              style="background:rgba(128,0,255,.12);color:#7c3aed;">POS Kasası</span>
-                                    {% elif account.account_type == 'BANK' %}
-                                        <span class="badge px-2 px-md-3 py-2 rounded-pill"
-                                              style="background:rgba(0,123,255,.12);color:#007bff;">Havale/EFT</span>
-                                    {% elif account.account_type == 'CASH' %}
-                                        <span class="badge px-2 px-md-3 py-2 rounded-pill"
-                                              style="background:rgba(40,167,69,.12);color:#28a745;">Nakit Kasası</span>
-                                    {% endif %}
-                                </div>
-
-                            </div>
+                    <!-- =============== HESAP BAŞLIĞI (TR: geri + kasa adı breadcrumb) =============== -->
+                    <div class="ks-topbar">
+                        <div class="ks-crumb">
+                            <a href="{% url 'bank-management:index' %}" class="ks-back" title="Kasa Yönetimine Dön">
+                                <i class="fa-solid fa-arrow-left"></i> Kasa Yönetimi
+                            </a>
+                            <span class="ks-sep">/</span>
+                            <h1 class="ks-name">{{ account.name }}</h1>
                         </div>
-                    </div>
-
-                    <!-- =============== HESAP BiLGi KARTI =============== -->
-                    <div class="card shadow-sm mb-4">
-                        <div class="card-body p-3 p-md-4">
-                            <div class="account-info-card">
-                                <div class="row g-3">
-                                    <div class="col-md-3 col-6">
-                                        <div class="info-label">Banka / Kurum</div>
-                                        <div class="info-value">{{ account.bank_name|default:"-" }}</div>
-                                    </div>
-                                    <div class="col-md-3 col-6">
-                                        <div class="info-label">IBAN</div>
-                                        <div class="info-value"
-                                             style="word-break:break-all;">{{ account.iban|default:"-" }}</div>
-                                    </div>
-                                    <div class="col-md-2 col-4">
-                                        <div class="info-label">Para Birimi</div>
-                                        <div class="info-value">{{ account.currency }}</div>
-                                    </div>
-                                    <div class="col-md-2 col-4">
-                                        <div class="info-label">Tolerans</div>
-                                        <div class="info-value">{{ account.reconciliation_tolerance }} TL</div>
-                                    </div>
-                                    <div class="col-md-2 col-4">
-                                        <div class="info-label">Durum</div>
-                                        <div class="info-value">
-                                            {% if account.is_active %}
-                                                <span class="badge badge-light-success">Aktif</span>
-                                            {% else %}
-                                                <span class="badge badge-light-danger">Pasif</span>
-                                            {% endif %}
-                                        </div>
-                                    </div>
-                                </div>
-                            </div>
-                        </div>
-                    </div>
-
-                    <!-- =============== KPI OZET KARTLARI (4'lu Grid) =============== -->
-                    <div class="row g-3 mb-5">
-                        <div class="col-lg-3 col-md-6 col-6">
-                            <div class="kpi kpi--green">
-                                <div class="kpi__icon"><i class="fa-solid fa-arrow-down"></i></div>
-                                <div class="kpi__body">
-                                    <div class="kpi__label">Toplam Giriş</div>
-                                    <div class="kpi__value"
-                                         id="kpiTotalIn">{{ summary.total_in|floatformat:2 }} {{ account.currency }}</div>
-                                </div>
-                            </div>
-                        </div>
-                        <div class="col-lg-3 col-md-6 col-6">
-                            <div class="kpi kpi--red">
-                                <div class="kpi__icon"><i class="fa-solid fa-arrow-up"></i></div>
-                                <div class="kpi__body">
-                                    <div class="kpi__label">Toplam Çıkış</div>
-                                    <div class="kpi__value"
-                                         id="kpiTotalOut">{{ summary.total_out|floatformat:2 }} {{ account.currency }}</div>
-                                </div>
-                            </div>
-                        </div>
-                        <div class="col-lg-3 col-md-6 col-6">
-                            <div class="kpi kpi--orange">
-                                <div class="kpi__icon"><i class="fa-solid fa-percent"></i></div>
-                                <div class="kpi__body">
-                                    <div class="kpi__label">Komisyon Kesintisi</div>
-                                    <div class="kpi__value"
-                                         id="kpiCommission">{{ summary.total_commission|floatformat:2 }} {{ account.currency }}</div>
-                                </div>
-                            </div>
-                        </div>
-                        <div class="col-lg-3 col-md-6 col-6">
-                            {% if summary.balance_is_negative %}
-                                <div class="kpi"
-                                     style="background: linear-gradient(135deg, #dc3545 0%, #c82333 100%); color: #fff;">
-                                    <div class="kpi__icon" style="color: rgba(255,255,255,0.7);"><i
-                                            class="fa-solid fa-triangle-exclamation"></i></div>
-                                    <div class="kpi__body">
-                                        <div class="kpi__label" style="color: rgba(255,255,255,0.85);">Net Kasa <span
-                                                class="badge bg-warning text-dark ms-1" style="font-size: 0.65em;">EKSİ BAKİYE</span>
-                                        </div>
-                                        <div class="kpi__value" id="kpiBalanceNet"
-                                             style="color: #fff;">{{ summary.balance_net|floatformat:2 }} {{ account.currency }}</div>
-                                    </div>
-                                </div>
+                        <div class="ks-top-right">
+                            {% if account.is_active %}
+                                <span class="ks-pill ks-pill--ok">Aktif</span>
                             {% else %}
-                                <div class="kpi kpi--blue">
-                                    <div class="kpi__icon"><i class="fa-solid fa-scale-balanced"></i></div>
-                                    <div class="kpi__body">
-                                        <div class="kpi__label">Net Kasa</div>
-                                        <div class="kpi__value"
-                                             id="kpiBalanceNet">{{ summary.balance_net|floatformat:2 }} {{ account.currency }}</div>
-                                    </div>
-                                </div>
+                                <span class="ks-pill ks-pill--off">Pasif</span>
                             {% endif %}
+                            {% if account.account_type == 'POS' %}
+                                <span class="ks-pill ks-pill--pos">POS Kasası</span>
+                            {% elif account.account_type == 'BANK' %}
+                                <span class="ks-pill ks-pill--bank">Havale/EFT</span>
+                            {% elif account.account_type == 'CASH' %}
+                                <span class="ks-pill ks-pill--ok">Nakit Kasası</span>
+                            {% endif %}
+                            <button class="kp-cd__btn kp-cd__btn--quiet" id="btnAdjustment"
+                                    data-bs-toggle="modal" data-bs-target="#modalAdjustment"
+                                    title="Kasa bakiye duzeltme / acilis fisi olustur">
+                                <i class="fa-solid fa-sliders"></i> <span class="ks-btn-label">Bakiye Düzelt</span>
+                            </button>
+                            <!-- FAZ 31 / BUG-3: Manuel Gider Girişi -->
+                            <button class="kp-cd__btn kp-cd__btn--quiet" id="btnManualExpense"
+                                    data-bs-toggle="modal" data-bs-target="#modalManualExpense"
+                                    title="Manuel gider gir (kira, fatura, maaş vb.)">
+                                <i class="fa-solid fa-money-bill-trend-up"></i> <span class="ks-btn-label">Gider Ekle</span>
+                            </button>
+                            <button class="kp-cd__btn ks-close" id="btnDailyClose"
+                                    data-bs-toggle="modal" data-bs-target="#modalDailyClose"
+                                    title="Gun sonu kasa kapanisi (Z-Raporu)">
+                                <i class="fa-solid fa-cash-register"></i> <span class="ks-btn-label">Gün Sonu Kapanış</span>
+                            </button>
                         </div>
+                    </div>
 
-                        {% if summary.fx_breakdown %}
-                            <!-- FAZ 20: Merkez Döviz Kasası — Döviz bazlı bakiye gruplama -->
-                            <div class="col-12 mt-3">
-                                <div class="p-3 rounded-3"
-                                     style="background: rgba(255,193,7,0.05); border: 1px dashed rgba(255,193,7,0.3);">
-                                    <div class="fw-semibold text-muted mb-2">
-                                        <i class="fa-solid fa-coins text-warning me-1"></i> Döviz Bakiye Dağılımı
-                                    </div>
-                                    <div class="d-flex flex-wrap gap-3">
-                                        {% for code, amount in summary.fx_breakdown.items %}
-                                            <div class="px-3 py-2 rounded-2 bg-white shadow-sm text-center"
-                                                 style="min-width: 120px;">
-                                                <div class="text-muted small">{{ code }}</div>
-                                                <div class="fw-bold fs-5 {% if amount|floatformat:2 < 0 %}text-danger{% else %}text-success{% endif %}">
-                                                    {{ amount }}
-                                                </div>
-                                            </div>
-                                        {% endfor %}
-                                    </div>
+                    <!-- =============== ÖZET KARTLARI (TR 4 kart düzeni) =============== -->
+                    <div class="ks-kpis">
+                        <div class="ks-kpi">
+                            <div class="ks-kpi-label">Mevcut Kasa Bakiyesi</div>
+                            <div class="ks-kpi-big {% if summary.balance_is_negative %}neg{% endif %}" id="kpiBalanceNet">{{ summary.balance_net|floatformat:2 }} {{ account.currency }}</div>
+                            {% if summary.balance_is_negative %}
+                                <span class="ks-pill ks-pill--off mt-1"><i class="fa-solid fa-triangle-exclamation me-1"></i>EKSİ BAKİYE</span>
+                            {% endif %}
+                            <div class="ks-kpi-foot"><i class="fa-solid fa-database"></i> Kasa defterine göre</div>
+                        </div>
+                        <div class="ks-kpi">
+                            <div class="ks-kpi-label">Toplam Kasa Hareketleri</div>
+                            <div class="ks-kpi-cols">
+                                <div>
+                                    <div class="ks-kpi-k">Giriş</div>
+                                    <div class="ks-kpi-v pos" id="kpiTotalIn">{{ summary.total_in|floatformat:2 }} {{ account.currency }}</div>
+                                </div>
+                                <div>
+                                    <div class="ks-kpi-k">Çıkış</div>
+                                    <div class="ks-kpi-v neg" id="kpiTotalOut">{{ summary.total_out|floatformat:2 }} {{ account.currency }}</div>
+                                </div>
+                                <div>
+                                    <div class="ks-kpi-k">Komisyon</div>
+                                    <div class="ks-kpi-v warn" id="kpiCommission">{{ summary.total_commission|floatformat:2 }} {{ account.currency }}</div>
                                 </div>
                             </div>
-                        {% endif %}
+                            <div class="ks-kpi-foot"><i class="fa-solid fa-right-left"></i> Tüm onaylı hareketler</div>
+                        </div>
+                        <div class="ks-kpi">
+                            <div class="ks-kpi-label">Kasa Bilgileri</div>
+                            <div class="ks-kpi-meta">
+                                <div><span>Para Birimi</span><b>{{ account.currency }}</b></div>
+                                <div><span>Banka / Kurum</span><b>{{ account.bank_name|default:"-" }}</b></div>
+                                <div><span>IBAN</span><b>{{ account.iban|default:"-" }}</b></div>
+                                <div><span>Tolerans</span><b>{{ account.reconciliation_tolerance }} €</b></div>
+                            </div>
+                        </div>
+                        <div class="ks-kpi">
+                            <div class="ks-kpi-label">Son Kapanış</div>
+                            <div id="ksLastClose">
+                                <div class="ks-kpi-empty"><i class="fa-solid fa-cash-register"></i> Yükleniyor…</div>
+                            </div>
+                        </div>
                     </div>
+
+                    {% if summary.fx_breakdown %}
+                        <!-- FAZ 20: Merkez Döviz Kasası — Döviz bazlı bakiye gruplama -->
+                        <div class="kp-cd__panel">
+                            <div class="ks-fx pt-4">
+                                <span class="kp-cd__bal-label mb-0"><i class="fa-solid fa-coins text-warning me-1"></i> Döviz Bakiye Dağılımı</span>
+                                {% for code, amount in summary.fx_breakdown.items %}
+                                    <div class="ks-fx__item">
+                                        <div class="kp-cd__bal-note mt-0">{{ code }}</div>
+                                        <div class="fw-bold fs-5 {% if amount|stringformat:"s"|slice:":1" == "-" %}text-danger{% else %}text-success{% endif %}">
+                                            {{ amount }}
+                                        </div>
+                                    </div>
+                                {% endfor %}
+                            </div>
+                        </div>
+                    {% endif %}
 
                     <!-- =============== FiLTRELER + EXPORT =============== -->
-                    <div class="card shadow-sm w-100">
-                        <div class="card-body p-3 p-md-5">
-
-                            <div class="d-flex justify-content-between align-items-center flex-wrap mb-4 gap-2">
-                                <h3 class="fw-bold fs-4 my-0">İslem Geçmisi</h3>
-                                <div class="d-flex gap-2 mobile-square-btns">
-
-                                    <button class="btn btn-sm btn-light-info fw-bold" id="btnAdjustment"
-                                            data-bs-toggle="modal" data-bs-target="#modalAdjustment"
-                                            title="Kasa bakiye duzeltme / acilis fisi olustur">
-                                        <i class="fa-solid fa-sliders me-md-1"></i>
-                                        <span class="d-none d-md-inline">Bakiye Düzelt</span>
-                                    </button>
-
-                                    <!-- FAZ 31 / BUG-3: Manuel Gider Girişi -->
-                                    <button class="btn btn-sm btn-light-danger fw-bold" id="btnManualExpense"
-                                            data-bs-toggle="modal" data-bs-target="#modalManualExpense"
-                                            title="Manuel gider gir (kira, fatura, maaş vb.)">
-                                        <i class="fa-solid fa-money-bill-trend-up me-md-1"></i>
-                                        <span class="d-none d-md-inline">Gider Ekle</span>
-                                    </button>
-
-                                    <button class="btn btn-sm btn-light-warning fw-bold" id="btnDailyClose"
-                                            data-bs-toggle="modal" data-bs-target="#modalDailyClose"
-                                            title="Gun sonu kasa kapanisi (Z-Raporu)">
-                                        <i class="fa-solid fa-cash-register me-md-1"></i>
-                                        <span class="d-none d-md-inline">Gun Sonu Kapanış</span>
-                                    </button>
-
-                                    <a href="{% url 'bank-management:export' account.id %}?format=pdf"
-                                       class="btn btn-sm btn-light-danger fw-bold" id="btnExportPdf" title="PDF İndir">
-                                        <i class="fa-solid fa-file-pdf me-md-1"></i>
-                                        <span class="d-none d-md-inline">PDF</span>
-                                    </a>
-
-                                    <a href="{% url 'bank-management:export' account.id %}?format=excel"
-                                       class="btn btn-sm btn-light-success fw-bold" id="btnExportExcel"
-                                       title="Excel İndir">
-                                        <i class="fa-solid fa-file-excel me-md-1"></i>
-                                        <span class="d-none d-md-inline">Excel</span>
-                                    </a>
-
-                                </div>
+                    <div class="card w-100">
+                        <div class="card-header">
+                            <h3 class="card-title">İşlem Geçmişi</h3>
+                            <div class="card-toolbar">
+                                <a href="{% url 'bank-management:export' account.id %}?format=pdf"
+                                   class="kp-cd__btn kp-cd__btn--quiet kp-cd__btn--sm" id="btnExportPdf" title="PDF İndir">
+                                    <i class="fa-solid fa-file-pdf text-danger"></i> PDF
+                                </a>
+                                <a href="{% url 'bank-management:export' account.id %}?format=excel"
+                                   class="kp-cd__btn kp-cd__btn--quiet kp-cd__btn--sm" id="btnExportExcel"
+                                   title="Excel İndir">
+                                    <i class="fa-solid fa-file-excel text-success"></i> Excel
+                                </a>
                             </div>
+                        </div>
+                        <div class="card-body">
 
-                            <div class="d-flex gap-2 mb-4 flex-wrap align-items-end">
+                            <div class="ks-filters">
+                                <div class="ks-quick" id="ksQuickDates" style="flex:1 0 100%;">
+                                    <button type="button" class="ks-q" data-q="today">Bugün</button>
+                                    <button type="button" class="ks-q" data-q="yesterday">Dün</button>
+                                    <button type="button" class="ks-q" data-q="7d">Son 7 Gün</button>
+                                    <button type="button" class="ks-q" data-q="month">Bu Ay</button>
+                                    <button type="button" class="ks-q" data-q="year">Bu Yıl</button>
+                                    <button type="button" class="ks-q active" data-q="all">Tümü</button>
+                                </div>
                                 <div>
                                     <label class="form-label small mb-1">Başlangıç</label>
                                     <input type="text" id="filterDateFrom"
@@ -488,13 +361,13 @@
                     </div>
 
                     <!-- =============== GECMiS KAPANISLAR =============== -->
-                    <div class="card shadow-sm w-100 mt-5">
-                        <div class="card-body p-3 p-md-5">
-                            <div class="d-flex justify-content-between align-items-center mb-4">
-                                <h3 class="fw-bold fs-4 my-0">
-                                    <i class="fa-solid fa-cash-register me-2 text-warning"></i>Geçmiş Kapanışlar
-                                </h3>
-                            </div>
+                    <div class="card w-100">
+                        <div class="card-header">
+                            <h3 class="card-title">
+                                <i class="fa-solid fa-cash-register me-2 text-warning"></i>Geçmiş Kapanışlar
+                            </h3>
+                        </div>
+                        <div class="card-body">
                             <div class="table-responsive">
                                 <table id="tableCloses"
                                        class="table table-row-dashed table-row-gray-300 gy-3 gs-4 align-middle">
@@ -526,7 +399,7 @@
     <!-- ================================================================== -->
     <!-- MODAL: Transfer (Virman) Detay                                    -->
     <!-- ================================================================== -->
-    <div class="modal fade" id="modalTransferDetail" tabindex="-1" aria-hidden="true">
+    <div class="modal fade kp-cd-modal" id="modalTransferDetail" tabindex="-1" aria-hidden="true">
         <div class="modal-dialog modal-dialog-centered mw-550px">
             <div class="modal-content">
                 <div class="modal-header">
@@ -584,7 +457,7 @@
     <!-- ================================================================== -->
     <!-- MODAL: Gun Sonu Kapanis                                           -->
     <!-- ================================================================== -->
-    <div class="modal fade" id="modalDailyClose" tabindex="-1" aria-hidden="true">
+    <div class="modal fade kp-cd-modal" id="modalDailyClose" tabindex="-1" aria-hidden="true">
         <div class="modal-dialog modal-dialog-centered mw-500px">
             <div class="modal-content">
                 <div class="modal-header">
@@ -658,7 +531,7 @@
                     <div class="p-3 mb-4 rounded-3" id="closeDiffPanel" style="display:none;">
                         <div class="d-flex justify-content-between align-items-center">
                             <span class="fw-semibold">Fark</span>
-                            <strong class="fs-4" id="closeDiffDisplay">0.00 TL</strong>
+                            <strong class="fs-4" id="closeDiffDisplay">0.00 €</strong>
                         </div>
                         <div class="text-muted small mt-1" id="closeDiffNote"></div>
                     </div>
@@ -666,7 +539,7 @@
                     <div class="mb-3">
                         <label class="form-label">Not (Opsiyonel)</label>
                         <input type="text" id="closeNote" class="form-control form-control-solid"
-                               placeholder="Ornek: Kasa tamam, 50 TL bozukluk eksik">
+                               placeholder="Ornek: Kasa tamam, 50 € bozukluk eksik">
                     </div>
 
                 </div>
@@ -681,12 +554,12 @@
     </div>
 
     <!-- =============== FAZ 19: BAKİYE DÜZELTME MODALI =============== -->
-    <div class="modal fade" id="modalAdjustment" tabindex="-1" aria-hidden="true">
+    <div class="modal fade kp-cd-modal" id="modalAdjustment" tabindex="-1" aria-hidden="true">
         <div class="modal-dialog modal-dialog-centered">
             <div class="modal-content">
                 <div class="modal-header bg-info text-white">
                     <h5 class="modal-title"><i class="fa-solid fa-sliders me-2"></i> Bakiye Düzeltme / Açılış Fişi</h5>
-                    <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
                 </div>
                 <div class="modal-body">
                     <div class="mb-4 p-3 rounded-3" id="adjBalanceCard"
@@ -796,7 +669,7 @@
     </div>
 
     <!-- =============== FAZ 31 / BUG-3: MANUEL GİDER MODALI =============== -->
-    <div class="modal fade" id="modalManualExpense" tabindex="-1" aria-hidden="true">
+    <div class="modal fade kp-cd-modal" id="modalManualExpense" tabindex="-1" aria-hidden="true">
         <div class="modal-dialog modal-dialog-centered">
             <div class="modal-content">
                 <div class="modal-header bg-danger text-white">
@@ -804,7 +677,7 @@
                         <i class="fa-solid fa-money-bill-trend-up me-2"></i>
                         Manuel Gider Girişi
                     </h5>
-                    <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
                 </div>
                 <div class="modal-body">
                     <div class="mb-4 p-3 rounded-3"
@@ -1065,21 +938,21 @@
                         className: 'text-center',
                         render: function (data, type, row) {
                             return '<span class="badge recon-badge-' + data + ' px-2 py-1 rounded-pill">' +
-                                row.reconciliation_display + '</span>';
+                                kpEscape(row.reconciliation_display) + '</span>';
                         }
                     },
                     {
                         data: 'customer_name',
                         render: function (data) {
                             if (!data || data === '-') return '<span class="text-muted">-</span>';
-                            return data;
+                            return kpEscape(data);
                         }
                     },
                     {
                         data: 'performed_by_name',
                         render: function (data) {
                             if (!data || data === '-') return '<span class="text-muted">-</span>';
-                            return '<i class="fa-solid fa-user-check me-1 text-muted"></i>' + data;
+                            return '<i class="fa-solid fa-user-check me-1 text-muted"></i>' + kpEscape(data);
                         }
                     },
                     {
@@ -1109,11 +982,32 @@
                 updateExportLinks();
             });
 
+            // Hızlı tarih düğmeleri (TR) — mevcut Başlangıç/Bitiş filtresini doldurur
+            $('#ksQuickDates').on('click', '.ks-q', function () {
+                var q = $(this).data('q');
+                var pad = function (n) { return String(n).padStart(2, '0'); };
+                var fmt = function (d) { return d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate()); };
+                var now = new Date(), from = '', to = '';
+                if (q === 'today') { from = to = fmt(now); }
+                else if (q === 'yesterday') { var y = new Date(now); y.setDate(y.getDate() - 1); from = to = fmt(y); }
+                else if (q === '7d') { var w = new Date(now); w.setDate(w.getDate() - 6); from = fmt(w); to = fmt(now); }
+                else if (q === 'month') { from = fmt(new Date(now.getFullYear(), now.getMonth(), 1)); to = fmt(now); }
+                else if (q === 'year') { from = fmt(new Date(now.getFullYear(), 0, 1)); to = fmt(now); }
+                var fp1 = document.getElementById('filterDateFrom')._flatpickr, fp2 = document.getElementById('filterDateTo')._flatpickr;
+                if (fp1) { if (from) fp1.setDate(from, false); else fp1.clear(false); } else { $('#filterDateFrom').val(from); }
+                if (fp2) { fp2.set('minDate', null); if (to) fp2.setDate(to, false); else fp2.clear(false); } else { $('#filterDateTo').val(to); }
+                $('#ksQuickDates .ks-q').removeClass('active');
+                $(this).addClass('active');
+                dtPayments.ajax.reload();
+                updateExportLinks();
+            });
+
             $('#btnFilterReset').on('click', function () {
                 $('#filterDateFrom').val('');
                 $('#filterDateTo').val('');
                 $('#filterPaymentType').val('');
                 $('#filterReconStatus').val('');
+                $('#ksQuickDates .ks-q').removeClass('active').filter('[data-q="all"]').addClass('active');
                 dtPayments.ajax.reload();
                 updateExportLinks();
             });
@@ -1287,6 +1181,18 @@
                     })
                     .then(function (res) {
                         var body = $('#closesBody');
+                        var lastBox = $('#ksLastClose');
+                        if (res.result && res.data && res.data.length) {
+                            var lc = res.data[0];
+                            var lcDiff = parseFloat(lc.difference) || 0;
+                            lastBox.html('<div class="ks-kpi-v" style="font-size:16px;">' + kpEscape(lc.date) + '</div>' +
+                                '<div class="ks-kpi-sub">Sayım: ' + parseFloat(lc.physical_count).toLocaleString('tr-TR', {minimumFractionDigits: 2}) + ' ' + CURRENCY + '</div>' +
+                                '<div class="ks-kpi-sub ' + (Math.abs(lcDiff) <= 0.01 ? 'text-success' : 'text-danger') + '">Fark: ' + (lcDiff >= 0 ? '+' : '') + lcDiff.toFixed(2) + ' ' + CURRENCY + '</div>' +
+                                '<div class="ks-kpi-sub">' + kpEscape(lc.closed_by || '') + '</div>');
+                        } else {
+                            lastBox.html('<div class="ks-kpi-empty"><i class="fa-solid fa-cash-register"></i> Henüz kapanış yok</div>' +
+                                '<div class="ks-kpi-sub">Bu kasada hiç gün sonu kapanışı yapılmamış.</div>');
+                        }
                         if (!res.result || !res.data || res.data.length === 0) {
                             body.html('<tr><td colspan="6" class="text-center text-muted py-4">Henuz kapanıs kaydı yok.</td></tr>');
                             return;
@@ -1304,8 +1210,8 @@
                                 '<td class="text-end">' + parseFloat(c.system_balance).toLocaleString('tr-TR', {minimumFractionDigits: 2}) + ' ' + CURRENCY + '</td>' +
                                 '<td class="text-end">' + parseFloat(c.physical_count).toLocaleString('tr-TR', {minimumFractionDigits: 2}) + ' ' + CURRENCY + '</td>' +
                                 '<td class="text-end fw-bold ' + diffCls + '">' + (diff >= 0 ? '+' : '') + diff.toFixed(2) + ' ' + CURRENCY + '</td>' +
-                                '<td>' + (c.note || '-') + '</td>' +
-                                '<td class="text-muted small">' + (c.closed_by || '-') + '</td>' +
+                                '<td>' + kpEscape(c.note || '-') + '</td>' +
+                                '<td class="text-muted small">' + kpEscape(c.closed_by || '-') + '</td>' +
                                 '</tr>';
                         });
 
@@ -1422,7 +1328,7 @@
                     title: 'Düzeltme Fişi Onayı',
                     html: '<div class="text-center">' +
                         '<div class="fs-5 fw-bold mb-2">' + amountVal.toFixed(2) + ' ' + displayCurrency + ' ' + directionText + '</div>' +
-                        (notes ? '<div class="text-muted small">' + notes + '</div>' : '') +
+                        (notes ? '<div class="text-muted small">' + kpEscape(notes) + '</div>' : '') +
                         '</div>',
                     icon: 'question',
                     showCancelButton: true,
@@ -1599,7 +1505,7 @@
                         var fmtAmount = numAmount.toLocaleString('tr-TR', {
                             minimumFractionDigits: 2,
                             maximumFractionDigits: 2
-                        }) + ' TL';
+                        }) + ' €';
                         $('#tdReference').text(d.reference);
                         $('#tdFromAccount').text(d.from_account);
                         $('#tdToAccount').text(d.to_account);

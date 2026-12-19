@@ -111,7 +111,6 @@ def _product_dict(product):
         'jewelry_type': product.jewelry_type or '',
         'material_type': product.material_type or 'GOLD',
         'brand': product.brand or '',
-        'gold_dry': str(product.gold_dry) if product.gold_dry is not None else None,
         'gold_rate': str(product.gold_rate) if product.gold_rate is not None else None,
         'product_mileage': str(product.product_mileage) if product.product_mileage is not None else None,
         'labor_mileage': str(product.labor_mileage) if product.labor_mileage is not None else None,
@@ -625,10 +624,8 @@ class SmartExportService:
             stats: {'media_count', 'media_bytes', 'media_bytes_original',
                     'optimize_media', 'failed': [...]}
         """
-        from pathlib import Path
-        from django.conf import settings as dj_settings
+        from apps.backups.guard import media_file
 
-        media_root = Path(dj_settings.MEDIA_ROOT)
         media_paths = self._collect_media_paths(payload) if include_media else []
 
         media_count = 0
@@ -647,8 +644,8 @@ class SmartExportService:
             # 1) Media dosyaları (önce — path map oluştuktan sonra payload yazılır)
             if include_media:
                 for rel in media_paths:
-                    abs_p = media_root / rel
-                    if not abs_p.exists():
+                    abs_p = media_file(rel)
+                    if abs_p is None:
                         failed.append({'path': rel, 'reason': 'not_found'})
                         continue
                     try:

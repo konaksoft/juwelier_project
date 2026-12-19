@@ -101,7 +101,7 @@
                     <div class="tab-content">
                         <div class="tab-pane fade show active" id="earningsTab" role="tabpanel">
                             <div class="card mb-5 mb-xl-10">
-                                <div class="card-header bg-info text-white">
+                                <div class="card-header align-items-center">
                                     <h3 class="fw-bold m-0">Kazanç Özeti</h3>
                                 </div>
                                 <div class="card-body">
@@ -109,19 +109,19 @@
                                         <div class="col-md-4 mb-3">
                                             <div class="p-3 border rounded shadow-sm">
                                                 <h6>Günlük Kazanç</h6>
-                                                <span style="font-size:1.2rem;color:#2c5282;">{{ daily_earnings|floatformat:2 }} TL</span>
+                                                <span style="font-size:1.2rem;color:#2c5282;">{{ daily_earnings|floatformat:2 }} €</span>
                                             </div>
                                         </div>
                                         <div class="col-md-4 mb-3">
                                             <div class="p-3 border rounded shadow-sm">
                                                 <h6>Haftalık Kazanç</h6>
-                                                <span style="font-size:1.2rem;color:#2c5282;">{{ weekly_earnings|floatformat:2 }} TL</span>
+                                                <span style="font-size:1.2rem;color:#2c5282;">{{ weekly_earnings|floatformat:2 }} €</span>
                                             </div>
                                         </div>
                                         <div class="col-md-4 mb-3">
                                             <div class="p-3 border rounded shadow-sm">
                                                 <h6>Aylık Kazanç</h6>
-                                                <span style="font-size:1.2rem;color:#2c5282;">{{ monthly_earnings|floatformat:2 }} TL</span>
+                                                <span style="font-size:1.2rem;color:#2c5282;">{{ monthly_earnings|floatformat:2 }} €</span>
                                             </div>
                                         </div>
                                     </div>
@@ -238,21 +238,21 @@
                                         <div class="p-3 border rounded shadow-sm">
                                             <h6>Günlük Kazanç</h6>
                                             <span id="kpi_daily" class="kpi-val"
-                                                  style="font-size:1.2rem;color:#2c5282;">{{ daily_earnings|floatformat:2 }} TL</span>
+                                                  style="font-size:1.2rem;color:#2c5282;">{{ daily_earnings|floatformat:2 }} €</span>
                                         </div>
                                     </div>
                                     <div class="col-md-4 mb-3">
                                         <div class="p-3 border rounded shadow-sm">
                                             <h6>Haftalık Kazanç</h6>
                                             <span id="kpi_weekly" class="kpi-val"
-                                                  style="font-size:1.2rem;color:#2c5282;">{{ weekly_earnings|floatformat:2 }} TL</span>
+                                                  style="font-size:1.2rem;color:#2c5282;">{{ weekly_earnings|floatformat:2 }} €</span>
                                         </div>
                                     </div>
                                     <div class="col-md-4 mb-3">
                                         <div class="p-3 border rounded shadow-sm">
                                             <h6>Aylık Kazanç</h6>
                                             <span id="kpi_monthly" class="kpi-val"
-                                                  style="font-size:1.2rem;color:#2c5282;">{{ monthly_earnings|floatformat:2 }} TL</span>
+                                                  style="font-size:1.2rem;color:#2c5282;">{{ monthly_earnings|floatformat:2 }} €</span>
                                         </div>
                                     </div>
                                 </div>
@@ -316,7 +316,7 @@
                                                         {% else %}-{% endif %}
                                                     </td>
                                                     <td>{{ pay.get_payment_type_display|default:'-' }}</td>
-                                                    <td>{{ pay.amount|floatformat:2 }} TL</td>
+                                                    <td>{{ pay.amount|floatformat:2 }} €</td>
                                                     <td>{{ pay.date|date:'d.m.Y H:i' }}</td>
                                                     <td>
                                                         {% if pay.is_output %}
@@ -419,18 +419,6 @@
         $('#date_from').val(todayStr);
         $('#date_to').val(todayStr);
 
-        function refreshKPIs() {
-            $.getJSON('/dashboard/employee-kpis', {
-                employee_id: '{{ employee.id }}'
-            }, function (res) {
-                if (res && res.result) {
-                    $('#kpi_daily').text(res.daily_earnings + ' TL');
-                    $('#kpi_weekly').text(res.weekly_earnings + ' TL');
-                    $('#kpi_monthly').text(res.monthly_earnings + ' TL');
-                }
-            });
-        }
-
         // Ürün kırılımı tablosu
         function loadProductBreakdown() {
             $.getJSON('/process/product-breakdown', {
@@ -444,11 +432,11 @@
                     res.data.forEach(function (r) {
                         tbody.append(`
             <tr>
-              <td>${r.product}</td>
+              <td>${$('<i>').text(r.product).html()}</td>
               <td class="text-end">${r.sale_qty}</td>
-              <td class="text-end">${r.sale_amount.toLocaleString('tr-TR', {minimumFractionDigits: 2})} ₺</td>
+              <td class="text-end">${r.sale_amount.toLocaleString('tr-TR', {minimumFractionDigits: 2})} €</td>
               <td class="text-end">${r.buy_qty}</td>
-              <td class="text-end">${r.buy_amount.toLocaleString('tr-TR', {minimumFractionDigits: 2})} ₺</td>
+              <td class="text-end">${r.buy_amount.toLocaleString('tr-TR', {minimumFractionDigits: 2})} €</td>
             </tr>
           `);
                     });
@@ -492,15 +480,15 @@
                         style="color:#1235e8;font-weight:bold;cursor:pointer">${data}</span>`;
                             }
                         },
-                        {data: "employee"},
-                        {data: "customer"},
+                        {data: "employee", render: kpText},
+                        {data: "customer", render: kpText},
                         {
                             data: "purchase_amount",
-                            render: $.fn.dataTable.render.number('.', ',', 2, '', ' ₺')
+                            render: $.fn.dataTable.render.number('.', ',', 2, '', ' €')
                         },
                         {
                             data: "sale_amount",
-                            render: $.fn.dataTable.render.number('.', ',', 2, '', ' ₺')
+                            render: $.fn.dataTable.render.number('.', ',', 2, '', ' €')
                         },
                         {
                             data: "date",
@@ -533,7 +521,7 @@
                         response.processes.forEach(function (p) {
                             $('#processDetailsTable tbody').append(`
               <tr>
-                <td>${p.product__name || ''}</td>
+                <td>${kpEscape(p.product__name)}</td>
                 <td>${p.price_hs}</td>
                 <td>${p.amount}</td>
                 <td>${new Date(p.date).toLocaleDateString('tr-TR')}</td>
@@ -541,11 +529,11 @@
             `);
                         });
 
-                        $('#totalAmountSale').text(response.total_amount_sale + ' ₺');
-                        $('#totalAmountPurchaseReturn').text(response.total_amount_purchase_return + ' ₺');
+                        $('#totalAmountSale').text(response.total_amount_sale + ' €');
+                        $('#totalAmountPurchaseReturn').text(response.total_amount_purchase_return + ' €');
 
                         var totalAmount = Number(response.total_amount);
-                        $('#totalAmount').text(response.total_amount + ' ₺')
+                        $('#totalAmount').text(response.total_amount + ' €')
                             .css('color', totalAmount < 0 ? 'red' : '#32cd32');
 
                         // Yeni sekmede fiş
@@ -564,7 +552,6 @@
                 document.querySelector('[data-kt-docs-table-filter="filter"]').addEventListener('click', function () {
                     dt.ajax.reload();
                     loadProductBreakdown();
-                    refreshKPIs();
                 });
                 document.querySelector('[data-kt-docs-table-filter="reset"]').addEventListener('click', function () {
                     $('#date_from').val(todayStr);
@@ -572,7 +559,6 @@
                     $('input[name="customerFilter"][value="all"]').prop('checked', true);
                     dt.ajax.reload();
                     loadProductBreakdown();
-                    refreshKPIs();
                 });
             }
 
@@ -583,7 +569,6 @@
                     // İlk yüklemede özetleri çek
                     setTimeout(function () {
                         loadProductBreakdown();
-                        refreshKPIs();
                     }, 100);
                 }
             }

@@ -8,15 +8,18 @@ from django.db.models import Q
 from django.db.models import Sum, DecimalField, Value, Avg
 from django.db.models.aggregates import Max
 from django.db.models.functions import Coalesce
-from django.http import HttpResponse
+from django.http import Http404, HttpResponse
 from django.http import JsonResponse
 from django.shortcuts import get_object_or_404
 from django.shortcuts import render
+from django.views.decorators.http import require_POST
 from django.template.loader import render_to_string
 from django.utils import timezone
 from xhtml2pdf import pisa
 
 # Modellerini import etmeyi unutma
+from apps.helpers.spreadsheets import plain_cells
+from apps.helpers.errors import error_text
 from apps.activity_logs.views import write_log
 from apps.gold_purchases.models import GoldPurchases
 from apps.process.models import Process
@@ -30,7 +33,7 @@ from apps.suppliers.services import SupplierDeleteService, SupplierDeleteBlocked
 @login_required(login_url='login')
 @role_required('SUPPLIERS_SUPPLIERS_DETAIL')
 def suppliers_detail(request, record_id):
-    s = get_object_or_404(Suppliers, id=record_id)
+    s = get_object_or_404(Suppliers, id=record_id, store=request.user.store)
 
     # 1. Finansal Bakiye (Ledger'dan)
     bal = s.balance_summary().get('HS', {'receivable': 0, 'payable': 0, 'net': 0})
@@ -309,7 +312,7 @@ def get_supplier_process_history(request):
     min_amount_raw = (request.GET.get('min_amount') or '').strip()
     max_amount_raw = (request.GET.get('max_amount') or '').strip()
 
-    supplier = get_object_or_404(Suppliers, id=sup_id)
+    supplier = get_object_or_404(Suppliers, id=sup_id, store=request.user.store)
 
     # Ana Sorgu: Sadece Process tablosu (Finansal hareketler burada)
     qs = Process.objects.filter(supplier=supplier, is_deleted=False).select_related('product')
@@ -484,10 +487,11 @@ def suppliers_view(request):
 
 
 @login_required(login_url='login')
+@require_POST
 def add_supplier(request):
     sid = request.POST.get('supplier_id')
     if sid:
-        rec = get_object_or_404(Suppliers, id=sid)
+        rec = get_object_or_404(Suppliers, id=sid, store=request.user.store)
     else:
         rec = Suppliers(store_id=request.user.store_id)
 
@@ -595,6 +599,9 @@ def delete(request):
 def change_status(request):
     ids = request.POST.getlist('ids[]')
     qs = Suppliers.objects.filter(id__in=ids)
+    # Seçimde başka mağazanın kaydı varsa hiçbir kayıt değiştirilmez
+    if qs.exclude(store=request.user.store).exists():
+        raise Http404
     for s in qs:
         s.is_active = not s.is_active
         s.save(update_fields=['is_active'])
@@ -687,7 +694,7 @@ def get_balances(request):
     if not sid:
         return JsonResponse({'data': []})
 
-    s = get_object_or_404(Suppliers, id=sid, is_active=True, is_deleted=False)
+    s = get_object_or_404(Suppliers, id=sid, is_active=True, is_deleted=False, store=request.user.store)
     zero = Value(Decimal('0'), output_field=DecimalField(max_digits=20, decimal_places=6))
 
     rows = (
@@ -730,7 +737,7 @@ def get_balances_all(request):
     sid = request.GET.get('supplier_id')
     if not sid:
         return JsonResponse({'data': []})
-    s = get_object_or_404(Suppliers, id=sid, is_active=True, is_deleted=False)
+    s = get_object_or_404(Suppliers, id=sid, is_active=True, is_deleted=False, store=request.user.store)
 
     all_cur = ('HS', 'TRY', 'USD', 'EUR', 'CAD', 'QAR')
     summary = s.balance_summary()
@@ -747,7 +754,7 @@ def get_balances_all(request):
 @login_required(login_url='login')
 def download_supplier_report(request, record_id):
     # 1. Tedarikçi
-    s = get_object_or_404(Suppliers, id=record_id)
+    s = get_object_or_404(Suppliers, id=record_id, store=request.user.store)
 
     # 2. Temel Sorgular
     process_qs = Process.objects.filter(supplier=s, is_deleted=False).exclude(is_status='CANCELED')
@@ -872,7 +879,7 @@ def supplier_fis_data(request):
     if not sid:
         return JsonResponse({'result': False, 'error_msg': 'Tedarikçi ID gerekli'}, status=400)
 
-    s = get_object_or_404(Suppliers, id=sid, is_deleted=False)
+    s = get_object_or_404(Suppliers, id=sid, is_deleted=False, store=request.user.store)
     is_cantaci = s.account_type == 'CANTACI'
 
     # ── 1. BAKİYELER ──
@@ -1162,7 +1169,7 @@ def _cantaci_kpi(supplier):
 @login_required(login_url='login')
 def cantaci_detail_view(request, record_id):
     """Çantacı hesabı detay sayfası."""
-    s = get_object_or_404(Suppliers, id=record_id, account_type='CANTACI')
+    s = get_object_or_404(Suppliers, id=record_id, account_type='CANTACI', store=request.user.store)
 
     kpi = _cantaci_kpi(s)
 
@@ -1194,6 +1201,7 @@ def cantaci_hareketler(request):
     # ────────────────────────────────────────────────────────────────────
     qs = SupplierLedger.objects.filter(
         supplier_id=supplier_id,
+        supplier__store=request.user.store,
         is_active=True,
     ).select_related('product').order_by('-created_on')
 
@@ -1262,7 +1270,7 @@ def cantaci_hareketler(request):
 @login_required(login_url='login')
 def cantaci_export(request, record_id):
     """Çantacı hesabı PDF/Excel export."""
-    s = get_object_or_404(Suppliers, id=record_id, account_type='CANTACI')
+    s = get_object_or_404(Suppliers, id=record_id, account_type='CANTACI', store=request.user.store)
     export_format = request.GET.get('format', 'pdf')
 
     kpi = _cantaci_kpi(s)
@@ -1329,7 +1337,7 @@ def cantaci_export(request, record_id):
         )
         filename = f"CantaciEkstre_{s.company_name}_{timezone.localtime(timezone.now()).strftime('%Y%m%d')}.xlsx"
         response['Content-Disposition'] = f'attachment; filename="{filename}"'
-        wb.save(response)
+        plain_cells(wb).save(response)
         return response
 
     else:
@@ -1592,7 +1600,7 @@ def supplier_adjustment_create(request):
     try:
         supplier = (Suppliers.objects
                     .select_for_update()
-                    .get(pk=supplier_id))
+                    .get(pk=supplier_id, store=request.user.store))
     except Suppliers.DoesNotExist:
         return JsonResponse(
             {'error': True, 'error_msg': 'Tedarikçi bulunamadı.'}, status=404
@@ -1627,7 +1635,7 @@ def supplier_adjustment_create(request):
                 raise ValueError('expected_balance bir dict olmalı.')
         except (json.JSONDecodeError, ValueError) as exc:
             return JsonResponse(
-                {'error': True, 'error_msg': f'expected_balance JSON parse hatası: {exc}'},
+                {'error': True, 'error_msg': f'expected_balance JSON parse hatası: {error_text(exc)}'},
                 status=400,
             )
 
@@ -1990,7 +1998,7 @@ def supplier_opening_balance_create(request):
         entries = _parse_opening_balance_entries(entries_raw)
     except ValueError as exc:
         return JsonResponse(
-            {'error': True, 'error_msg': str(exc)}, status=400
+            {'error': True, 'error_msg': error_text(exc)}, status=400
         )
 
     if not entries:
@@ -2005,7 +2013,7 @@ def supplier_opening_balance_create(request):
     try:
         supplier = (Suppliers.objects
                     .select_for_update()
-                    .get(pk=supplier_id))
+                    .get(pk=supplier_id, store=request.user.store))
     except Suppliers.DoesNotExist:
         return JsonResponse(
             {'error': True, 'error_msg': 'Tedarikçi bulunamadı.'}, status=404
@@ -2047,7 +2055,7 @@ def supplier_opening_balance_create(request):
         except Exception:
             pass
         return JsonResponse(
-            {'error': True, 'error_msg': str(exc)}, status=400
+            {'error': True, 'error_msg': error_text(exc)}, status=400
         )
     except Exception as exc:
         try:
@@ -2120,7 +2128,8 @@ def supplier_opening_balance_status(request):
         )
 
     row = (SupplierLedger.objects
-           .filter(supplier_id=supplier_id, process_no__startswith='OB-')
+           .filter(supplier_id=supplier_id, supplier__store=request.user.store,
+                   process_no__startswith='OB-')
            .order_by('-created_on')
            .values('process_no', 'created_on')
            .first())
@@ -2194,7 +2203,7 @@ def supplier_process_detail(request):
         )
 
     try:
-        supplier = Suppliers.objects.get(pk=supplier_id)
+        supplier = Suppliers.objects.get(pk=supplier_id, store=request.user.store)
     except (Suppliers.DoesNotExist, ValueError):
         return JsonResponse(
             {'error': True, 'error_msg': 'Tedarikçi bulunamadı.'}, status=404

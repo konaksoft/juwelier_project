@@ -1,9 +1,11 @@
+from apps.helpers.errors import error_text
 from apps.roles.decorators import role_required
 from django.conf import settings
 from django.contrib.auth.decorators import login_required
 from django.core.mail import send_mail
 from django.http import JsonResponse
 from django.shortcuts import render
+from apps.stores.access import platform_admin_required, scope_selection_or_404, scope_to_store
 from apps.activity_logs.models import ActivityLogs
 from django.utils import timezone
 from django.http import JsonResponse
@@ -42,7 +44,8 @@ from django.core.files.base import ContentFile
 def activity_logs_view(request):
     context = {
         'title': 'Aktivite Logları',
-        'ActivityLogs': ActivityLogs.objects.filter(is_deleted=False),
+        'ActivityLogs': scope_to_store(
+            ActivityLogs.objects.filter(is_deleted=False), request.user, 'created_by__store'),
     }
     write_log(request, 'Aktivite Logları', ' Görüntülendi.')
     return render(request, 'management/activity_logs/index.html', context)
@@ -92,7 +95,9 @@ def get_all(request):
     if order == 'desc':
         order_column = '-' + order_column
 
-    queryset = ActivityLogs.objects.filter(is_deleted=False).values(
+    queryset = scope_to_store(
+        ActivityLogs.objects.filter(is_deleted=False), request.user, 'created_by__store'
+    ).values(
         'created_by__first_name', 'created_on', 'description', 'id', 'ip_address', 'title'
     )
 
@@ -112,7 +117,7 @@ def get_all(request):
     for entry in queryset:
         created_on = entry['created_on']
         if created_on:
-            entry['created_on'] = created_on.strftime('%d/%m/%Y %H:%M')
+            entry['created_on'] = timezone.localtime(created_on).strftime('%d/%m/%Y %H:%M')
         data.append(entry)
 
     return JsonResponse({
@@ -123,33 +128,37 @@ def get_all(request):
     })
 
 @login_required(login_url='login')
+@platform_admin_required  # işlem kayıtları mağaza tarafında silinemez
 @role_required('ACTIVITY_LOGS_DELETE')
 def delete(request):
     if request.method == 'POST':
         ids = request.POST.getlist('ids[]')
+        records = scope_selection_or_404(
+            ActivityLogs.objects.filter(id__in=ids), request.user, 'created_by__store')
         try:
-            records = ActivityLogs.objects.filter(id__in=ids)
             for record in records:
                 record.is_deleted = True
                 record.save()
             return JsonResponse({'result': True})
         except Exception as e:
-            return JsonResponse({'result': False, 'error': True, 'error_msg': str(e)})
+            return JsonResponse({'result': False, 'error': True, 'error_msg': error_text(e)})
     return JsonResponse({'result': False, 'error': True, 'error_msg': 'Geçersiz istek.'})
 
 
 @login_required(login_url='login')
+@platform_admin_required
 @role_required('ACTIVITY_LOGS_CHANGE_STATUS')
 def change_status(request):
     if request.method == 'POST':
         ids = request.POST.getlist('ids[]')
         print(ids)
+        records = scope_selection_or_404(
+            ActivityLogs.objects.filter(id__in=ids), request.user, 'created_by__store')
         try:
-            records = ActivityLogs.objects.filter(id__in=ids)
             for record in records:
                 record.is_active = not record.is_active
                 record.save()
             return JsonResponse({'result': True})
         except Exception as e:
-            return JsonResponse({'result': False, 'error': True, 'error_msg': str(e)})
+            return JsonResponse({'result': False, 'error': True, 'error_msg': error_text(e)})
     return JsonResponse({'result': False, 'error': True, 'error_msg': 'Geçersiz istek.'})

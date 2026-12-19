@@ -9,7 +9,12 @@
 
 {% block header %}
     <style>
-        .pool-page-wrap { padding: 1rem 2rem 2rem; max-width: 1600px; margin: 0 auto; }
+        .pool-page-wrap { padding: 1rem 2rem 2rem; max-width: 1600px; margin: 0 auto; width: 100%; min-width: 0; }
+        @media (max-width: 575px) {
+            .pool-page-wrap { padding: .75rem .75rem 1.5rem; }
+            .pool-hero-title .pool-meta { flex-wrap: wrap; }
+            .pool-advanced-filters > div { min-width: 0; }
+        }
         .pool-breadcrumb { font-size: 0.85rem; color: #7e8299; margin-bottom: 0.75rem; }
         .pool-breadcrumb a { color: #5e6278; text-decoration: none; }
         .pool-breadcrumb a:hover { color: #009ef7; text-decoration: underline; }
@@ -49,18 +54,19 @@
         .pool-metric .unit { font-size: 0.8rem; color: #a1a5b7; font-weight: 500; margin-left: 0.25rem; }
         .pool-metric .sub { font-size: 0.7rem; color: #a1a5b7; margin-top: 0.25rem; }
 
+        /* Filtre çubuğu — KOMPAKT (problem 2.2) */
         .pool-filters {
-            background: #fff; border: 1px solid #e4e6ef; border-radius: 0.75rem;
-            padding: 1rem 1.25rem; margin-bottom: 1rem;
+            background: #fff; border: 1px solid #e4e6ef; border-radius: 0.65rem;
+            padding: 0.6rem 0.85rem; margin-bottom: 0.75rem;
         }
         .pool-quick-filters {
-            display: flex; flex-wrap: wrap; gap: 0.4rem; margin-bottom: 0.85rem;
-            padding-bottom: 0.85rem; border-bottom: 1px dashed #e4e6ef;
+            display: flex; flex-wrap: wrap; gap: 0.3rem; margin-bottom: 0.55rem;
+            padding-bottom: 0.55rem; border-bottom: 1px dashed #e4e6ef;
         }
         .pool-quick-filters .qf-btn {
             border: 1px solid #e4e6ef; background: #fff; color: #5e6278;
-            padding: 0.35rem 0.85rem; border-radius: 1.25rem; font-size: 0.78rem;
-            cursor: pointer; transition: all .15s;
+            padding: 0.22rem 0.6rem; border-radius: 1.25rem; font-size: 0.72rem;
+            line-height: 1.3; cursor: pointer; transition: all .15s;
         }
         .pool-quick-filters .qf-btn:hover { background: #f5f5f5; }
         .pool-quick-filters .qf-btn.active {
@@ -70,22 +76,24 @@
         .pool-advanced-filters {
             display: grid;
             grid-template-columns: 1fr 1fr 1.4fr 1.6fr auto auto;
-            gap: 0.6rem; align-items: end;
+            gap: 0.5rem; align-items: end;
         }
         @media (max-width: 991px) { .pool-advanced-filters { grid-template-columns: 1fr 1fr; } }
         .pool-advanced-filters label {
-            font-size: 0.7rem; color: #7e8299; text-transform: uppercase;
-            letter-spacing: 0.04em; font-weight: 600; display: block; margin-bottom: 0.25rem;
+            font-size: 0.66rem; color: #7e8299; text-transform: uppercase;
+            letter-spacing: 0.04em; font-weight: 600; display: block; margin-bottom: 0.15rem;
         }
         .pool-advanced-filters .form-control,
-        .pool-advanced-filters .form-select { height: 2.5rem; font-size: 0.85rem; }
+        .pool-advanced-filters .form-select { height: 2.2rem; font-size: 0.82rem; }
+        .pool-advanced-filters .btn { padding: 0.4rem 0.85rem; font-size: 0.82rem; }
 
         .filter-active-banner {
             background: #fff8e1; border: 1px solid #f1c40f; border-radius: 0.5rem;
-            padding: 0.65rem 1rem; margin-bottom: 1rem;
+            padding: 0.4rem 0.85rem; margin-bottom: 0.75rem;
             display: flex; align-items: center; justify-content: space-between;
-            font-size: 0.82rem;
+            gap: 0.75rem; font-size: 0.78rem;
         }
+        .filter-active-banner .btn { padding: 0.25rem 0.6rem; font-size: 0.74rem; }
 
         .pool-ledger-card {
             background: #fff; border: 1px solid #e4e6ef; border-radius: 0.75rem;
@@ -267,7 +275,7 @@
                 {% if active_purchase_count > 0 %}
                 <button type="button" id="btn_bulk_cancel"
                         class="btn btn-sm btn-light-danger ms-2"
-                        title="Bu havuzdaki tüm aktif {{ active_purchase_count }} alış kaydını tek seferde iptal eder. Audit trail korunur (REVERSAL satırları yazılır).">
+                        title="Bu havuzdaki tüm aktif {{ active_purchase_count }} alış (PURCHASE) kaydını tek seferde iptal eder. Bu sayı FİLTREDEN BAĞIMSIZDIR; Dönüşüm ve sistem hareketleri dahil değildir. Audit trail korunur (REVERSAL satırları yazılır).">
                     <i class="fa-solid fa-broom me-1"></i>
                     Tüm Aktif İşlemleri İptal Et
                     <span class="badge badge-circle badge-danger ms-1" style="font-size:0.7rem;">{{ active_purchase_count }}</span>
@@ -284,7 +292,7 @@
             </div>
             <div class="pool-metric metric-wac">
                 <div class="label">
-                    <i class="fa-solid fa-tag"></i>WAC (Hs/gr)
+                    <i class="fa-solid fa-tag"></i>Birim Maliyet (Hs/gr)
                     <span title="Ağırlıklı Ortalama Maliyet — tüm aktif girişlerin gram-ağırlıklı ortalaması."
                           style="cursor:help;color:#a1a5b7;">
                         <i class="fa-solid fa-circle-info" style="font-size:0.7rem;"></i>
@@ -296,12 +304,16 @@
             <div class="pool-metric metric-value">
                 <div class="label"><i class="fa-solid fa-coins"></i>Toplam Değer</div>
                 <div class="value" id="metric_total_value">{{ total_value_hs }}<span class="unit">Hs</span></div>
-                <div class="sub">Gram × WAC</div>
+                <div class="sub">Gram × Birim Maliyet</div>
             </div>
             <div class="pool-metric metric-count">
                 <div class="label"><i class="fa-solid fa-list"></i>İşlem Sayısı</div>
                 <div class="value">{{ ledger_count }}</div>
-                <div class="sub">Son: {{ last_activity_date }}</div>
+                <div class="sub">
+                    Aktif alış: <b>{{ active_purchase_count }}</b> ·
+                    Filtrede: <b id="metric_filtered_count">—</b>
+                </div>
+                <div class="sub" style="margin-top:2px;">Son: {{ last_activity_date }}</div>
             </div>
         </div>
     </div>
@@ -321,6 +333,49 @@
     </div>
     {% endif %}
 
+    <style>
+        /* Filtre kartı — Türkiye düzeni: tüm kontroller 42px, düğmeler hizalı, telefonda alt alta */
+        .pool-filters .pool-quick-filters { display: flex; flex-wrap: wrap; align-items: center; gap: .4rem; }
+        .pool-filters .pool-quick-filters .qf-btn { height: 32px; display: inline-flex; align-items: center; }
+        .pool-filters .pool-advanced-filters {
+            display: grid; gap: .75rem; align-items: end;
+            grid-template-columns: minmax(0,1fr) minmax(0,1fr) minmax(0,1.3fr) minmax(0,1.6fr) auto auto;
+        }
+        .pool-filters .pool-advanced-filters > div { min-width: 0; }
+        .pool-filters .pool-advanced-filters .form-control,
+        .pool-filters .pool-advanced-filters .form-select,
+        .pool-filters .pool-advanced-filters .btn {
+            height: 42px; min-height: 42px; line-height: 1.5;
+            padding-top: 0; padding-bottom: 0; font-size: .85rem;
+        }
+        .pool-filters .pool-advanced-filters .form-control,
+        .pool-filters .pool-advanced-filters .form-select { padding-left: .9rem; }
+        .pool-filters .pool-advanced-filters .form-select {
+            padding-right: 2.25rem; text-overflow: ellipsis; white-space: nowrap; overflow: hidden;
+        }
+        .pool-filters .pool-advanced-filters .btn {
+            display: inline-flex; align-items: center; justify-content: center; padding-left: 1.1rem; padding-right: 1.1rem;
+        }
+        .pool-filters .pool-advanced-filters label:empty,
+        .pool-filters .pool-advanced-filters label { min-height: 1rem; }
+        .pool-filters .filter-active-banner { margin: .9rem 0 0; display: flex; flex-wrap: wrap; align-items: center; gap: .5rem .75rem; line-height: 1.6; }
+        .pool-filters .filter-active-banner > div { flex: 1 1 260px; min-width: 0; }
+        @media (max-width: 1199px) {
+            .pool-filters .pool-advanced-filters { grid-template-columns: repeat(2, minmax(0,1fr)); }
+            .pool-filters .pool-advanced-filters > div:nth-last-child(-n+2) label { display: none; }
+        }
+        @media (max-width: 575px) {
+            .pool-filters .pool-advanced-filters { grid-template-columns: minmax(0,1fr) minmax(0,1fr); gap: .6rem; }
+            .pool-filters .pool-advanced-filters > div:nth-child(-n+4) { grid-column: 1 / -1; }
+            .pool-filters .pool-advanced-filters .btn { width: 100%; }
+            .pool-filters .pool-quick-filters .pd-qf-label { flex-basis: 100%; }
+            .pool-filters .pool-quick-filters span[style*="flex:1"] { display: none; }
+            .pool-filters .filter-active-banner .btn { margin-left: auto; }
+        }
+        /* Telefonda başlık rozetleri ve "Tüm Aktif İşlemleri İptal Et" sayfayı taşırmasın */
+        .pool-hero-title .pool-meta { min-width: 0; max-width: 100%; }
+        @media (max-width: 575px) { .pool-hero-title .pool-meta .btn { white-space: normal; margin-left: 0 !important; } }
+    </style>
     <div class="pool-filters">
         <div class="pool-quick-filters">
             <span style="font-size:0.72rem;color:#7e8299;text-transform:uppercase;letter-spacing:0.04em;
@@ -369,7 +424,7 @@
             <div>
                 <label for="f_supplier">Tedarikçi</label>
                 <select id="f_supplier" class="form-select">
-                    <option value="">Tümü</option>
+                    <option value="">Tüm tedarikçiler</option>
                     {% for s in suppliers %}
                         <option value="{{ s.id }}">{{ s.company_name }}</option>
                     {% endfor %}
@@ -406,7 +461,7 @@
     <div class="pool-ledger-card">
         <h5 class="mb-3" style="font-size:0.95rem;color:#181c32;">
             <i class="fa-solid fa-clock-rotate-left me-1 text-muted"></i>
-            İşlem Geçmişi (Append-Only StockLedger)
+            İşlem Geçmişi (değiştirilemez kayıt)
         </h5>
         <div class="table-responsive">
             <table id="pool_ledger_table" class="table align-middle table-row-dashed gy-3">
@@ -414,7 +469,7 @@
                 <tr>
                     <th style="width:30px;"></th>
                     <th title="İşlemin gerçekleşme tarihi">Tarih</th>
-                    <th title="StockLedger reason kodu">İşlem Tipi</th>
+                    <th title="Hareketin sistemdeki kayıt tipi">İşlem Tipi</th>
                     <th title="Tedarikçi, müşteri veya kaynak etiketi">Tedarikçi / Kaynak</th>
                     <th class="text-end" title="Bu işlemdeki gram (giriş +, çıkış -)">Gram (±)</th>
                     <th class="text-end" title="O işlemin birim Has maliyeti">Birim (Hs/gr)</th>
@@ -548,9 +603,11 @@
             banner.style.display = 'none';
             return;
         }
+        // Kapsam netleştirme (problem 2.1): filtreli/toplam/aktif-alış birlikte.
         document.getElementById('filter_banner_text').innerHTML =
             '<b>Filtre aktif:</b> ' + escapeHtml(txt) +
-            ' &nbsp;·&nbsp; ' + visibleCount + ' / ' + totalCount + ' işlem';
+            ' &nbsp;·&nbsp; Filtrede <b>' + visibleCount + '</b> / Havuzda <b>' + totalCount + '</b> işlem' +
+            ' &nbsp;·&nbsp; <b>' + ACTIVE_PURCHASE_COUNT + '</b> aktif alış';
         banner.style.display = 'flex';
     }
 
@@ -579,7 +636,10 @@
                     });
                 },
                 dataSrc: function (json) {
-                    updateFilterBanner(json.recordsFiltered || 0, json.recordsTotal || 0);
+                    const filtered = json.recordsFiltered || 0;
+                    updateFilterBanner(filtered, json.recordsTotal || 0);
+                    const mfc = document.getElementById('metric_filtered_count');
+                    if (mfc) mfc.textContent = filtered;
                     return json.data || [];
                 }
             },
@@ -624,16 +684,20 @@
                         else if (row.source_kind === 'initial') icon = 'fa-flag';
                         else if (row.source_kind === 'adjustment') icon = 'fa-pen';
                         else if (row.source_kind === 'conversion') icon = 'fa-shuffle';
-                        // FAZ 19 / Bulgu B — İşçilik milyem badge
+                        // FAZ 19 / Bulgu B — İşçilik milyem badge (soft, okunaklı)
                         let iscilikBadge = '';
                         if (row.iscilik_milyem) {
                             iscilikBadge = ' <span class="badge badge-light-warning ms-1" ' +
-                                'title="İşçilik milyemi (raporlama amaçlı; WAC\'a dahil değildir)">' +
+                                'style="font-size:0.68rem;" ' +
+                                'title="İşçilik milyemi (raporlama amaçlı; birim maliyete dahil değildir)">' +
                                 '<i class="fa-solid fa-screwdriver-wrench me-1"></i>' +
-                                'İşç: ' + escapeHtml(row.iscilik_milyem) + '</span>';
+                                'İşçilik: ' + escapeHtml(row.iscilik_milyem) + '</span>';
                         }
-                        return '<i class="fa-solid ' + icon + ' me-1 text-muted"></i>' +
-                               escapeHtml(d) + iscilikBadge;
+                        // İki satırlı düzen (problem 2.3): üst = ikon + ad (koyu, ellipsis+title).
+                        const nameHtml = '<span class="fw-semibold text-gray-800 d-inline-block text-truncate align-middle" ' +
+                            'style="max-width:190px;" title="' + escapeHtml(d) + '">' + escapeHtml(d) + '</span>';
+                        return '<div><i class="fa-solid ' + icon + ' me-1 text-muted"></i>' +
+                               nameHtml + iscilikBadge + '</div>';
                     }
                 },
                 {
@@ -856,7 +920,7 @@
             'style="text-transform:uppercase;letter-spacing:0.08em;text-align:center;font-weight:600;"/>' +
             '</div>' +
             '<div style="margin-top:0.85rem;font-size:0.72rem;color:#a1a5b7;">' +
-            'Mevcut: ' + escapeHtml(currentGramText) + ' · WAC: ' + escapeHtml(wacText) + ' Hs/gr' +
+            'Mevcut: ' + escapeHtml(currentGramText) + ' · Birim Maliyet: ' + escapeHtml(wacText) + ' Hs/gr' +
             '</div>' +
             '</div>';
 
@@ -1066,7 +1130,7 @@
             html += '<div class="alert alert-warning" style="font-size:0.85rem;">' +
                     '<i class="fa-solid fa-circle-info me-1"></i>' +
                     'Bu kayıt için Process bilgisi bulunmadı (legacy/tedarikçisiz işlem). ' +
-                    'StockLedger satırları aşağıda listelenmektedir.</div>';
+                    'Hareket kayıtları aşağıda listelenmektedir.</div>';
         }
 
         html += '<div class="pdm-section-title mt-3">' +

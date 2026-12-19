@@ -13,9 +13,7 @@
         }
 
         body {
-            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
-            font-size: 12px;
-            line-height: 1.3;
+            font-family: var(--kp-receipt-font-family);
             color: #000;
             margin: 0;
             padding: 0;
@@ -41,6 +39,8 @@
             max-width: 400px;
             display: flex;
             justify-content: space-between;
+            flex-wrap: wrap;
+            gap: 8px;
             padding: 15px 10px;
             position: sticky;
             top: 0;
@@ -85,29 +85,8 @@
             gap: 8px;
         }
 
-        .muted {
-            opacity: .85;
-        }
-
-        .tiny {
-            font-size: 10px;
-        }
-
-        .small {
-            font-size: 11px;
-        }
-
         .brand {
-            font-weight: 700;
-            font-size: 14px;
-            letter-spacing: .3px;
             margin-bottom: 2px;
-        }
-
-        hr {
-            border: 0;
-            border-top: 1px dashed #000;
-            margin: 6px 0;
         }
 
         table {
@@ -116,7 +95,6 @@
         }
 
         th, td {
-            padding: 2px 0;
             text-align: left;
             vertical-align: top;
         }
@@ -126,7 +104,6 @@
         }
 
         .totals tr td {
-            font-weight: 600;
             padding-top: 4px;
         }
 
@@ -135,7 +112,6 @@
             border: 1px solid #000;
             padding: 1px 6px;
             border-radius: 8px;
-            font-size: 10px;
         }
 
         .kline {
@@ -145,17 +121,8 @@
             margin-bottom: 2px;
         }
 
-        .kline .k {
-            color: #444;
-        }
-
-        .kline .v {
-            font-weight: 600;
-        }
-
         .bar {
             text-align: center;
-            font-weight: 700;
             margin: 8px 0 4px 0;
             border-bottom: 1px solid #000;
             padding-bottom: 2px;
@@ -187,12 +154,9 @@
             .no-print, .screen-nav {
                 display: none !important;
             }
-
-            hr {
-                border-color: #000;
-            }
         }
     </style>
+    {% include 'management/_partials/receipt_typography.html' %}
 </head>
 <body>
 
@@ -205,14 +169,14 @@
     </button>
 </div>
 
-<div class="receipt-container">
+<div class="receipt-container kp-receipt{% if paper == '58' %} is-58mm{% endif %}">
     <div class="center">
         {% if store_meta.name %}
             <div class="brand">{{ store_meta.name }}</div>
         {% else %}
             <div class="brand">İŞLEM FİŞİ</div>
         {% endif %}
-        <div class="tiny muted">Kuyum Plus • Hızlı İşlem & Ödeme Bilgilendirme</div>
+        <div class="kp-receipt__subtitle">İşlem & Ödeme Bilgilendirme</div>
     </div>
 
     <hr/>
@@ -226,33 +190,41 @@
         <div class="v mono">{{ process_no }}</div>
     </div>
 
-    {% if store_meta.id or store_meta.code %}
+    {% if store_meta.code %}
         <div class="kline">
-            <div class="k">Mağaza ID</div>
-            <div class="v">{{ store_meta.code|default:store_meta.id }}</div>
+            <div class="k">Şube Kodu</div>
+            <div class="v">{{ store_meta.code }}</div>
         </div>
     {% endif %}
 
     <div class="kline">
-        <div class="k">Oluşturma</div>
+        <div class="k">Tarih</div>
         <div class="v">{{ header.created }}</div>
     </div>
-    <div class="kline">
-        <div class="k">Güncelleme</div>
-        <div class="v">{{ header.updated }}</div>
-    </div>
-    <div class="kline">
-        <div class="k">Personel</div>
-        <div class="v">{{ employee_name }}</div>
-    </div>
-    <div class="kline">
-        <div class="k">Müşteri</div>
-        <div class="v">{{ customer_name }}</div>
-    </div>
-    <div class="kline">
-        <div class="k">Telefon</div>
-        <div class="v">{{ customer_phone }}</div>
-    </div>
+    {% if header.updated != header.created %}
+        <div class="kline">
+            <div class="k">Güncelleme</div>
+            <div class="v">{{ header.updated }}</div>
+        </div>
+    {% endif %}
+    {% if employee_name and employee_name != "-" %}
+        <div class="kline">
+            <div class="k">Personel</div>
+            <div class="v">{{ employee_name }}</div>
+        </div>
+    {% endif %}
+    {% if customer_name and customer_name != "-" %}
+        <div class="kline">
+            <div class="k">Müşteri</div>
+            <div class="v">{{ customer_name }}</div>
+        </div>
+    {% endif %}
+    {% if customer_phone and customer_phone != "-" %}
+        <div class="kline">
+            <div class="k">Telefon</div>
+            <div class="v">{{ customer_phone }}</div>
+        </div>
+    {% endif %}
 
     <hr/>
 
@@ -268,50 +240,50 @@
         {% for it in items %}
             <tr>
                 <td>
-                    {{ it.name|default:"-" }}
-                    <div class="muted tiny">{{ it.type }}{% if it.qty %}, {{ it.qty }}{% endif %}</div>
+                    <div class="kp-receipt__item-name">{{ it.name|default:"-" }}</div>
+                    <div class="kp-receipt__item-detail">{{ it.type }}{% if it.qty %} · {{ it.qty }}{% endif %}</div>
                 </td>
-                <td class="r">{{ it.amount }} TL</td>
+                <td class="r">{{ it.amount }} €</td>
             </tr>
         {% endfor %}
         </tbody>
         <tfoot class="totals">
         <tr>
             <td>Satış</td>
-            <td class="r">{{ totals.sale }} TL</td>
+            <td class="r">{{ totals.sale }} €</td>
         </tr>
         <tr>
-            <td>Alış/İade</td>
-            <td class="r">-{{ totals.buy }} TL</td>
+            <td>Alış / İade</td>
+            <td class="r">-{{ totals.buy }} €</td>
         </tr>
-        <tr>
-            <td style="border-top:1px solid #000;">Net</td>
-            <td class="r" style="border-top:1px solid #000;">{{ totals.net }} TL</td>
+        <tr class="is-grand">
+            <td style="border-top:1px solid #000;">Net Tutar</td>
+            <td class="r" style="border-top:1px solid #000;">{{ totals.net }} €</td>
         </tr>
         </tfoot>
     </table>
 
     <hr/>
 
-    <div class="bar">ÖDEME ÖZETİ</div>
+    <div class="bar">ÖDEME DETAYI</div>
     <table>
         <tbody>
         <tr>
             <td>Ödenen (Net)</td>
-            <td class="r">{{ totals.paid_net }} TL</td>
+            <td class="r">{{ totals.paid_net }} €</td>
         </tr>
 
         {% if pay_breakdown_in %}
             <tr>
                 <td class="muted">Ödeme Kırılımı</td>
-                <td class="r tiny">{{ pay_breakdown_in }}</td>
+                <td class="r small">{{ pay_breakdown_in }}</td>
             </tr>
         {% endif %}
 
         {% if pay_breakdown_out %}
             <tr>
                 <td class="muted">İade</td>
-                <td class="r tiny">{{ pay_breakdown_out }}</td>
+                <td class="r small">{{ pay_breakdown_out }}</td>
             </tr>
         {% endif %}
 
@@ -319,12 +291,12 @@
             {% if totals.balance_sign > 0 %}
                 <tr>
                     <td>Kalan (Müşteri → Mağaza)</td>
-                    <td class="r">{{ totals.balance }} TL</td>
+                    <td class="r">{{ totals.balance }} €</td>
                 </tr>
             {% else %}
                 <tr>
                     <td>İade (Mağaza → Müşteri)</td>
-                    <td class="r">{{ totals.balance }} TL</td>
+                    <td class="r">{{ totals.balance }} €</td>
                 </tr>
             {% endif %}
         {% else %}

@@ -45,8 +45,37 @@ from django.shortcuts import get_object_or_404
 from django.utils import timezone
 from django.views.decorators.http import require_POST, require_GET
 
+from apps.helpers.errors import error_text
 from apps.backups.models import CompanyBackup, RestoreAuditLog
 from apps.backups.services import BackupService
+from apps.stores.access import can_view_all_stores
+from apps.stores.models import Stores
+
+
+# ==============================================================================
+#  Firma sınırı — yetkisi olan mağaza kullanıcısı yalnız kendi firmasının yedeğine erişir
+# ==============================================================================
+
+def _company_id(user):
+    return getattr(user.store, 'company_id', None)
+
+
+def _backups_for(user):
+    if can_view_all_stores(user):
+        return CompanyBackup.objects.all()
+    return CompanyBackup.objects.filter(company_id=_company_id(user), company__isnull=False)
+
+
+def _require_company(user, company_id, store_id=None):
+    if not can_view_all_stores(user) and str(company_id) != str(_company_id(user)):
+        raise Http404
+    if store_id and not Stores.objects.filter(pk=store_id, company_id=company_id).exists():
+        raise Http404
+
+
+def _require_store(user, store_id):
+    if not can_view_all_stores(user) and str(store_id) != str(user.store_id):
+        raise Http404
 
 
 # ==============================================================================
@@ -75,7 +104,7 @@ def _has_perm(user, code):
         if not role_id:
             return False
         return RoleDetail.objects.filter(
-            role_id=role_id,
+            role_id=role_id, role__is_active=True, role__is_deleted=False,
             permission__code=code,
             status=True,
         ).exists()
@@ -112,6 +141,7 @@ def get_company_backups(request):
     company_id = request.GET.get('company_id')
     if not company_id:
         return JsonResponse({'data': []})
+    _require_company(request.user, company_id)
 
     backups = CompanyBackup.objects.filter(company_id=company_id).order_by('-created_at')
 
@@ -132,7 +162,7 @@ def get_company_backups(request):
 
         data.append({
             'id': str(b.id),
-            'created_at': b.created_at.strftime('%Y-%m-%d %H:%M'),
+            'created_at': timezone.localtime(b.created_at).strftime('%Y-%m-%d %H:%M'),
             'file_size': b.file_size or '0 MB',
             'created_by': b.created_by_user or '-',
             'note': b.note or '-',
@@ -156,6 +186,7 @@ def restore_backup(request):
 
     if not backup_id or not company_id:
         return JsonResponse({'result': False, 'error_msg': 'Parametreler eksik.'})
+    _require_company(request.user, company_id, store_id)
 
     service = BackupService(company_id, store_id=store_id)
     success, msg = service.restore_backup(backup_id, user=request.user)
@@ -170,7 +201,7 @@ def download_backup(request, backup_id):
     if not _user_can_create_backup(request.user):
         raise Http404("Yetki yok.")
 
-    backup = get_object_or_404(CompanyBackup, id=backup_id)
+    backup = get_object_or_404(_backups_for(request.user), id=backup_id)
     if not backup.backup_file:
         raise Http404("Dosya bulunamadı")
 
@@ -222,7 +253,7 @@ def _run_backup_in_background(company_id, user_id, note, backup_record_id,
         try:
             b = CompanyBackup.objects.get(id=backup_record_id)
             b.status = 'FAILED'
-            b.note = f"Hata: {str(e)}"
+            b.note = f"Hata: {error_text(e)}"
             b.save()
         except Exception:
             pass
@@ -245,6 +276,7 @@ def create_backup(request):
         return JsonResponse({'result': False, 'error_msg': 'Geçersiz format.'})
     if not company_id:
         return JsonResponse({'result': False, 'error_msg': 'Firma ID eksik.'})
+    _require_company(request.user, company_id, store_id)
 
     backup = CompanyBackup.objects.create(
         company_id=company_id,
@@ -272,9 +304,12 @@ def create_backup(request):
 @login_required
 @require_GET
 def check_backup_status(request):
+    if not _user_can_create_backup(request.user):
+        return JsonResponse({'status': 'FAILED', 'error': 'Yetki yok.'}, status=403)
+
     backup_id = request.GET.get('backup_id')
     try:
-        backup = CompanyBackup.objects.get(id=backup_id)
+        backup = _backups_for(request.user).get(id=backup_id)
         return JsonResponse({
             'status': backup.status,
             'download_url': (
@@ -312,7 +347,7 @@ def delete_backup(request):
         return JsonResponse({'result': False, 'error_msg': 'backup_id eksik.'})
 
     try:
-        backup = CompanyBackup.objects.get(id=backup_id)
+        backup = _backups_for(request.user).get(id=backup_id)
     except CompanyBackup.DoesNotExist:
         return JsonResponse({'result': False, 'error_msg': 'Yedek bulunamadı.'})
 
@@ -328,7 +363,7 @@ def delete_backup(request):
         backup.delete()
     except Exception as e:
         # PROTECT FK: Bu yedekten geri yükleme yapılmış — silinemez
-        err = str(e)
+        err = error_text(e)
         if 'ProtectedError' in type(e).__name__ or 'PROTECT' in err.upper():
             return JsonResponse({
                 'result': False,
@@ -360,12 +395,13 @@ def export_xlsx(request):
     company_id = request.GET.get('company_id')
     if not company_id:
         raise Http404("Firma ID gerekli.")
+    _require_company(request.user, company_id)
 
     try:
         exporter = XlsxExportService(company_id)
         xlsx_bytes = exporter.export()
     except Exception as e:
-        return JsonResponse({'result': False, 'error_msg': f'Excel üretilemedi: {e}'})
+        return JsonResponse({'result': False, 'error_msg': f'Excel üretilemedi: {error_text(e)}'})
 
     filename = f"backup_report_{company_id}_{timezone.now().strftime('%Y%m%d_%H%M%S')}.xlsx"
     response = HttpResponse(
@@ -428,6 +464,7 @@ def smart_export(request):
 
     if not store_id:
         return JsonResponse({'result': False, 'error_msg': 'store_id gerekli.'})
+    _require_store(request.user, store_id)
 
     try:
         svc = SmartExportService(store_id)
@@ -469,7 +506,7 @@ def smart_export(request):
             filename = f"smart_{kind}_{store_id}_{timestamp}{suffix}.zip"
 
     except Exception as e:
-        return JsonResponse({'result': False, 'error_msg': f'Smart export hatası: {e}'})
+        return JsonResponse({'result': False, 'error_msg': f'Smart export hatası: {error_text(e)}'})
 
     response = HttpResponse(data_bytes, content_type=content_type)
     response['Content-Disposition'] = f'attachment; filename="{filename}"'
@@ -509,21 +546,22 @@ def smart_restore(request):
         return JsonResponse({'result': False, 'error_msg': 'Paket dosyası yüklenmedi.'})
     if not store_id:
         return JsonResponse({'result': False, 'error_msg': 'store_id gerekli.'})
+    _require_store(request.user, store_id)
 
     try:
         raw = upload.read()
         # restore_from_payload artık ZIP veya JSON ham bytes'ı kendisi parse eder.
         # ZIP magic byte (PK\x03\x04) ile tespit eder; ZIP ise media/'yı çıkarır.
     except Exception as e:
-        return JsonResponse({'result': False, 'error_msg': f'Dosya okunamadı: {e}'})
+        return JsonResponse({'result': False, 'error_msg': f'Dosya okunamadı: {error_text(e)}'})
 
     try:
         svc = SmartRestoreService(store_id, backup_id=backup_id)
         report = svc.restore_from_payload(raw, user=request.user, dry_run=dry_run)
     except ValueError as ve:
-        return JsonResponse({'result': False, 'error_msg': f'Paket hatası: {ve}'})
+        return JsonResponse({'result': False, 'error_msg': f'Paket hatası: {error_text(ve)}'})
     except Exception as e:
-        return JsonResponse({'result': False, 'error_msg': f'Smart restore hatası: {e}'})
+        return JsonResponse({'result': False, 'error_msg': f'Smart restore hatası: {error_text(e)}'})
 
     return JsonResponse({'result': True, 'report': report, 'dry_run': dry_run})
 
@@ -576,6 +614,7 @@ def chunked_upload_init(request):
 
     if not store_id:
         return JsonResponse({'result': False, 'error_msg': 'store_id gerekli.'})
+    _require_store(request.user, store_id)
 
     try:
         session = ChunkedUploadService.init(
@@ -590,7 +629,7 @@ def chunked_upload_init(request):
         return JsonResponse({'result': False, 'error_msg': str(ce)}, status=400)
     except Exception as e:
         return JsonResponse(
-            {'result': False, 'error_msg': f'Oturum başlatılamadı: {e}'},
+            {'result': False, 'error_msg': f'Oturum başlatılamadı: {error_text(e)}'},
             status=500,
         )
 
@@ -645,7 +684,7 @@ def chunked_upload_chunk(request):
         raw = chunk_file.read()
     except Exception as e:
         return JsonResponse(
-            {'result': False, 'error_msg': f'Chunk okunamadı: {e}'},
+            {'result': False, 'error_msg': f'Chunk okunamadı: {error_text(e)}'},
             status=400,
         )
 
@@ -668,7 +707,7 @@ def chunked_upload_chunk(request):
         return JsonResponse({'result': False, 'error_msg': str(ce)}, status=400)
     except Exception as e:
         return JsonResponse(
-            {'result': False, 'error_msg': f'Beklenmeyen hata: {e}'},
+            {'result': False, 'error_msg': f'Beklenmeyen hata: {error_text(e)}'},
             status=500,
         )
 
@@ -736,15 +775,15 @@ def chunked_upload_finalize(request):
         )
     except ValueError as ve:
         return JsonResponse(
-            {'result': False, 'error_msg': f'Paket hatası: {ve}'},
+            {'result': False, 'error_msg': f'Paket hatası: {error_text(ve)}'},
             status=400,
         )
     except Exception as e:
         ChunkedUploadService.mark_failed(
-            upload_id, error_message=str(e), delete_temp=False,
+            upload_id, error_message=error_text(e), delete_temp=False,
         )
         return JsonResponse(
-            {'result': False, 'error_msg': f'Smart restore hatası: {e}'},
+            {'result': False, 'error_msg': f'Smart restore hatası: {error_text(e)}'},
             status=500,
         )
 
@@ -803,7 +842,7 @@ def chunked_upload_abort(request):
         return JsonResponse({'result': False, 'error_msg': str(ce)}, status=403)
     except Exception as e:
         return JsonResponse(
-            {'result': False, 'error_msg': f'İptal hatası: {e}'},
+            {'result': False, 'error_msg': f'İptal hatası: {error_text(e)}'},
             status=500,
         )
 
@@ -838,6 +877,8 @@ def get_audit_log(request):
     qs = RestoreAuditLog.objects.select_related(
         'backup', 'backup__company', 'restored_by', 'content_type',
     ).order_by('-restored_at')
+    if not can_view_all_stores(request.user):
+        qs = qs.filter(backup__company_id=_company_id(request.user), backup__isnull=False)
 
     if company_id:
         qs = qs.filter(backup__company_id=company_id)
@@ -850,10 +891,10 @@ def get_audit_log(request):
     for ral in qs[:500]:  # son 500 kayıt
         data.append({
             'id': str(ral.id),
-            'restored_at': ral.restored_at.strftime('%Y-%m-%d %H:%M:%S'),
+            'restored_at': timezone.localtime(ral.restored_at).strftime('%Y-%m-%d %H:%M:%S'),
             'restore_type': ral.restore_type,
             'backup_id': str(ral.backup_id),
-            'backup_date': ral.backup.created_at.strftime('%Y-%m-%d %H:%M') if ral.backup else '-',
+            'backup_date': timezone.localtime(ral.backup.created_at).strftime('%Y-%m-%d %H:%M') if ral.backup else '-',
             'company': ral.backup.company.title if ral.backup and ral.backup.company else '-',
             'restored_by': str(ral.restored_by) if ral.restored_by else '-',
             'content_type': ral.content_type.model if ral.content_type else '-',

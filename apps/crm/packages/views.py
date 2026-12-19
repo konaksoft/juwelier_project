@@ -14,10 +14,12 @@ from django.urls import reverse
 from django.utils.text import slugify
 from django.views.decorators.http import require_http_methods
 
+from apps.helpers.errors import error_text
 from apps.activity_logs.views import write_log
 from apps.crm.packages.forms import SaaSModuleForm
 from apps.crm.packages.models import Packages, PackagePermissionMatrix, SaaSModule, PackageModule
 from apps.crm.packages.services import sync_package_permissions_from_modules
+from apps.stores.access import platform_admin_required
 from apps.roles.models import Permission
 
 
@@ -59,6 +61,7 @@ def _id_set(post, base_name: str) -> set[str]:
 
 # -------------------- Liste (Index) --------------------
 @login_required()
+@platform_admin_required
 def packages_index(request):
     write_log(request, "Paketler", "Paketler sayfası görüntülendi.")
     return render(request, "management/crm/packages/index.html", {"title": "Paketler"})
@@ -69,6 +72,7 @@ package_view = packages_index
 
 # -------------------- DataTables Kaynağı --------------------
 @login_required()
+@platform_admin_required
 def get_all(request):
     draw = _to_int(request.GET.get("draw"), 1)
     length = _to_int(request.GET.get("length"), 10)
@@ -132,6 +136,7 @@ def get_all(request):
 
 # -------------------- Ekle (Sadece İsim) --------------------
 @login_required()
+@platform_admin_required
 @require_http_methods(["POST"])
 def add_package(request):
     """
@@ -147,7 +152,7 @@ def add_package(request):
     # Code (slug) üretimi
     code = slugify(name)
     if not code:
-        code = f"pkg-{uuid.uuid4().hex[:8]}"
+        code = f"pkg-{_uuid.uuid4().hex[:8]}"
 
     # Unique Code kontrolü (Basit)
     original_code = code
@@ -173,11 +178,12 @@ def add_package(request):
             "redirect_url": reverse("packages:detail", args=[pkg.id])
         })
     except Exception as e:
-        return JsonResponse({"error": True, "error_msg": str(e)})
+        return JsonResponse({"error": True, "error_msg": error_text(e)})
 
 
 # -------------------- Sil / Durum Değiştir --------------------
 @login_required()
+@platform_admin_required
 @require_http_methods(["POST"])
 def delete(request):
     ids = request.POST.getlist("ids[]")
@@ -185,10 +191,11 @@ def delete(request):
         Packages.objects.filter(id__in=ids).delete()
         return JsonResponse({"result": True})
     except Exception as e:
-        return JsonResponse({"result": False, "error": True, "error_msg": str(e)})
+        return JsonResponse({"result": False, "error": True, "error_msg": error_text(e)})
 
 
 @login_required()
+@platform_admin_required
 @require_http_methods(["POST"])
 def change_status(request):
     ids = request.POST.getlist("ids[]")
@@ -198,12 +205,13 @@ def change_status(request):
             pkg.save(update_fields=["is_active"])
         return JsonResponse({"result": True})
     except Exception as e:
-        return JsonResponse({"result": False, "error": True, "error_msg": str(e)})
+        return JsonResponse({"result": False, "error": True, "error_msg": error_text(e)})
 
 
 # -------------------- Detay (Form + Permission + Modül) --------------------
-@transaction.atomic
 @login_required()
+@platform_admin_required
+@transaction.atomic
 def package_detail(request, pk=None):
     # Bu view hem düzenleme hem de detay görüntüleme işini yapar.
     # pk zorunludur çünkü create işlemi index'teki modalda yapılır.
@@ -212,7 +220,7 @@ def package_detail(request, pk=None):
     if request.method == "POST":
         pkg.name = request.POST.get("name") or pkg.name
         pkg.code = request.POST.get("code") or pkg.code
-        pkg.currency = request.POST.get("currency") or "TRY"
+        pkg.currency = request.POST.get("currency") or "EUR"
 
         # Sayısal Alanlar
         pkg.price_license = _to_decimal(request.POST.get("price_license")) or Decimal('0.00')
@@ -226,7 +234,7 @@ def package_detail(request, pk=None):
         try:
             pkg.save()
         except Exception as e:
-            messages.error(request, f"Hata: {str(e)}")
+            messages.error(request, f"Hata: {error_text(e)}")
             return redirect("packages:detail", pk=pkg.pk)
 
         # ──────── Modül Seçimi (Faz 12.2) ────────
@@ -335,6 +343,7 @@ def package_detail(request, pk=None):
 # ============================================================
 
 @login_required()
+@platform_admin_required
 def saas_module_index(request):
     write_log(request, "SaaS Modüller", "SaaS Modüller sayfası görüntülendi.")
     return render(request, "management/crm/packages/modules_index.html", {
@@ -343,6 +352,7 @@ def saas_module_index(request):
 
 
 @login_required()
+@platform_admin_required
 def saas_module_get_all(request):
     draw = _to_int(request.GET.get("draw"), 1)
     length = _to_int(request.GET.get("length"), 25)
@@ -391,8 +401,8 @@ def saas_module_get_all(request):
             "description": (m.description or "")[:80],
             "license_price": f"{sym}{m.license_price:,.2f}",
             "currency": m.currency,
-            "price_monthly": f"₺{m.price_monthly:,.2f}",
-            "price_yearly": f"₺{m.price_yearly:,.2f}",
+            "price_monthly": f"{sym}{m.price_monthly:,.2f}",
+            "price_yearly": f"{sym}{m.price_yearly:,.2f}",
             "is_core": m.is_core,
             "is_active": m.is_active,
             "order": m.order,
@@ -424,6 +434,7 @@ def _grouped_permissions(checked_ids=None):
 
 
 @login_required()
+@platform_admin_required
 def saas_module_create(request):
     if request.method == "POST":
         form = SaaSModuleForm(request.POST)
@@ -453,6 +464,7 @@ def saas_module_create(request):
 
 
 @login_required()
+@platform_admin_required
 def saas_module_update(request, pk):
     module = get_object_or_404(SaaSModule, pk=pk)
 
@@ -494,6 +506,7 @@ def saas_module_update(request, pk):
 
 
 @login_required()
+@platform_admin_required
 @require_http_methods(["POST"])
 def saas_module_delete(request):
     ids = request.POST.getlist("ids[]")
@@ -501,10 +514,11 @@ def saas_module_delete(request):
         deleted = SaaSModule.objects.filter(id__in=ids).update(is_active=False)
         return JsonResponse({"result": True, "deactivated": deleted})
     except Exception as e:
-        return JsonResponse({"result": False, "error": True, "error_msg": str(e)})
+        return JsonResponse({"result": False, "error": True, "error_msg": error_text(e)})
 
 
 @login_required()
+@platform_admin_required
 @require_http_methods(["POST"])
 def saas_module_change_status(request):
     ids = request.POST.getlist("ids[]")
@@ -514,4 +528,4 @@ def saas_module_change_status(request):
             m.save(update_fields=["is_active"])
         return JsonResponse({"result": True})
     except Exception as e:
-        return JsonResponse({"result": False, "error": True, "error_msg": str(e)})
+        return JsonResponse({"result": False, "error": True, "error_msg": error_text(e)})

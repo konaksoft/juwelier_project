@@ -1,3 +1,4 @@
+from apps.helpers.errors import error_text
 from apps.definitions.rates.models import *
 from apps.definitions.currencies.models import *
 from django.http import JsonResponse, HttpResponseRedirect
@@ -5,6 +6,7 @@ from django.contrib.auth.decorators import login_required
 from django.shortcuts import render, redirect, get_object_or_404
 from django.shortcuts import redirect, render
 from apps.activity_logs.views import write_log
+from apps.stores.access import platform_admin_required
 from django.utils import timezone
 import requests
 from datetime import datetime
@@ -19,6 +21,7 @@ from django.contrib import messages
 
 
 @login_required()
+@platform_admin_required
 def rates_view(request):
     context = {
         'title': 'Kurlar',
@@ -29,6 +32,7 @@ def rates_view(request):
 
 
 @login_required()
+@platform_admin_required
 def add_rate(request):
     context = {
         'title': 'Kur Ekle',
@@ -58,12 +62,13 @@ def add_rate(request):
             write_log(request, 'Kurlar', 'Kur Eklendi. ID= ' + str(record.id).upper())
             return JsonResponse({'result': True})
         except Exception as e:
-            return JsonResponse({'error': True, 'error_msg': str(e)})
+            return JsonResponse({'error': True, 'error_msg': error_text(e)})
 
     return render(request, 'management/definitions/rates/index.html', context)
 
 
 @login_required(login_url='login')
+@platform_admin_required
 def get_all(request):
     draw = int(request.GET['draw'])
     length = int(request.GET['length'])
@@ -106,6 +111,7 @@ def get_all(request):
 
 
 @login_required(login_url='login')
+@platform_admin_required
 def delete(request):
     if request.method == 'POST':
         ids = request.POST.getlist('ids[]')
@@ -116,11 +122,12 @@ def delete(request):
                 record.save()
             return JsonResponse({'result': True})
         except Exception as e:
-            return JsonResponse({'result': False, 'error': True, 'error_msg': str(e)})
+            return JsonResponse({'result': False, 'error': True, 'error_msg': error_text(e)})
     return JsonResponse({'result': False, 'error': True, 'error_msg': 'Geçersiz istek.'})
 
 
 @login_required(login_url='login')
+@platform_admin_required
 def change_status(request):
     if request.method == 'POST':
         ids = request.POST.getlist('ids[]')
@@ -131,5 +138,5 @@ def change_status(request):
                 record.save()
             return JsonResponse({'result': True})
         except Exception as e:
-            return JsonResponse({'result': False, 'error': True, 'error_msg': str(e)})
+            return JsonResponse({'result': False, 'error': True, 'error_msg': error_text(e)})
     return JsonResponse({'result': False, 'error': True, 'error_msg': 'Geçersiz istek.'})

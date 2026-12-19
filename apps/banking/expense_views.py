@@ -119,7 +119,7 @@ def expense_quick_index(request):
         BankAccount.objects.filter(
             store=store, is_active=True, is_deleted=False,
             is_inter_branch_transit_account=False,
-        )
+        ).exclude(currency='FX')  # hızlı girişte döviz seçimi yok: döviz kasası listelenmez
         .order_by('account_type', 'name')
         .values('id', 'name', 'bank_name', 'account_type', 'currency')
     )
@@ -244,6 +244,12 @@ def expense_bulk_save(request):
             return JsonResponse({
                 'result': False,
                 'msg': f'Satır {idx}: kasa bulunamadı veya aktif değil.',
+                'row': idx,
+            }, status=400)
+        if account.currency == 'FX' and (not currency or currency == 'TRY'):
+            return JsonResponse({
+                'result': False,
+                'msg': f'Satır {idx}: döviz kasası için para birimi belirtilmeli.',
                 'row': idx,
             }, status=400)
 
@@ -388,7 +394,7 @@ def expense_bulk_save(request):
         'result': True,
         'msg': (
             f'{len(cleaned_rows)} gider satırı kaydedildi. '
-            f'Toplam: {_fmt_amount(total_amount)} TL'
+            f'Toplam: {_fmt_amount(total_amount)} €'
         ),
         'count': len(cleaned_rows),
         'total_amount': _fmt_amount(total_amount),
@@ -829,7 +835,7 @@ def expense_reverse(request):
 
     Atomik üçlü:
       • Payment.is_cancelled=True (mevcut iptal patterni)
-      • CashboxLedger için yeni REVERSAL satırı (parent FK; bakiye geri döner)
+      • CashboxLedger için geri giriş satırı (INCOME, parent FK; bakiye geri döner)
       • IncomeExpenseLedger.is_reversed=True (orijinalde, denormalize bayrak)
 
     Sadece OTHER_EXPENSE tipinde + henüz iptal edilmemiş kayıtlara izin verir.
@@ -929,11 +935,12 @@ def expense_reverse(request):
     payment.cancelled_at = timezone.now()
     payment.save(update_fields=['is_cancelled', 'cancelled_at'])
 
-    # 2) CashboxLedger.REVERSAL (parent FK ile orijinale bağlı)
+    # 2) Kasaya geri giriş (parent FK ile orijinale bağlı)
     CashboxLedger.objects.create(
         cashbox=account,
         store=store,
-        movement_type=CashboxLedger.MovementType.REVERSAL,
+        # REVERSAL bakiyede çıkış sayılır; giderin iadesi giriş yazılır.
+        movement_type=CashboxLedger.MovementType.INCOME,
         amount=amount.quantize(Decimal('0.01')),
         currency=cb_currency,
         amount_eur_equivalent=amount.quantize(Decimal('0.01')),

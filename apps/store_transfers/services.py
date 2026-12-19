@@ -137,6 +137,12 @@ def get_transit_account(store: Stores, currency: str) -> BankAccount:
     return transit
 
 
+def _require_same_company(source: Stores, destination: Stores) -> None:
+    """Transfer yalnız aynı şirketin şubeleri arasında yapılır; şirketi boş mağaza eşleşmez."""
+    if source.company_id is None or source.company_id != destination.company_id:
+        raise TransferError("Transfer yalnız aynı şirketin şubeleri arasında yapılabilir.")
+
+
 def _resolve_destination_account(store: Stores, currency: str) -> BankAccount:
     """Hedef şubede currency-eşleşen ilk standart CASH/BANK hesabını döner.
 
@@ -363,6 +369,7 @@ class StoreTransferService:
         # --- Doğrulamalar ---
         if source_store.id == destination_store.id:
             raise TransferError("Kaynak ve hedef şube aynı olamaz.")
+        _require_same_company(source_store, destination_store)
         if not source_store.is_branch_active:
             raise TransferError("Kaynak şube operasyonel değil.")
         if not destination_store.is_branch_active:
@@ -430,7 +437,7 @@ class StoreTransferService:
             )
         # Bakiye kontrolü dispatch sırasında yapılır (DRAFT'ta esnek tutuluyor).
 
-        amount_eur = Decimal(str(raw.get('amount_eur', amount if currency == 'TRY' else 0)))
+        amount_eur = Decimal(str(raw.get('amount_eur', amount if currency == 'EUR' else 0)))
         rate = raw.get('rate')
         rate_dec = Decimal(str(rate)) if rate not in (None, '', 0) else None
 
@@ -547,6 +554,7 @@ class StoreTransferService:
             raise InvalidTransferStateError(
                 f"Transfer dispatch için DRAFT durumunda olmalı, mevcut: {transfer.status}"
             )
+        _require_same_company(transfer.source_store, transfer.destination_store)
 
         items = list(transfer.items.all())
         if not items:
@@ -706,12 +714,16 @@ class StoreTransferService:
             1. CashboxLedger(source_transit, TRANSFER_OUT) → transit boşaltılır
             2. CashboxLedger(destination_account, TRANSFER_IN) → para hedefe ulaştı
 
-        Reddedilen kalemler için kaynağa REVERSAL akışı işletilir.
+        Reddedilen kalemler için kaynağa iade akışı işletilir.
         """
+        # Aynı anda gelen ikinci kabul/red isteği beklesin ve güncel durumu görsün.
+        transfer.refresh_from_db(from_queryset=StoreTransfer.objects.select_for_update())
         if transfer.status != StoreTransfer.Status.IN_TRANSIT:
             raise InvalidTransferStateError(
                 f"Transfer accept için IN_TRANSIT durumunda olmalı, mevcut: {transfer.status}"
             )
+        # Başka şirketten gelen eski transfer yalnız reddedilebilir (para/ürün kaynağa döner).
+        _require_same_company(transfer.source_store, transfer.destination_store)
 
         items = list(transfer.items.all())
         any_rejected = False
@@ -890,6 +902,8 @@ class StoreTransferService:
         reason: str = '',
     ) -> StoreTransfer:
         """Tüm kalemleri reddeder; kaynağa geri iade akışı."""
+        # Aynı anda gelen ikinci kabul/red isteği beklesin ve güncel durumu görsün.
+        transfer.refresh_from_db(from_queryset=StoreTransfer.objects.select_for_update())
         if transfer.status != StoreTransfer.Status.IN_TRANSIT:
             raise InvalidTransferStateError(
                 f"Transfer reject için IN_TRANSIT durumunda olmalı, mevcut: {transfer.status}"
@@ -943,19 +957,20 @@ class StoreTransferService:
             created_by=user,
         )
 
-        # 2. Kaynak kasaya REVERSAL (parent: orijinal TRANSFER_OUT)
+        # 2. Kaynak kasaya geri giriş (parent: orijinal TRANSFER_OUT).
+        # REVERSAL bakiyede çıkış sayıldığı için iade TRANSFER_IN yazılır.
         if original_source is None:
             raise TransferError("Kaynak kasa kaybolmuş; reversal yazılamaz.")
         src_bal = original_source.get_balance(currency=currency)
         CashboxLedger.objects.create(
             cashbox=original_source,
             store=transfer.source_store,
-            movement_type=CashboxLedger.MovementType.REVERSAL,
+            movement_type=CashboxLedger.MovementType.TRANSFER_IN,
             amount=amount,
             currency=currency,
             amount_eur_equivalent=item.amount_eur_equivalent or Decimal('0'),
             exchange_rate=item.exchange_rate_at_dispatch,
-            balance_snapshot=src_bal + amount,  # Reversal kasayı arttırır (giriş yönlü)
+            balance_snapshot=src_bal + amount,
             parent=original_ledger,
             process_no=transfer.transfer_no,
             description=f"Transfer reddedildi, iade: {reason[:120]}",

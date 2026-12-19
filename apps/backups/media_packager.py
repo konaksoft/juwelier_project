@@ -34,6 +34,9 @@ from pathlib import Path
 
 from django.conf import settings
 
+from apps.backups.guard import IMAGE_EXTENSIONS, media_file
+from apps.helpers.media_access import with_random_suffix
+
 
 # ---- Placeholder/default görseller — atlanır ----------------------------------
 # Bu path'ler MEDIA_ROOT'a göredir. Hangi alanın default'u olduğu farketmez —
@@ -91,8 +94,8 @@ class MediaPackager:
             rel = str(value)
             if not rel or rel in DEFAULT_IMAGE_PATHS or rel in seen:
                 return
-            abs_p = self.media_root / rel
-            if not abs_p.exists():
+            abs_p = media_file(rel)
+            if abs_p is None:
                 return
             files.append((rel, abs_p))
             seen.add(rel)
@@ -156,12 +159,12 @@ class MediaPackager:
     #  ZIP'ten çıkarma (statik)
     # --------------------------------------------------------------------------
     @staticmethod
-    def extract_from_zip(zip_file, dest_root, base_path='media/'):
+    def extract_from_zip(zip_file, dest_root, base_path='media/', overwrite=()):
         """
         ZIP içinde base_path/ altındaki dosyaları dest_root altına çıkarır.
 
-        Üzerine yazma davranışı: aynı path varsa OVERWRITE eder
-        (full restore = wipe & load mantığıyla tutarlı).
+        Var olan dosyanın üzerine yalnız overwrite içinde sayılan (firmanın kendi) yollarda yazılır;
+        başka mağazanın dosyası değiştirilemez.
 
         Path traversal güvenliği: ZipSlip saldırısına karşı abs path normalize
         edip dest_root altında kalmasını garanti eder.
@@ -185,6 +188,8 @@ class MediaPackager:
             rel = name[len(prefix):]
             if not rel or rel.endswith('/'):  # klasör girdisi, atla
                 continue
+            if Path(rel).suffix.lower() not in IMAGE_EXTENSIONS:
+                continue
 
             # ZipSlip koruması
             target = (dest_root / rel).resolve()
@@ -192,6 +197,8 @@ class MediaPackager:
                 target.relative_to(dest_root)
             except ValueError:
                 # dest_root dışına çıkmaya çalışıyor — sessizce atla
+                continue
+            if target.exists() and rel not in overwrite:
                 continue
 
             target.parent.mkdir(parents=True, exist_ok=True)
@@ -204,3 +211,23 @@ class MediaPackager:
                 continue
 
         return count
+
+
+def extract_renamed(zip_file, wanted, dest_root):
+    """wanted: {yedekteki yol: hedef klasör}. Görselleri yeni adla çıkarır, {eski yol: yeni yol} döner.
+
+    Yeni ad kullanıldığı için başka mağazanın dosyası ne okunabilir ne de değiştirilebilir.
+    """
+    names = set(zip_file.namelist())
+    renamed = {}
+    for rel, folder in wanted.items():
+        name = Path(rel).name
+        if f'media/{rel}' not in names or Path(name).suffix.lower() not in IMAGE_EXTENSIONS:
+            continue
+        new_rel = f'{folder}/{with_random_suffix(name)}'
+        target = Path(dest_root) / new_rel
+        target.parent.mkdir(parents=True, exist_ok=True)
+        with zip_file.open(f'media/{rel}') as src, open(target, 'wb') as dst:
+            dst.write(src.read())
+        renamed[rel] = new_rel
+    return renamed

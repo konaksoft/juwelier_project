@@ -237,7 +237,7 @@
                     orderMulti: false,
                     autoWidth: false,
                     stateSave: true,
-                    ajax: {url: "{% url 'accounts:staffs-get-all' %}", type: "GET", dataType: "json"},
+                    ajax: {url: "{% url 'accounts:staffs-get-all' %}", type: "GET", dataType: "json", dataSrc: kpEscapeRows},
                     order: [[7, "desc"]],
                     columns: [
                         {
@@ -281,8 +281,7 @@
                         {
                             data: null, orderable: false, className: "text-end",
                             render: (row) => {
-                                // row objesini stringe çevirirken tırnak hatası olmasın diye replace ediyoruz
-                                const rowStr = JSON.stringify(row).replace(/"/g, '&quot;');
+                                const rowStr = kpEscape(JSON.stringify(row._raw));
                                 return `
                                   <a href="#" class="btn btn-light btn-active-light-primary btn-sm" title="Düzenle"
                                      onclick="edit_record(${rowStr})">
@@ -408,9 +407,9 @@
                 const p1 = $('#password').val() || '';
                 const p2 = $('#password_again').val() || '';
 
-                // Yeni kayıtta şifre zorunluluğu (Min 4)
-                if (!id && (!p1 || p1.length < 4)) {
-                    Swal.fire('Uyarı', 'Lütfen en az 4 karakterlik bir şifre girin.', 'warning');
+                // Yeni kayıtta şifre zorunluluğu (Min 8)
+                if (!id && (!p1 || p1.length < 8)) {
+                    Swal.fire('Uyarı', 'Lütfen en az 8 karakterlik bir şifre girin.', 'warning');
                     $('#btnSave').prop('disabled', false);
                     return false;
                 }

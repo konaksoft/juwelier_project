@@ -6,6 +6,7 @@ from django.contrib.auth.decorators import login_required
 from django.views.decorators.http import require_http_methods
 from django.db.models import Q
 
+from apps.helpers.errors import error_text
 from apps.roles.decorators import role_required  # Sizin role decorator'ınız
 from apps.crm.devices.models import *
 
@@ -68,7 +69,7 @@ def get_all(request):
             "data": data
         })
     except Exception as e:
-        return JsonResponse({"error": True, "error_msg": str(e)}, status=500)
+        return JsonResponse({"error": True, "error_msg": error_text(e)}, status=500)
 
 
 @login_required(login_url='login')
@@ -108,7 +109,7 @@ def add(request):
 
         return JsonResponse({'result': True})
     except Exception as e:
-        return JsonResponse({'result': False, 'error': True, 'error_msg': str(e)})
+        return JsonResponse({'result': False, 'error': True, 'error_msg': error_text(e)})
 
 
 @login_required(login_url='login')
@@ -121,7 +122,7 @@ def delete(request):
         Device.objects.filter(id__in=ids).delete()
         return JsonResponse({'result': True})
     except Exception as e:
-        return JsonResponse({'result': False, 'error_msg': str(e)})
+        return JsonResponse({'result': False, 'error_msg': error_text(e)})
 
 
 @login_required(login_url='login')

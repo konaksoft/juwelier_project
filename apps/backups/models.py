@@ -31,7 +31,7 @@ class CompanyBackup(models.Model):
         verbose_name_plural = "Firma Yedekleri"
 
     def __str__(self):
-        return f"{self.company.title} - {self.created_at.strftime('%d.%m.%Y %H:%M')}"
+        return f"{self.company.title} - {timezone.localtime(self.created_at).strftime('%d.%m.%Y %H:%M')}"
 
     def save(self, *args, **kwargs):
         # Dosya boyutu hesaplama

@@ -14,6 +14,7 @@
 # polling ile indirme linkini alır.
 # ============================================================================
 
+from apps.helpers.spreadsheets import plain_cells
 import logging
 import os
 import shutil
@@ -63,6 +64,7 @@ def generate_backup_zip_task(self, store_id, user_id):
         # ── Gerekli import'lar (fonksiyon seviyesinde — circular import riski önlenir) ──
         from apps.dashboard.models import GeneratedReports
         from apps.gold_purchases.models import GoldPurchases
+        from apps.helpers.media_access import with_random_suffix
         from openpyxl import Workbook
         from openpyxl.utils import get_column_letter
 
@@ -183,7 +185,7 @@ def generate_backup_zip_task(self, store_id, user_id):
             ws.column_dimensions[get_column_letter(i)].width = 18
 
         xlsx_path = os.path.join(tmp_dir, 'urunler.xlsx')
-        wb.save(xlsx_path)
+        plain_cells(wb).save(xlsx_path)
 
         # ── 5. ZIP arşivi oluştur ──
         now_str = timezone.now().strftime('%Y%m%d_%H%M')
@@ -204,7 +206,7 @@ def generate_backup_zip_task(self, store_id, user_id):
             zip_content = ContentFile(f.read())
 
         report.status = 'SUCCESS'
-        report.file.save(zip_filename, zip_content, save=True)  # save=True → tek DB yazması
+        report.file.save(with_random_suffix(zip_filename), zip_content, save=True)  # save=True → tek DB yazması
 
         log.info(
             f"Backup ZIP tamamlandı: {zip_filename}, "

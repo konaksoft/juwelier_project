@@ -9,15 +9,18 @@ from django.db.models.functions import Coalesce, Cast
 from django.db.models.query import Prefetch
 from django.http import JsonResponse
 # --- FAZ 4: StockSnapshot entegrasyonu ---
+from apps.helpers.errors import error_text
 from apps.stock_management.models import StockSnapshot
 from django.shortcuts import render, get_object_or_404
 
 from apps.accounts.models import *
 from apps.activity_logs.views import write_log
+from apps.stores.access import platform_admin_required
 from apps.products.models import *
 
 
 @login_required(login_url='login')
+@platform_admin_required
 def categories_index(request):
     category_types = Categories.objects.filter(is_deleted=False, is_active=True)
     context = {
@@ -28,6 +31,7 @@ def categories_index(request):
 
 
 @login_required()
+@platform_admin_required
 def category_add(request):
     context = {
         'title': 'Kategori Ekle',
@@ -51,11 +55,12 @@ def category_add(request):
             write_log(request, 'E-Posta Profilleri', 'E-Posta Profili Eklendi. ID= ' + str(record.id).upper())
             return JsonResponse({'result': True})
         except Exception as e:
-            return JsonResponse({'error': True, 'error_msg': str(e)})
+            return JsonResponse({'error': True, 'error_msg': error_text(e)})
     return render(request, 'management/definitions/categories/index.html', context)
 
 
 @login_required(login_url='login')
+@platform_admin_required
 def get_all(request):
     draw = int(request.GET['draw'])
     length = int(request.GET['length'])
@@ -94,6 +99,7 @@ def get_all(request):
 
 
 @login_required(login_url='login')
+@platform_admin_required
 def delete(request):
     if request.method == 'POST':
         ids = request.POST.getlist('ids[]')
@@ -104,11 +110,12 @@ def delete(request):
                 record.save()
             return JsonResponse({'result': True})
         except Exception as e:
-            return JsonResponse({'result': False, 'error': True, 'error_msg': str(e)})
+            return JsonResponse({'result': False, 'error': True, 'error_msg': error_text(e)})
     return JsonResponse({'result': False, 'error': True, 'error_msg': 'Geçersiz istek.'})
 
 
 @login_required(login_url='login')
+@platform_admin_required
 def change_status(request):
     if request.method == 'POST':
         ids = request.POST.getlist('ids[]')
@@ -119,7 +126,7 @@ def change_status(request):
                 record.save()
             return JsonResponse({'result': True})
         except Exception as e:
-            return JsonResponse({'result': False, 'error': True, 'error_msg': str(e)})
+            return JsonResponse({'result': False, 'error': True, 'error_msg': error_text(e)})
     return JsonResponse({'result': False, 'error': True, 'error_msg': 'Geçersiz istek.'})
 
 
@@ -189,6 +196,7 @@ def _get_material_extras(product):
     return extras
 
 
+@login_required(login_url='login')
 def get_categories_with_products(request):
     store = request.user.store
 
@@ -362,6 +370,7 @@ def get_categories_with_products(request):
     return JsonResponse({"data": categories_data}, safe=False)
 
 
+@login_required(login_url='login')
 def get_categories_with_products_wholesale(request):
     store = request.user.store
     # Juwelier Plus: Ziynet kaldırıldı; Pırlanta + Saat + Barkodlu Ürünler eklendi.

@@ -1,12 +1,14 @@
 from datetime import timedelta
 
 from django.contrib.auth.decorators import login_required
-from django.http import JsonResponse
+from django.http import Http404, JsonResponse
 from django.shortcuts import get_object_or_404
 from django.shortcuts import render
 from django.urls import reverse
 from django.utils import timezone
+from django.views.decorators.http import require_POST
 
+from apps.helpers.errors import error_text
 from apps.repairs.models import Repairs
 from apps.roles.decorators import role_required
 from apps.settings.send_mail import EmailService
@@ -24,11 +26,12 @@ def workshops_view(request):
 
 @login_required
 @role_required('WORKSHOPS_ADD_WORKSHOP')
+@require_POST
 def add_workshop(request):
     workshop_id = request.POST.get('workshop_id')
 
     if workshop_id:
-        record = get_object_or_404(Workshops, id=workshop_id)
+        record = get_object_or_404(Workshops, id=workshop_id, store=request.user.store)
         record.company_name = request.POST.get("company_name")
         record.person_name = request.POST.get("person_name")
         record.person_surname = request.POST.get("person_surname")
@@ -48,7 +51,7 @@ def add_workshop(request):
         record.save()
         return JsonResponse({'result': True, 'workshop_id': record.id})
     except Exception as e:
-        return JsonResponse({'result': False, 'error': e})
+        return JsonResponse({'result': False, 'error': error_text(e)})
 
 
 @login_required(login_url='login')
@@ -58,12 +61,17 @@ def delete(request):
         ids = request.POST.getlist('ids[]')
         try:
             records = Workshops.objects.filter(id__in=ids)
+            # Seçimde başka mağazanın kaydı varsa hiçbir kayıt değiştirilmez
+            if records.exclude(store=request.user.store).exists():
+                raise Http404
             for record in records:
                 record.is_deleted = True
                 record.save()
             return JsonResponse({'result': True})
+        except Http404:
+            raise
         except Exception as e:
-            return JsonResponse({'result': False, 'error': True, 'error_msg': str(e)})
+            return JsonResponse({'result': False, 'error': True, 'error_msg': error_text(e)})
     return JsonResponse({'result': False, 'error': True, 'error_msg': 'Geçersiz istek.'})
 
 
@@ -74,12 +82,17 @@ def change_status(request):
         ids = request.POST.getlist('ids[]')
         try:
             records = Workshops.objects.filter(id__in=ids)
+            # Seçimde başka mağazanın kaydı varsa hiçbir kayıt değiştirilmez
+            if records.exclude(store=request.user.store).exists():
+                raise Http404
             for record in records:
                 record.is_active = not record.is_active
                 record.save()
             return JsonResponse({'result': True})
+        except Http404:
+            raise
         except Exception as e:
-            return JsonResponse({'result': False, 'error': True, 'error_msg': str(e)})
+            return JsonResponse({'result': False, 'error': True, 'error_msg': error_text(e)})
     return JsonResponse({'result': False, 'error': True, 'error_msg': 'Geçersiz istek.'})
 
 
@@ -134,7 +147,7 @@ def get_all(request):
 @login_required()
 @role_required('WORKSHOPS_WORKSHOP_DETAIL')
 def workshop_detail(request, record_id):
-    workshop = get_object_or_404(Workshops, id=record_id)
+    workshop = get_object_or_404(Workshops, id=record_id, store=request.user.store)
 
     context = {
         'title': 'Atolyeler',
@@ -208,7 +221,7 @@ def send_bulk_report_mail(request):
         return JsonResponse({'result': True, 'message': f'{sent_count} atölyeye rapor maili gönderildi.'})
 
     except Exception as e:
-        return JsonResponse({'result': False, 'error_msg': str(e)})
+        return JsonResponse({'result': False, 'error_msg': error_text(e)})
 
 
 def public_workshop_report_view(request, token):

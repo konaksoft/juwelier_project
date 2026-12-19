@@ -1,6 +1,7 @@
 from django.urls import path
 
 from apps.customers.views import *
+from apps.customers.cari_flow_views import cari_flow
 from apps.customers.cari_views import (
     cari_collect,
     cari_custody_offset,
@@ -60,6 +61,8 @@ urlpatterns = [
          cari_balance, name='cari-balance'),
     path('<uuid:customer_id>/cari/ledger',
          cari_ledger_list, name='cari-ledger-list'),
+    path('<uuid:customer_id>/cari/flow',
+         cari_flow, name='cari-flow'),
     path('<uuid:customer_id>/cari/preview-close',
          cari_preview_close, name='cari-preview-close'),
     path('cari/pending-approvals',

@@ -19,11 +19,33 @@ from functools import wraps
 from urllib.parse import urlencode
 
 from django.contrib import messages
+from django.http import JsonResponse
 from django.shortcuts import redirect
 from django.urls import reverse
 
 from apps.roles.models import Permission, RoleDetail
 from apps.roles.management.commands._permission_utils import EXCLUDED_APPS
+
+# Sol menü kodları
+MENU_FAST = 'ABC1001D'
+MENU_DASHBOARD = 'ABC1002D'
+MENU_PRODUCTS = 'ABC1003D'
+MENU_REPAIRS = 'ABC1006D'
+MENU_BARCODE = 'ABC1007D'
+MENU_SCRAPS = 'ABC1008D'
+MENU_COUNTS = 'ABC1009D'
+MENU_SUPPLIERS = 'ABC1011D'
+MENU_WORKSHOPS = 'ABC1012D'
+MENU_CUSTOMERS = 'ABC1015D'
+MENU_STORE = 'ABC1016D'
+MENU_CASH = 'ABC1017D'
+MENU_WHOLESALE = 'ABC1030D'
+MENU_OPERATIONS = 'ABC1062D'
+MENU_RETAIL = 'ABC1310D'
+MENU_CUSTODY = 'ABC1544D'
+MENU_BANK = 'ABC1706D'
+MENU_BRACELETS = 'ABC1908D'
+MENU_SUPPORTS = 'ABCD005D'
 
 _ABC_PATTERN = re.compile(r'^[A-Z0-9]{2,5}\d{3,5}[A-Z]?$')
 
@@ -77,7 +99,8 @@ MAIN_PAGE_TO_ABC_MAP = {
     'CUSTODY_CUSTODY_INDEX':                     'ABC1544D',
 
     # ── FAZ 46: Şubeler Arası Transfer ──
-    'STORE_TRANSFERS_INDEX':                     'ABC1545D',
+    # ABC1545D menü kodu kayıtlı değil; sayfanın kendi kodu rolde aranır.
+    'STORE_TRANSFERS_TRANSFER_INDEX':            'STORE_TRANSFERS_TRANSFER_INDEX',
 
     # ── Atölyeler ──
     'WORKSHOPS_WORKSHOPS_VIEW':                  'ABC1012D',
@@ -203,6 +226,12 @@ def _get_effective_perm_codes(user):
     return codes
 
 
+def role_codes(user):
+    """Rolün açık yetki kodları; pasife alınan ya da silinen rol hiçbir yetki vermez."""
+    return RoleDetail.objects.filter(
+        role_id=user.role_id, role__is_active=True, role__is_deleted=False, status=True)
+
+
 def _check_role_detail(user, abc_code):
     """
     Kullanıcının RoleDetail'inde belirtilen ABC kodunun
@@ -215,17 +244,39 @@ def _check_role_detail(user, abc_code):
     if not role_id:
         return False
 
-    return RoleDetail.objects.filter(
-        role_id=role_id,
-        permission__code=abc_code,
-        status=True,
-    ).exists()
+    return role_codes(user).filter(permission__code=abc_code).exists()
 
 
 def _redir(request, reason_code):
     base = reverse("accounts:error")
     q = urlencode({"reason": reason_code, "next": request.get_full_path()})
     return redirect(f"{base}?{q}")
+
+
+def has_menu(user, *codes):
+    """Kullanıcının rolünde bu menülerden en az biri açık mı? Süper yönetici hepsini görür."""
+    if user.is_superuser:
+        return True
+    return bool(user.role_id) and role_codes(user).filter(permission__code__in=codes).exists()
+
+
+def menu_required(*codes):
+    """Ekranı ve arkasındaki işlemleri, rolünde bu menülerden biri açık olanlara verir.
+
+    Sayfa isteğine hata ekranı, arka plan isteğine JSON döner. login_required görünümün kendisindedir.
+    """
+    def decorator(view_func):
+        @wraps(view_func)
+        def _wrapped(request, *args, **kwargs):
+            if not request.user.is_authenticated or has_menu(request.user, *codes):
+                return view_func(request, *args, **kwargs)
+            if request.method == 'GET' and 'text/html' in request.headers.get('accept', ''):
+                return _redir(request, "perm_denied")
+            message = "Bu işlem için yetkiniz yok."
+            return JsonResponse({'result': False, 'error': True, 'error_msg': message,
+                                 'msg': message, 'message': message}, status=403)
+        return _wrapped
+    return decorator
 
 
 def role_required(permission_code: str, *, require_package=True):
@@ -333,11 +384,7 @@ def role_required(permission_code: str, *, require_package=True):
                     )
                     return _redir(request, "role_missing")
 
-                if not RoleDetail.objects.filter(
-                    role_id=role_id,
-                    permission__code=permission_code,
-                    status=True,
-                ).exists():
+                if not _check_role_detail(u, permission_code):
                     messages.error(
                         request,
                         "Bu işlem için rol yetkiniz yetersiz."

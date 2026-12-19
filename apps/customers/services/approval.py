@@ -96,7 +96,7 @@ def _role_has_permission_code(role, perm_code: str) -> bool:
     if role is None:
         return False
     try:
-        return role.role_details.filter(permission__code=perm_code).exists()
+        return role.role_details.filter(permission__code=perm_code, status=True).exists()
     except Exception:
         try:
             return role.permissions.filter(code=perm_code).exists()
@@ -384,14 +384,14 @@ def propagate_reversal_side_effects(*, reversal, audit: dict):
                 original_cb = cb_fallback_qs.first()
 
         if original_cb is not None:
-            # Idempotency — aynı orijinal için zaten REVERSAL var mı?
+            # Idempotency — aynı orijinal için zaten iptal satırı var mı?
+            # (eski çıkış iptalleri REVERSAL, yenileri INCOME tipindedir)
             existing_rev = CashboxLedger.objects.filter(
                 parent=original_cb,
-                movement_type=CashboxLedger.MovementType.REVERSAL,
             ).exists()
             if not existing_rev:
-                # Yön: orijinal INCOME idiyse REVERSAL bakiyeyi düşürür;
-                # EXPENSE idiyse bakiye geri artar.
+                # Yön: orijinal INCOME idiyse iptal bakiyeyi düşürür;
+                # EXPENSE idiyse kasaya geri giriş yazılır, bakiye artar.
                 was_income = (
                     original_cb.movement_type
                     == CashboxLedger.MovementType.INCOME
@@ -403,7 +403,7 @@ def propagate_reversal_side_effects(*, reversal, audit: dict):
                 except Exception:
                     prior_balance = Decimal('0')
                 try:
-                    delta = original_cb.amount_eur_equivalent
+                    delta = original_cb.amount
                     if was_income:
                         new_balance = (prior_balance - delta).quantize(Decimal('0.01'))
                     else:
@@ -414,7 +414,7 @@ def propagate_reversal_side_effects(*, reversal, audit: dict):
                 CashboxLedger.objects.create(
                     cashbox=original_cb.cashbox,
                     store=original_cb.store,
-                    movement_type=CashboxLedger.MovementType.REVERSAL,
+                    movement_type=original_cb.counter_movement_type,
                     amount=original_cb.amount,
                     currency=original_cb.currency,
                     amount_eur_equivalent=original_cb.amount_eur_equivalent,

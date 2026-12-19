@@ -112,7 +112,7 @@
 {% endblock header %}
 
 {% block body %}
-    <div class="card shadow-sm mb-5">
+    <div class="card shadow-sm mt-5 mb-5">
         <div class="card-body">
             <div class="d-flex flex-wrap justify-content-between align-items-center gap-4">
                 <div>
@@ -120,8 +120,8 @@
                     <div class="text-muted fs-7">Çağrı merkezi operasyon ve takip listesi</div>
                 </div>
 
-                <div class="d-flex align-items-center gap-2">
-                    <div class="d-flex bg-light rounded p-1">
+                <div class="d-flex flex-wrap align-items-center gap-2">
+                    <div class="d-flex bg-light rounded p-1 mw-100 overflow-auto">
                         <input type="hidden" id="filterStartDate">
                         <input type="hidden" id="filterEndDate">
 
@@ -189,7 +189,7 @@
                     </li>
                 </ul>
 
-                <div class="d-flex align-items-center gap-2 pb-1 mb-1">
+                <div class="d-flex align-items-center gap-2 pb-1 mb-1" style="flex-wrap: wrap">
                     <span class="text-gray-500 fw-bold fs-7 me-1">Şehir:</span>
 
                     <button type="button"
@@ -274,7 +274,7 @@
             <div class="modal-content" style="padding: 25px;">
                 <div class="modal-header pb-0 border-0 justify-content-end">
                     <div class="btn btn-icon btn-sm btn-active-light-primary ms-2" data-bs-dismiss="modal">
-                        <i class="ki-duotone ki-cross fs-1"></i>
+                        <i class="ki-duotone ki-cross fs-1"><span class="path1"></span><span class="path2"></span></i>
                     </div>
                 </div>
                 <div class="modal-body pt-0">
@@ -804,7 +804,8 @@
                         d.end_date = $('#filterEndDate').val();
                         d.filter_city = $('#activeCityFilter').val();
                         d.filter_user = $('#filterUserSelect').val();
-                    }
+                    },
+                    dataSrc: kpEscapeRows
                 },
                 order: [[9, 'desc']],
                 columns: [
@@ -845,7 +846,7 @@
                     {
                         data: "business_name",
                         render: function (d, t, r) {
-                            const safeVal = (d || '').replace(/"/g, '&quot;');
+                            const safeVal = d || '';
                             return `<input type="text" class="form-control form-control-sm form-control-transparent quick-change-input fw-bold text-gray-800 fs-7 table-compact-input" value="${safeVal}" title="${safeVal}" placeholder="-" data-id="${r.id}" data-field="business_name" data-prev-val="${safeVal}">`;
                         }
                     },
@@ -950,8 +951,9 @@
                                 text: 'Güncellendi',
                                 class: 'text-gray-500 fst-italic'
                             };
-                            let summary = r.last_activity_summary || '';
+                            let summary = r._raw.last_activity_summary || '';
                             if (summary.length > 35) summary = summary.substring(0, 35) + '...';
+                            summary = kpEscape(summary);
                             return `<div class="d-flex flex-column"><div class="d-flex justify-content-between align-items-center mb-1"><span class="fw-bolder fs-7 ${outcomeData.class}">${outcomeData.text}</span><span class="text-muted fs-9">${dateStr}</span></div><span class="text-gray-600 fs-8 fw-semibold fst-italic" title="${r.last_activity_summary || ''}">${summary}</span></div>`;
                         }
                     },
@@ -962,13 +964,13 @@
                         className: "text-end pe-4",
                         render: function (id, t, r) {
                             const detailUrl = "{% url 'leads:detail' '00000000-0000-0000-0000-000000000000' %}".replace('00000000-0000-0000-0000-000000000000', id);
-                            const safe = v => (v || '').toString().replace(/'/g, "\\'").replace(/"/g, "&quot;");
+                            const arg = key => kpJsArg(r._raw[key]);
 
                             return `
                                 <a href="${detailUrl}" class="btn btn-icon btn-bg-light btn-active-color-primary btn-sm me-1 shadow-sm" title="Detay"><i class="fa-solid fa-arrow-right fs-5"></i></a>
                                 <button class="btn btn-icon btn-bg-light btn-active-color-success btn-sm me-1 shadow-sm" title="Yeni Etkileşim Gir" onclick="openActivityModal('${r.id}')"><i class="fa-solid fa-plus fs-5"></i></button>
-                                <button class="btn btn-icon btn-bg-light btn-active-color-info btn-sm me-1 shadow-sm" title="Durum Değiştir" onclick="openStatusModal('${r.id}', '${r.status}')"><i class="fa-solid fa-rotate fs-5"></i></button>
-                                <button class="btn btn-icon btn-bg-light btn-active-color-primary btn-sm shadow-sm" title="Hızlı Düzenle" onclick="edit_record('${r.id}','${safe(r.full_name)}','${safe(r.phone)}','${safe(r.email)}','${safe(r.channel)}','${safe(r.channel_handle)}','${safe(r.status)}','${safe(r.category)}','${safe(r.business_name)}','${safe(r.city)}','${safe(r.district)}','${(r.assigned_users_ids || []).join(',')}','${r.score || 0}')"><i class="fa-solid fa-pen fs-5"></i></button>
+                                <button class="btn btn-icon btn-bg-light btn-active-color-info btn-sm me-1 shadow-sm" title="Durum Değiştir" onclick="openStatusModal('${r.id}', ${arg('status')})"><i class="fa-solid fa-rotate fs-5"></i></button>
+                                <button class="btn btn-icon btn-bg-light btn-active-color-primary btn-sm shadow-sm" title="Hızlı Düzenle" onclick="edit_record('${r.id}',${arg('full_name')},${arg('phone')},${arg('email')},${arg('channel')},${arg('channel_handle')},${arg('status')},${arg('category')},${arg('business_name')},${arg('city')},${arg('district')},'${(r.assigned_users_ids || []).join(',')}','${r.score || 0}')"><i class="fa-solid fa-pen fs-5"></i></button>
                             `;
                         }
                     }

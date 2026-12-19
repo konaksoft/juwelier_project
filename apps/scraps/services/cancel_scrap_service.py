@@ -164,6 +164,7 @@ def cancel_scrap_purchase(
                 _result = cancel_stock_entry(
                     ref_type=_ref_type,
                     ref_id=_ref_id,
+                    store=proc.store,
                     user=user,
                     # FAZ 53: SL pasifleştirmesi yalnızca adım 3'te yapılır.
                     reverse_supplier_ledger=False,

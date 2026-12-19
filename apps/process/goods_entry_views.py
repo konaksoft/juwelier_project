@@ -34,6 +34,8 @@ from django.contrib.auth.decorators import login_required
 from django.http import JsonResponse
 from django.views.decorators.http import require_POST
 
+from apps.roles.decorators import MENU_FAST, MENU_RETAIL, MENU_WHOLESALE, has_menu
+
 
 # Dispatch tablosu — mevcut handler'lara işaret eder; lazy import
 # ile circular dependency riski sıfırlanır.
@@ -111,6 +113,10 @@ def goods_entry_dispatch(request):
             },
             status=400,
         )
+
+    menus = (MENU_WHOLESALE,) if channel.upper().startswith('WHOLESALE') else (MENU_FAST, MENU_RETAIL)
+    if request.user.store_id and not has_menu(request.user, *menus):
+        return JsonResponse({'result': False, 'error_msg': 'Bu işlem için rolünüzde yetki yok.'}, status=403)
 
     # Çağrı: handler kendi auth/permission/store doğrulamasını yapar.
     return handler(request)

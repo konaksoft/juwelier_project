@@ -10,6 +10,7 @@ from django.core.exceptions import ValidationError
 
 from apps.process.models import Payment
 from apps.products.models import Products
+from apps.stores.access import price_products
 from apps.settings.models import StoreConfiguration
 from apps.stock_management.models import StockSnapshot
 from apps.banking.services import FXBalanceGuard
@@ -41,14 +42,14 @@ _CURRENCY_PRODUCT_MAP = {
 }
 
 
-def _get_exchange_rate_for_currency(currency_code):
+def _get_exchange_rate_for_currency(currency_code, store):
     if not currency_code or currency_code == 'TRY':
         return Decimal('1')
     product_name_key = _CURRENCY_PRODUCT_MAP.get(currency_code.upper())
     if not product_name_key:
         log.warning("Bilinmeyen döviz kodu: %s — kur bulunamadı.", currency_code)
         return None
-    prod = Products.objects.filter(name__icontains=product_name_key).first()
+    prod = price_products(store).filter(name__icontains=product_name_key).first()
     if prod and prod.sale_price_eur and prod.sale_price_eur > 0:
         return Decimal(str(prod.sale_price_eur))
     return None
@@ -60,7 +61,7 @@ def _build_currency_extra(bank_account, amount_eur):
     acct_currency = getattr(bank_account, 'currency', 'TRY') or 'TRY'
     if acct_currency == 'TRY':
         return {}
-    rate = _get_exchange_rate_for_currency(acct_currency)
+    rate = _get_exchange_rate_for_currency(acct_currency, bank_account.store)
     if not rate or rate <= 0:
         return {}
     currency_amount = (amount_eur / rate).quantize(Decimal('0.01'), rounding=ROUND_HALF_UP)

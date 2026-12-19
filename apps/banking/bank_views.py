@@ -30,7 +30,9 @@ from django.http import HttpResponse, JsonResponse
 from django.shortcuts import get_object_or_404, render
 from django.template.loader import render_to_string
 from django.utils import timezone
+from django.utils.html import escape
 
+from apps.helpers.spreadsheets import csv_text, plain_cells
 from apps.banking.models import BankAccount
 from apps.banking.services import (
     FX_SENTINEL_MAP,
@@ -219,7 +221,7 @@ def _multicurrency_amount_expr(primary_cur='TRY'):
     )
 
 
-def get_bank_balance_qs(store):
+def get_bank_balance_qs(store, since=None):
     """
     BankAccount queryset'ine bakiye annotate'leri ekler.
 
@@ -232,6 +234,8 @@ def get_bank_balance_qs(store):
             TRY kasaları için mevcut net_amount → amount mantığı korunur.
     FAZ 18: is_approved=False olan Payment kayıtları bakiyeye dahil edilmez.
 
+    since verilirse yalnız o gün ve sonrasının hareketleri toplanır.
+
     Kullanim:
         qs = get_bank_balance_qs(store)
         for acc in qs:
@@ -242,6 +246,7 @@ def get_bank_balance_qs(store):
     # FAZ 20.x: Birincil para birimi StoreConfiguration'dan okunur.
     _primary_cur = _get_store_primary_currency(store, default='TRY')
     _amt = _multicurrency_amount_expr(primary_cur=_primary_cur)
+    _period = Q(payments__date__date__gte=since) if since else Q()
 
     return BankAccount.objects.filter(
         store=store, is_deleted=False,
@@ -250,6 +255,7 @@ def get_bank_balance_qs(store):
             Sum(
                 Case(
                     When(
+                        _period,
                         payments__is_output=False,
                         payments__is_cancelled=False,
                         payments__is_approved=True,  # FAZ 18
@@ -265,6 +271,7 @@ def get_bank_balance_qs(store):
             Sum(
                 Case(
                     When(
+                        _period,
                         payments__is_output=True,
                         payments__is_cancelled=False,
                         payments__is_approved=True,  # FAZ 18
@@ -291,19 +298,20 @@ def get_account_summary(account):
     Return dict:
         total_in        — Brut gelen toplam (kasanın para birimi cinsinden)
         total_out       — Brut giden toplam (kasanın para birimi cinsinden)
-        total_in_net    — Net gelen toplam (komisyon dusulmus, sadece TRY kasaları)
-        total_out_net   — Net giden toplam (sadece TRY kasaları)
+        total_in_net    — Net gelen toplam (komisyon dusulmus, sadece birincil para kasaları)
+        total_out_net   — Net giden toplam (sadece birincil para kasaları)
         total_commission— Toplam komisyon tutari (TL cinsinden)
         balance         — Brut bakiye (total_in - total_out)
         balance_net     — Net bakiye  (total_in_net - total_out_net)
-        is_foreign      — bool: Kasanın para birimi TRY değilse True
+        is_foreign      — bool: Kasanın para birimi mağazanın birincil parası değilse True
         pending_count   — int: Onay bekleyen ödeme sayısı (FAZ 18)
     """
     # FAZ 15+18: İptal edilmiş ve onaylanmamış ödemeleri kapsam dışında tut
     base_qs = Payment.objects.filter(bank_account=account, is_cancelled=False, is_approved=True)
 
     acct_currency = getattr(account, 'currency', 'TRY') or 'TRY'
-    is_foreign = (acct_currency != 'TRY')
+    # Listeyle (get_bank_balance_qs) aynı ölçü: mağazanın birincil parası döviz sayılmaz.
+    is_foreign = acct_currency != _get_store_primary_currency(account.store, default='TRY')
 
     if is_foreign:
         # FAZ 17: Döviz kasaları — currency_amount üzerinden toplam
@@ -341,7 +349,7 @@ def get_account_summary(account):
             ),
         )
     else:
-        # TRY kasaları — mevcut mantık (net_amount → amount)
+        # Birincil para birimi kasaları (net_amount → amount)
         agg = base_qs.aggregate(
             total_in=Coalesce(
                 Sum('amount', filter=Q(is_output=False)),
@@ -1098,7 +1106,7 @@ def _export_xlsx(context, rows, account):
 
     # Response
     buffer = io.BytesIO()
-    wb.save(buffer)
+    plain_cells(wb).save(buffer)
     buffer.seek(0)
 
     account_name = account.name.replace(' ', '_')
@@ -1128,12 +1136,12 @@ def _export_csv(context, rows, account):
     for row in rows:
         writer.writerow([
             row['date'],
-            row['process_no'],
+            csv_text(row['process_no']),
             row['payment_type_display'],
             row['amount'],
             row['net_amount'],
             row['direction'],
-            row['customer_name'],
+            csv_text(row['customer_name']),
         ])
 
     return response
@@ -1272,7 +1280,7 @@ def bank_transfer_detail(request, payment_id):
 
     payment = Payment.objects.select_related(
         'bank_account', 'performed_by',
-    ).filter(id=payment_id).first()
+    ).filter(id=payment_id, bank_account__store=store).first()
 
     if not payment:
         return JsonResponse({'result': False, 'msg': 'Odeme kaydi bulunamadi.'})
@@ -1285,6 +1293,7 @@ def bank_transfer_detail(request, payment_id):
         process_no=payment.process_no,
         is_output=not payment.is_output,
         is_cancelled=False,
+        bank_account__store=store,
     ).first()
 
     # Gondereni ve aliciyi belirle
@@ -1399,7 +1408,7 @@ def daily_close_view(request):
 
     return JsonResponse({
         'result': True,
-        'msg': f'Gun sonu kapanisi kaydedildi. Fark: {difference:.2f} TL',
+        'msg': f'Gun sonu kapanisi kaydedildi. Fark: {difference:.2f} €',
         'data': {
             'date': close_date.strftime('%d.%m.%Y'),
             'system_balance': str(system_balance),
@@ -1873,7 +1882,7 @@ def pending_payments_list(request):
         for pay in g['payments']:
             direction_icon = '↓' if not pay['is_output'] else '↑'
             detail_parts.append(
-                f"{direction_icon} {pay['amount']:.2f} {pay['currency']} ({pay['bank_name']})"
+                f"{direction_icon} {pay['amount']:.2f} {pay['currency']} ({escape(pay['bank_name'])})"
             )
         detail_html = '<br>'.join(detail_parts)
 

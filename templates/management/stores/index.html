@@ -2,8 +2,6 @@
 {% load static %}
 
 {% block header %}
-    <link rel="stylesheet" href="{% static 'management/plugins/custom/select2/select2.min.css' %}">
-    <script src="{% static 'management/plugins/custom/select2/select2.min.js' %}"></script>
 
     <style>
         /* Select2 ve Form Düzenlemeleri */
@@ -47,66 +45,228 @@
             align-items: center;
             justify-content: center;
         }
+        /* Platform yönetimi ekranları — TR "kp-crm" görünümünün sayfa-yerel özeti */
+        .kpa {
+            --a-surface: #fff; --a-surface-2: #f8fafc; --a-muted-bg: #f1f5f9; --a-border: #e2e8f0;
+            --a-border-strong: #cbd5e1; --a-text: #0f172a; --a-text-2: #334155; --a-muted: #64748b;
+            --a-faint: #94a3b8; --a-primary: #2563eb; --a-primary-ink: #1d4ed8; --a-primary-soft: #eff6ff;
+            --a-success: #16a34a; --a-success-ink: #15803d; --a-success-soft: #ecfdf3;
+            --a-danger: #dc2626; --a-danger-ink: #b91c1c; --a-danger-soft: #fef2f2;
+            --a-warning-ink: #b45309; --a-warning-soft: #fffbeb; --a-violet: #7c3aed; --a-violet-soft: #f5f3ff;
+            color: var(--a-text); font-size: 13px; padding: 18px 22px 28px;
+        }
+        [data-bs-theme="dark"] .kpa {
+            --a-surface: #1b1c22; --a-surface-2: #15171c; --a-muted-bg: #26272f; --a-border: #363843;
+            --a-border-strong: #4b4d5a; --a-text: #e5e7eb; --a-text-2: #cbd5e1; --a-muted: #9a9cae; --a-faint: #808290;
+            --a-primary-soft: rgba(37, 99, 235, .18); --a-success-soft: rgba(22, 163, 74, .16);
+            --a-danger-soft: rgba(220, 38, 38, .16); --a-warning-soft: rgba(245, 158, 11, .14); --a-violet-soft: rgba(124, 58, 237, .18);
+        }
+        .kpa a { text-decoration: none; }
+        .kpa :is(.kpa-btn, .kpa-kpi__icon, .kpa-search, .kpa-badge, .kpa-trend) i { color: inherit; font-size: inherit; line-height: inherit; }
+        .kpa .kpa-card { background: var(--a-surface); border: 1px solid var(--a-border); border-radius: 10px; box-shadow: 0 1px 2px rgba(16, 24, 40, .04); }
+        .kpa .kpa-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 16px; flex-wrap: wrap; margin-bottom: 14px; }
+        .kpa .kpa-head h1 { font-size: 22px; font-weight: 700; margin: 0 0 2px; color: var(--a-text); }
+        .kpa .kpa-head p { margin: 0; color: var(--a-muted); font-size: 13px; }
+        .kpa .kpa-head__actions { display: flex; gap: 8px; align-items: center; flex: 1 1 420px; justify-content: flex-end; flex-wrap: wrap; }
+        .kpa .kpa-btn {
+            display: inline-flex; align-items: center; justify-content: center; gap: 6px; height: 34px; padding: 0 12px;
+            border-radius: 6px; font-size: 12.5px; font-weight: 600; line-height: 1; cursor: pointer; white-space: nowrap;
+            border: 1px solid var(--a-border); background: var(--a-surface); color: var(--a-text-2);
+        }
+        .kpa .kpa-btn:hover { border-color: var(--a-border-strong); color: var(--a-text); }
+        .kpa .kpa-btn--primary { background: var(--a-primary); border-color: var(--a-primary); color: #fff; }
+        .kpa .kpa-btn--primary:hover { background: var(--a-primary-ink); border-color: var(--a-primary-ink); color: #fff; }
+        .kpa .kpa-btn--soft { background: var(--a-primary-soft); border-color: transparent; color: var(--a-primary); }
+        .kpa .kpa-btn--sm { height: 28px; padding: 0 10px; font-size: 12px; }
+        .kpa .kpa-btn--icon { width: 32px; padding: 0; }
+        .kpa .kpa-search { position: relative; flex: 0 1 380px; min-width: 240px; }
+        .kpa .kpa-search i { position: absolute; left: 10px; top: 50%; transform: translateY(-50%); color: var(--a-faint); font-size: 13px; }
+        .kpa .kpa-input, .kpa .kpa-select {
+            height: 34px; border: 1px solid var(--a-border); border-radius: 6px; background-color: var(--a-surface);
+            color: var(--a-text-2); font-size: 12.5px; padding: 0 10px;
+        }
+        .kpa .kpa-input:focus, .kpa .kpa-select:focus { outline: none; border-color: var(--a-primary); box-shadow: 0 0 0 3px rgba(37, 99, 235, .15); }
+        .kpa .kpa-search .kpa-input { width: 100%; padding-left: 30px; }
+        .kpa .kpa-select {
+            min-width: 132px; padding-right: 26px; appearance: none;
+            background-image: url("data:image/svg+xml,%3csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3e%3cpath fill='none' stroke='%2364748b' stroke-linecap='round' stroke-linejoin='round' stroke-width='2' d='m2 5 6 6 6-6'/%3e%3c/svg%3e");
+            background-repeat: no-repeat; background-position: right 9px center; background-size: 11px;
+        }
+        .kpa .kpa-select.is-set { border-color: rgba(37, 99, 235, .55); color: var(--a-primary-ink); background-color: var(--a-primary-soft); }
+        .kpa .kpa-kpis { display: grid; gap: 12px; margin-bottom: 14px; grid-template-columns: repeat(4, minmax(0, 1fr)); }
+        .kpa .kpa-kpi { display: flex; gap: 10px; align-items: center; padding: 12px; min-height: 88px; }
+        .kpa .kpa-kpi__icon { width: 40px; height: 40px; border-radius: 10px; flex: 0 0 auto; font-size: 18px; display: inline-flex; align-items: center; justify-content: center; }
+        .kpa .kpa-kpi__icon--blue { background: var(--a-primary-soft); color: var(--a-primary); }
+        .kpa .kpa-kpi__icon--green { background: var(--a-success-soft); color: var(--a-success); }
+        .kpa .kpa-kpi__icon--orange { background: #fff4e5; color: #ea580c; }
+        .kpa .kpa-kpi__icon--red { background: var(--a-danger-soft); color: var(--a-danger); }
+        .kpa .kpa-kpi__icon--violet { background: var(--a-violet-soft); color: var(--a-violet); }
+        .kpa .kpa-kpi__label { font-size: 12px; color: var(--a-muted); margin-bottom: 2px; white-space: nowrap; }
+        .kpa .kpa-kpi__value { font-size: 22px; font-weight: 700; color: var(--a-text); line-height: 1.15; display: flex; align-items: center; gap: 8px; flex-wrap: wrap; font-variant-numeric: tabular-nums; }
+        .kpa .kpa-kpi__sub { font-size: 11.5px; color: var(--a-muted); margin-top: 3px; }
+        .kpa .kpa-trend { font-size: 11px; font-weight: 700; padding: 2px 6px; border-radius: 5px; background: var(--a-success-soft); color: var(--a-success-ink); }
+        .kpa .kpa-filters { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; padding: 12px; border-bottom: 1px solid var(--a-border); }
+        .kpa .kpa-filters__spacer { flex: 1 1 auto; }
+        .kpa .kpa-bulk { display: none; align-items: center; gap: 10px; padding: 8px 12px; background: var(--a-primary-soft); border-bottom: 1px solid var(--a-border); font-size: 12.5px; color: var(--a-primary-ink); font-weight: 600; }
+        .kpa .kpa-bulk.is-visible { display: flex; }
+        .kpa .kpa-link { color: var(--a-primary); font-weight: 600; font-size: 12px; background: none; border: 0; padding: 0; cursor: pointer; }
+        .kpa .kpa-badge { display: inline-flex; align-items: center; gap: 4px; height: 22px; padding: 0 8px; border-radius: 6px; font-size: 11.5px; font-weight: 600; line-height: 1; white-space: nowrap; border: 1px solid transparent; }
+        .kpa .kpa-badge--success { background: var(--a-success-soft); color: var(--a-success-ink); border-color: rgba(22, 163, 74, .25); }
+        .kpa .kpa-badge--danger { background: var(--a-danger-soft); color: var(--a-danger-ink); border-color: rgba(220, 38, 38, .25); }
+        .kpa .kpa-badge--warning { background: var(--a-warning-soft); color: var(--a-warning-ink); border-color: rgba(245, 158, 11, .3); }
+        .kpa .kpa-badge--info { background: var(--a-primary-soft); color: var(--a-primary-ink); border-color: rgba(37, 99, 235, .22); }
+        .kpa .kpa-badge--neutral { background: var(--a-muted-bg); color: var(--a-muted); border-color: var(--a-border); }
+        .kpa .kpa-badge--violet { background: var(--a-violet-soft); color: var(--a-violet); border-color: rgba(124, 58, 237, .25); }
+        .kpa .kpa-tablewrap { overflow-x: auto; }
+        .kpa table.kpa-table { width: 100% !important; border-collapse: separate; border-spacing: 0; margin: 0 !important; }
+        .kpa table.kpa-table thead th {
+            background: var(--a-surface-2); font-size: 10.5px; font-weight: 700; letter-spacing: .02em; text-transform: uppercase;
+            color: var(--a-muted); padding: 10px 8px !important; white-space: nowrap; border-bottom: 1px solid var(--a-border) !important;
+        }
+        .kpa table.kpa-table tbody td { padding: 8px 8px !important; border-bottom: 1px solid var(--a-border) !important; vertical-align: middle; font-size: 12.5px; color: var(--a-text-2); }
+        .kpa table.kpa-table tbody tr:hover td { background: var(--a-surface-2); }
+        .kpa table.kpa-table tbody tr.is-selected td { background: var(--a-primary-soft); }
+        .kpa .kpa-firm { display: flex; align-items: center; gap: 10px; min-width: 0; }
+        .kpa .kpa-firm__name { color: var(--a-primary); font-weight: 600; font-size: 13px; display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 240px; }
+        .kpa .kpa-firm__name:hover { color: var(--a-primary-ink); text-decoration: underline; }
+        .kpa .kpa-firm__sub { font-size: 11.5px; color: var(--a-muted); white-space: nowrap; }
+        .kpa .kpa-logo { width: 30px; height: 30px; border-radius: 8px; flex: 0 0 auto; overflow: hidden; display: inline-flex; align-items: center; justify-content: center; background: #f6ead7; color: #92400e; font-weight: 700; font-size: 14px; border: 1px solid var(--a-border); }
+        .kpa .kpa-logo img { width: 100%; height: 100%; object-fit: cover; }
+        .kpa .kpa-cell2 { line-height: 1.35; white-space: nowrap; }
+        .kpa .kpa-cell2 .l2 { font-size: 11.5px; color: var(--a-muted); }
+        .kpa .kpa-foot { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; padding: 10px 12px; font-size: 12px; color: var(--a-muted); }
+        .kpa .kpa-foot .dataTables_info { padding: 0 !important; font-size: 12px; color: var(--a-muted); }
+        .kpa .kpa-foot .dataTables_length select { height: 32px; font-size: 12px; }
+        .kpa .kpa-empty { text-align: center; padding: 36px 16px !important; color: var(--a-muted); }
+        @media (max-width: 1199.98px) { .kpa .kpa-kpis { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+        @media (max-width: 767.98px) {
+            .kpa { padding: 12px 12px 80px; }
+            .kpa .kpa-search { flex-basis: 100%; min-width: 0; }
+            .kpa .kpa-filters .kpa-select { flex: 1 1 140px; }
+            .kpa .kpa-head__actions { justify-content: flex-start; }
+        }
+        @media (max-width: 479.98px) { .kpa .kpa-kpis { grid-template-columns: minmax(0, 1fr); } }
     </style>
 {% endblock header %}
 
 {% block body %}
-    <div class="app-main flex-column flex-row-fluid" id="kt_app_main"
-         style="border-style:groove;border-radius:10px;border-color:aliceblue;">
+    <div class="app-main flex-column flex-row-fluid" id="kt_app_main">
         <div class="d-flex flex-column flex-column-fluid">
-            <div id="kt_app_content" class="app-content flex-column-fluid">
-                <div id="kt_app_content_container" class="container-fluid">
+            <div id="kt_app_content" class="app-content flex-column-fluid p-0">
+                <div id="kt_app_content_container" class="container-fluid p-0">
+                    <div class="kpa" id="kpaStores">
 
-                    <div class="card mb-5 shadow-sm">
-                        <div class="card-body py-5 d-flex justify-content-between align-items-center flex-wrap">
-                            <h3 class="fw-bold text-dark m-0">Firmalar</h3>
-                            <div class="d-flex align-items-center gap-3">
-                                <a href="#" class="btn btn-primary" data-bs-toggle="modal" data-bs-target="#addModal">
-                                    <i class="ki-duotone ki-plus fs-2"></i> Ekle
-                                </a>
+                        <div class="kpa-head">
+                            <div>
+                                <h1>Firmalar</h1>
+                                <p>Tüm kuyumcu firmalarını, bağlı dernekleri ve firma durumlarını yönetin.</p>
+                            </div>
+                            <div class="kpa-head__actions">
+                                <div class="kpa-search">
+                                    <i class="fa-solid fa-magnifying-glass"></i>
+                                    <input type="search" class="kpa-input" id="kpaSearch" maxlength="100" autocomplete="off"
+                                           placeholder="Firma adı, VKN, e-posta, telefon ile ara…" aria-label="Firma ara">
+                                </div>
+                                <button type="button" class="kpa-btn kpa-btn--primary" data-bs-toggle="modal" data-bs-target="#addModal">
+                                    <i class="fa-solid fa-plus"></i> Firma Ekle
+                                </button>
                             </div>
                         </div>
-                    </div>
 
-                    <div class="card shadow-sm">
-                        <div class="card-body">
-                            <div id="tableToolbar"
-                                 class="d-flex flex-wrap justify-content-between align-items-center gap-3 mb-3">
-                                <div class="d-flex toolbar-buttons">
-                                    <button type="button" class="btn btn-light-danger toolbar-btn-size"
-                                            id="deleteSelected" title="Seçilileri Sil">
-                                        <i class="fa-solid fa-trash-can"></i>
-                                    </button>
-                                    <button type="button" class="btn btn-light-success toolbar-btn-size"
-                                            id="changeStatusSelected" title="Durum Değiştir">
-                                        <i class="fa-solid fa-circle-check"></i>
-                                    </button>
+                        <!-- Özet kutuları: tüm firmalar üzerinden (filtreden bağımsız) -->
+                        <div class="kpa-kpis">
+                            <div class="kpa-card kpa-kpi">
+                                <span class="kpa-kpi__icon kpa-kpi__icon--blue"><i class="fa-solid fa-building"></i></span>
+                                <div>
+                                    <div class="kpa-kpi__label">Toplam Firma</div>
+                                    <div class="kpa-kpi__value"><span id="kpiTotal">–</span><span class="kpa-trend d-none" id="kpiNewBadge" title="Son 30 günde ilk aboneliği başlayan firma"></span></div>
+                                    <div class="kpa-kpi__sub" id="kpiTotalSub">Tüm kayıtlı firmalar</div>
                                 </div>
-                                <div id="dataTableSearch"></div>
+                            </div>
+                            <div class="kpa-card kpa-kpi">
+                                <span class="kpa-kpi__icon kpa-kpi__icon--green"><i class="fa-solid fa-circle-check"></i></span>
+                                <div>
+                                    <div class="kpa-kpi__label">Aktif Firma</div>
+                                    <div class="kpa-kpi__value"><span id="kpiActive">–</span><span class="kpa-trend d-none" id="kpiActiveRate" title="Aktif firma oranı"></span></div>
+                                    <div class="kpa-kpi__sub">Durumu aktif olan firmalar</div>
+                                </div>
+                            </div>
+                            {% if request.user.is_superuser %}
+                            <div class="kpa-card kpa-kpi">
+                                <span class="kpa-kpi__icon kpa-kpi__icon--orange"><i class="fa-solid fa-store"></i></span>
+                                <div>
+                                    <div class="kpa-kpi__label">Toplam Mağaza</div>
+                                    <div class="kpa-kpi__value">{{ stores|length }}</div>
+                                    <div class="kpa-kpi__sub" id="kpiStoreAvg">Tüm firmaların mağazaları</div>
+                                </div>
+                            </div>
+                            {% endif %}
+                            <div class="kpa-card kpa-kpi">
+                                <span class="kpa-kpi__icon kpa-kpi__icon--violet"><i class="fa-solid fa-landmark"></i></span>
+                                <div>
+                                    <div class="kpa-kpi__label">Derneğe Bağlı</div>
+                                    <div class="kpa-kpi__value" id="kpiChamber">–</div>
+                                    <div class="kpa-kpi__sub">Bir dernek / odaya bağlı firmalar</div>
+                                </div>
+                            </div>
+                        </div>
+
+                        <div class="kpa-card">
+                            <div class="kpa-filters" id="kpaFilters">
+                                <select class="kpa-select" id="fStatus" aria-label="Durum">
+                                    <option value="">Tüm Durumlar</option>
+                                    <option value="active">Aktif</option>
+                                    <option value="passive">Pasif</option>
+                                </select>
+                                <select class="kpa-select" id="fChamber" aria-label="Bağlı dernek">
+                                    <option value="">Bağlı Dernek</option>
+                                    {% for chamber in available_chambers %}
+                                        <option value="{{ chamber.name }}">{{ chamber.name }}</option>
+                                    {% endfor %}
+                                    <option value="__none">Derneği yok</option>
+                                </select>
+                                <select class="kpa-select" id="fSub" aria-label="İlk abonelik">
+                                    <option value="">İlk Abonelik</option>
+                                    <option value="30">Son 30 gün</option>
+                                    <option value="90">Son 90 gün</option>
+                                    <option value="365">Son 1 yıl</option>
+                                    <option value="none">Aboneliği yok</option>
+                                </select>
+                                <span class="kpa-filters__spacer"></span>
+                                <button type="button" class="kpa-btn kpa-btn--soft" id="kpaClear">Temizle</button>
                             </div>
 
-                            <div class="table-responsive">
-                                <table id="kt_datatable_example_1"
-                                       class="table align-middle table-row-dashed fs-6 gy-5 w-100">
+                            {% if request.user.is_superuser %}
+                            <div class="kpa-bulk" id="kpaBulk" role="region" aria-live="polite">
+                                <span id="kpaBulkCount">0 firma seçildi</span>
+                                <button type="button" class="kpa-btn kpa-btn--sm" id="changeStatusSelected">
+                                    <i class="fa-solid fa-power-off"></i> Durumu Değiştir (Aktif ↔ Pasif)
+                                </button>
+                                <button type="button" class="kpa-btn kpa-btn--sm text-danger" id="deleteSelected">
+                                    <i class="fa-solid fa-trash-can"></i> Sil
+                                </button>
+                                <button type="button" class="kpa-link" id="kpaBulkClear">Seçimi temizle</button>
+                            </div>
+                            {% endif %}
+
+                            <div class="kpa-tablewrap">
+                                <table id="kt_datatable_example_1" class="kpa-table table align-middle w-100">
                                     <thead>
-                                    <tr class="text-start text-gray-400 fw-bold fs-7 text-uppercase gs-0">
-                                        <th class="text-center" style="width:40px;"></th>
+                                    <tr>
+                                        <th class="text-center" style="width:38px;"><input class="form-check-input" type="checkbox" id="kpaCheckAll" aria-label="Hepsini seç"></th>
                                         <th>Firma</th>
-                                        <th>E-posta</th>
-                                        <th>Telefon</th>
-                                        <th>VKN / TCKN</th>
+                                        <th>İletişim</th>
                                         <th>Bağlı Dernek</th>
                                         <th>İlk Abonelik</th>
-                                        <th class="text-center">Durum</th>
-                                        <th class="text-end" style="width:70px;">İşlem</th>
+                                        <th>Durum</th>
+                                        <th class="text-end" style="width:56px;"><span class="visually-hidden">İşlem</span></th>
                                     </tr>
                                     </thead>
-                                    <tbody class="text-gray-600 fw-semibold"></tbody>
+                                    <tbody></tbody>
                                 </table>
                             </div>
                         </div>
                     </div>
-
                 </div>
             </div>
         </div>
@@ -249,61 +409,227 @@
                 });
             });
 
-            // DATATABLE BAŞLATMA
-            var dt;
-            var KTDatatablesServerSide = (function () {
-                var initDatatable = function () {
-                    dt = $('#kt_datatable_example_1').DataTable({
-                        dom: '<\'top d-flex justify-content-end\'f>rt<\'bottom d-flex justify-content-between align-items-center mb-4\'l p><\'clear\'>',
-                        info: false, paging: true, lengthMenu: [[-1, 10, 25, 50], ['Tümü', 10, 25, 50]],
-                        pageLength: -1, processing: true, serverSide: true,
-                        ajax: {url: '/stores/get-all', type: 'GET'},
-                        columns: [
-                            {
-                                data: 'id',
-                                orderable: false,
-                                className: 'text-center',
-                                render: function (data, type, row) {
-                                    return '<input class="form-check-input" type="checkbox" value="' + row.id + '" />';
-                                }
-                            },
-                            {
-                                data: 'title', render: function (data, type, row) {
-                                    return '<a href="/stores/detail/' + row.id + '" class="fw-bold text-primary">' + (data || '-') + '</a>';
-                                }
-                            },
-                            {data: 'email'}, {data: 'phone'}, {data: 'tax_number'},
-                            {
-                                data: 'chamber_names', render: function (d) {
-                                    return d !== '-' ? '<span class="badge badge-light-primary">' + d + '</span>' : '-';
-                                }
-                            },
-                            {
-                                data: 'subscription_start', render: function (d) {
-                                    return d ? new Date(d).toLocaleDateString('tr-TR') : '-';
-                                }
-                            },
-                            {
-                                data: 'is_active', className: 'text-center', render: function (d) {
-                                    return d ? '<span class="badge bg-light-success text-success">Aktif</span>' : '<span class="badge bg-light-danger text-danger">Pasif</span>';
-                                }
-                            },
-                            {
-                                data: 'id', className: 'text-end', orderable: false, render: function (d) {
-                                    return '<a href="/stores/detail/' + d + '" class="btn btn-icon btn-light-primary btn-sm"><i class="fa-solid fa-arrow-right"></i></a>';
-                                }
-                            }
-                        ],
-                        language: {url: '/static/management/plugins/custom/datatables/TR.json'}
-                    });
-                };
-                return {
-                    init: function () {
-                        initDatatable();
+            // DATATABLE BAŞLATMA — tüm firmalar tek seferde gelir (sayı az), süzme/arama/sayfalama tarayıcıda
+            var MEDIA = "{% get_media_prefix %}";
+            var allRows = [];
+            var selected = new Set();
+
+            function initialOf(t) {
+                var s = String(t || '').trim();
+                return s ? kpEscape(s.charAt(0).toLocaleUpperCase('tr-TR')) : '?';
+            }
+
+            function daysAgo(d) {
+                if (!d) return null;
+                var t = new Date(d);
+                if (isNaN(t)) return null;
+                return Math.floor((Date.now() - t.getTime()) / 86400000);
+            }
+
+            function renderKpis(rows) {
+                var total = rows.length;
+                var active = rows.filter(function (r) { return r.is_active; }).length;
+                var newCount = rows.filter(function (r) { var d = daysAgo(r._raw.subscription_start); return d !== null && d >= 0 && d <= 30; }).length;
+                var chamber = rows.filter(function (r) { return r._raw.chamber_names && r._raw.chamber_names !== '-'; }).length;
+                $('#kpiTotal').text(total);
+                $('#kpiActive').text(active);
+                $('#kpiChamber').text(chamber);
+                if (newCount) {
+                    $('#kpiNewBadge').html('<i class="fa-solid fa-arrow-up"></i> ' + newCount).removeClass('d-none');
+                    $('#kpiTotalSub').text('Son 30 günde +' + newCount + ' firma');
+                }
+                if (total) $('#kpiActiveRate').text('%' + Math.round(active * 100 / total)).removeClass('d-none');
+                var storeTotal = {% if request.user.is_superuser %}{{ stores|length }}{% else %}0{% endif %};
+                if (total && storeTotal) $('#kpiStoreAvg').text('Ortalama ' + (storeTotal / total).toLocaleString('tr-TR', {maximumFractionDigits: 1}) + ' mağaza/firma');
+            }
+
+            // Filtreler
+            $.fn.dataTable.ext.search.push(function (settings, data, idx, row) {
+                if (settings.nTable.id !== 'kt_datatable_example_1') return true;
+                var st = $('#fStatus').val(), ch = $('#fChamber').val(), sub = $('#fSub').val();
+                var raw = row._raw || {};
+                if (st === 'active' && !raw.is_active) return false;
+                if (st === 'passive' && raw.is_active) return false;
+                if (ch) {
+                    var names = (raw.chamber_names && raw.chamber_names !== '-') ? raw.chamber_names.split(', ') : [];
+                    if (ch === '__none' ? names.length : names.indexOf(ch) === -1) return false;
+                }
+                if (sub) {
+                    var d = daysAgo(raw.subscription_start);
+                    if (sub === 'none') { if (d !== null) return false; }
+                    else if (d === null || d > parseInt(sub, 10)) return false;
+                }
+                return true;
+            });
+
+            function updateBulk() {
+                var n = selected.size;
+                $('#kpaBulkCount').text(n + ' firma seçildi');
+                $('#kpaBulk').toggleClass('is-visible', n > 0);
+                $('#kt_datatable_example_1 tbody input.form-check-input').each(function () {
+                    var on = selected.has(this.value);
+                    this.checked = on;
+                    $(this).closest('tr').toggleClass('is-selected', on);
+                });
+                var boxes = $('#kt_datatable_example_1 tbody input.form-check-input');
+                $('#kpaCheckAll').prop('checked', boxes.length > 0 && boxes.filter(':checked').length === boxes.length);
+            }
+
+            var dt = $('#kt_datatable_example_1').DataTable({
+                dom: 'rt<"kpa-foot"i p l>',
+                info: true, paging: true, lengthMenu: [[25, 50, 100, -1], ['25 / sayfa', '50 / sayfa', '100 / sayfa', 'Tümü']],
+                pageLength: 25, processing: false, serverSide: false, order: [[1, 'asc']],
+                ajax: {
+                    url: '/stores/get-all', type: 'GET', data: {length: -1},
+                    dataSrc: function (json) {
+                        allRows = kpEscapeRows(json);
+                        renderKpis(allRows);
+                        return allRows;
                     }
-                };
-            })();
-            KTDatatablesServerSide.init();
+                },
+                columns: [
+                    {
+                        data: 'id', orderable: false, className: 'text-center',
+                        render: function (data, type, row) {
+                            return '<input class="form-check-input" type="checkbox" value="' + row.id + '" aria-label="Seç" />';
+                        }
+                    },
+                    {
+                        data: 'title', render: function (data, type, row) {
+                            if (type !== 'display') return row._raw.title || '';
+                            var logo = row.avatar
+                                ? '<span class="kpa-logo"><img src="' + MEDIA + row.avatar + '" alt="" onerror="this.parentNode.textContent=\'' + initialOf(row._raw.title).replace(/'/g, '') + '\'"></span>'
+                                : '<span class="kpa-logo">' + initialOf(row._raw.title) + '</span>';
+                            return '<div class="kpa-firm">' + logo + '<div style="min-width:0">' +
+                                '<a href="/stores/detail/' + row.id + '" class="kpa-firm__name" title="' + (data || '') + '">' + (data || '-') + '</a>' +
+                                '<div class="kpa-firm__sub">VKN: ' + (row.tax_number || '-') + '</div></div></div>';
+                        }
+                    },
+                    {
+                        data: 'email', render: function (data, type, row) {
+                            if (type !== 'display') return (row._raw.email || '') + ' ' + (row._raw.phone || '');
+                            return '<div class="kpa-cell2"><div>' + (data || '—') + '</div><div class="l2">' + (row.phone || '—') + '</div></div>';
+                        }
+                    },
+                    {
+                        data: 'chamber_names', render: function (d, type) {
+                            if (type !== 'display') return d;
+                            return d && d !== '-' ? '<span class="kpa-badge kpa-badge--info">' + d + '</span>' : '<span class="text-muted">—</span>';
+                        }
+                    },
+                    {
+                        data: 'subscription_start', render: function (d, type) {
+                            if (type !== 'display') return d || '';
+                            return d ? new Date(d).toLocaleDateString('tr-TR') : '<span class="text-muted">—</span>';
+                        }
+                    },
+                    {
+                        data: 'is_active', render: function (d, type) {
+                            if (type !== 'display') return d ? 1 : 0;
+                            return d ? '<span class="kpa-badge kpa-badge--success">Aktif</span>' : '<span class="kpa-badge kpa-badge--danger">Pasif</span>';
+                        }
+                    },
+                    {
+                        data: 'id', className: 'text-end', orderable: false, render: function (d) {
+                            return '<a href="/stores/detail/' + d + '" class="kpa-btn kpa-btn--sm kpa-btn--icon" title="Firma detayı"><i class="fa-solid fa-arrow-right"></i></a>';
+                        }
+                    }
+                ],
+                language: {
+                    url: '/static/management/plugins/custom/datatables/TR.json',
+                    info: '_TOTAL_ firmadan _START_-_END_ arası gösteriliyor',
+                    infoEmpty: 'Gösterilecek firma yok',
+                    infoFiltered: '(toplam _MAX_ firma içinden)',
+                    emptyTable: 'Henüz firma kaydı yok.',
+                    zeroRecords: 'Filtreye uyan firma bulunamadı.'
+                },
+                drawCallback: updateBulk
+            });
+
+            var searchTimer;
+            $('#kpaSearch').on('input', function () {
+                var v = this.value;
+                clearTimeout(searchTimer);
+                searchTimer = setTimeout(function () { dt.search(v).draw(); }, 250);
+            });
+            $('#kpaFilters select').on('change', function () {
+                $(this).toggleClass('is-set', !!this.value);
+                dt.draw();
+            });
+            $('#kpaClear').on('click', function () {
+                $('#kpaFilters select').val('').removeClass('is-set');
+                $('#kpaSearch').val('');
+                dt.search('').draw();
+            });
+
+            $('#kt_datatable_example_1 tbody').on('change', 'input.form-check-input', function () {
+                if (this.checked) selected.add(this.value); else selected.delete(this.value);
+                updateBulk();
+            });
+            $('#kpaCheckAll').on('change', function () {
+                var on = this.checked;
+                $('#kt_datatable_example_1 tbody input.form-check-input').each(function () {
+                    if (on) selected.add(this.value); else selected.delete(this.value);
+                });
+                updateBulk();
+            });
+            $('#kpaBulkClear').on('click', function () { selected.clear(); updateBulk(); });
+
+            // Toplu silme (stores:delete — firmalar pasif kayda alınır, kalıcı silinmez)
+            $('#deleteSelected').on('click', function () {
+                var ids = Array.from(selected);
+                if (!ids.length) return;
+                Swal.fire({
+                    title: 'Firmalar silinsin mi?',
+                    text: ids.length + ' firma listeden kaldırılacak.',
+                    icon: 'warning', showCancelButton: true,
+                    confirmButtonText: 'Evet, sil', cancelButtonText: 'Vazgeç'
+                }).then(function (res) {
+                    if (!res.isConfirmed) return;
+                    $.ajax({
+                        url: "{% url 'stores:delete' %}", type: 'POST',
+                        data: {'ids[]': ids, csrfmiddlewaretoken: $('input[name=csrfmiddlewaretoken]').val()}
+                    }).done(function (data) {
+                        if (data.result === true) {
+                            selected.clear();
+                            dt.ajax.reload(null, false);
+                            Swal.fire({title: 'Başarılı', text: 'Silindi', icon: 'success', timer: 1000, showConfirmButton: false});
+                        } else {
+                            Swal.fire('Hata', data.error_msg || 'Hata oluştu', 'error');
+                        }
+                    }).fail(function () {
+                        Swal.fire('Hata', 'Sunucu hatası', 'error');
+                    });
+                });
+            });
+
+            // Toplu durum değiştirme (stores:change-status — seçili firmaların durumu tersine döner)
+            $('#changeStatusSelected').on('click', function () {
+                var ids = Array.from(selected);
+                if (!ids.length) return;
+                Swal.fire({
+                    title: 'Durum değiştirilsin mi?',
+                    text: ids.length + ' firmanın durumu tersine çevrilecek (Aktif ↔ Pasif).',
+                    icon: 'question', showCancelButton: true,
+                    confirmButtonText: 'Evet, değiştir', cancelButtonText: 'Vazgeç'
+                }).then(function (res) {
+                    if (!res.isConfirmed) return;
+                    $.ajax({
+                        url: "{% url 'stores:change-status' %}", type: 'POST',
+                        data: {'ids[]': ids, csrfmiddlewaretoken: $('input[name=csrfmiddlewaretoken]').val()}
+                    }).done(function (data) {
+                        if (data.result === true) {
+                            selected.clear();
+                            dt.ajax.reload(null, false);
+                            Swal.fire({title: 'Başarılı', text: 'Durum güncellendi', icon: 'success', timer: 1000, showConfirmButton: false});
+                        } else {
+                            Swal.fire('Hata', data.error_msg || 'Hata oluştu', 'error');
+                        }
+                    }).fail(function () {
+                        Swal.fire('Hata', 'Sunucu hatası', 'error');
+                    });
+                });
+            });
         });
     </script>
 {% endblock footer %}

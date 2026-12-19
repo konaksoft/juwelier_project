@@ -23,7 +23,7 @@
     <input type="hidden" name="csrfmiddlewaretoken" value="{{ csrf_token }}">
 
     <div class="app-main flex-column flex-row-fluid mt-2" id="kt_app_main">
-        <div class="app-content container-xxl">
+        <div class="app-content container-xxl px-5 pt-5">
 
             <!-- Üst filtre/aksiyonlar -->
             <div class="d-flex flex-wrap justify-content-between align-items-center mb-4 gap-3">
@@ -318,7 +318,7 @@
                 <div class="modal-header"><h5 class="modal-title">Talebi Onayla</h5>
                     <button type="button" class="btn btn-icon btn-sm btn-active-light-primary"
                             data-bs-dismiss="modal">
-                        <i class="ki-duotone ki-cross fs-2"></i>
+                        <i class="ki-duotone ki-cross fs-2"><span class="path1"></span><span class="path2"></span></i>
                     </button>
                 </div>
                 <div class="modal-body">
@@ -346,7 +346,7 @@
                 <div class="modal-header"><h5 class="modal-title">Talebi Reddet</h5>
                     <button type="button" class="btn btn-icon btn-sm btn-active-light-primary"
                             data-bs-dismiss="modal">
-                        <i class="ki-duotone ki-cross fs-2"></i>
+                        <i class="ki-duotone ki-cross fs-2"><span class="path1"></span><span class="path2"></span></i>
                     </button>
                 </div>
                 <div class="modal-body">
@@ -473,7 +473,7 @@
                 const tb = qs("tblUserTotals").querySelector("tbody");
                 tb.innerHTML = (js.items || []).map(x => `
                 <tr>
-                  <td>${x.name}</td>
+                  <td>${kpEscape(x.name)}</td>
                   <td class="fw-bold">${x.sent_count}</td>
                   <td>${x.last_at ? new Date(x.last_at).toLocaleString() : "-"}</td>
                 </tr>`).join("");
@@ -494,7 +494,7 @@
                 const tb = qs("tblInbound").querySelector("tbody");
                 tb.innerHTML = (js.data || []).map(x => `
                     <tr>
-                      <td>${x.phone}</td>
+                      <td>${kpEscape(x.phone)}</td>
                       <td>${x.status}</td>
                       <td>${x.unread}</td>
                       <td>${x.last_at ? new Date(x.last_at).toLocaleString() : "-"}</td>
@@ -523,20 +523,20 @@
                       <div class="border rounded p-3 mb-2 d-flex flex-wrap justify-content-between align-items-center gap-3">
                         <div class="d-flex align-items-start gap-3 flex-fill">
                           <div class="form-check mt-1">
-                            <input class="form-check-input tpl-chk" type="checkbox" data-name="${t.name}" ${checked}>
+                            <input class="form-check-input tpl-chk" type="checkbox" data-name="${kpEscape(t.name)}" ${checked}>
                           </div>
                           <div>
-                            <div class="fw-semibold">${t.title || t.name}</div>
-                            <div class="text-muted fs-8">${t.name} · ${(t.languages || []).join(", ")}</div>
+                            <div class="fw-semibold">${kpEscape(t.title || t.name)}</div>
+                            <div class="text-muted fs-8">${kpEscape(t.name)} · ${kpEscape((t.languages || []).join(", "))}</div>
                             <div class="mt-2 d-flex align-items-center gap-2">
                               <label class="form-label fs-8 mb-0">Müşteri Onay Adı</label>
-                              <input class="form-control form-control-sm tpl-alias" style="width:260px" data-name="${t.name}" value="${aliasVal || ''}" placeholder="örn. Tamir Bilgisi">
+                              <input class="form-control form-control-sm tpl-alias" style="width:260px" data-name="${kpEscape(t.name)}" value="${kpEscape(aliasVal)}" placeholder="örn. Tamir Bilgisi">
                             </div>
                           </div>
                         </div>
                         <div class="text-end">
-                          <span class="badge ${approved ? 'bg-light text-success' : 'bg-light text-muted'}">${(t.category || '').toLowerCase()}</span>
-                          <button class="btn btn-link btn-sm text-muted ms-2 tpl-logs" data-name="${t.name}">Loglar</button>
+                          <span class="badge ${approved ? 'bg-light text-success' : 'bg-light text-muted'}">${kpEscape((t.category || '').toLowerCase())}</span>
+                          <button class="btn btn-link btn-sm text-muted ms-2 tpl-logs" data-name="${kpEscape(t.name)}">Loglar</button>
                         </div>
                       </div>`;
             }).join("");
@@ -601,10 +601,10 @@
                 qs("tplLogsBody").innerHTML = (js.data || []).map(x => `
                     <tr>
                       <td>${new Date(x.created_at).toLocaleString()}</td>
-                      <td>${x.to}</td>
+                      <td>${kpEscape(x.to)}</td>
                       <td>${x.status}</td>
-                      <td>${x.user || ""}</td>
-                      <td class="text-muted">${x.err || ""}</td>
+                      <td>${kpEscape(x.user)}</td>
+                      <td class="text-muted">${kpEscape(x.err)}</td>
                     </tr>`).join("");
                 new bootstrap.Modal(qs("tplLogsModal")).show();
             } catch (e) {
@@ -784,10 +784,10 @@
                             </div>`
                     },
                     { data: 'created_at', render: d => d ? new Date(d).toLocaleString() : '' },
-                    { data: 'store_label' },
+                    { data: 'store_label', render: kpText },
                     { data: 'requested_amount', render: d => `${d || 0} kontör` },
                     { data: 'status', render: d => badgeStatus(d) },
-                    { data: 'note', defaultContent: '' },
+                    { data: 'note', defaultContent: '', render: kpText },
                     {
                         data: null,
                         render: r => (r.decided_by || '') +

@@ -1,16 +1,21 @@
 import json
 import logging
 import re
+import secrets
 import string
 from datetime import timedelta
 
 from django.contrib import messages
+from apps.helpers.image_resize import clean_image_upload
+from apps.helpers.uploads import InvalidUpload
 from django.contrib.auth import get_user_model
 from django.contrib.auth.decorators import login_required, user_passes_test
 from django.db.models import Q, Min
-from django.http import JsonResponse, HttpResponseForbidden, HttpRequest, HttpResponse
+from django.http import Http404, JsonResponse, HttpResponseForbidden, HttpRequest, HttpResponse
 from django.shortcuts import render, redirect
 from django.views.decorators.http import require_GET, require_POST, require_http_methods
+from apps.helpers.errors import error_text
+from apps.accounts.access import is_store_manager
 from apps.accounts.views import normalize_tr_msisdn  # Telefon normalize fonksiyonu
 
 from apps.activity_logs.views import write_log
@@ -27,6 +32,8 @@ from apps.roles.decorators import role_required
 from apps.scraps.models import Scraps
 from apps.settings.send_mail import EmailService
 from apps.stores.models import *
+from apps.helpers.attempts import VERIFY_LIMIT, VERIFY_LIMIT_MESSAGE, clear_attempts, try_attempt
+from apps.stores.access import can_view_all_stores, scope_to_store
 from apps.stores.models import Stores, StoreModule
 from apps.stores.services import sync_store_modules, get_store_effective_permission_ids
 from apps.crm.packages.models import SaaSModule
@@ -41,7 +48,7 @@ log = logging.getLogger(__name__)
 
 
 def _can_admin_store(user):
-    return user.is_superuser or user.is_staff
+    return can_view_all_stores(user)
 
 
 def _resolve_store_for_request(request):
@@ -96,7 +103,7 @@ def stores_view(request):
 @login_required(login_url='login')
 @role_required("STORES_ADD_STORE")
 def add_store(request):
-    if not (request.user.is_superuser or request.user.is_staff):
+    if not can_view_all_stores(request.user):
         return HttpResponseForbidden("Yetkiniz bulunmamaktadır.")
 
     if request.method != "POST":
@@ -111,6 +118,10 @@ def add_store(request):
     subscription_start = (request.POST.get("subscription_start") or "").strip()
     description = (request.POST.get("description") or "").strip()
     avatar = request.FILES.get("avatar")
+    try:
+        avatar = clean_image_upload(avatar)
+    except InvalidUpload as exc:
+        return JsonResponse({"error": True, "result": False, "error_msg": str(exc)})
     package_id = request.POST.get("package_id")
     chamber_ids = request.POST.getlist("chambers")
     company_title = (request.POST.get("company_title") or title or "").strip()
@@ -305,7 +316,7 @@ def add_store(request):
 
         return JsonResponse({"result": True})
     except Exception as exc:
-        return JsonResponse({"error": True, "error_msg": str(exc)})
+        return JsonResponse({"error": True, "error_msg": error_text(exc)})
 
 
 # ─────────────────────────────────────────────────────────────────────────
@@ -373,7 +384,7 @@ def create_demo_store_view(request):
         )
     except Exception as exc:
         log.exception("create_demo_store_view: servis çağrısı başarısız.")
-        return JsonResponse({"error": True, "error_msg": str(exc)})
+        return JsonResponse({"error": True, "error_msg": error_text(exc)})
 
     if result.get('error'):
         return JsonResponse({"error": True, "error_msg": result['error']})
@@ -443,10 +454,10 @@ def demo_convert_view(request, store_id):
             converted_by=request.user,
         )
     except ValueError as exc:
-        return JsonResponse({"error": True, "error_msg": str(exc)})
+        return JsonResponse({"error": True, "error_msg": error_text(exc)})
     except Exception as exc:
         log.exception("demo_convert_view: dönüşüm başarısız. store_id=%s", store.store_id)
-        return JsonResponse({"error": True, "error_msg": str(exc)})
+        return JsonResponse({"error": True, "error_msg": error_text(exc)})
 
     write_log(
         request, "Demo",
@@ -505,7 +516,7 @@ def demo_extend_view(request, store_id):
             store.save(update_fields=['demo_expires_at', 'is_active'])
     except Exception as exc:
         log.exception("demo_extend_view: uzatma başarısız. store_id=%s", store.store_id)
-        return JsonResponse({"error": True, "error_msg": str(exc)})
+        return JsonResponse({"error": True, "error_msg": error_text(exc)})
 
     write_log(
         request, "Demo",
@@ -525,14 +536,14 @@ def demo_extend_view(request, store_id):
 @require_POST
 @role_required('STORES_SEND_STORE_VERIFICATION')
 def send_store_verification(request, store_id):
-    store = get_object_or_404(Stores, pk=store_id, is_deleted=False)
+    store = get_object_or_404(scope_to_store(Stores.objects.filter(is_deleted=False), request.user, 'pk'), pk=store_id)
     channel = request.POST.get('channel')
 
     if channel not in ('email', 'phone'):
         return JsonResponse({'error': True, 'error_msg': 'Geçersiz kanal'})
 
     # 6 Haneli Kod Üret
-    code = ''.join(random.choice(string.digits) for _ in range(6))
+    code = ''.join(secrets.choice(string.digits) for _ in range(6))
 
     # OTP Kaydı Oluştur
     OtpCode.objects.create(
@@ -598,7 +609,10 @@ def send_store_verification(request, store_id):
 @require_POST
 @role_required('STORES_CONFIRM_STORE_VERIFICATION')
 def confirm_store_verification(request, store_id):
-    store = get_object_or_404(Stores, pk=store_id, is_deleted=False)
+    store = get_object_or_404(scope_to_store(Stores.objects.filter(is_deleted=False), request.user, 'pk'), pk=store_id)
+    attempt_key = f'verify_store_{store.pk}'
+    if not try_attempt(attempt_key, VERIFY_LIMIT):
+        return JsonResponse({'error': True, 'error_msg': VERIFY_LIMIT_MESSAGE})
     channel = request.POST.get('channel')
     code = request.POST.get('code', '')
     now = timezone.now()
@@ -608,6 +622,7 @@ def confirm_store_verification(request, store_id):
     ).exists()
     if not ok:
         return JsonResponse({'error': True, 'error_msg': 'Kod geçersiz veya süresi dolmuş.'})
+    clear_attempts(attempt_key)
     OtpCode.objects.filter(
         owner_type='store', owner_id=str(store.id), channel=channel,
         purpose=f'verify_{channel}', code=code
@@ -641,7 +656,7 @@ def delete(request):  # Firma soft delete
             record.save(update_fields=['is_deleted'])
         return JsonResponse({'result': True})
     except Exception as e:
-        return JsonResponse({'result': False, 'error': True, 'error_msg': str(e)})
+        return JsonResponse({'result': False, 'error': True, 'error_msg': error_text(e)})
 
 
 @login_required(login_url='login')
@@ -660,7 +675,7 @@ def store_delete(request):  # Mağaza soft delete (firma filtresiyle)
         updated = qs.update(is_deleted=True)
         return JsonResponse({'result': True, 'count': updated})
     except Exception as e:
-        return JsonResponse({'error': True, 'error_msg': str(e)})
+        return JsonResponse({'error': True, 'error_msg': error_text(e)})
 
 
 @login_required(login_url='login')
@@ -675,7 +690,7 @@ def hard_delete(request):  # Firma hard delete
         record.delete()
         return JsonResponse({'result': True})
     except Exception as e:
-        return JsonResponse({'result': False, 'error': True, 'error_msg': str(e)})
+        return JsonResponse({'result': False, 'error': True, 'error_msg': error_text(e)})
 
 
 from django.db import transaction
@@ -990,7 +1005,7 @@ def hard_data_delete(request):
 
     except Exception as e:
         log.exception("hard_data_delete hatası — store_id=%s", store_id)
-        return JsonResponse({'result': False, 'error': True, 'error_msg': str(e)})
+        return JsonResponse({'result': False, 'error': True, 'error_msg': error_text(e)})
 
 
 @login_required(login_url='login')
@@ -1021,7 +1036,7 @@ def store_hard_delete(request):
         return JsonResponse({'result': True})
 
     except Exception as e:
-        return JsonResponse({'result': False, 'error': True, 'error_msg': str(e)})
+        return JsonResponse({'result': False, 'error': True, 'error_msg': error_text(e)})
 
 
 @login_required(login_url='login')
@@ -1038,7 +1053,7 @@ def change_status(request):
             record.save(update_fields=['is_active'])
         return JsonResponse({'result': True})
     except Exception as e:
-        return JsonResponse({'result': False, 'error': True, 'error_msg': str(e)})
+        return JsonResponse({'result': False, 'error': True, 'error_msg': error_text(e)})
 
 
 @login_required(login_url='login')
@@ -1052,6 +1067,10 @@ def get_all(request):
     order = request.GET.get('order[0][dir]', 'desc')
     company_id = request.GET.get('company_id') or None
 
+    # Mağaza kullanıcısı yalnız kendi firmasını ve onun mağazalarını görür
+    own_company_only = not can_view_all_stores(request.user)
+    own_company_id = getattr(request.user.store, 'company_id', None)
+
     # Varsayılan sıralama alanı: title
     if not order_column:
         order_column = "title"
@@ -1063,6 +1082,8 @@ def get_all(request):
                     .filter(is_deleted=False, company_id=company_id)
                     .values('id', 'title', 'store_id', 'email', 'phone',
                             'subscription_start', 'is_active'))
+        if own_company_only:
+            queryset = queryset.filter(company_id=own_company_id)
         total = queryset.count()
         if search_value:
             queryset = queryset.filter(
@@ -1077,6 +1098,8 @@ def get_all(request):
                     .annotate(subscription_start=Min('stores__subscription_start'))
                     .values('id', 'title', 'email', 'phone', 'tax_number',
                             'is_active', 'avatar', 'description', 'subscription_start'))
+        if own_company_only:
+            queryset = queryset.filter(id=own_company_id)
         total = queryset.count()
         if search_value:
             queryset = queryset.filter(
@@ -1115,6 +1138,8 @@ def get_all(request):
 @role_required('STORES_DETAIL_VIEW')
 def detail_view(request, record_id):
     company = get_object_or_404(Company, id=record_id, is_deleted=False)
+    if not can_view_all_stores(request.user) and company.id != getattr(request.user.store, 'company_id', None):
+        raise Http404
 
     # Sadece bu firmaya ait süreçleri getir
     contract_processes = ContractProcess.objects.filter(company=company).order_by('-created_at')
@@ -1145,7 +1170,7 @@ def detail_view(request, record_id):
                 'efatura_active': bool(cred and cred.efatura_active),
                 'banking_active': bool(cred and cred.banking_active),
                 'last_check': (
-                    cred.last_health_check_at.strftime('%d.%m.%Y %H:%M')
+                    timezone.localtime(cred.last_health_check_at).strftime('%d.%m.%Y %H:%M')
                     if cred and cred.last_health_check_at else None
                 ),
             })
@@ -1322,6 +1347,8 @@ def wa_chat_me(request):
 @role_required('STORES_DETAIL_VIEW')
 def store_detail_view(request, store_id):
     store = get_object_or_404(Stores, id=store_id, is_deleted=False)
+    if not can_view_all_stores(request.user) and store.id != request.user.store_id:
+        raise Http404
     try:
         StoreLabelSettings.objects.get_or_create(store=store)
     except Exception as e:
@@ -1427,19 +1454,11 @@ def store_detail_view(request, store_id):
 
 
 def _user_store(request: HttpRequest) -> Stores:
-    st = getattr(request.user, "store", None)
+    from apps.accounts.store_context import get_active_store
+    st = get_active_store(request)
     if st:
         return st
-    sid = getattr(request.user, "store_id", None) or request.session.get("active_store_id")
-    if sid:
-        try:
-            return Stores.objects.get(id=sid)
-        except Stores.DoesNotExist:
-            pass
-    try:
-        return Stores.objects.get()
-    except Stores.DoesNotExist:
-        raise ValueError("Kullanıcıya bağlı mağaza bulunamadı.")
+    raise ValueError("Kullanıcıya bağlı mağaza bulunamadı.")
 
 
 # store_pavo_settings_view kaldırıldı — pavo app Juwelier Plus'ta yok
@@ -1469,7 +1488,7 @@ def update_store_package_modules(request, store_id):
     Returns:
         JsonResponse: {'result': True} veya {'error': True, 'error_msg': str}
     """
-    if not (request.user.is_superuser or request.user.is_staff):
+    if not can_view_all_stores(request.user):
         return HttpResponseForbidden("Yetkiniz bulunmamaktadır.")
 
     store = get_object_or_404(Stores, id=store_id, is_deleted=False)
@@ -1503,7 +1522,7 @@ def update_store_package_modules(request, store_id):
 
         return JsonResponse({'result': True})
     except Exception as e:
-        return JsonResponse({'error': True, 'error_msg': str(e)})
+        return JsonResponse({'error': True, 'error_msg': error_text(e)})
 
 
 # apps/stores/views.py
@@ -1657,12 +1676,14 @@ from apps.roles.management.commands._permission_utils import (
 
 def _get_store_or_forbid(request):
     """
-    request.user.store döndürür; yoksa HttpResponseForbidden.
+    request.user.store döndürür; mağazası ya da rol yönetme yetkisi yoksa None.
     Tüm store role view'ları bu fonksiyonu kullanır.
     """
     user = request.user
     store = getattr(user, 'store', None)
     if not store:
+        return None
+    if not (can_view_all_stores(user) or is_store_manager(user)):
         return None
     return store
 
@@ -1935,16 +1956,36 @@ def store_roles_list(request):
     if store is None:
         return HttpResponseForbidden("Mağaza bilgisi bulunamadı.")
 
+    from django.db.models import Count
+
+    # Rozet için: rolün BU mağazadaki aktif personel sayısı (yalnız görünüm).
+    _user_count = Count(
+        'roles',
+        filter=Q(roles__store=store, roles__is_active=True),
+        distinct=True,
+    )
+
     roles = Roles.objects.filter(
         store=store,
         category='STORE',
         is_deleted=False,
-    ).order_by('-is_active', 'name')
+    ).annotate(user_count=_user_count).order_by('-is_active', 'name')
+
+    # "Sistem Rolleri" sekmesi (salt-okunur): tüm mağazalarda ortak STORE
+    # rolleri (store=NULL). Personel atamasında zaten seçilebilen rollerle aynı
+    # küme (store_detail_view ile aynı filtre); burada düzenleme/silme yok.
+    system_roles = Roles.objects.filter(
+        store__isnull=True,
+        category='STORE',
+        is_deleted=False,
+        is_active=True,
+    ).annotate(user_count=_user_count).order_by('name')
 
     write_log(request, 'Mağaza Rolleri', 'Görüntülendi.')
 
     return render(request, 'management/stores/store_roles_list.html', {
         'roles': roles,
+        'system_roles': system_roles,
         'store': store,
         'title': 'Mağaza Rolleri',
     })
@@ -2016,7 +2057,7 @@ def store_role_create(request):
             return redirect('stores:store-roles-list')
 
         except Exception as e:
-            messages.error(request, f'Rol oluşturulurken hata: {e}')
+            messages.error(request, f'Rol oluşturulurken hata: {error_text(e)}')
 
     return render(request, 'management/stores/store_role_form.html', {
         'feature_groups': _get_feature_groups(store),
@@ -2116,7 +2157,7 @@ def store_role_update(request, role_id):
             return redirect('stores:store-roles-list')
 
         except Exception as e:
-            messages.error(request, f'Rol güncellenirken hata: {e}')
+            messages.error(request, f'Rol güncellenirken hata: {error_text(e)}')
             # Hata durumunda mevcut seçimleri koru
             checked_perm_ids = valid_ids
 
@@ -2258,10 +2299,14 @@ def store_personnel_change_role(request):
         return JsonResponse({'result': False, 'error_msg': 'Personel bilgisi eksik.'})
 
     # Hedef personeli bul — aynı mağazaya ait olmalı
+    from apps.accounts.access import manageable_users
     try:
-        target_user = Users.objects.get(id=user_id, store=store)
+        target_user = manageable_users(Users.objects.filter(store=store), request.user).get(id=user_id)
     except Users.DoesNotExist:
         return JsonResponse({'result': False, 'error_msg': 'Personel bu mağazada bulunamadı.'})
+    # Kişi kendi rolünü, korumalı hesabın (mağaza sahibi) rolünü değiştiremez.
+    if not request.user.is_superuser and (target_user.pk == request.user.pk or target_user.is_protected):
+        return JsonResponse({'result': False, 'error_msg': 'Bu personelin rolü buradan değiştirilemez.'})
 
     # Rol atama veya kaldırma
     if not role_id:
@@ -2383,7 +2428,7 @@ def reset_preview_endpoint(request):
         })
     except Exception as e:
         log.exception('reset_preview_endpoint hatası — store_id=%s', store_id)
-        return JsonResponse({'result': False, 'error_msg': str(e)})
+        return JsonResponse({'result': False, 'error_msg': error_text(e)})
 
 
 @login_required(login_url='login')
@@ -2450,4 +2495,4 @@ def reset_execute_endpoint(request):
 
     except Exception as e:
         log.exception('reset_execute_endpoint hatası — store_id=%s', store_id)
-        return JsonResponse({'result': False, 'error_msg': str(e)})
+        return JsonResponse({'result': False, 'error_msg': error_text(e)})

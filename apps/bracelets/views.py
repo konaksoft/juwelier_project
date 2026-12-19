@@ -31,6 +31,8 @@ from decimal import Decimal, ROUND_HALF_UP
 import logging
 
 from django.urls import reverse
+from apps.helpers.image_resize import clean_image_upload
+from apps.helpers.uploads import InvalidUpload
 from django.contrib import messages
 from django.contrib.auth.decorators import login_required
 from django.db import transaction
@@ -44,6 +46,8 @@ from django.shortcuts import render, redirect, get_object_or_404
 from django.utils import timezone
 from django.views.decorators.http import require_http_methods
 
+from apps.helpers.errors import error_text
+from apps.stores.access import price_products, scope_selection_or_404
 from apps.process.models import Process
 from apps.helpers.numbers import parse_decimal_locale
 from apps.roles.decorators import role_required
@@ -451,6 +455,10 @@ def bracelet_add(request):
     buy_price_hs_per_gram = d_quantize(product_mileage / Decimal('1000'), 3)
 
     image_file = request.FILES.get('image')
+    try:
+        image_file = clean_image_upload(image_file)
+    except InvalidUpload as exc:
+        return JsonResponse({"error": True, "result": False, "error_msg": str(exc)})
 
     # ============================================================
     # GÜNCELLE dalı (B-Faz 3 — full_clean bypass)
@@ -543,7 +551,7 @@ def bracelet_add(request):
     # Has Altın TL kuru
     _hs_rate_eur = Decimal('0')
     try:
-        hs_product = Products.objects.filter(name__icontains='Has Altın').first()
+        hs_product = price_products(request.user.store).filter(name__icontains='Has Altın').first()
         if hs_product and hs_product.buy_price_eur:
             _hs_rate_eur = Decimal(str(hs_product.buy_price_eur))
     except Exception:
@@ -1129,7 +1137,7 @@ def get_all(request):
             "data": data
         })
     except Exception as e:
-        return JsonResponse({"error": True, "error_msg": str(e)}, status=500)
+        return JsonResponse({"error": True, "error_msg": error_text(e)}, status=500)
 
 
 # ============================================================================
@@ -1197,7 +1205,7 @@ def get_pool_sources(request):
             'processes': proc_list,
         })
     except Exception as e:
-        return JsonResponse({'result': False, 'error_msg': str(e)}, status=500)
+        return JsonResponse({'result': False, 'error_msg': error_text(e)}, status=500)
 
 
 # ============================================================================
@@ -1299,7 +1307,7 @@ def get_pool_contents(request):
             'sources': sources,
         })
     except Exception as e:
-        return JsonResponse({'result': False, 'error_msg': str(e)}, status=500)
+        return JsonResponse({'result': False, 'error_msg': error_text(e)}, status=500)
 
 
 # ============================================================================
@@ -1392,6 +1400,7 @@ def delete(request):
                             cancel_stock_entry(
                                 ref_type=_row.ref_type or 'bracelet_add',
                                 ref_id=_row.ref_id,
+                                store=store,
                                 user=request.user,
                                 reverse_supplier_ledger=False,
                                 notes=f"Bilezik legacy iptal: {p.name} (ledger {_row.id})",
@@ -1466,9 +1475,9 @@ def delete(request):
 
         return JsonResponse({'result': True})
     except (CancelNotAllowedError, CancelBraceletError) as e:
-        return JsonResponse({'result': False, 'error': True, 'error_msg': str(e)}, status=400)
+        return JsonResponse({'result': False, 'error': True, 'error_msg': error_text(e)}, status=400)
     except Exception as e:
-        return JsonResponse({'result': False, 'error': True, 'error_msg': str(e)}, status=500)
+        return JsonResponse({'result': False, 'error': True, 'error_msg': error_text(e)}, status=500)
 
 
 def _cancel_bracelet_process(*, proc, product, store, user, skip_recalculate=False):
@@ -1509,6 +1518,7 @@ def _cancel_bracelet_process(*, proc, product, store, user, skip_recalculate=Fal
             res = cancel_stock_entry(
                 ref_type=_ref_type,
                 ref_id=proc.process_no,
+                store=store,
                 user=user,
                 reverse_supplier_ledger=True,
                 notes=f"Bilezik alım iptali: {product.name} (proc {proc.process_no})",
@@ -1574,8 +1584,8 @@ def _cancel_bracelet_process(*, proc, product, store, user, skip_recalculate=Fal
 @role_required('BRACELETS_CHANGE_STATUS')
 def change_status(request):
     ids = request.POST.getlist('ids[]') or []
+    rows = scope_selection_or_404(Bracelets.objects.filter(id__in=ids), request.user).select_related('product')
     try:
-        rows = Bracelets.objects.filter(id__in=ids).select_related('product')
         for r in rows:
             new_state = not r.is_active
             r.is_active = new_state
@@ -1584,7 +1594,7 @@ def change_status(request):
                 Products.objects.filter(id=r.product_id).update(is_active=new_state)
         return JsonResponse({'result': True})
     except Exception as e:
-        return JsonResponse({'result': False, 'error': True, 'error_msg': str(e)}, status=500)
+        return JsonResponse({'result': False, 'error': True, 'error_msg': error_text(e)}, status=500)
 
 
 # ═════════════════════════════════════════════════════════════════════════════
@@ -1691,7 +1701,7 @@ def pool_detail(request, bracelet_id):
         'total_value_hs': d_fmt(total_value_hs, 3),
         'ledger_count': ledger_count,
         'total_sold_hs': d_fmt(total_sold_hs, 3),
-        'last_activity_date': last_activity_date.strftime('%d %b %Y · %H:%M') if last_activity_date else '-',
+        'last_activity_date': timezone.localtime(last_activity_date).strftime('%d %b %Y · %H:%M') if last_activity_date else '-',
 
         'suppliers': suppliers,
         'back_url': reverse('bracelets:index'),
@@ -2135,7 +2145,7 @@ def pool_ledger(request, bracelet_id):
             'id': str(row.id),
             'ledger_id': str(row.id),
             'date_iso': row.created_on.isoformat() if row.created_on else None,
-            'date_short': row.created_on.strftime('%d %b %Y · %H:%M') if row.created_on else '-',
+            'date_short': timezone.localtime(row.created_on).strftime('%d %b %Y · %H:%M') if row.created_on else '-',
             'direction': row.direction,
             'reason': row.reason,
             'type_label': type_label,

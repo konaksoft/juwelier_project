@@ -1,0 +1,49 @@
+{% load static %}
+{% load role_tags %}
+{% comment %} POS üst barı. Perakende, Toptan ve İşlemler sayfaları kullanır. Stil: kp-pos-shell.css {% endcomment %}
+{% with kp_nav=request.resolver_match.url_name %}
+<header class="fi-topbar">
+    <a class="fi-brand" href="{% url 'accounts:profile' %}" aria-label="Kuyum Plus, Anasayfa">
+        <img src="{% static 'theme/img/new_logo/1.png' %}" alt="Kuyum Plus" class="fi-brand-logo"/>
+    </a>
+    <nav class="fi-tabs" aria-label="İşlem ekranları">
+        <a href="{% url 'transactions-board:retail-index' %}"
+           class="fi-tab{% if kp_nav == 'retail-index' %} is-active{% endif %}">Perakende İşlem</a>
+        <a href="{% url 'transactions-board:wholesale-index' %}"
+           class="fi-tab{% if kp_nav == 'wholesale-index' %} is-active{% endif %}">Toptan İşlem</a>
+        <a href="{% url 'transactions-board:operations-index' %}"
+           class="fi-tab{% if kp_nav == 'operations-index' %} is-active{% endif %}">İşlemler</a>
+    </nav>
+    <div class="fi-topbar-right">
+        {% if kp_nav == 'retail-index' %}
+            <div class="fi-retail-actions">
+                <label for="scrapCheckbox" class="fi-retail-act" title="Hurda/Bilezik Giriş">
+                    <i class="fa-solid fa-recycle" aria-hidden="true"></i> <span>Hurda/Bilezik</span>
+                </label>
+                <label for="orderCheckbox" class="fi-retail-act" title="Sipariş">
+                    <i class="fa-solid fa-clipboard-list" aria-hidden="true"></i> <span>Sipariş</span>
+                </label>
+            </div>
+        {% endif %}
+        {% if request.user|menu_allowed:'ABC1002D' %}
+            <a class="fi-icon-btn" href="{% url 'dashboard:index' %}" title="Raporlar" aria-label="Raporlar">
+                <i class="fa-solid fa-chart-simple" aria-hidden="true"></i></a>
+        {% endif %}
+        {% if kp_nav != 'retail-index' and request.user|menu_allowed:'ABC1010D' %}
+            <a class="fi-icon-btn" href="{% url 'process:index' %}" title="İşlem Özetleri" aria-label="İşlem Özetleri">
+                <i class="fa-solid fa-list-check" aria-hidden="true"></i></a>
+        {% endif %}
+        <div class="fi-user dropdown">
+            <button class="fi-avatar" type="button" data-bs-toggle="dropdown" data-bs-display="static"
+                    aria-expanded="false" aria-label="Kullanıcı menüsü">
+                <span aria-hidden="true">{{ request.user.first_name|default:request.user.username|slice:":1"|upper }}{{ request.user.last_name|slice:":1"|upper }}</span>
+            </button>
+            <ul class="dropdown-menu dropdown-menu-end fi-user-menu">
+                <li class="fi-user-menu-head">{% firstof request.user.get_full_name request.user.username %}</li>
+                <li><a class="dropdown-item" href="{% url 'accounts:profile' %}"><i class="fa-solid fa-user" aria-hidden="true"></i> Profilim</a></li>
+                <li><a class="dropdown-item" href="{% url 'accounts:logout' %}"><i class="fa-solid fa-right-from-bracket" aria-hidden="true"></i> Çıkış</a></li>
+            </ul>
+        </div>
+    </div>
+</header>
+{% endwith %}

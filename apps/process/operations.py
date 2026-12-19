@@ -8,13 +8,16 @@ from typing import Any, Dict, List, Tuple
 from django.contrib.auth.decorators import login_required
 from django.db import transaction
 from django.db.models import Sum
-from django.http import JsonResponse
+from django.http import Http404, JsonResponse
 from django.shortcuts import render, get_object_or_404
 from django.utils import timezone
 from django.views.decorators.http import require_GET, require_POST
 from django.db.models import Q
 
 # Modeller
+from apps.helpers.errors import error_text
+from apps.roles.decorators import MENU_OPERATIONS, menu_required
+from apps.stores.access import scope_to_store
 from apps.stores.models import Stores
 from apps.products.models import Products
 from apps.process.models import Process, Payment
@@ -65,20 +68,9 @@ def _q3(x: Any) -> Decimal:
 
 
 def _current_store(request) -> Stores | None:
-    """Kullanıcının aktif mağazasını bulur."""
-    store = getattr(request.user, "store", None)
-    if store:
-        return store
-    sid = getattr(request.user, "store_id", None) or request.session.get("active_store_id")
-    if sid:
-        try:
-            return Stores.objects.get(id=sid)
-        except Stores.DoesNotExist:
-            pass
-    try:
-        return Stores.objects.first()
-    except Exception:
-        return None
+    """Kullanıcının aktif mağazasını bulur; mağazası yoksa None (başka mağazaya düşmez)."""
+    from apps.accounts.store_context import get_active_store
+    return get_active_store(request)
 
 
 def _parse_meta(desc: str) -> Dict[str, Any]:
@@ -276,6 +268,7 @@ def _revert_process_stock(p: Process, user) -> dict:
                 _result = cancel_stock_entry(
                     ref_type=_ref_type,
                     ref_id=_ref_id,
+                    store=p.store,
                     user=user,
                     reverse_supplier_ledger=False,
                     notes=f"Process İptali - {p.process_no or p.id}",
@@ -422,27 +415,12 @@ def _reverse_cashbox_for_process(*, process_no: str, audit: dict) -> int:
     """
     FAZ 52 (S-03) — Kasa İptali Karşı Girişi.
 
-    Verilen process_no'ya bağlı tüm aktif (parent=None, REVERSAL DEĞİL)
-    CashboxLedger satırlarını bulur ve her biri için bir REVERSAL satırı
-    yazar. Bakiye snapshot orijinalin yönüne göre hesaplanır:
-      - Original is_inflow=True (INCOME/TRANSFER_IN/DAILY_OPEN) →
-        REVERSAL outflow olarak sayıldığı için bakiye DÜŞER.
-      - Original is_outflow (EXPENSE/TRANSFER_OUT) → REVERSAL outflow
-        kategorisinde ama parent ile eşleşip net etkisi (out - out =
-        out farkı oluşturmaz çünkü parent zaten outflow). Açıklama:
-        get_balance() outflow_types arasında REVERSAL'ı içerir →
-        REVERSAL eklenirse bakiye DÜŞER. Bu sebeple original EXPENSE
-        bir kayıt için REVERSAL yazmak bakiyeyi 2× düşürür → YANLIŞ.
+    Verilen process_no'ya bağlı her orijinal CashboxLedger satırı için
+    parent=orijinal olan bir karşı satır yazar; tipini
+    CashboxLedger.counter_movement_type belirler: giriş iptali REVERSAL
+    (kasadan çıkar), çıkış iptali INCOME (kasaya geri döner).
 
-    Bu nedenle yalnızca INCOME yönlü (kasa girişi) orijinaller için
-    REVERSAL yazıyoruz; EXPENSE yönlü orijinaller için ayrı bir
-    pozitif düzeltme satırı (henüz desteklenmiyor) gerekir. Toptan
-    kasa kalemi PURCHASE = ENTRY = INCOME olduğu için raporlanan
-    hata bu yolla düzelir; SALE = EXPENSE durumu kapsam dışı —
-    cancel_row PROC dalına özel uyarı log'u ile bilgilendirilir.
-
-    Idempotency: Aynı parent için ikinci REVERSAL yazılmaz (parent FK
-    üzerinden kontrol). reversed_count döner.
+    Idempotency: karşı satırı olan orijinal atlanır. reversed_count döner.
     """
     if not process_no:
         return 0
@@ -464,31 +442,18 @@ def _reverse_cashbox_for_process(*, process_no: str, audit: dict) -> int:
     )
 
     for _orig in _originals:
-        # Idempotent: bu original için zaten REVERSAL yazıldı mı?
-        if CashboxLedger.objects.filter(
-            parent=_orig,
-            movement_type=CashboxLedger.MovementType.REVERSAL,
-        ).exists():
+        # Idempotent: bu orijinalin karşı satırı (REVERSAL ya da INCOME) var mı?
+        if _orig.reversals.exists():
+            continue
+        # Gün kapanış düzeltmesi giriş/çıkış hareketi değildir.
+        if not (_orig.is_inflow or _orig.is_outflow):
             continue
 
-        # Yön kontrolü: yalnızca is_inflow (INCOME) için REVERSAL yaz.
-        # EXPENSE yönlü originaller (SALE → kasadan çıkış) için
-        # REVERSAL eklemek bakiyeyi yanlış yönde değiştirir → atla
-        # ve audit logu yaz.
-        if not _orig.is_inflow:
-            logger.warning(
-                "_reverse_cashbox_for_process: outflow-original atlandı "
-                "(process_no=%s, cb_id=%s, movement_type=%s) — kapsam dışı.",
-                process_no, _orig.pk, _orig.movement_type,
-            )
-            continue
-
-        # Bakiye snapshot: REVERSAL outflow_types içinde sayıldığı için
-        # kasanın bakiyesi orijinal tutar kadar düşer.
+        # Bakiye snapshot: karşı satır orijinalin bakiye etkisini geri alır.
         try:
             _new_bal = (
                 Decimal(str(_orig.cashbox.get_balance(_orig.currency)))
-                - Decimal(str(_orig.amount))
+                - _orig.signed_amount
             ).quantize(Decimal('0.01'))
         except Exception:
             _new_bal = Decimal('0.00')
@@ -497,7 +462,7 @@ def _reverse_cashbox_for_process(*, process_no: str, audit: dict) -> int:
             CashboxLedger.objects.create(
                 cashbox=_orig.cashbox,
                 store=_orig.store,
-                movement_type=CashboxLedger.MovementType.REVERSAL,
+                movement_type=_orig.counter_movement_type,
                 amount=_orig.amount,
                 currency=_orig.currency,
                 amount_eur_equivalent=_orig.amount_eur_equivalent,
@@ -749,14 +714,15 @@ def ops_detail(request):
 
         proc_rows.append({
             "row_id": str(p.id),
-            "date": _proc_datetime(p).strftime("%Y-%m-%d %H:%M"),
+            "date": timezone.localtime(_proc_datetime(p)).strftime("%Y-%m-%d %H:%M"),
             "process_type": _proc_kind_tr(p),
             "tx": tx,
             "name": _product_name(p),
             "qty": qty_disp,
             "amount": formatted_amount,  # Düzeltilmiş tutar
             "amount_eur": float(_q2(amount_val)),
-            "currency": curr,  # Düzeltilmiş para birimi
+            # Almanya: ana para birimi EUR (eski kayıtlarda kod "TRY" olarak duruyor)
+            "currency": "EUR" if curr == "TRY" else curr,  # Düzeltilmiş para birimi
             "process_no": _proc_no(p),
             "can_cancel": can,
             "disable_reason": reason,
@@ -812,7 +778,7 @@ def ops_detail(request):
 
             bind_rows.append({
                 "row_id": str(lg.id),
-                "date": lg.created_on.strftime("%Y-%m-%d %H:%M"),
+                "date": timezone.localtime(lg.created_on).strftime("%Y-%m-%d %H:%M"),
                 "supplier": sup_name,
                 "kind": str(getattr(lg, "transaction_type", "ENTRY")).upper(),
                 "qty": qty_txt,
@@ -855,7 +821,7 @@ def ops_detail(request):
 
                 bind_rows.append({
                     "row_id": pn,
-                    "date": dt.strftime("%Y-%m-%d %H:%M"),
+                    "date": timezone.localtime(dt).strftime("%Y-%m-%d %H:%M"),
                     "supplier": sup_name,
                     "kind": kind_str,
                     "qty": qty_display,
@@ -869,7 +835,7 @@ def ops_detail(request):
                 for lg in rows:
                     bind_rows.append({
                         "row_id": str(lg.id),
-                        "date": lg.created_on.strftime("%Y-%m-%d %H:%M"),
+                        "date": timezone.localtime(lg.created_on).strftime("%Y-%m-%d %H:%M"),
                         "supplier": lg.supplier.company_name if lg.supplier else "-",
                         "kind": str(getattr(lg, "transaction_type", "ENTRY")).upper(),
                         "amount": float(_q3(getattr(lg, "amount_value", 0))),
@@ -893,6 +859,7 @@ def ops_detail(request):
 
 @login_required
 @require_POST
+@menu_required(MENU_OPERATIONS)
 def cancel_row(request):
     """
     Güçlendirilmiş İptal Fonksiyonu.
@@ -913,12 +880,15 @@ def cancel_row(request):
     if not row_id:
         return JsonResponse({"result": False, "error_msg": "Kayıt ID bulunamadı."}, status=400)
 
+    processes = scope_to_store(Process.objects.all(), request.user)
+    ledger = scope_to_store(SupplierLedger.objects.all(), request.user, 'supplier__store')
+
     try:
         # =========================================================
         # SENARYO 1: ÜRÜN İŞLEMİ (PROCESS TABLOSU)
         # =========================================================
         if row_type == "PROC":
-            p = get_object_or_404(Process, id=row_id)
+            p = get_object_or_404(processes, id=row_id)
             # Standart kontroller
             can, reason = _can_cancel_process(p)
             if not can:
@@ -1260,9 +1230,7 @@ def cancel_row(request):
                     # iptalinde Payment.is_cancelled=True yapıyoruz; ama
                     # CashboxLedger SSOT olduğu için karşı bir REVERSAL
                     # satırı yazılmazsa kasa bakiyesi şişiyordu. Helper
-                    # idempotent: aynı parent için ikinci REVERSAL yazmaz.
-                    # Outflow-yönlü originaller (SALE) kapsam dışı (yön
-                    # düzeltmesi ileri faza bırakıldı).
+                    # idempotent: aynı parent için ikinci karşı satır yazmaz.
                     try:
                         _cb_audit = extract_audit_context(request)
                         _reverse_cashbox_for_process(
@@ -1360,7 +1328,7 @@ def cancel_row(request):
             # B) Gelen ID bir UUID mi? (Tekil Satır ID'si)
             else:
                 try:
-                    ledger_item = SupplierLedger.objects.get(id=row_id)
+                    ledger_item = ledger.get(id=row_id)
 
                     # KRİTİK NOKTA:
                     # Satırın bir "process_no"su varsa, bu bir GRUP işlemidir (Çeviri, OB, Toptan vb.)
@@ -1381,11 +1349,13 @@ def cancel_row(request):
             # Eğer bir Process No bulduysak (OB..., C..., veya P...), o numaraya ait
             # NE VARSA (Giriş, Çıkış, Tek kalmış, Çift kalmış fark etmez) hepsini pasife çek.
             if target_process_no:
+                if not ledger.filter(process_no=target_process_no).exists():
+                    raise Http404
                 with transaction.atomic():
 
                     # --- YENİ EKLENEN KOD BAŞLANGICI: BORÇ ÇEVİRİ İPTAL İADESİ ---
                     if target_process_no.startswith("C"):
-                        group_rows = SupplierLedger.objects.filter(process_no=target_process_no)
+                        group_rows = ledger.filter(process_no=target_process_no)
                         meta_data = {}
                         supplier_obj = None
 
@@ -1415,7 +1385,7 @@ def cancel_row(request):
                                     is_active=True
                                 )
 
-                    updated_count = SupplierLedger.objects.filter(
+                    updated_count = ledger.filter(
                         process_no=target_process_no,
                         is_active=True
                     ).update(is_active=False)
@@ -1429,6 +1399,8 @@ def cancel_row(request):
                         "error_msg": "Silinecek aktif kayıt bulunamadı (Zaten silinmiş olabilir)."
                     }, status=400)
 
+    except Http404:
+        raise
     except StockReversalRequired as _stock_err:
         # FAZ 52 (A-5): Stok reversal başarısız → transaction rollback edildi
         # (atomic block içinde raise → otomatik rollback). Kullanıcıya 409
@@ -1446,13 +1418,14 @@ def cancel_row(request):
     except Exception as e:
         import traceback
         traceback.print_exc()
-        return JsonResponse({"result": False, "error_msg": f"Sistem Hatası: {str(e)}"}, status=500)
+        return JsonResponse({"result": False, "error_msg": f"Sistem Hatası: {error_text(e)}"}, status=500)
 
     return JsonResponse({"result": False, "error_msg": "Bilinmeyen işlem türü."}, status=400)
 
 
 @login_required
 @require_POST
+@menu_required(MENU_OPERATIONS)
 def cancel_group(request):
     """
     TOPLU İPTAL: Bir Process No'ya ait tüm stok hareketlerini ve cari kayıtlarını iptal eder.
@@ -1463,8 +1436,9 @@ def cancel_group(request):
         return JsonResponse({"result": False, "error_msg": "İşlem Numarası zorunlu."}, status=400)
 
     # Kayıtları Bul
-    rows = list(Process.objects.filter(process_no=pn))
-    ledger_rows = list(SupplierLedger.objects.filter(process_no=pn, is_active=True))
+    rows = list(scope_to_store(Process.objects.filter(process_no=pn), request.user))
+    ledger_rows = list(scope_to_store(
+        SupplierLedger.objects.filter(process_no=pn, is_active=True), request.user, 'supplier__store'))
 
     if not rows and not ledger_rows:
         return JsonResponse({"result": False, "error_msg": "Bu numaraya ait kayıt bulunamadı."}, status=404)

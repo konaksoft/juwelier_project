@@ -261,9 +261,9 @@ def _store_inbound_msg(value: dict, msg: dict, store: Stores):
 
 # -------------------- Şablon liste + kullanım snapshot --------------------
 def list_message_templates_grouped() -> list[dict]:
-    waba_id = _get_waba_id()
     tok = getattr(settings, "META_ACCESS_TOKEN", None)
     if not tok: return []
+    waba_id = _get_waba_id()
     url = f"https://graph.facebook.com/{GRAPH_VER}/{waba_id}/message_templates"
     params = {"limit": 200, "fields": "name,language,status,category"}
     headers = {"Authorization": f"Bearer {tok}"}

@@ -1,6 +1,6 @@
 import io
 from django.shortcuts import render, redirect
-from django.db.models import Sum, Q, Count, Case, When, Value, DecimalField, IntegerField
+from django.db.models import Sum, Q, F, Count, Case, When, Value, DecimalField, IntegerField
 from django.db.models.functions import Coalesce
 from django.http import JsonResponse
 from django.contrib import messages
@@ -9,9 +9,13 @@ from datetime import timedelta, datetime
 
 from apps.customers import models
 from apps.customers.models import Customers
+from apps.helpers.media_access import is_report_owner, remember_report_owner
 from apps.products.models import Products
+from apps.stores.access import price_products
 from apps.suppliers.models import Suppliers
 from apps.process.models import Process, Payment
+from apps.banking.bank_views import get_bank_balance_qs
+from apps.settings.currency import get_store_primary_currency
 from apps.definitions.categories.models import Categories
 # --- FAZ 4: StockSnapshot ve StockLedger entegrasyonu ---
 from apps.stock_management.models import StockSnapshot, StockLedger
@@ -23,7 +27,7 @@ from django.conf import settings
 from django.http import HttpResponse
 from django.template import engines
 from django.utils import timezone
-from apps.roles.decorators import role_required
+from apps.roles.decorators import MENU_STORE, has_menu, role_required
 from django.template.loader import render_to_string
 from reportlab.pdfbase import pdfmetrics
 from reportlab.pdfbase.ttfonts import TTFont
@@ -157,13 +161,13 @@ def get_summary_data(request):
     from apps.dashboard.services import get_dashboard_summary
 
     store = request.user.store
-    store_id = store.id
+    store_id = store.id if store else None
     today = _local_today()
 
     # Statik sayılar: Redis cache (5 dk)
     counts_key = f"dashboard_counts:{store_id}"
-    counts = redis_cache.get(counts_key)
-    if not counts:
+    counts = redis_cache.get(counts_key) if store else defaultdict(int)
+    if counts is None:
         counts = {
             'total_customers': Customers.objects.filter(store=store_id).count(),
             'total_employees': Users.objects.filter(role__name="Personel", store=store_id).count(),
@@ -172,8 +176,9 @@ def get_summary_data(request):
         }
         redis_cache.set(counts_key, counts, timeout=300)
 
-    # Günlük KPI: DailyStoreReport rollup'tan (tek sorgu veya cache)
-    kpi = get_dashboard_summary(store, today)
+    # Günlük KPI: DailyStoreReport rollup'tan (tek sorgu veya cache).
+    # Mağazası olmayan platform kullanıcısında tüm değerler 0 döner.
+    kpi = get_dashboard_summary(store, today) if store else defaultdict(int)
 
     return JsonResponse({
         'total_customers': counts['total_customers'],
@@ -1164,36 +1169,32 @@ def generate_bank_balance_report(request):
     else:
         return HttpResponse("Geçersiz periyot seçildi.", status=400)
 
-    try:
-        installment = int(request.GET.get("installment", "1"))
-        if installment not in (1, 3, 6, 9, 12):
-            installment = 1
-    except Exception:
-        installment = 1
-
-    active_bank_ids = (
-        Payment.objects
-        .filter(
-            bank__store=store,
-            date__date__gte=start_date,
-            date__date__lte=today
-        )
-        .values_list('bank_id', flat=True)
-        .distinct()
-    )
-
-    items = []
-    total_in = D(0)
-    total_out = D(0)
-
-    total_cc_gross_in = D(0)
-    total_cc_commission = D(0)
-    total_cc_net_in = D(0)
-
+    # Bakiye ölçüsü kasa listesiyle aynı. Dönem sonu bugün olduğundan kapanış güncel bakiyedir.
+    period_rows = {account.pk: account for account in get_bank_balance_qs(store, since=start_date)}
+    primary_currency = get_store_primary_currency(store)
     grouped_rows = []
-    if items:
-        grouped_rows.append({"is_group": True, "group": "BANKA HESAPLARI"})
-        grouped_rows.extend(items)
+    total_in = total_out = D(0)
+    for account_type, group in (('BANK', 'BANKA HESAPLARI'), ('POS', 'POS HESAPLARI'), ('CASH', 'KASALAR')):
+        rows = []
+        for account in get_bank_balance_qs(store).filter(account_type=account_type).order_by('name'):
+            money_in, money_out = period_rows[account.pk].total_in, period_rows[account.pk].total_out
+            closing = account.total_in - account.total_out
+            if not (closing or money_in or money_out):
+                continue
+            rows.append({
+                "stok_kodu": f"{account.name} ({account.currency})",
+                "ilk_stok": fmt_tr(closing - money_in + money_out),
+                "giren": fmt_tr(money_in),
+                "cikan": fmt_tr(money_out),
+                "olmali": fmt_tr(closing),
+                "stok_durum": fmt_tr(closing),
+            })
+            # Özet tek para birimindedir; döviz hesapları yalnız kendi satırında görünür.
+            if account.currency == primary_currency:
+                total_in += money_in
+                total_out += money_out
+        if rows:
+            grouped_rows += [{"is_group": True, "group": group}, *rows]
 
     net_total_tl = total_in - total_out
 
@@ -1230,10 +1231,6 @@ def generate_bank_balance_report(request):
         "store_id": store_id_text,
         "store_display_id": store_id_text,
 
-        "cc_installment_used": installment,
-        "cc_period_gross_in": fmt_tr(total_cc_gross_in, 2),
-        "cc_period_est_commission": fmt_tr(total_cc_commission, 2),
-        "cc_period_est_net_in": fmt_tr(total_cc_net_in, 2),
     }
 
     html = render_to_string("management/dashboard/bank_balance_report.html", context, request=request)
@@ -1330,9 +1327,7 @@ def generate_profit_report(request):
         processes = processes.order_by('date')
 
         # ── Güncel Has Altın kuru (rapor sonundaki TL karşılığı için) ──
-        hs_product = Products.objects.filter(
-            name__icontains='Has Altın'
-        ).only('sale_price_eur', 'buy_price_eur').first()
+        hs_product = price_products(user_store).filter(name__icontains='Has Altın').only('sale_price_eur', 'buy_price_eur').first()
 
         guncel_has_kur = Decimal('0.00')
         if hs_product and hs_product.sale_price_eur:
@@ -1806,6 +1801,8 @@ def queue_report(request):
     report_type = request.GET.get('report_type') or request.POST.get('report_type')
     if not report_type:
         return JsonResponse({'error': True, 'message': 'report_type gerekli'}, status=400)
+    if report_type == 'profit' and request.user.store_id and not has_menu(request.user, MENU_STORE):
+        return JsonResponse({'error': True, 'message': 'Kar raporu için yetkiniz yok.'}, status=403)
 
     start_date = request.GET.get('start_date') or request.POST.get('start_date', '')
     end_date = request.GET.get('end_date') or request.POST.get('end_date', '')
@@ -1829,6 +1826,7 @@ def queue_report(request):
         task_id=task_id,
         defaults={'report_type': report_type, 'status': 'PENDING'}
     )
+    remember_report_owner(task_id, request.user)
 
     return JsonResponse({'task_id': task_id, 'message': 'Rapor sıraya alındı.'})
 
@@ -1836,6 +1834,9 @@ def queue_report(request):
 @login_required(login_url='login')
 def check_report_status(request, task_id):
     from apps.dashboard.models import GeneratedReports
+
+    if not is_report_owner(task_id, request.user):
+        return JsonResponse({'status': 'FAILED', 'error': 'Rapor bulunamadı. Lütfen yeniden oluşturun.'}, status=404)
 
     try:
         rec = GeneratedReports.objects.get(task_id=task_id)
@@ -2125,7 +2126,8 @@ def api_dashboard_kpi(request):
     today = _local_today()
 
     # ── 1. Bugünkü KPI'lar (rollup'tan, < 5ms) ──
-    kpi = get_dashboard_summary(store, today)
+    # Mağazası olmayan platform kullanıcısında tüm değerler 0 döner.
+    kpi = get_dashboard_summary(store, today) if store else defaultdict(int)
 
     # ── 2. Haftalık trend (son 7 gün) ──
     week_start = today - timedelta(days=6)
@@ -2162,7 +2164,7 @@ def api_dashboard_kpi(request):
             is_cancelled=False,
         )
         .count()
-    )
+    ) if store else 0
 
     # ── 5. Bugünkü personel mini-listesi ──
     today_employees = get_employee_performance(store, today, today)

@@ -2,6 +2,7 @@
 from decimal import Decimal, ROUND_HALF_UP
 from django.db import transaction
 from apps.products.models import Products
+from apps.stores.access import price_products
 from apps.stores.models import StorePriceCache, Stores, StoreModule
 from apps.crm.packages.models import SaaSModule, PackagePermissionMatrix
 
@@ -17,12 +18,9 @@ def compute_store_has_tl(store, use_cache: bool = True):
     Has Altın 24 Ayar ürününün global EUR alış/satış fiyatlarını döndürür.
     Margin kaldırıldı (Almanya akışı Kitco spot fiyatını doğrudan kullanır).
     """
-    try:
-        has_prod = Products.objects.get(name__iexact='Has Altın 24 Ayar')
-        base_buy = Decimal(has_prod.buy_price_eur or 0)
-        base_sale = Decimal(has_prod.sale_price_eur or 0)
-    except Products.DoesNotExist:
-        base_buy = base_sale = Decimal('0')
+    has_prod = price_products(store).filter(name__iexact='Has Altın 24 Ayar').first()
+    base_buy = Decimal(has_prod.buy_price_eur or 0) if has_prod else Decimal('0')
+    base_sale = Decimal(has_prod.sale_price_eur or 0) if has_prod else Decimal('0')
     # Almanya: "Has Altın 24 Ayar" ürünü yoksa/fiyatı boşsa Kitco spot (€/gr)
     if base_sale <= 0:
         from apps.live_board.services.kitco_price import kitco_gold_per_gram
@@ -493,7 +491,7 @@ def create_demo_store(
                 created_by=created_by,
                 title=f"[DEMO] {business_name}",
                 status='accepted',
-                currency='TRY',
+                currency='EUR',
                 notes='Otomatik oluşturulmuş demo teklifi. Fast-Track akışı.',
                 discount_amount=Decimal('0.00'),
                 tax_rate=Decimal('0.00'),

@@ -32,6 +32,7 @@ Stil:
 ==============================================================================
 """
 
+from apps.helpers.spreadsheets import plain_cells
 import io
 from decimal import Decimal
 
@@ -139,7 +140,7 @@ class XlsxExportService:
         self._sheet_stock_summary(wb)
 
         buf = io.BytesIO()
-        wb.save(buf)
+        plain_cells(wb).save(buf)
         buf.seek(0)
         return buf.read()
 
@@ -166,7 +167,7 @@ class XlsxExportService:
             ('Firma', self.company.title or '-'),
             ('Firma ID', str(self.company.id)),
             ('Mağaza Sayısı', self.stores.count()),
-            ('Yedek Tarihi', timezone.now().strftime('%d.%m.%Y %H:%M')),
+            ('Yedek Tarihi', timezone.localtime().strftime('%d.%m.%Y %H:%M')),
             ('', ''),
             ('=== KAYIT SAYILARI ===', ''),
             ('Barkodlu Ürün (GoldPurchases)', GoldPurchases.objects.filter(store__in=self.store_ids, is_deleted=False).count()),
@@ -226,7 +227,7 @@ class XlsxExportService:
             ws.cell(row=r_idx, column=11, value='Satıldı' if getattr(p, 'is_completed', False) else 'Stokta')
             ws.cell(row=r_idx, column=12, value=_safe_str(gp.created_by) if gp.created_by else '-')
             created_on = getattr(gp, 'created_on', None) or getattr(gp, 'created_at', None)
-            ws.cell(row=r_idx, column=13, value=created_on.strftime('%d.%m.%Y %H:%M') if created_on else '-')
+            ws.cell(row=r_idx, column=13, value=timezone.localtime(created_on).strftime('%d.%m.%Y %H:%M') if created_on else '-')
 
         _autosize_columns(ws)
 
@@ -275,7 +276,7 @@ class XlsxExportService:
         ).select_related('supplier').order_by('-created_on')
 
         for r_idx, sl in enumerate(qs.iterator(chunk_size=1000), start=2):
-            ws.cell(row=r_idx, column=1, value=sl.created_on.strftime('%d.%m.%Y %H:%M') if sl.created_on else '-')
+            ws.cell(row=r_idx, column=1, value=timezone.localtime(sl.created_on).strftime('%d.%m.%Y %H:%M') if sl.created_on else '-')
             sup = sl.supplier
             ws.cell(row=r_idx, column=2, value=(
                 getattr(sup, 'company_name', '') or
@@ -337,7 +338,7 @@ class XlsxExportService:
         ).select_related('customer').order_by('-created_on')
 
         for r_idx, cl in enumerate(qs.iterator(chunk_size=1000), start=2):
-            ws.cell(row=r_idx, column=1, value=cl.created_on.strftime('%d.%m.%Y %H:%M') if cl.created_on else '-')
+            ws.cell(row=r_idx, column=1, value=timezone.localtime(cl.created_on).strftime('%d.%m.%Y %H:%M') if cl.created_on else '-')
             cust = cl.customer
             ws.cell(row=r_idx, column=2, value=(
                 f"{getattr(cust, 'first_name', '')} {getattr(cust, 'last_name', '')}".strip()
@@ -369,7 +370,7 @@ class XlsxExportService:
         ).select_related('customer', 'product', 'employee', 'store').order_by('-date')
 
         for r_idx, p in enumerate(qs.iterator(chunk_size=500), start=2):
-            ws.cell(row=r_idx, column=1, value=p.date.strftime('%d.%m.%Y %H:%M') if p.date else '-')
+            ws.cell(row=r_idx, column=1, value=timezone.localtime(p.date).strftime('%d.%m.%Y %H:%M') if p.date else '-')
             ws.cell(row=r_idx, column=2, value=_safe_str(p.process_no))
             ws.cell(row=r_idx, column=3, value=_safe_str(p.process_type))
             cust = p.customer
@@ -437,6 +438,6 @@ class XlsxExportService:
             ws.cell(row=r_idx, column=5, value=_safe_decimal(getattr(ss, 'wac_hs', None))).number_format = NUMBER_FORMAT
             ws.cell(row=r_idx, column=6, value=_safe_decimal(getattr(ss, 'wac_tl', None))).number_format = TL_FORMAT
             updated = getattr(ss, 'updated_on', None) or getattr(ss, 'created_on', None)
-            ws.cell(row=r_idx, column=7, value=updated.strftime('%d.%m.%Y %H:%M') if updated else '-')
+            ws.cell(row=r_idx, column=7, value=timezone.localtime(updated).strftime('%d.%m.%Y %H:%M') if updated else '-')
 
         _autosize_columns(ws)

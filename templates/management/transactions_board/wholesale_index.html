@@ -1,6 +1,7 @@
 {% extends 'management/transactions_board/base.html' %}
 {% load static %}
 {% block header %}
+    <link href="{% static 'management/css/kp-pos-shell.css' %}?v=20261214b" rel="stylesheet" type="text/css"/>
 
     <style>
         .perakende-container,
@@ -1667,18 +1668,136 @@
                 font-size: .95rem;
             }
         }
+
+        /* ══ DE → TR toptan yaklaştırma (yalnız CSS; id/name/JS aynı) ══
+           Perakende ekranıyla aynı koyu panel dili; tedarikçi cari kutusu TR'deki
+           "Güncel Cari Durumu" gibi altın çerçeveli, döviz kutuları sade. */
+        .toptan-container {
+            --tx-line: #2F4468;
+            --tx-panel: rgba(26, 37, 58, .95);
+            --tx-ink: #E3EAF2;
+            --tx-dim: #A9B6C8;
+            padding: 12px 16px;
+        }
+
+        .toptan-container .retail-card {
+            background: var(--tx-panel);
+            border: 1px solid rgba(255, 255, 255, .06);
+            border-radius: 12px;
+            box-shadow: none;
+            color: var(--tx-ink);
+        }
+
+        .toptan-container .retail-card::before {
+            display: none;
+        }
+
+        .toptan-container .retail-card:hover {
+            transform: none;
+            box-shadow: none;
+        }
+
+        .toptan-container .retail-h5 {
+            font-size: 12px;
+            font-weight: 800;
+            letter-spacing: .8px;
+            text-transform: uppercase;
+            color: var(--tx-ink);
+        }
+
+        .toptan-container .retail-h5 i {
+            color: #FFD700;
+            font-size: 14px;
+        }
+
+        .toptan-container .ops-table thead th {
+            color: var(--tx-dim) !important;
+            font-size: 10.5px !important;
+            font-weight: 700;
+            letter-spacing: .4px;
+            text-transform: uppercase;
+        }
+
+        /* Kasa özeti (Euro / Has durumu) */
+        .toptan-container .height-total-right .balance-card {
+            background: var(--tx-panel);
+            border: 1px solid rgba(255, 255, 255, .06);
+            border-radius: 12px;
+            box-shadow: none;
+        }
+
+        .toptan-container .height-total-right .balance-card h6 {
+            font-size: 12px;
+            font-weight: 800;
+            letter-spacing: .8px;
+        }
+
+        .toptan-container .balance-card:hover {
+            transform: none;
+            box-shadow: none;
+        }
+
+        /* Tedarikçi cari kutusu */
+        .toptan-container .supplier-summary {
+            border: 1.5px solid rgba(255, 215, 0, .6);
+            box-shadow: 0 0 0 3px rgba(255, 215, 0, .06);
+        }
+
+        .toptan-container #balancePlaceholder {
+            font-size: 12.5px;
+            font-style: normal;
+            color: var(--tx-dim) !important;
+        }
+
+        .toptan-container #balanceCards .balance-card {
+            padding: 8px 10px;
+            border-radius: 10px;
+            background: rgba(255, 255, 255, .025);
+            border: 1px solid var(--tx-line);
+            box-shadow: none;
+            text-align: left;
+            cursor: pointer;
+        }
+
+        .toptan-container #balanceCards .balance-card:hover {
+            border-color: rgba(255, 215, 0, .45);
+        }
+
+        .toptan-container #balanceCards .balance-card h6 {
+            margin: 0 0 6px;
+            padding-bottom: 6px;
+            border-bottom: 1px solid var(--tx-line);
+            text-align: left;
+            font-size: 11.5px;
+            font-weight: 800;
+            letter-spacing: .6px;
+            color: var(--tx-ink);
+        }
+
+        .toptan-container #balanceCards .balance-values {
+            border-top: 0;
+            padding-top: 0;
+            margin-bottom: 6px;
+            font-size: 12px;
+            color: var(--tx-dim);
+        }
+
+        .toptan-container #balanceCards .balance-net {
+            padding: 4px 6px;
+            border-radius: 6px;
+            background: rgba(0, 0, 0, .18);
+            font-size: 12.5px;
+            text-align: left;
+        }
     </style>
 
 {% endblock header %}
 
 {% block body %}
-    <nav class="quick-nav">
-        <a href="{% url 'accounts:profile' %}">Anasayfa</a>
-        <a href="{% url 'transactions-board:fast-index' %}">Hızlı İşlem</a>
-        <a href="{% url 'transactions-board:retail-index' %}">Perakende İşlem</a>
-        <a href="{% url 'transactions-board:wholesale-index' %}" class="active">Toptan İşlem</a>
-        <a href="{% url 'transactions-board:operations-index' %}">İşlemler</a>
-    </nav>
+    {% include 'management/transactions_board/_pos_topbar.html' %}
+    <div class="fi-shell">
+    {% include 'management/transactions_board/_pos_icon_rail.html' %}
+    <div class="fi-shell-main">
 
     <div class="toptan-container">
         <div class="row">
@@ -1859,20 +1978,20 @@
                             <div class="row g-2">
                                 <div class="col-6">
                                     <div class="balance-card">
-                                        <h6><i class="bi bi-currency-lira"></i> TL DURUMU</h6>
+                                        <h6><i class="bi bi-currency-euro"></i> EURO DURUMU</h6>
                                         <div class="balance-values">
                                             <div style="border-right: 1px solid rgba(255,255,255,0.1)">
                                                 <span class="label">GİRİŞ</span>
-                                                <span id="sesPurchaseTl" class="text-danger fw-bold">0.00 ₺</span>
+                                                <span id="sesPurchaseTl" class="text-danger fw-bold">0.00 {{ store_currency_symbol|default:'€' }}</span>
                                             </div>
                                             <div>
                                                 <span class="label">ÇIKIŞ</span>
-                                                <span id="sesSaleTl" class="text-success fw-bold">0.00 ₺</span>
+                                                <span id="sesSaleTl" class="text-success fw-bold">0.00 {{ store_currency_symbol|default:'€' }}</span>
                                             </div>
                                         </div>
                                         <div class="balance-net">
                                             <span class="label d-inline me-1">NET:</span>
-                                            <span id="sesNetTl">0.00 ₺</span>
+                                            <span id="sesNetTl">0.00 {{ store_currency_symbol|default:'€' }}</span>
                                         </div>
                                     </div>
                                 </div>
@@ -1941,6 +2060,8 @@
 
             </div>
         </div>
+    </div>
+    </div>
     </div>
 
     <!-- ════════════════════════════════════════════════════════════════ -->
@@ -2440,7 +2561,7 @@
 
                     d.data.forEach((c, i) => {
                         const sel = (!wasKasalar && i === idx) ? ' selected' : '';
-                        list.append(`<li class="category-item${sel}">${c.name}</li>`);
+                        list.append(`<li class="category-item${sel}">${kpEscape(c.name)}</li>`);
                     });
 
                     // FAZ 23: Kasalar sanal kategorisini yeniden ekle
@@ -2534,7 +2655,7 @@
         function loadSuppliers() {
             fetch('/suppliers/get-suppliers').then(r => r.json()).then(l => {
                 const s = $('#balance_supplier_select').empty().append('<option value="">Seçiniz</option>');
-                l.forEach(o => s.append(`<option value="${o.id}">${o.company_name}</option>`));
+                l.forEach(o => s.append(`<option value="${o.id}">${kpEscape(o.company_name)}</option>`));
                 const sv = localStorage.getItem(LAST_SUPP_KEY);
                 if (sv) s.val(sv).trigger('change')
             })
@@ -2550,7 +2671,7 @@
                 if (!d.data || d.data.length === 0) return;
 
                 d.data.forEach((c, i) => {
-                    cl.append(`<li class="category-item${i ? '' : ' selected'}">${c.name}</li>`);
+                    cl.append(`<li class="category-item${i ? '' : ' selected'}">${kpEscape(c.name)}</li>`);
                     if (!i) {
                         renderProducts(c.products);
                         // FAZ 70: Sayfa ilk açılışında default seçili kategori
@@ -2613,7 +2734,7 @@
                     // Toptan tarafında adet bazlı ürünlerde de maskeleme yok — tam sayı.
                     stok = `${p.stock_pieces} adet`;
                 }
-                ul.append(`<li class="product-item" data-id="${p.id}"><span class="product-name">${p.name || p.barcode}</span><span class="stock-info">${stok}</span></li>`)
+                ul.append(`<li class="product-item" data-id="${p.id}"><span class="product-name">${kpEscape(p.name || p.barcode)}</span><span class="stock-info">${stok}</span></li>`)
             });
             $('.product-item').click(function () {
                 const p = arr.find(x => x.id == $(this).data('id'));
@@ -2915,14 +3036,14 @@
                     maximumFractionDigits: 2
                 });
 
-                $('#sesPurchaseTl').text(f2(totalEntryTl) + ' ₺');
-                $('#sesSaleTl').text(f2(totalExitTl) + ' ₺');
+                $('#sesPurchaseTl').text(f2(totalEntryTl) + ' {{ store_currency_symbol|default:'€' }}');
+                $('#sesSaleTl').text(f2(totalExitTl) + ' {{ store_currency_symbol|default:'€' }}');
                 $('#sesPurchaseHs').text(f2(totalEntryHs));
                 $('#sesSaleHs').text(f2(totalExitHs));
 
                 const netTl = totalEntryTl - totalExitTl;
                 const elNetTl = $('#sesNetTl');
-                elNetTl.text(f2(Math.abs(netTl)) + ' ₺');
+                elNetTl.text(f2(Math.abs(netTl)) + ' {{ store_currency_symbol|default:'€' }}');
                 elNetTl.removeClass('text-success text-danger');
                 if (netTl > 0) elNetTl.addClass('text-success');
                 else if (netTl < 0) elNetTl.addClass('text-danger');
@@ -3915,6 +4036,7 @@
             })
 
             function sync() {
+                if (!fromSel.selectedOptions[0] || !toSel.selectedOptions[0]) return;
                 fromPid.value = fromSel.selectedOptions[0].dataset.pid;
                 toPid.value = toSel.selectedOptions[0].dataset.pid;
 

@@ -2,97 +2,185 @@
 {% load static %}
 
 {% block header %}
+    <style>
+        /* Platform yönetimi ekranları — TR "kp-crm" görünümünün sayfa-yerel özeti */
+        .kpa {
+            --a-surface: #fff; --a-surface-2: #f8fafc; --a-muted-bg: #f1f5f9; --a-border: #e2e8f0;
+            --a-border-strong: #cbd5e1; --a-text: #0f172a; --a-text-2: #334155; --a-muted: #64748b;
+            --a-faint: #94a3b8; --a-primary: #2563eb; --a-primary-ink: #1d4ed8; --a-primary-soft: #eff6ff;
+            --a-success: #16a34a; --a-success-ink: #15803d; --a-success-soft: #ecfdf3;
+            --a-danger: #dc2626; --a-danger-ink: #b91c1c; --a-danger-soft: #fef2f2;
+            --a-warning-ink: #b45309; --a-warning-soft: #fffbeb; --a-violet: #7c3aed; --a-violet-soft: #f5f3ff;
+            color: var(--a-text); font-size: 13px; padding: 18px 22px 28px;
+        }
+        [data-bs-theme="dark"] .kpa {
+            --a-surface: #1b1c22; --a-surface-2: #15171c; --a-muted-bg: #26272f; --a-border: #363843;
+            --a-border-strong: #4b4d5a; --a-text: #e5e7eb; --a-text-2: #cbd5e1; --a-muted: #9a9cae; --a-faint: #808290;
+            --a-primary-soft: rgba(37, 99, 235, .18); --a-success-soft: rgba(22, 163, 74, .16);
+            --a-danger-soft: rgba(220, 38, 38, .16); --a-warning-soft: rgba(245, 158, 11, .14); --a-violet-soft: rgba(124, 58, 237, .18);
+        }
+        .kpa a { text-decoration: none; }
+        .kpa :is(.kpa-btn, .kpa-kpi__icon, .kpa-search, .kpa-badge, .kpa-trend) i { color: inherit; font-size: inherit; line-height: inherit; }
+        .kpa .kpa-card { background: var(--a-surface); border: 1px solid var(--a-border); border-radius: 10px; box-shadow: 0 1px 2px rgba(16, 24, 40, .04); }
+        .kpa .kpa-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 16px; flex-wrap: wrap; margin-bottom: 14px; }
+        .kpa .kpa-head h1 { font-size: 22px; font-weight: 700; margin: 0 0 2px; color: var(--a-text); }
+        .kpa .kpa-head p { margin: 0; color: var(--a-muted); font-size: 13px; }
+        .kpa .kpa-head__actions { display: flex; gap: 8px; align-items: center; flex: 1 1 420px; justify-content: flex-end; flex-wrap: wrap; }
+        .kpa .kpa-btn {
+            display: inline-flex; align-items: center; justify-content: center; gap: 6px; height: 34px; padding: 0 12px;
+            border-radius: 6px; font-size: 12.5px; font-weight: 600; line-height: 1; cursor: pointer; white-space: nowrap;
+            border: 1px solid var(--a-border); background: var(--a-surface); color: var(--a-text-2);
+        }
+        .kpa .kpa-btn:hover { border-color: var(--a-border-strong); color: var(--a-text); }
+        .kpa .kpa-btn--primary { background: var(--a-primary); border-color: var(--a-primary); color: #fff; }
+        .kpa .kpa-btn--primary:hover { background: var(--a-primary-ink); border-color: var(--a-primary-ink); color: #fff; }
+        .kpa .kpa-btn--soft { background: var(--a-primary-soft); border-color: transparent; color: var(--a-primary); }
+        .kpa .kpa-btn--sm { height: 28px; padding: 0 10px; font-size: 12px; }
+        .kpa .kpa-btn--icon { width: 32px; padding: 0; }
+        .kpa .kpa-search { position: relative; flex: 0 1 380px; min-width: 240px; }
+        .kpa .kpa-search i { position: absolute; left: 10px; top: 50%; transform: translateY(-50%); color: var(--a-faint); font-size: 13px; }
+        .kpa .kpa-input, .kpa .kpa-select {
+            height: 34px; border: 1px solid var(--a-border); border-radius: 6px; background-color: var(--a-surface);
+            color: var(--a-text-2); font-size: 12.5px; padding: 0 10px;
+        }
+        .kpa .kpa-input:focus, .kpa .kpa-select:focus { outline: none; border-color: var(--a-primary); box-shadow: 0 0 0 3px rgba(37, 99, 235, .15); }
+        .kpa .kpa-search .kpa-input { width: 100%; padding-left: 30px; }
+        .kpa .kpa-select {
+            min-width: 132px; padding-right: 26px; appearance: none;
+            background-image: url("data:image/svg+xml,%3csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3e%3cpath fill='none' stroke='%2364748b' stroke-linecap='round' stroke-linejoin='round' stroke-width='2' d='m2 5 6 6 6-6'/%3e%3c/svg%3e");
+            background-repeat: no-repeat; background-position: right 9px center; background-size: 11px;
+        }
+        .kpa .kpa-select.is-set { border-color: rgba(37, 99, 235, .55); color: var(--a-primary-ink); background-color: var(--a-primary-soft); }
+        .kpa .kpa-kpis { display: grid; gap: 12px; margin-bottom: 14px; grid-template-columns: repeat(4, minmax(0, 1fr)); }
+        .kpa .kpa-kpi { display: flex; gap: 10px; align-items: center; padding: 12px; min-height: 88px; }
+        .kpa .kpa-kpi__icon { width: 40px; height: 40px; border-radius: 10px; flex: 0 0 auto; font-size: 18px; display: inline-flex; align-items: center; justify-content: center; }
+        .kpa .kpa-kpi__icon--blue { background: var(--a-primary-soft); color: var(--a-primary); }
+        .kpa .kpa-kpi__icon--green { background: var(--a-success-soft); color: var(--a-success); }
+        .kpa .kpa-kpi__icon--orange { background: #fff4e5; color: #ea580c; }
+        .kpa .kpa-kpi__icon--red { background: var(--a-danger-soft); color: var(--a-danger); }
+        .kpa .kpa-kpi__icon--violet { background: var(--a-violet-soft); color: var(--a-violet); }
+        .kpa .kpa-kpi__label { font-size: 12px; color: var(--a-muted); margin-bottom: 2px; white-space: nowrap; }
+        .kpa .kpa-kpi__value { font-size: 22px; font-weight: 700; color: var(--a-text); line-height: 1.15; display: flex; align-items: center; gap: 8px; flex-wrap: wrap; font-variant-numeric: tabular-nums; }
+        .kpa .kpa-kpi__sub { font-size: 11.5px; color: var(--a-muted); margin-top: 3px; }
+        .kpa .kpa-trend { font-size: 11px; font-weight: 700; padding: 2px 6px; border-radius: 5px; background: var(--a-success-soft); color: var(--a-success-ink); }
+        .kpa .kpa-filters { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; padding: 12px; border-bottom: 1px solid var(--a-border); }
+        .kpa .kpa-filters__spacer { flex: 1 1 auto; }
+        .kpa .kpa-bulk { display: none; align-items: center; gap: 10px; padding: 8px 12px; background: var(--a-primary-soft); border-bottom: 1px solid var(--a-border); font-size: 12.5px; color: var(--a-primary-ink); font-weight: 600; }
+        .kpa .kpa-bulk.is-visible { display: flex; }
+        .kpa .kpa-link { color: var(--a-primary); font-weight: 600; font-size: 12px; background: none; border: 0; padding: 0; cursor: pointer; }
+        .kpa .kpa-badge { display: inline-flex; align-items: center; gap: 4px; height: 22px; padding: 0 8px; border-radius: 6px; font-size: 11.5px; font-weight: 600; line-height: 1; white-space: nowrap; border: 1px solid transparent; }
+        .kpa .kpa-badge--success { background: var(--a-success-soft); color: var(--a-success-ink); border-color: rgba(22, 163, 74, .25); }
+        .kpa .kpa-badge--danger { background: var(--a-danger-soft); color: var(--a-danger-ink); border-color: rgba(220, 38, 38, .25); }
+        .kpa .kpa-badge--warning { background: var(--a-warning-soft); color: var(--a-warning-ink); border-color: rgba(245, 158, 11, .3); }
+        .kpa .kpa-badge--info { background: var(--a-primary-soft); color: var(--a-primary-ink); border-color: rgba(37, 99, 235, .22); }
+        .kpa .kpa-badge--neutral { background: var(--a-muted-bg); color: var(--a-muted); border-color: var(--a-border); }
+        .kpa .kpa-badge--violet { background: var(--a-violet-soft); color: var(--a-violet); border-color: rgba(124, 58, 237, .25); }
+        .kpa .kpa-tablewrap { overflow-x: auto; }
+        .kpa table.kpa-table { width: 100% !important; border-collapse: separate; border-spacing: 0; margin: 0 !important; }
+        .kpa table.kpa-table thead th {
+            background: var(--a-surface-2); font-size: 10.5px; font-weight: 700; letter-spacing: .02em; text-transform: uppercase;
+            color: var(--a-muted); padding: 10px 8px !important; white-space: nowrap; border-bottom: 1px solid var(--a-border) !important;
+        }
+        .kpa table.kpa-table tbody td { padding: 8px 8px !important; border-bottom: 1px solid var(--a-border) !important; vertical-align: middle; font-size: 12.5px; color: var(--a-text-2); }
+        .kpa table.kpa-table tbody tr:hover td { background: var(--a-surface-2); }
+        .kpa table.kpa-table tbody tr.is-selected td { background: var(--a-primary-soft); }
+        .kpa .kpa-firm { display: flex; align-items: center; gap: 10px; min-width: 0; }
+        .kpa .kpa-firm__name { color: var(--a-primary); font-weight: 600; font-size: 13px; display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 240px; }
+        .kpa .kpa-firm__name:hover { color: var(--a-primary-ink); text-decoration: underline; }
+        .kpa .kpa-firm__sub { font-size: 11.5px; color: var(--a-muted); white-space: nowrap; }
+        .kpa .kpa-logo { width: 30px; height: 30px; border-radius: 8px; flex: 0 0 auto; overflow: hidden; display: inline-flex; align-items: center; justify-content: center; background: #f6ead7; color: #92400e; font-weight: 700; font-size: 14px; border: 1px solid var(--a-border); }
+        .kpa .kpa-logo img { width: 100%; height: 100%; object-fit: cover; }
+        .kpa .kpa-cell2 { line-height: 1.35; white-space: nowrap; }
+        .kpa .kpa-cell2 .l2 { font-size: 11.5px; color: var(--a-muted); }
+        .kpa .kpa-foot { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; padding: 10px 12px; font-size: 12px; color: var(--a-muted); }
+        .kpa .kpa-foot .dataTables_info { padding: 0 !important; font-size: 12px; color: var(--a-muted); }
+        .kpa .kpa-foot .dataTables_length select { height: 32px; font-size: 12px; }
+        .kpa .kpa-empty { text-align: center; padding: 36px 16px !important; color: var(--a-muted); }
+        @media (max-width: 1199.98px) { .kpa .kpa-kpis { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+        @media (max-width: 767.98px) {
+            .kpa { padding: 12px 12px 80px; }
+            .kpa .kpa-search { flex-basis: 100%; min-width: 0; }
+            .kpa .kpa-filters .kpa-select { flex: 1 1 140px; }
+            .kpa .kpa-head__actions { justify-content: flex-start; }
+        }
+        @media (max-width: 479.98px) { .kpa .kpa-kpis { grid-template-columns: minmax(0, 1fr); } }
+        .kpa-kind { display: flex; align-items: flex-start; gap: .65rem; border: 1px solid #e2e8f0; border-radius: 8px; padding: .6rem .8rem; cursor: pointer; margin: 0; }
+        .kpa-kind:has(input:checked) { border-color: #2563eb; background: #eff6ff; }
+        [data-bs-theme="dark"] .kpa-kind { border-color: #363843; }
+        [data-bs-theme="dark"] .kpa-kind:has(input:checked) { background: rgba(37, 99, 235, .18); }
+        .kpa-kind .t { display: block; font-size: .9rem; font-weight: 600; }
+        .kpa-kind .d { display: block; font-size: .75rem; color: #94a3b8; }
+        .kpa .kpa-bulk.d-none { display: none !important; }
+    </style>
 {% endblock header %}
 
 {% block body %}
-    <div class="app-main flex-column flex-row-fluid " id="kt_app_main"
-         style="border-style: groove;border-radius: 10px;border-color: aliceblue;">
+    <div class="app-main flex-column flex-row-fluid" id="kt_app_main">
         <div class="d-flex flex-column flex-column-fluid">
-            <div id="kt_app_toolbar" class="app-toolbar py-3 py-lg-6">
-                <div id="kt_app_toolbar_container" class="app-container container-xxl d-flex flex-stack">
-                    <div class="page-title d-flex flex-column justify-content-center flex-wrap me-3">
-                        <h1 class="page-heading d-flex text-gray-900 fw-bold fs-3 flex-column justify-content-center my-0">
-                            Roller</h1>
-                        <ul class="breadcrumb breadcrumb-separatorless fw-semibold fs-7 my-0 pt-1">
-                            <li class="breadcrumb-item text-muted">
-                                <a href="{% url 'roles:index' %}" class="text-muted text-hover-primary">Roller</a>
-                            </li>
-                        </ul>
-                    </div>
-                    <div class="d-flex align-items-center gap-2 gap-lg-3">
-                        <div id="kt_toolbar_container"
-                             class="container-xxl d-flex flex-stack flex-wrap"
-                             style="max-width: 100%;">
-                            <div class="page-title d-flex flex-column me-3">
-                                <div id="kt_datatable_example_buttons" class="d-none"></div>
+            <div id="kt_app_content" class="app-content flex-column-fluid p-0">
+                <div id="kt_app_content_container" class="container-fluid p-0">
+                    <div class="kpa">
+                        <div class="kpa-head">
+                            <div>
+                                <h1>Rol Yönetimi</h1>
+                                <p>Sistem rolleri, mağaza rolleri ve dernek / oda rolleri</p>
                             </div>
-                            <div class="d-flex align-items-center gap-2 gap-lg-3">
-                                <button type="button" class="btn btn-light-danger me-3"
-                                        data-bs-toggle="tooltip" id="deleteSelected">
-                                    <i class="fa-solid fa-trash-can"></i>
+                            <div class="kpa-head__actions">
+                                <div id="kt_datatable_example_buttons" class="d-none"></div>
+                                <button type="button" class="kpa-btn kpa-btn--primary" onclick="openAddModal()">
+                                    <i class="fa-solid fa-plus"></i> Yeni Rol
                                 </button>
-                                <button type="button" class="btn btn-light-success me-3"
-                                        data-bs-toggle="tooltip" title="Durum Değiştir"
-                                        id="changeStatusSelected">
-                                    <i class="fa-solid fa-circle-check"></i>
-                                </button>
-                                <a href="#" class="btn btn-primary" onclick="openAddModal()">
-                                    <i class="ki-duotone ki-plus fs-2"></i>
-                                    Ekle
-                                </a>
                             </div>
                         </div>
-                    </div>
-                </div>
-            </div>
 
-            <div id="kt_app_content" class="app-content  flex-column-fluid ">
-                <div id="kt_app_content_container" class=" container-fluid ">
-                    <div id="kt_content_container" class="d-flex flex-column-fluid align-items-start container-xxl"
-                         style="max-width: 100%;">
-                        <div class="content flex-row-fluid" id="kt_content">
-                            <div class="row">
-                                <div class="col-md-12">
-                                    <div class="card ">
-                                        <div class="card-body">
-                                            <div class="table-responsive">
-                                                <div class="d-flex flex-stack mb-5 ">
-                                                    <div class="d-flex justify-content-end align-items-center d-none"
-                                                         data-kt-docs-table-toolbar="selected">
-                                                        <div class="fw-bold me-5">
-                                                            <span class="me-2"
-                                                                  data-kt-docs-table-select="selected_count"></span>
-                                                            Seçildi
-                                                        </div>
-                                                    </div>
-                                                </div>
-
-                                                <table id="kt_datatable_example_1"
-                                                       class="table align-middle table-row-dashed fs-6 gy-5">
-                                                    <thead>
-                                                    <tr class="text-start text-gray-400 fw-bold fs-7 text-uppercase gs-0">
-                                                        <th class="w-10px pe-2 " data-dt-column="0" rowspan="1"
-                                                            colspan="1">
-                                                            <div class="form-check form-check-sm form-check-custom form-check-solid me-3">
-                                                                <input class="form-check-input" type="checkbox"
-                                                                       data-kt-check="true"
-                                                                       data-kt-check-target="#kt_table_rows .form-check-input">
-                                                            </div>
-                                                        </th>
-                                                        <th>Ad</th>
-                                                        <th>Kategori</th>
-                                                        <th>Mağaza</th>
-                                                        <th>Durumu</th>
-                                                        <th class="text-end min-w-100px">Detay</th>
-                                                    </tr>
-                                                    </thead>
-                                                    <tbody class="text-gray-600 fw-semibold">
-                                                    </tbody>
-                                                </table>
-                                            </div>
-                                        </div>
-                                    </div>
+                        <div class="kpa-card">
+                            <div class="kpa-filters">
+                                <h3 class="fs-5 fw-bold mb-0 me-2">Roller</h3>
+                                <span class="kpa-filters__spacer"></span>
+                                <div class="kpa-search" style="flex-basis:220px;min-width:180px;">
+                                    <i class="fa-solid fa-magnifying-glass"></i>
+                                    <input type="search" class="kpa-input" id="kpaSearch" placeholder="Rol ara..." aria-label="Rol ara">
                                 </div>
+                                <select class="kpa-select" id="fCategory" aria-label="Rol türü" style="min-width:170px;">
+                                    <option value="">Tüm türler</option>
+                                    <option value="SYSTEM">Sistem Rolü</option>
+                                    <option value="STORE">Mağaza Rolü</option>
+                                    <option value="CHAMBER">Dernek / Oda</option>
+                                </select>
+                                <select class="kpa-select" id="fStatus" aria-label="Durum">
+                                    <option value="">Tüm durumlar</option>
+                                    <option value="active">Aktif</option>
+                                    <option value="passive">Pasif</option>
+                                </select>
+                            </div>
+
+                            <div class="kpa-bulk d-none is-visible" data-kt-docs-table-toolbar="selected" role="region" aria-live="polite">
+                                <span><span data-kt-docs-table-select="selected_count"></span> rol seçildi</span>
+                                <button type="button" class="kpa-btn kpa-btn--sm" id="changeStatusSelected" title="Durum Değiştir">
+                                    <i class="fa-solid fa-power-off"></i> Durumu Değiştir
+                                </button>
+                                <button type="button" class="kpa-btn kpa-btn--sm text-danger" id="deleteSelected" title="Seçilileri Sil">
+                                    <i class="fa-solid fa-trash-can"></i> Sil
+                                </button>
+                            </div>
+
+                            <div class="kpa-tablewrap">
+                                <table id="kt_datatable_example_1" class="kpa-table table align-middle w-100">
+                                    <thead>
+                                    <tr>
+                                        <th class="text-center" style="width:38px;">
+                                            <input class="form-check-input" type="checkbox" aria-label="Hepsini seç">
+                                        </th>
+                                        <th>Rol</th>
+                                        <th>Tür</th>
+                                        <th>Mağaza</th>
+                                        <th>Durum</th>
+                                        <th class="text-end">İşlemler</th>
+                                    </tr>
+                                    </thead>
+                                    <tbody>
+                                    </tbody>
+                                </table>
                             </div>
                         </div>
                     </div>
@@ -103,51 +191,54 @@
 
     <div class="modal fade" id="addRoleModal" tabindex="-1" aria-labelledby="addRoleModalLabel"
          aria-hidden="true">
-        <div class="modal-dialog">
+        <div class="modal-dialog modal-dialog-centered">
             <div class="modal-content">
-                <div class="modal-header">
-                    <h5 class="modal-title" id="addBankModalLabel">Rol Tanımla</h5>
-                    <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
-                </div>
-                <div class="modal-body">
-                    <form method="POST" id="addForm">
+                <form method="POST" id="addForm">
+                    <div class="modal-header border-0 pb-0">
+                        <h5 class="modal-title fw-bold" id="addRoleModalLabel">Yeni Rol</h5>
+                        <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Kapat"></button>
+                    </div>
+                    <div class="modal-body">
                         {% csrf_token %}
                         <input type="hidden" id="record_id" name="record_id">
 
-                        <div class="row mb-3">
-                            <div class="col-md-12">
-                                <label for="category" class="form-label fw-bold">Rol Kategorisi</label>
-                                <select class="form-select" id="category" name="category" required>
-                                    <option value="STORE" selected>Mağaza Rolü (Kuyumcular İçin)</option>
-                                    <option value="SYSTEM">Sistem Rolü (Konasoft Personeli İçin)</option>
-                                    <option value="CHAMBER">Dernek / Oda</option>
-                                </select>
-                                <div class="form-text text-muted">
-                                    'Mağaza Rolü' seçerseniz, bu rol müşterilerin personel ekleme ekranında görünür.
-                                </div>
-                            </div>
+                        <label class="form-label">Rol Türü</label>
+                        <select class="d-none" id="category" name="category" required>
+                            <option value="STORE" selected>Mağaza Rolü (Kuyumcular İçin)</option>
+                            <option value="SYSTEM">Sistem Rolü (Konasoft Personeli İçin)</option>
+                            <option value="CHAMBER">Dernek / Oda</option>
+                        </select>
+                        <div class="d-flex flex-column gap-2 mb-4" id="kpaKindCards">
+                            <label class="kpa-kind">
+                                <input class="form-check-input" type="radio" name="kpa_kind" value="STORE" checked>
+                                <span><span class="t">Mağaza Rolü</span><span class="d">Kuyumcular için; müşterilerin personel ekleme ekranında görünür.</span></span>
+                            </label>
+                            <label class="kpa-kind">
+                                <input class="form-check-input" type="radio" name="kpa_kind" value="SYSTEM">
+                                <span><span class="t">Sistem Rolü</span><span class="d">Konasoft personeli için platform yetkileri; mağazalara atanmaz.</span></span>
+                            </label>
+                            <label class="kpa-kind">
+                                <input class="form-check-input" type="radio" name="kpa_kind" value="CHAMBER">
+                                <span><span class="t">Dernek / Oda</span><span class="d">Kuyumcu dernek ve oda kullanıcıları için.</span></span>
+                            </label>
                         </div>
 
-                        <div class="row mb-3">
-                            <div class="col-md-12">
-                                <label for="name" class="form-label fw-bold">Rol Adı</label>
-                                <input type="text" class="form-control" id="name" name="name"
-                                       placeholder="Örn: Tezgahtar, Muhasebe..." required>
-                            </div>
+                        <div class="mb-4">
+                            <label for="name" class="form-label">Rol Adı</label>
+                            <input type="text" class="form-control" id="name" name="name"
+                                   placeholder="Örn: Tezgahtar, Muhasebe..." required>
                         </div>
 
-                        <div class="row mb-3">
-                            <div class="col-md-12">
-                                <label for="description" class="form-label">Açıklama</label>
-                                <textarea class="form-control" id="description" name="description" rows="3"></textarea>
-                            </div>
+                        <div>
+                            <label for="description" class="form-label">Açıklama</label>
+                            <textarea class="form-control" id="description" name="description" rows="3"></textarea>
                         </div>
-
-                        <div class="text-end">
-                            <button type="submit" id="btnSave" class="btn btn-primary">Kaydet</button>
-                        </div>
-                    </form>
-                </div>
+                    </div>
+                    <div class="modal-footer">
+                        <button type="button" class="btn btn-light" data-bs-dismiss="modal">İptal</button>
+                        <button type="submit" id="btnSave" class="btn btn-primary">Kaydet <i class="fa-solid fa-arrow-right ms-1"></i></button>
+                    </div>
+                </form>
             </div>
         </div>
     </div>
@@ -165,13 +256,14 @@
 
                 var initDatatable = function () {
                     dt = $("#kt_datatable_example_1").DataTable({
-                        "dom": '<"top"lf>rt<"bottom"ip><"clear">',
+                        "dom": 'rt<"kpa-foot"i p l>',
                         "info": true,
                         "paging": true,
                         searchDelay: 400,
                         processing: true,
                         serverSide: true,
                         "orderMulti": false,
+                        "order": [[1, "asc"]],
                         "autoWidth": false,
                         stateSave: true,
                         colReorder: true,
@@ -184,6 +276,10 @@
                         "ajax": {
                             "url": "{% url 'roles:get-all' %}",
                             "type": "GET",
+                            "data": function (d) {
+                                d.category = $('#fCategory').val();
+                                d.status = $('#fStatus').val();
+                            }
                         },
                         "columns": [
                             // 0. CHECKBOX
@@ -205,36 +301,35 @@
                                 "render": function (data, type, row) {
                                     if (row['id']) {
                                         var url = '/roles/detail/' + row['id'];
-                                        return '<a style="color: #78829D;" href="' + url + '" class="text-primary fw-bold">' + data + '</a>';
+                                        return '<a href="' + url + '" class="kpa-firm__name">' + kpEscape(data) + '</a>' +
+                                            (row.description ? '<div class="kpa-firm__sub text-truncate" style="max-width:280px">' + kpEscape(row.description) + '</div>' : '');
                                     }
-                                    return data;
+                                    return kpEscape(data);
                                 }
                             },
                             // 2. KATEGORİ
                             {
                                 "data": "category",
-                                "className": "text-center",
                                 "render": function (data, type, row) {
                                     if (data === 'SYSTEM') {
-                                        return '<span class="badge badge-light-primary fs-8 fw-bold">Konasoft (Sistem)</span>';
+                                        return '<span class="kpa-badge kpa-badge--info">Sistem Rolü</span>';
                                     } else if (data === 'CHAMBER')  {
-                                        return '<span class="badge badge-light-warning fs-8 fw-bold">Dernek (Oda)</span>';
+                                        return '<span class="kpa-badge kpa-badge--violet">Dernek / Oda</span>';
                                     } else  {
-                                        return '<span class="badge badge-light-warning fs-8 fw-bold">Kuyumcu (Mağaza)</span>';
+                                        return '<span class="kpa-badge kpa-badge--warning">Mağaza Rolü</span>';
                                     }
                                 }
                             },
                             // 3. MAĞAZA (Faz 12.4)
                             {
                                 "data": "store_name",
-                                "className": "text-center",
                                 "orderable": false,
                                 "render": function (data, type, row) {
                                     if (row.is_global) {
-                                        return '<span class="badge badge-light-success fs-8">Global</span>';
+                                        return '<span class="kpa-badge kpa-badge--success">Global</span>';
                                     }
                                     if (data) {
-                                        return '<span class="badge badge-light-info fs-8">' + data + '</span>';
+                                        return '<span class="kpa-badge kpa-badge--neutral">' + kpEscape(data) + '</span>';
                                     }
                                     return '<span class="text-muted">—</span>';
                                 }
@@ -242,14 +337,12 @@
                             // 4. DURUM
                             {
                                 "data": "is_active",
-                                "width": "150px",
-                                "class": "text-center",
                                 "render": function (data, type, row, meta) {
                                     if (type === "display") {
                                         if (data === true) {
-                                            return "<span class='mb-1 badge font-medium bg-light-success text-success'>Aktif</span>";
+                                            return "<span class='kpa-badge kpa-badge--success'>Aktif</span>";
                                         }
-                                        return "<span class='mb-1 badge font-medium bg-light-danger text-danger'>Pasif</span>";
+                                        return "<span class='kpa-badge kpa-badge--danger'>Pasif</span>";
                                     }
                                     return data;
                                 }
@@ -260,23 +353,26 @@
                                 orderable: false,
                                 className: 'text-end',
                                 render: function (data, type, row) {
-                                    // Verileri JS içinde kullanmak için temizliyoruz
-                                    let desc = row['description'] ? row['description'].replace(/'/g, "\\'") : "";
-                                    let name = row['name'] ? row['name'].replace(/'/g, "\\'") : "";
-                                    let cat = row['category'];
-
+                                    if (!row['can_edit']) return '';
                                     // edit_record_product fonksiyonuna tüm verileri gönderiyoruz
-                                    let infoButton = '<a href="#" onclick="edit_record_product(\'' + row['id'] + '\', \'' + name + '\', \'' + desc + '\', \'' + cat + '\')"' +
-                                        ' class="btn btn-light btn-active-light-primary btn-sm" title="Detay Göster">' +
-                                        '<i class="ki-duotone ki-entrance-left" style="font-size: 1.7em;"><span class="path1"></span><span class="path2"></span></i></a>';
+                                    let infoButton = '<a href="#" onclick="edit_record_product(\'' + row['id'] + '\', ' + kpJsArg(row['name']) + ', ' + kpJsArg(row['description']) + ', \'' + row['category'] + '\')"' +
+                                        ' class="kpa-btn kpa-btn--sm kpa-btn--icon" title="Düzenle">' +
+                                        '<i class="fa-solid fa-pen"></i></a>';
+                                    let detailButton = '<a href="/roles/detail/' + row['id'] + '" class="kpa-btn kpa-btn--sm kpa-btn--icon ms-1" title="Yetkiler">' +
+                                        '<i class="fa-solid fa-arrow-right"></i></a>';
 
-                                    return infoButton;
+                                    return infoButton + detailButton;
                                 }
                             }
                         ],
 
                         language: {
                             url: "/static/management/plugins/custom/datatables/TR.json",
+                            emptyTable: "Yönetebileceğiniz rol yok.",
+                            zeroRecords: "Filtreye uyan rol bulunamadı."
+                        },
+                        initComplete: function () {
+                            $('#kpaSearch').val(dt.search());
                         },
                         rowCallback: function (row, data) {
                             $(row).dblclick(function () {
@@ -296,6 +392,18 @@
                     });
 
                     table = dt.$;
+
+                    // Arama ve filtreler (sunucu tarafında uygulanır)
+                    var searchTimer;
+                    $('#kpaSearch').on('input', function () {
+                        var v = this.value;
+                        clearTimeout(searchTimer);
+                        searchTimer = setTimeout(function () { dt.search(v).draw(); }, 350);
+                    });
+                    $('#fCategory, #fStatus').on('change', function () {
+                        $(this).toggleClass('is-set', !!this.value);
+                        dt.ajax.reload();
+                    });
 
                     dt.on('draw', function () {
                         initToggleToolbar();
@@ -445,7 +553,8 @@
         function openAddModal() {
             $('#addForm')[0].reset();
             $('#record_id').val('');
-            $('#category').val('STORE'); // Varsayılan seçim
+            $('#category').val('STORE').change(); // Varsayılan seçim
+            $('#addRoleModalLabel').text('Yeni Rol');
             $("#addRoleModal").modal('show');
         }
 
@@ -507,7 +616,16 @@
         });
 
         // Düzenleme Fonksiyonu (Datatable'dan çağrılır)
+        // Rol türü kartları gizli #category seçimiyle eşlenir (form alanı aynı kalır)
+        $('#kpaKindCards').on('change', 'input[name=kpa_kind]', function () {
+            $('#category').val(this.value);
+        });
+        $('#category').on('change', function () {
+            $('#kpaKindCards input[value="' + this.value + '"]').prop('checked', true);
+        });
+
         let edit_record_product = function (id, name, description, category) {
+            $('#addRoleModalLabel').text('Rolü Düzenle');
             $("#addRoleModal").modal('show');
             $("#record_id").val(id);
             $("#name").val(name);

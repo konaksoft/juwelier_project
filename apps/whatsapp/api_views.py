@@ -9,6 +9,7 @@ from django.http import JsonResponse
 from django.shortcuts import get_object_or_404
 from django.views.decorators.http import require_GET, require_POST
 
+from apps.stores.access import can_view_all_stores, scope_to_store
 from apps.whatsapp.services import *
 from apps.whatsapp.services import _e164
 
@@ -46,10 +47,16 @@ def resolve_default_store() -> Stores | None:
 
 def _get_store_or_400(request) -> Tuple[Stores | None, JsonResponse | None]:
     """
-    Öncelik: ?store_id= (GET/POST) -> ilgili mağaza
-    Yoksa tek hat eşlemesi -> resolve_default_store()
+    Mağaza kullanıcısı yalnız kendi mağazasıyla çalışır.
+    Platform yönetimi: ?store_id= (GET/POST) -> ilgili mağaza,
+    yoksa tek hat eşlemesi -> resolve_default_store()
     """
     sid = (request.GET.get("store_id") or request.POST.get("store_id") or "").strip()
+    if not can_view_all_stores(request.user):
+        own_id = str(request.user.store_id or "")
+        if not own_id or sid not in ("", own_id):
+            return None, JsonResponse({"error": True, "error_msg": "Mağaza bulunamadı."}, status=404)
+        sid = own_id
     if sid:
         s = Stores.objects.filter(id=sid, is_deleted=False).first()
         if not s:
@@ -102,7 +109,7 @@ def api_conversations(request):
 @login_required(login_url="login")
 @require_GET
 def api_messages(request, conv_id: int):
-    conv = get_object_or_404(WhatsAppConversation, id=conv_id)
+    conv = get_object_or_404(scope_to_store(WhatsAppConversation.objects.all(), request.user), id=conv_id)
     limit = int(request.GET.get("limit", 200))
     msgs = (
         WhatsAppChatMessage.objects
@@ -143,7 +150,7 @@ def api_send_text(request):
     if not (conv_id and text):
         return JsonResponse({"error": True, "error_msg": "missing fields"}, status=400)
 
-    conv = get_object_or_404(WhatsAppConversation, id=conv_id)
+    conv = get_object_or_404(scope_to_store(WhatsAppConversation.objects.all(), request.user), id=conv_id)
     ok, reason = send_whatsapp_text_guarded(
         store=conv.store, user=request.user, to=conv.phone_number, text=text,
         customer=None, return_reason=True
@@ -403,7 +410,7 @@ def api_user_totals(request):
 @require_GET
 def api_store_quotas(request):
     store_id = request.GET.get("store_id")
-    qs = Stores.objects.filter(is_deleted=False)
+    qs = scope_to_store(Stores.objects.filter(is_deleted=False), request.user, 'pk')
     if store_id:
         qs = qs.filter(id=store_id)
 
@@ -430,6 +437,9 @@ def api_store_quotas(request):
 @login_required(login_url="login")
 @require_POST
 def api_store_quotas_save(request):
+    if not can_view_all_stores(request.user):
+        return JsonResponse({"error": True, "error_msg": "forbidden"}, status=403)
+
     try:
         body = json.loads(request.body.decode("utf-8"))
     except Exception:

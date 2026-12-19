@@ -6,10 +6,16 @@ from django.contrib.auth.decorators import login_required, user_passes_test
 from django.db import transaction
 from django.db.models import Q
 from django.http import JsonResponse
-from django.shortcuts import render, get_object_or_404
+from django.shortcuts import redirect, render, get_object_or_404
 
+from apps.helpers.errors import error_text
+from apps.stores.access import (
+    can_view_all_stores, platform_admin_required, scope_selection_or_404, scope_to_store,
+)
 from apps.accounts.models import *
 from apps.activity_logs.views import write_log
+from apps.helpers.attempts import VERIFY_LIMIT, VERIFY_LIMIT_MESSAGE, clear_attempts, try_attempt
+from apps.helpers.uploads import InvalidUpload, clean_attachment
 from apps.customers.models import Customers
 from apps.supports.models import *
 from apps.process.models import Process, Payment
@@ -25,6 +31,12 @@ from apps.whatsapp.services import wa_preflight, send_whatsapp_template_guarded
 
 def _is_support_admin(u):
     return u.is_superuser
+
+
+def _tickets_for(user):
+    """Platform yönetimi tüm talepleri, diğer kullanıcılar yalnız kendi açtıklarını görür."""
+    tickets = PersonelSupport.objects.all()
+    return tickets if can_view_all_stores(user) else tickets.filter(personel_request=user)
 
 
 def normalize_tr_phone(phone_raw: str) -> str:
@@ -77,6 +89,7 @@ def supports_view(request):
 
 
 @login_required()
+@platform_admin_required
 @user_passes_test(_is_support_admin)
 def supports_admin_view(request):
     context = {
@@ -88,7 +101,7 @@ def supports_admin_view(request):
 
 @login_required()
 def supports_detail(request, id):
-    support_obj = get_object_or_404(PersonelSupport, id=id)
+    support_obj = get_object_or_404(_tickets_for(request.user), id=id)
 
     if not request.user.is_superuser:
         RequestMessage.objects.filter(
@@ -142,15 +155,14 @@ def supports_detail(request, id):
 
 @login_required()
 def add_supports(request):
-    context = {
-        'title': 'Talep Ekle',
-    }
-
     if request.method == 'POST':
         category_val = request.POST.get('category')
         title = request.POST.get('title')
         message = request.POST.get('message')
-        file = request.FILES.get("file")
+        try:
+            file = clean_attachment(request.FILES.get("file"))
+        except InvalidUpload as exc:
+            return JsonResponse({'error': True, 'error_msg': error_text(exc)})
 
         try:
             with transaction.atomic():
@@ -173,9 +185,9 @@ def add_supports(request):
             return JsonResponse({'result': True})
 
         except Exception as e:
-            return JsonResponse({'error': True, 'error_msg': str(e)})
+            return JsonResponse({'error': True, 'error_msg': error_text(e)})
 
-    return render(request, 'your_template_path.html', context)
+    return redirect('supports:index')
 
 
 def get_customer_code():
@@ -216,14 +228,12 @@ def get_all(request):
     start_date = request.GET.get('start_date')
     end_date = request.GET.get('end_date')
 
-    qs = PersonelSupport.objects.filter(is_deleted=False)
+    qs = _tickets_for(request.user).filter(is_deleted=False)
 
-    if request.user.is_staff and not request.user.is_superuser:
+    if can_view_all_stores(request.user) and not request.user.is_superuser:
         qs = qs.filter(
             Q(assigned_staff=request.user) | Q(assigned_staff__isnull=True)
         )
-    elif not request.user.is_staff:
-        qs = qs.filter(personel_request=request.user)
 
     if start_date and end_date:
         try:
@@ -281,6 +291,7 @@ def get_all(request):
 # apps/supports/views.py içerisindeki get_all_admin fonksiyonu
 
 @login_required
+@platform_admin_required
 def get_all_admin(request):
     draw = int(request.GET.get('draw', 1))
     length = int(request.GET.get('length', 10))
@@ -369,6 +380,7 @@ def get_all_admin(request):
 
 
 @login_required(login_url='login')
+@platform_admin_required
 def get_personels(request):
     users = Users.objects.filter(is_superuser=False, store_id=None, role__name="Geliştirme Ekibi").values('id',
                                                                                                           'username',
@@ -380,6 +392,7 @@ def get_personels(request):
 
 
 @login_required(login_url='login')
+@platform_admin_required
 def set_personel(request):
     if request.method == 'POST':
         request_id = request.POST.get('request_id')
@@ -431,18 +444,19 @@ def set_personel(request):
 @login_required(login_url='login')
 def send_message(request):
     if request.method == 'POST':
-        request_id = request.POST['request_id']
+        perRequest = get_object_or_404(_tickets_for(request.user), id=request.POST['request_id'])
         message = request.POST['message']
-        file = request.FILES.get("file")
+        try:
+            file = clean_attachment(request.FILES.get("file"))
+        except InvalidUpload as exc:
+            return JsonResponse({'result': False, 'error': True, 'error_msg': error_text(exc)})
 
         requestMessage = RequestMessage(
             sender=request.user,
             message=message,
             attachment=file,
-            request_id=request_id
-
+            request=perRequest,
         )
-        perRequest = PersonelSupport.objects.get(id=request_id)
         staus = perRequest.status
         if staus == SupportStatus.ASSIGNED and request.user.is_staff:
             perRequest.status = SupportStatus.IN_PROGRESS
@@ -452,7 +466,7 @@ def send_message(request):
             requestMessage.save()
             return JsonResponse({'result': True})
         except Exception as e:
-            return JsonResponse({'result': False, 'error': True, 'error_msg': str(e)})
+            return JsonResponse({'result': False, 'error': True, 'error_msg': error_text(e)})
 
     return JsonResponse({'result': False, 'error': True, 'error_msg': 'Geçersiz istek.'})
 
@@ -462,14 +476,14 @@ def send_message(request):
 def delete(request):
     if request.method == 'POST':
         ids = request.POST.getlist('ids[]')
+        records = scope_selection_or_404(Customers.objects.filter(id__in=ids), request.user)
         try:
-            records = Customers.objects.filter(id__in=ids)
             for record in records:
                 record.is_deleted = True
                 record.save()
             return JsonResponse({'result': True})
         except Exception as e:
-            return JsonResponse({'result': False, 'error': True, 'error_msg': str(e)})
+            return JsonResponse({'result': False, 'error': True, 'error_msg': error_text(e)})
     return JsonResponse({'result': False, 'error': True, 'error_msg': 'Geçersiz istek.'})
 
 
@@ -478,20 +492,20 @@ def delete(request):
 def change_status(request):
     if request.method == 'POST':
         ids = request.POST.getlist('ids[]')
+        records = scope_selection_or_404(Customers.objects.filter(id__in=ids), request.user)
         try:
-            records = Customers.objects.filter(id__in=ids)
             for record in records:
                 record.is_active = not record.is_active
                 record.save()
             return JsonResponse({'result': True})
         except Exception as e:
-            return JsonResponse({'result': False, 'error': True, 'error_msg': str(e)})
+            return JsonResponse({'result': False, 'error': True, 'error_msg': error_text(e)})
     return JsonResponse({'result': False, 'error': True, 'error_msg': 'Geçersiz istek.'})
 
 
 @login_required
 def get_message_detail(request):
-    personal_request_id = request.GET.get('request_id')
+    personal_request_id = get_object_or_404(_tickets_for(request.user), id=request.GET.get('request_id')).id
 
     messages = RequestMessage.objects.filter(request_id=personal_request_id).order_by("-created_at").values(
         "sender__username",
@@ -513,6 +527,7 @@ def get_message_detail(request):
 
 
 @login_required
+@platform_admin_required
 def support_end(request):
     if request.method == 'POST':
         request_id = request.POST.get("request_id")
@@ -544,7 +559,7 @@ def support_end(request):
 
             return JsonResponse({'result': True})
         except Exception as e:
-            return JsonResponse({'result': False, 'error': True, 'error_msg': str(e)})
+            return JsonResponse({'result': False, 'error': True, 'error_msg': error_text(e)})
 
     return JsonResponse({'result': False, 'error': True, 'error_msg': 'Geçersiz istek.'})
 
@@ -554,7 +569,7 @@ def confirm_customer_verification(request, customer_id):
     """
     Müşterinin girdiği kodu doğrular ve veritabanını günceller.
     """
-    c = get_object_or_404(Customers, pk=customer_id, is_deleted=False)
+    c = get_object_or_404(scope_to_store(Customers.objects.filter(is_deleted=False), request.user), pk=customer_id)
     channel = request.POST.get('channel')
     code = (request.POST.get('code') or '').strip()
     consent_iys = request.POST.get('consent_iys') == '1'  # Checkbox işaretli mi?
@@ -562,6 +577,10 @@ def confirm_customer_verification(request, customer_id):
 
     if not code:
         return JsonResponse({'error': True, 'error_msg': 'Lütfen doğrulama kodunu giriniz.'})
+
+    attempt_key = f'verify_customer_{c.pk}'
+    if not try_attempt(attempt_key, VERIFY_LIMIT):
+        return JsonResponse({'error': True, 'error_msg': VERIFY_LIMIT_MESSAGE})
 
     # OTP Kodunu Veritabanında Ara
     # - Müşteri ID eşleşmeli
@@ -582,6 +601,7 @@ def confirm_customer_verification(request, customer_id):
 
     if not otp_record:
         return JsonResponse({'error': True, 'error_msg': 'Kod geçersiz veya süresi dolmuş.'})
+    clear_attempts(attempt_key)
 
     # 1. Kodu kullanıldı olarak işaretle
     otp_record.used = True
@@ -741,10 +761,11 @@ def get_customer_detail_json(request):
     except Customers.DoesNotExist:
         return JsonResponse({'result': False, 'error_msg': 'Müşteri bulunamadı.'}, status=404)
     except Exception as e:
-        return JsonResponse({'result': False, 'error_msg': str(e)}, status=500)
+        return JsonResponse({'result': False, 'error_msg': error_text(e)}, status=500)
 
 
 @login_required
+@platform_admin_required
 def toggle_support_status(request):
     if request.method == 'POST':
         request_id = request.POST.get('request_id')
@@ -786,6 +807,7 @@ def toggle_support_status(request):
 
 
 @login_required
+@platform_admin_required
 def reactivate_support(request):
     if request.method == 'POST':
         request_id = request.POST.get('request_id')
@@ -903,7 +925,7 @@ def add_training_video(request):
                 }
             })
         except Exception as e:
-            return JsonResponse({'result': False, 'error_msg': str(e)})
+            return JsonResponse({'result': False, 'error_msg': error_text(e)})
 
     return JsonResponse({'result': False, 'error_msg': 'Geçersiz istek.'})
 
@@ -923,6 +945,6 @@ def delete_training_video(request):
         except TrainingVideo.DoesNotExist:
             return JsonResponse({'result': False, 'error_msg': 'Video bulunamadı.'})
         except Exception as e:
-            return JsonResponse({'result': False, 'error_msg': str(e)})
+            return JsonResponse({'result': False, 'error_msg': error_text(e)})
 
     return JsonResponse({'result': False, 'error_msg': 'Geçersiz istek.'})

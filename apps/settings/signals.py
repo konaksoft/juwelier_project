@@ -1,4 +1,6 @@
 # FILE: apps/stores/signals.py
+import logging
+
 from django.core.files.uploadedfile import UploadedFile
 from django.db.models import ImageField
 from django.db.models.signals import pre_save
@@ -8,6 +10,7 @@ from django.dispatch import receiver
 from apps.stores.models import Stores
 from .models import StoreConfiguration
 from apps.helpers.image_resize import process_image
+from apps.helpers.uploads import InvalidUpload
 from apps.settings.conf import get
 
 
@@ -88,10 +91,11 @@ def auto_process_images(sender, instance, **kwargs):
             )
             # save=False => bu model kaydı sırasında tek seferde yazılacak
             fieldfile.save(filename, content, save=False)
+        except InvalidUpload:
+            raise  # resim olmayan dosya kaydedilmez
         except Exception:
-            # Burayı istersen loglayabilirsin.
-            # import logging; logging.getLogger(__name__).exception("image process failed")
-            pass
+            # Geçerli resim küçültülemediyse olduğu gibi saklanır
+            logging.getLogger(__name__).exception("image process failed")
 
 
 

@@ -11,12 +11,12 @@ from django.http import JsonResponse
 from django.shortcuts import render
 from django.utils import timezone
 
+from apps.helpers.errors import error_text
 from apps.banking.models import BankTransaction, BankAccount, EsurecTenantCredential
 from apps.banking.services import (
     ESurecBankingClient,
     CariMatchingService,
     InvoiceAutoService,
-    PaymentStatusService,
     EsurecHealthCheckService,
     POSCommissionService,
     ReconciliationService,
@@ -25,6 +25,7 @@ from apps.banking.models import POSCommissionRate
 from apps.customers.models import Customers
 # Invoice kaldırıldı — invoices app Juwelier Plus'ta yok
 from apps.process.models import Payment
+from apps.roles.decorators import MENU_BANK, MENU_CASH, MENU_WHOLESALE, has_menu
 
 log = logging.getLogger(__name__)
 
@@ -114,10 +115,9 @@ def get_all_transactions(request):
     elif type_filter == 'OUTGOING':
         qs = qs.filter(plus_minus=BankTransaction.PlusMinus.CREDIT)
 
+    # Bu projede fatura modülü yok: hiçbir hareket faturaya bağlı değildir.
     if invoice_filter == 'INVOICED':
-        qs = qs.filter(invoice__isnull=False)
-    elif invoice_filter == 'NOT_INVOICED':
-        qs = qs.filter(invoice__isnull=True)
+        qs = qs.none()
 
     # --- TARİH FİLTRESİ GÜNCELLEME ---
     if start_date and end_date:
@@ -147,7 +147,7 @@ def get_all_transactions(request):
 
     filtered_count = qs.count()
 
-    qs = qs.select_related('customer', 'invoice').order_by(order_col)
+    qs = qs.select_related('customer').order_by(order_col)
     if length != -1:
         qs = qs[start:start + length]
 
@@ -158,13 +158,6 @@ def get_all_transactions(request):
             customer_info = {
                 'id': str(txn.customer.id),
                 'name': f"{txn.customer.first_name} {txn.customer.last_name}",
-            }
-        invoice_info = None
-        if txn.invoice:
-            invoice_info = {
-                'id': str(txn.invoice.id),
-                'invoice_no': txn.invoice.invoice_no,
-                'status': txn.invoice.status,
             }
         data.append({
             'id': str(txn.id),
@@ -182,7 +175,7 @@ def get_all_transactions(request):
             'currency_code': txn.currency_code,
             'plus_minus': txn.plus_minus,
             'customer': customer_info,
-            'invoice': invoice_info,
+            'invoice': None,
         })
 
     return JsonResponse({
@@ -272,7 +265,7 @@ def auto_match_transactions(request):
             'skipped': result['skipped'],
         })
     except Exception as e:
-        return JsonResponse({'result': False, 'msg': str(e)[:300]})
+        return JsonResponse({'result': False, 'msg': error_text(e)[:300]})
 
 
 # ──────────────────────────────────────────────────────
@@ -323,7 +316,7 @@ def match_transaction(request):
     except Customers.DoesNotExist:
         return JsonResponse({'result': False, 'msg': 'Hedef kayıt bulunamadı.'})
     except Exception as e:
-        return JsonResponse({'result': False, 'msg': str(e)[:300]})
+        return JsonResponse({'result': False, 'msg': error_text(e)[:300]})
 
 
 # ──────────────────────────────────────────────────────
@@ -347,24 +340,18 @@ def unmatch_transaction(request):
         bank_txn = BankTransaction.objects.get(id=txn_id, store=store)
 
         with db_transaction.atomic():
-            invoice = bank_txn.invoice
-
             bank_txn.customer = None
-            bank_txn.invoice = None
             bank_txn.match_status = BankTransaction.MatchStatus.UNMATCHED
             bank_txn.match_score = 0
             bank_txn.payment_status = BankTransaction.PaymentStatus.UNPAID
             bank_txn.save()
-
-            if invoice:
-                PaymentStatusService.update_invoice(invoice)
 
         return JsonResponse({'result': True, 'msg': 'Eşleşme kaldırıldı.'})
 
     except BankTransaction.DoesNotExist:
         return JsonResponse({'result': False, 'msg': 'Banka hareketi bulunamadı.'})
     except Exception as e:
-        return JsonResponse({'result': False, 'msg': str(e)[:300]})
+        return JsonResponse({'result': False, 'msg': error_text(e)[:300]})
 
 
 # ──────────────────────────────────────────────────────
@@ -404,7 +391,7 @@ def mark_as_read(request):
         return JsonResponse({'result': False, 'msg': result.get('msg', 'Hata.')})
 
     except Exception as e:
-        return JsonResponse({'result': False, 'msg': str(e)[:300]})
+        return JsonResponse({'result': False, 'msg': error_text(e)[:300]})
 
 
 # ──────────────────────────────────────────────────────
@@ -437,23 +424,11 @@ def create_invoice_from_transaction(request):
         return JsonResponse({'result': False, 'msg': 'transaction_id gerekli.'})
 
     try:
-        bank_txn = BankTransaction.objects.select_related('customer', 'invoice').get(
+        bank_txn = BankTransaction.objects.select_related('customer').get(
             id=txn_id, store=store
         )
     except BankTransaction.DoesNotExist:
         return JsonResponse({'result': False, 'msg': 'Banka hareketi bulunamadı.'})
-
-    # İdempotency
-    if bank_txn.invoice_id:
-        invoice = bank_txn.invoice
-        return JsonResponse({
-            'result': True,
-            'idempotent': True,
-            'invoice_id': str(invoice.id),
-            'invoice_no': invoice.invoice_no,
-            'invoice_status': invoice.status,
-            'msg': f'Bu harekete zaten fatura bağlı: {invoice.invoice_no}',
-        })
 
     # Cari yoksa otomatik eşleştir
     if not bank_txn.customer_id:
@@ -481,7 +456,7 @@ def create_invoice_from_transaction(request):
         return JsonResponse(result)
     except Exception as e:
         log.exception(f"[Banking] create_invoice_from_transaction hatası: {e}")
-        return JsonResponse({'result': False, 'msg': str(e)[:300]})
+        return JsonResponse({'result': False, 'msg': error_text(e)[:300]})
 
 
 # ──────────────────────────────────────────────────────
@@ -523,7 +498,7 @@ def suggest_customer_for_transaction(request):
     except BankTransaction.DoesNotExist:
         return JsonResponse({'result': False, 'msg': 'Banka hareketi bulunamadı.'})
     except Exception as e:
-        return JsonResponse({'result': False, 'msg': str(e)[:300]})
+        return JsonResponse({'result': False, 'msg': error_text(e)[:300]})
 
 
 # ──────────────────────────────────────────────────────
@@ -555,7 +530,9 @@ def get_bank_accounts(request):
     store = _get_store(request)
 
     # --- FAZ 22: include_balance parametresi ---
-    include_balance = request.GET.get('include_balance', 'false').lower() == 'true'
+    # Bakiye yalnız kasa, banka ya da toptan ekranını kullananlara gösterilir.
+    include_balance = (request.GET.get('include_balance', 'false').lower() == 'true'
+                       and has_menu(request.user, MENU_CASH, MENU_BANK, MENU_WHOLESALE))
 
     if include_balance:
         # FAZ 22 - Circular Import Hatasını Önlemek İçin Local Import:
@@ -905,7 +882,7 @@ def save_commission_rate(request):
         msg = 'Komisyon oranı eklendi.' if created else 'Komisyon oranı güncellendi.'
         return JsonResponse({'result': True, 'msg': msg, 'id': str(obj.id)})
     except Exception as e:
-        return JsonResponse({'result': False, 'msg': str(e)})
+        return JsonResponse({'result': False, 'msg': error_text(e)})
 
 
 @login_required(login_url='login')
@@ -924,7 +901,7 @@ def delete_commission_rate(request):
         return JsonResponse({'result': False, 'msg': 'Oran ID gereklidir.'})
 
     svc = POSCommissionService()
-    deleted = svc.delete_rate(rate_id)
+    deleted = svc.delete_rate(rate_id, _get_store(request))
     if deleted:
         return JsonResponse({'result': True, 'msg': 'Komisyon oranı silindi.'})
     return JsonResponse({'result': False, 'msg': 'Oran bulunamadı.'})
@@ -1143,7 +1120,7 @@ def reconcile_run_all(request):
         })
     except Exception as e:
         log.exception("[Banking] reconcile_run_all hatası: %s", e)
-        return JsonResponse({'result': False, 'msg': str(e)[:300]})
+        return JsonResponse({'result': False, 'msg': error_text(e)[:300]})
 
 
 @login_required(login_url='login')
@@ -1185,7 +1162,7 @@ def reconcile_manual_match(request):
         return JsonResponse({'result': False, 'msg': 'Banka hareketi bulunamadı.'})
     except Exception as e:
         log.exception("[Banking] reconcile_manual_match hatası: %s", e)
-        return JsonResponse({'result': False, 'msg': str(e)[:300]})
+        return JsonResponse({'result': False, 'msg': error_text(e)[:300]})
 
 
 @login_required(login_url='login')

@@ -1,0 +1,65 @@
+{# Kullanıcıların yazdığı metinleri tabloya basmadan önce zararsız hale getirir. #}
+<script>
+    function kpEscape(value) {
+        return String(value ?? '').replace(/[&<>"']/g, c => ({
+            '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
+        }[c]));
+    }
+
+    // DataTables dataSrc: satırdaki tüm metinler kaçışlı gelir, ham hali row._raw içindedir.
+    function kpEscapeRows(json) {
+        return (json.data || []).map(raw => {
+            const row = {_raw: raw};
+            Object.keys(raw).forEach(key => {
+                row[key] = typeof raw[key] === 'string' ? kpEscape(raw[key]) : raw[key];
+            });
+            return row;
+        });
+    }
+
+    // Render'ı olmayan DataTables sütunu için: metni yazı olarak basar
+    function kpText(value, type) {
+        return type === 'display' && typeof value === 'string' ? kpEscape(value) : value;
+    }
+
+    // onclick="..." içine yazılacak metin parametresi
+    function kpJsArg(value) {
+        return kpEscape(JSON.stringify(String(value ?? '')));
+    }
+
+    // Biçimi korur, çalışabilecek kısımları (script, onerror=..., javascript:) atar
+    function kpCleanHtml(html) {
+        if (typeof html !== 'string' || !html.includes('<')) return html;
+        const doc = new DOMParser().parseFromString(html, 'text/html');
+        doc.querySelectorAll('script,iframe,object,embed,link,meta,base').forEach(el => el.remove());
+        doc.querySelectorAll('*').forEach(el => [...el.attributes].forEach(attr => {
+            const value = attr.value.replace(/[\s\u0000-\u001f]/g, '').toLowerCase();
+            if (/^on/i.test(attr.name) || attr.name === 'srcdoc' || value.startsWith('javascript:')) {
+                el.removeAttribute(attr.name);
+            }
+        }));
+        return doc.head.innerHTML + doc.body.innerHTML;
+    }
+
+    // Uyarı pencerelerindeki mesajlar sunucudan gelen metinleri (ürün, müşteri adı...) içerebilir.
+    // Kendi düğmesinde onclick kullanan pencere "kpTrusted: true" ile açılır.
+    document.addEventListener('DOMContentLoaded', () => {
+        if (!window.Swal || Swal.kpClean) return;
+        const fire = Swal.fire;
+        Swal.kpClean = true;
+        Swal.fire = function (...args) {
+            if (args[0] && typeof args[0] === 'object') {
+                const {kpTrusted, ...options} = args[0];
+                if (!kpTrusted) {
+                    ['title', 'html', 'footer'].forEach(key => {
+                        if (key in options) options[key] = kpCleanHtml(options[key]);
+                    });
+                }
+                args[0] = options;
+            } else {
+                args = args.map(kpCleanHtml);
+            }
+            return fire.apply(this, args);
+        };
+    });
+</script>

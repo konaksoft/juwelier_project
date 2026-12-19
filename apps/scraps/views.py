@@ -18,6 +18,8 @@ from django.db.models.functions import Greatest, Coalesce
 
 logger = logging.getLogger(__name__)
 
+from apps.helpers.errors import error_text
+from apps.stores.access import price_products, scope_selection_or_404
 from apps.helpers.numbers import parse_decimal_locale
 from apps.products.models import Products
 from apps.scraps.models import Scraps
@@ -746,7 +748,7 @@ def merge_scrap_duplicates_view(request):
         result = merge_scrap_pool_duplicates(store=store, category=None, material_type=mat)
     except Exception as e:
         logger.exception("merge_scrap_duplicates_view: hata")
-        return JsonResponse({'result': False, 'error': str(e)}, status=500)
+        return JsonResponse({'result': False, 'error': error_text(e)}, status=500)
 
     return JsonResponse({
         'result': True,
@@ -977,7 +979,7 @@ def scrap_add(request):
     # FAZ 3: Has Altın kurunu Products tablosundan güvenli şekilde al
     _hs_rate_eur = Decimal('0')
     try:
-        hs_product = Products.objects.filter(name__icontains='Has Altın').first()
+        hs_product = price_products(request.user.store).filter(name__icontains='Has Altın').first()
         if hs_product and hs_product.buy_price_eur:
             _hs_rate_eur = Decimal(str(hs_product.buy_price_eur))
     except Exception:
@@ -1533,7 +1535,7 @@ def get_all(request):
         })
 
     except Exception as e:
-        return JsonResponse({"error": True, "error_msg": str(e)}, status=500)
+        return JsonResponse({"error": True, "error_msg": error_text(e)}, status=500)
 
 
 # ----------------- havuz kaynakları analizi -----------------
@@ -1604,7 +1606,7 @@ def get_pool_sources(request):
             'processes': proc_list,
         })
     except Exception as e:
-        return JsonResponse({'result': False, 'error_msg': str(e)}, status=500)
+        return JsonResponse({'result': False, 'error_msg': error_text(e)}, status=500)
 
 
 # ----------------- havuz içerik detayı (info modal için) -----------------
@@ -1707,7 +1709,7 @@ def get_pool_contents(request):
             'sources': sources,
         })
     except Exception as e:
-        return JsonResponse({'result': False, 'error_msg': str(e)}, status=500)
+        return JsonResponse({'result': False, 'error_msg': error_text(e)}, status=500)
 
 
 # ----------------- sil -----------------
@@ -1818,6 +1820,7 @@ def delete(request):
                             cancel_stock_entry(
                                 ref_type=_row.ref_type or 'scrap_add',
                                 ref_id=_row.ref_id,
+                                store=store,
                                 user=request.user,
                                 reverse_supplier_ledger=False,
                                 notes=f"Hurda legacy iptal: {p.name} (ledger {_row.id})",
@@ -1918,9 +1921,9 @@ def delete(request):
 
         return JsonResponse({'result': True})
     except (CancelNotAllowedError, CancelScrapError) as e:
-        return JsonResponse({'result': False, 'error': True, 'error_msg': str(e)}, status=400)
+        return JsonResponse({'result': False, 'error': True, 'error_msg': error_text(e)}, status=400)
     except Exception as e:
-        return JsonResponse({'result': False, 'error': True, 'error_msg': str(e)}, status=500)
+        return JsonResponse({'result': False, 'error': True, 'error_msg': error_text(e)}, status=500)
 
 
 def _cancel_single_process(*, proc, product, store, user, skip_recalculate=False):
@@ -1985,6 +1988,7 @@ def _cancel_single_process(*, proc, product, store, user, skip_recalculate=False
             _cancel_result = cancel_stock_entry(
                 ref_type=_attempt_ref_type,
                 ref_id=proc.process_no,
+                store=store,
                 user=user,
                 reverse_supplier_ledger=has_supplier,
                 notes=f"Hurda alım iptali: {product.name} (proc {proc.process_no})",
@@ -2079,8 +2083,8 @@ def _cancel_single_process(*, proc, product, store, user, skip_recalculate=False
 @transaction.atomic
 def change_status(request):
     ids = request.POST.getlist('ids[]') or []
+    rows = scope_selection_or_404(Scraps.objects.filter(id__in=ids), request.user).select_related('product')
     try:
-        rows = Scraps.objects.filter(id__in=ids).select_related('product')
         for r in rows:
             new_state = not r.is_active
             r.is_active = new_state
@@ -2089,7 +2093,7 @@ def change_status(request):
                 Products.objects.filter(id=r.product_id).update(is_active=new_state)
         return JsonResponse({'result': True})
     except Exception as e:
-        return JsonResponse({'result': False, 'error': True, 'error_msg': str(e)}, status=500)
+        return JsonResponse({'result': False, 'error': True, 'error_msg': error_text(e)}, status=500)
 
 
 # ═════════════════════════════════════════════════════════════════════════════
@@ -2231,7 +2235,7 @@ def pool_detail(request, scrap_id):
         'total_value_hs': d_fmt(total_value_hs, 3),
         'ledger_count': ledger_count,
         'total_sold_hs': d_fmt(total_sold_hs, 3),
-        'last_activity_date': last_activity_date.strftime('%d %b %Y · %H:%M') if last_activity_date else '-',
+        'last_activity_date': timezone.localtime(last_activity_date).strftime('%d %b %Y · %H:%M') if last_activity_date else '-',
 
         # Filtre dropdown'u
         'suppliers': suppliers,
@@ -2781,7 +2785,7 @@ def pool_ledger(request, scrap_id):
             'id': str(row.id),
             'ledger_id': str(row.id),  # FAZ 13.1 — frontend fallback için
             'date_iso': row.created_on.isoformat() if row.created_on else None,
-            'date_short': row.created_on.strftime('%d %b %Y · %H:%M') if row.created_on else '-',
+            'date_short': timezone.localtime(row.created_on).strftime('%d %b %Y · %H:%M') if row.created_on else '-',
             'direction': row.direction,
             'reason': row.reason,
             'type_label': type_label,

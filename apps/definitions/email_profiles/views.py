@@ -1,3 +1,5 @@
+from apps.helpers.errors import error_text
+from apps.stores.access import platform_admin_required
 from apps.definitions.email_profiles.models import EmailProfiles
 from django.http import JsonResponse, HttpResponseRedirect
 from django.contrib import messages
@@ -11,6 +13,7 @@ from apps.activity_logs.views import write_log
 
 
 @login_required()
+@platform_admin_required
 def email_profiles_view(request):
     context = {
         'title': 'E-Postalar',
@@ -20,6 +23,7 @@ def email_profiles_view(request):
 
 
 @login_required()
+@platform_admin_required
 def add_email_profile(request):
     context = {
         'title': 'E-Posta Ekle',
@@ -30,7 +34,7 @@ def add_email_profile(request):
             record = get_object_or_404(EmailProfiles, id=record_id)
             record.username = request.POST.get('username')
             record.name = request.POST.get('name')
-            record.password = request.POST.get('password')
+            record.password = request.POST.get('password') or record.password  # boşsa eskisi kalır
             record.server = request.POST.get('server')
             record.port = request.POST.get('port')
             record.sender = request.POST.get('sender')
@@ -51,11 +55,12 @@ def add_email_profile(request):
             write_log(request, 'E-Posta Profilleri', 'E-Posta Profili Eklendi. ID= ' + str(record.id).upper())
             return JsonResponse({'result': True})
         except Exception as e:
-            return JsonResponse({'error': True, 'error_msg': str(e)})
+            return JsonResponse({'error': True, 'error_msg': error_text(e)})
     return render(request, 'management/definitions/email_profiles/index.html', context)
 
 
 @login_required(login_url='login')
+@platform_admin_required
 def get_all(request):
     draw = int(request.GET['draw'])
     length = int(request.GET['length'])
@@ -71,7 +76,7 @@ def get_all(request):
         order_column = '-' + order_column
 
     queryset = EmailProfiles.objects.filter(is_deleted=False).values('id', 'name', 'username',
-                                                                     'password', 'server',
+                                                                     'server',
                                                                      'port', 'sender', 'ssl', 'tls', 'is_active')
 
     total = queryset.count()
@@ -95,6 +100,7 @@ def get_all(request):
 
 
 @login_required(login_url='login')
+@platform_admin_required
 def delete(request):
     if request.method == 'POST':
         ids = request.POST.getlist('ids[]')
@@ -105,11 +111,12 @@ def delete(request):
                 record.save()
             return JsonResponse({'result': True})
         except Exception as e:
-            return JsonResponse({'result': False, 'error': True, 'error_msg': str(e)})
+            return JsonResponse({'result': False, 'error': True, 'error_msg': error_text(e)})
     return JsonResponse({'result': False, 'error': True, 'error_msg': 'Geçersiz istek.'})
 
 
 @login_required(login_url='login')
+@platform_admin_required
 def change_status(request):
     if request.method == 'POST':
         ids = request.POST.getlist('ids[]')
@@ -120,5 +127,5 @@ def change_status(request):
                 record.save()
             return JsonResponse({'result': True})
         except Exception as e:
-            return JsonResponse({'result': False, 'error': True, 'error_msg': str(e)})
+            return JsonResponse({'result': False, 'error': True, 'error_msg': error_text(e)})
     return JsonResponse({'result': False, 'error': True, 'error_msg': 'Geçersiz istek.'})

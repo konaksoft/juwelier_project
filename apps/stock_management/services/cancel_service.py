@@ -39,6 +39,7 @@ Prensipler:
 """
 
 import logging
+from collections import Counter
 from decimal import Decimal
 from typing import Optional
 
@@ -127,6 +128,7 @@ def cancel_stock_entry(
     fiat_currency: str = 'TRY',
     notes: str = '',
     raise_if_not_found: bool = False,
+    store=None,
 ) -> dict:
     """
     Evrensel Stok + Cari Geri Sarma (Reversal) Utility.
@@ -154,6 +156,8 @@ def cancel_stock_entry(
                        GOLD/SILVER ürünlerde bu parametre yok sayılır
                        (otomatik HS/HG seçilir).
         notes: Reversal satırlarına yazılacak açıklama. Başına 'IPTAL:' eklenir.
+        store: Verilirse yalnız bu mağazanın stok ve tedarikçi cari satırları
+               geri sarılır. İşlem numarası istemciden geliyorsa zorunludur.
         raise_if_not_found: True ise hiçbir kayıt bulunamadığında
                             CancelNotFoundError fırlatır. Default: False.
 
@@ -223,7 +227,10 @@ def cancel_stock_entry(
         .filter(ref_type=ref_type, ref_id=str(ref_id))
         .select_related('product', 'store')
         .order_by('created_on')
+        .select_for_update(of=('self',))
     )
+    if store is not None:
+        original_stock_entries = original_stock_entries.filter(store=store)
 
     if not original_stock_entries.exists():
         logger.warning(
@@ -244,7 +251,19 @@ def cancel_stock_entry(
     reversal_ref_type = f"{ref_type}_cancel"
     base_note = (notes or '').strip()
 
+    # Aynı satır ikinci kez geri sarılmaz: önceki iptallerin karşıladığı satırlar atlanır.
+    already_reversed = Counter(
+        (row.product_id, row.store_id, row.direction, row.quantity_gram, row.quantity_pieces)
+        for row in StockLedger.objects.filter(ref_type=reversal_ref_type, ref_id=str(ref_id)))
+
     for orig in original_stock_entries:
+        opposite = (StockLedger.Direction.OUT if orig.direction == StockLedger.Direction.IN
+                    else StockLedger.Direction.IN)
+        reversal_key = (orig.product_id, orig.store_id, opposite, orig.quantity_gram, orig.quantity_pieces)
+        if already_reversed[reversal_key]:
+            already_reversed[reversal_key] -= 1
+            continue
+
         compound_note = f"IPTAL: {base_note or (orig.notes or '')}".strip(': ').strip()
 
         reverse_reason = _reverse_reason_for(orig.reason, orig.direction)
@@ -310,11 +329,10 @@ def cancel_stock_entry(
     #   takip edilir.
     # ------------------------------------------------------------------
     if reverse_supplier_ledger:
-        original_sl_entries = list(
-            SupplierLedger.objects
-            .filter(process_no=str(ref_id), is_active=True)
-            .values_list('pk', flat=True)
-        )
+        supplier_rows = SupplierLedger.objects.filter(process_no=str(ref_id), is_active=True)
+        if store is not None:
+            supplier_rows = supplier_rows.filter(supplier__store=store)
+        original_sl_entries = list(supplier_rows.values_list('pk', flat=True))
 
         if not original_sl_entries and raise_if_not_found and not result['cancelled_stock_count']:
             raise CancelNotFoundError(
