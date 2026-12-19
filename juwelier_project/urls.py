@@ -6,6 +6,7 @@ from apps.contact_forms.views import *
 from apps.dashboard.views import index_view as portal_index
 from apps.helpers.media_access import media_file
 from apps.kuyumplus.views import index_view as theme_index
+from apps.settings.language import set_language as kp_set_language
 
 urlpatterns = [
     path('admin/', portal_index, name='admin'),
@@ -14,6 +15,7 @@ urlpatterns = [
     path('whatsapp/', include('apps.whatsapp.urls'), name='whatsapp'),
 
     path('login/', login_view, name='login'),
+    path('lang/', kp_set_language, name='kp-set-language'),
     path('accounts/', include('apps.accounts.urls'), name='accounts'),
     path('suppliers/', include('apps.suppliers.urls'), name='suppliers'),
     path('dashboard/', include('apps.dashboard.urls'), name='dashboard'),

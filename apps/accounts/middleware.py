@@ -9,7 +9,7 @@ from apps.stores.models import Stores
 # Mağazası kapalı kullanıcıya açık kalan ekranlar: çıkış, tanıtım sitesi, destek ve sözleşme imzalama
 OPEN_NAMESPACES = {'supports', 'kuyumplus', 'contact-forms'}
 OPEN_VIEWS = {
-    '', 'login', 'accounts:login', 'accounts:logout', 'contact-page',
+    '', 'login', 'accounts:login', 'accounts:logout', 'contact-page', 'kp-set-language',
     'contracts:public_view', 'contracts:public_send_sms', 'contracts:public_confirm', 'contracts:download_pdf',
 }
 CLOSED_VIEWS = {'supports:get-customers'}  # açık bölümde olsa da kapalı mağazaya verilmez
