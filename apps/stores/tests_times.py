@@ -24,6 +24,7 @@ class LocalTimeTests(TwoStoreTestCase):
         self.store_a.company.save()
         EsurecTenantCredential.objects.create(
             store=self.store_a, tenant_token_enc='x', is_active=True, last_health_check_at=SUMMER_NIGHT)
+        self.client.cookies['kp_lang'] = 'tr'  # metin Türkçe arayüzde doğrulanır
         response = self.client.get(reverse('stores:detail', args=[self.store_a.company_id]))
         self.assertContains(response, 'Son kontrol: 11.07.2026 00:30')
 

@@ -1,3 +1,4 @@
+from django.utils.translation import gettext as _kpt
 import json
 import logging
 import re
@@ -104,10 +105,10 @@ def stores_view(request):
 @role_required("STORES_ADD_STORE")
 def add_store(request):
     if not can_view_all_stores(request.user):
-        return HttpResponseForbidden("Yetkiniz bulunmamaktadır.")
+        return HttpResponseForbidden(_kpt("Yetkiniz bulunmamaktadır."))
 
     if request.method != "POST":
-        return JsonResponse({"error": True, "error_msg": "Geçersiz istek."})
+        return JsonResponse({"error": True, "error_msg": _kpt("Geçersiz istek.")})
 
     company_id = (request.POST.get("company_id") or "").strip() or None
     record_id = request.POST.get("record_id")
@@ -170,7 +171,7 @@ def add_store(request):
 
     mersis_no_digits = re.sub(r"\D", "", mersis_no)
     if mersis_no and not (10 <= len(mersis_no_digits) <= 20):
-        return JsonResponse({"error": True, "error_msg": "MERSİS No 10–20 hane olmalı."})
+        return JsonResponse({"error": True, "error_msg": _kpt("MERSİS No 10–20 hane olmalı.")})
 
     if tax_office_code_val:
         tax_office_code_digits = re.sub(r"\D", "", str(tax_office_code_val))
@@ -181,10 +182,10 @@ def add_store(request):
         try:
             company = Company.objects.get(id=record_id, is_deleted=False)
         except Company.DoesNotExist:
-            return JsonResponse({"error": True, "error_msg": "Firma bulunamadı."})
+            return JsonResponse({"error": True, "error_msg": _kpt("Firma bulunamadı.")})
 
         if tax_number and Company.objects.filter(tax_number=tax_number).exclude(id=company.id).exists():
-            return JsonResponse({"error": True, "error_msg": "Bu VKN/TCKN başka bir firmada kayıtlı."})
+            return JsonResponse({"error": True, "error_msg": _kpt("Bu VKN/TCKN başka bir firmada kayıtlı.")})
 
         company.title = company_title or company.title
         company.email = company_email or None
@@ -212,7 +213,7 @@ def add_store(request):
 
     if not record_id and not company_id:
         if tax_number and Company.objects.filter(tax_number=tax_number).exists():
-            return JsonResponse({"error": True, "error_msg": "Bu VKN/TCKN zaten kayıtlı."})
+            return JsonResponse({"error": True, "error_msg": _kpt("Bu VKN/TCKN zaten kayıtlı.")})
 
         company = Company.objects.create(
             title=company_title or None,
@@ -246,7 +247,7 @@ def add_store(request):
         try:
             package = Packages.objects.get(id=package_id, is_active=True)
         except Packages.DoesNotExist:
-            return JsonResponse({"error": True, "error_msg": "Seçilen paket bulunamadı veya aktif değil."})
+            return JsonResponse({"error": True, "error_msg": _kpt("Seçilen paket bulunamadı veya aktif değil.")})
 
     # POST'tan gelen modül ID'leri (paket varsa ek modül, yoksa ana modül listesi)
     extra_module_ids = request.POST.getlist("extra_module_ids[]")
@@ -255,10 +256,10 @@ def add_store(request):
         try:
             store = Stores.objects.get(id=record_id, is_deleted=False)
         except Stores.DoesNotExist:
-            return JsonResponse({"error": True, "error_msg": "Mağaza bulunamadı."})
+            return JsonResponse({"error": True, "error_msg": _kpt("Mağaza bulunamadı.")})
 
         if email and Stores.objects.filter(email=email).exclude(id=store.id).exists():
-            return JsonResponse({"error": True, "error_msg": "Bu e-posta başka bir mağazada kayıtlı."})
+            return JsonResponse({"error": True, "error_msg": _kpt("Bu e-posta başka bir mağazada kayıtlı.")})
 
         store.company = company
         if title: store.title = title
@@ -277,7 +278,7 @@ def add_store(request):
         return JsonResponse({"result": True})
 
     if email and Stores.objects.filter(email=email).exists():
-        return JsonResponse({"error": True, "error_msg": "Mağaza zaten kaydedilmiş."})
+        return JsonResponse({"error": True, "error_msg": _kpt("Mağaza zaten kaydedilmiş.")})
 
     try:
         store = Stores.objects.create(
@@ -336,7 +337,7 @@ def create_demo_store_view(request):
     Hızlı Onboarding ile DEMO mağaza açar.
     """
     if not _can_admin_store(request.user):
-        return HttpResponseForbidden("Yetkiniz bulunmamaktadır.")
+        return HttpResponseForbidden(_kpt("Yetkiniz bulunmamaktadır."))
 
     if request.method == "GET":
         context = {
@@ -348,7 +349,7 @@ def create_demo_store_view(request):
         return render(request, 'management/stores/demo_create.html', context)
 
     if request.method != "POST":
-        return JsonResponse({"error": True, "error_msg": "Geçersiz istek."})
+        return JsonResponse({"error": True, "error_msg": _kpt("Geçersiz istek.")})
 
     first_name    = (request.POST.get("first_name") or "").strip()
     last_name     = (request.POST.get("last_name") or "").strip()
@@ -362,7 +363,7 @@ def create_demo_store_view(request):
     if not phone:
         return JsonResponse({"error": True, "error_msg": "Telefon zorunludur."})
     if not business_name:
-        return JsonResponse({"error": True, "error_msg": "Firma/mağaza adı zorunludur."})
+        return JsonResponse({"error": True, "error_msg": _kpt("Firma/mağaza adı zorunludur.")})
 
     try:
         duration_days = int(duration_days)
@@ -391,7 +392,7 @@ def create_demo_store_view(request):
 
     store = result.get('store')
     if not store:
-        return JsonResponse({"error": True, "error_msg": "Mağaza oluşturulamadı."})
+        return JsonResponse({"error": True, "error_msg": _kpt("Mağaza oluşturulamadı.")})
 
     write_log(
         request, "Demo",
@@ -416,17 +417,17 @@ def demo_convert_view(request, store_id):
     DEMO/PENDING_PAYMENT mağazayı ücretli pakete (ACTIVE) dönüştürür.
     """
     if not _can_admin_store(request.user):
-        return HttpResponseForbidden("Yetkiniz bulunmamaktadır.")
+        return HttpResponseForbidden(_kpt("Yetkiniz bulunmamaktadır."))
 
     try:
         store = Stores.objects.get(id=store_id, is_deleted=False)
     except Stores.DoesNotExist:
-        return JsonResponse({"error": True, "error_msg": "Mağaza bulunamadı."})
+        return JsonResponse({"error": True, "error_msg": _kpt("Mağaza bulunamadı.")})
 
     if store.status not in ('DEMO', 'PENDING_PAYMENT', 'EXPIRED'):
         return JsonResponse({
             "error": True,
-            "error_msg": f"Bu mağaza dönüştürülemez (mevcut statü: {store.status})."
+            "error_msg": _kpt('Bu mağaza dönüştürülemez (mevcut statü: %(store_status)s).') % {'store_status': store.status}
         })
 
     package_id          = (request.POST.get("package_id") or "").strip()
@@ -434,14 +435,14 @@ def demo_convert_view(request, store_id):
     subscription_start  = (request.POST.get("subscription_start") or "").strip() or None
 
     if not package_id:
-        return JsonResponse({"error": True, "error_msg": "Paket seçimi zorunludur."})
+        return JsonResponse({"error": True, "error_msg": _kpt("Paket seçimi zorunludur.")})
 
     try:
         package = Packages.objects.get(id=package_id, is_active=True, is_demo=False)
     except Packages.DoesNotExist:
         return JsonResponse({
             "error": True,
-            "error_msg": "Seçilen paket bulunamadı, demo paketi veya pasif."
+            "error_msg": _kpt("Seçilen paket bulunamadı, demo paketi veya pasif.")
         })
 
     try:
@@ -479,28 +480,28 @@ def demo_extend_view(request, store_id):
     DEMO mağazanın süresini uzatır (1-90 gün arası).
     """
     if not _can_admin_store(request.user):
-        return HttpResponseForbidden("Yetkiniz bulunmamaktadır.")
+        return HttpResponseForbidden(_kpt("Yetkiniz bulunmamaktadır."))
 
     try:
         store = Stores.objects.get(id=store_id, is_deleted=False)
     except Stores.DoesNotExist:
-        return JsonResponse({"error": True, "error_msg": "Mağaza bulunamadı."})
+        return JsonResponse({"error": True, "error_msg": _kpt("Mağaza bulunamadı.")})
 
     if store.status != 'DEMO':
         return JsonResponse({
             "error": True,
-            "error_msg": "Sadece DEMO statüsündeki mağazalar uzatılabilir."
+            "error_msg": _kpt("Sadece DEMO statüsündeki mağazalar uzatılabilir.")
         })
 
     try:
         extra_days = int(request.POST.get("extra_days") or 0)
     except (TypeError, ValueError):
-        return JsonResponse({"error": True, "error_msg": "Geçersiz gün sayısı."})
+        return JsonResponse({"error": True, "error_msg": _kpt("Geçersiz gün sayısı.")})
 
     if extra_days < 1 or extra_days > 90:
         return JsonResponse({
             "error": True,
-            "error_msg": "Uzatma süresi 1 ile 90 gün arasında olmalıdır."
+            "error_msg": _kpt("Uzatma süresi 1 ile 90 gün arasında olmalıdır.")
         })
 
     try:
@@ -540,7 +541,7 @@ def send_store_verification(request, store_id):
     channel = request.POST.get('channel')
 
     if channel not in ('email', 'phone'):
-        return JsonResponse({'error': True, 'error_msg': 'Geçersiz kanal'})
+        return JsonResponse({'error': True, 'error_msg': _kpt('Geçersiz kanal')})
 
     # 6 Haneli Kod Üret
     code = ''.join(secrets.choice(string.digits) for _ in range(6))
@@ -561,7 +562,7 @@ def send_store_verification(request, store_id):
 
     if channel == 'email':
         if not target_email:
-            return JsonResponse({'error': True, 'error_msg': 'E-posta bulunamadı'})
+            return JsonResponse({'error': True, 'error_msg': _kpt('E-posta bulunamadı')})
 
         # --- E-POSTA GÖNDERİMİ (MERKEZİ SERVİS) ---
         # İYS doğrulama olduğu için 'notify_email_contact_verify' anahtarını kullanıyoruz.
@@ -583,7 +584,7 @@ def send_store_verification(request, store_id):
     else:
         # WhatsApp Gönderimi
         if not target_phone:
-            return JsonResponse({'error': True, 'error_msg': 'Telefon bulunamadı'})
+            return JsonResponse({'error': True, 'error_msg': _kpt('Telefon bulunamadı')})
 
         to = normalize_tr_msisdn(target_phone)
         can, _, lang = wa_preflight(store, "verify_phone_v1", "tr_TR")
@@ -621,7 +622,7 @@ def confirm_store_verification(request, store_id):
         purpose=f'verify_{channel}', code=code, used=False, expires_at__gt=now
     ).exists()
     if not ok:
-        return JsonResponse({'error': True, 'error_msg': 'Kod geçersiz veya süresi dolmuş.'})
+        return JsonResponse({'error': True, 'error_msg': _kpt('Kod geçersiz veya süresi dolmuş.')})
     clear_attempts(attempt_key)
     OtpCode.objects.filter(
         owner_type='store', owner_id=str(store.id), channel=channel,
@@ -647,7 +648,7 @@ def _get_single_branch_or_none(store: Stores):
 @role_required('STORES_DELETE')
 def delete(request):  # Firma soft delete
     if not request.user.is_superuser:
-        return HttpResponseForbidden("Yetkiniz bulunmamaktadır.")
+        return HttpResponseForbidden(_kpt("Yetkiniz bulunmamaktadır."))
     ids = request.POST.getlist('ids[]')
     try:
         records = Company.objects.filter(id__in=ids, is_deleted=False)
@@ -665,7 +666,7 @@ def delete(request):  # Firma soft delete
 @role_required('STORES_STORE_DELETE')
 def store_delete(request):  # Mağaza soft delete (firma filtresiyle)
     if not request.user.is_superuser:
-        return HttpResponseForbidden("Yetkiniz bulunmamaktadır.")
+        return HttpResponseForbidden(_kpt("Yetkiniz bulunmamaktadır."))
     ids = request.POST.getlist('ids[]') or [request.POST.get('id')]
     company_id = (request.POST.get('company_id') or '').strip() or None
     try:
@@ -683,7 +684,7 @@ def store_delete(request):  # Mağaza soft delete (firma filtresiyle)
 @role_required('STORES_HARD_DELETE')
 def hard_delete(request):  # Firma hard delete
     if request.method != 'POST':
-        return JsonResponse({'result': False, 'error': True, 'error_msg': 'Geçersiz istek.'})
+        return JsonResponse({'result': False, 'error': True, 'error_msg': _kpt('Geçersiz istek.')})
     id = request.POST.get('id')
     try:
         record = Company.objects.get(id=id)
@@ -1043,9 +1044,9 @@ def store_hard_delete(request):
 @role_required('STORES_CHANGE_STATUS')
 def change_status(request):
     if not request.user.is_superuser:
-        return HttpResponseForbidden("Yetkiniz bulunmamaktadır.")
+        return HttpResponseForbidden(_kpt("Yetkiniz bulunmamaktadır."))
     if request.method != 'POST':
-        return JsonResponse({'result': False, 'error': True, 'error_msg': 'Geçersiz istek.'})
+        return JsonResponse({'result': False, 'error': True, 'error_msg': _kpt('Geçersiz istek.')})
     ids = request.POST.getlist('ids[]')
     try:
         for record in Company.objects.filter(id__in=ids, is_deleted=False):
@@ -1265,11 +1266,11 @@ def wa_templates_me(request):
 def wa_save_templates_me(request):
     store = _resolve_store_for_request(request)
     if not store:
-        return JsonResponse({"error": True, "error_msg": "Mağaza bulunamadı veya yetki yok."})
+        return JsonResponse({"error": True, "error_msg": _kpt("Mağaza bulunamadı veya yetki yok.")})
     try:
         body = json.loads(request.body.decode("utf-8"))
     except Exception:
-        return JsonResponse({"error": True, "error_msg": "Geçersiz JSON."})
+        return JsonResponse({"error": True, "error_msg": _kpt("Geçersiz JSON.")})
     settings_obj, _ = StoreWhatsAppSettings.objects.get_or_create(store=store)
     settings_obj.enabled = bool(body.get("enabled", True))
     allowed = [str(x) for x in (body.get("allowed") or []) if isinstance(x, str)]
@@ -1458,7 +1459,7 @@ def _user_store(request: HttpRequest) -> Stores:
     st = get_active_store(request)
     if st:
         return st
-    raise ValueError("Kullanıcıya bağlı mağaza bulunamadı.")
+    raise ValueError(_kpt("Kullanıcıya bağlı mağaza bulunamadı."))
 
 
 # store_pavo_settings_view kaldırıldı — pavo app Juwelier Plus'ta yok
@@ -1489,7 +1490,7 @@ def update_store_package_modules(request, store_id):
         JsonResponse: {'result': True} veya {'error': True, 'error_msg': str}
     """
     if not can_view_all_stores(request.user):
-        return HttpResponseForbidden("Yetkiniz bulunmamaktadır.")
+        return HttpResponseForbidden(_kpt("Yetkiniz bulunmamaktadır."))
 
     store = get_object_or_404(Stores, id=store_id, is_deleted=False)
 
@@ -1501,7 +1502,7 @@ def update_store_package_modules(request, store_id):
             package = Packages.objects.get(id=package_id, is_active=True)
             package_name = package.name
         except Packages.DoesNotExist:
-            return JsonResponse({'error': True, 'error_msg': 'Seçilen paket bulunamadı veya aktif değil.'})
+            return JsonResponse({'error': True, 'error_msg': _kpt('Seçilen paket bulunamadı veya aktif değil.')})
 
     extra_module_ids = request.POST.getlist('extra_module_ids[]')
 
@@ -1536,7 +1537,7 @@ def update_store_setting(request):
     StoreConfiguration üzerindeki tüm ayarları kapsıyor. Bu endpoint
     URL ile birlikte geriye dönük uyumluluk için durur ama 410 döner.
     """
-    return JsonResponse({'success': False, 'error': 'Bu endpoint kullanım dışı.'}, status=410)
+    return JsonResponse({'success': False, 'error': _kpt('Bu endpoint kullanım dışı.')}, status=410)
 
 
 # ──────────────────────────────────────────────────────
@@ -1553,7 +1554,7 @@ def esurec_provision_store(request):
     POST body (JSON): { "store_id": "uuid" }
     """
     if not request.user.is_superuser:
-        return JsonResponse({'result': False, 'msg': 'Bu işlem için yetkiniz yok.'}, status=403)
+        return JsonResponse({'result': False, 'msg': _kpt('Bu işlem için yetkiniz yok.')}, status=403)
 
     try:
         body = json.loads(request.body.decode('utf-8'))
@@ -1567,7 +1568,7 @@ def esurec_provision_store(request):
     try:
         store = Stores.objects.get(id=store_id, is_deleted=False)
     except Stores.DoesNotExist:
-        return JsonResponse({'result': False, 'msg': 'Mağaza bulunamadı.'})
+        return JsonResponse({'result': False, 'msg': _kpt('Mağaza bulunamadı.')})
 
     from apps.banking.services import EsurecProvisioningService
 
@@ -1579,7 +1580,7 @@ def esurec_provision_store(request):
         log.exception("esurec_provision_store beklenmeyen hata: store=%s hata=%s", store_id, e)
         return JsonResponse({
             'result': False,
-            'msg': 'Aktivasyon işlemi sırasında beklenmeyen bir hata oluştu.',
+            'msg': _kpt('Aktivasyon işlemi sırasında beklenmeyen bir hata oluştu.'),
         })
 
 
@@ -1593,7 +1594,7 @@ def esurec_test_connection(request):
     POST body (JSON): { "store_id": "uuid" }
     """
     if not request.user.is_superuser:
-        return JsonResponse({'result': False, 'msg': 'Bu işlem için yetkiniz yok.'}, status=403)
+        return JsonResponse({'result': False, 'msg': _kpt('Bu işlem için yetkiniz yok.')}, status=403)
 
     try:
         body = json.loads(request.body.decode('utf-8'))
@@ -1607,7 +1608,7 @@ def esurec_test_connection(request):
     try:
         store = Stores.objects.get(id=store_id, is_deleted=False)
     except Stores.DoesNotExist:
-        return JsonResponse({'result': False, 'msg': 'Mağaza bulunamadı.'})
+        return JsonResponse({'result': False, 'msg': _kpt('Mağaza bulunamadı.')})
 
     from apps.banking.services import EsurecHealthCheckService
 
@@ -1626,7 +1627,7 @@ def esurec_deactivate_store(request):
     POST body (JSON): { "store_id": "uuid" }
     """
     if not request.user.is_superuser:
-        return JsonResponse({'result': False, 'msg': 'Bu işlem için yetkiniz yok.'}, status=403)
+        return JsonResponse({'result': False, 'msg': _kpt('Bu işlem için yetkiniz yok.')}, status=403)
 
     try:
         body = json.loads(request.body.decode('utf-8'))
@@ -1644,8 +1645,8 @@ def esurec_deactivate_store(request):
     ).update(is_active=False)
 
     if updated:
-        return JsonResponse({'result': True, 'msg': 'e-Süreç entegrasyonu devre dışı bırakıldı.'})
-    return JsonResponse({'result': False, 'msg': 'Aktif entegrasyon bulunamadı.'})
+        return JsonResponse({'result': True, 'msg': _kpt('e-Süreç entegrasyonu devre dışı bırakıldı.')})
+    return JsonResponse({'result': False, 'msg': _kpt('Aktif entegrasyon bulunamadı.')})
 
 
 # ─────────────────────────────────────────────────────────────────────────────
@@ -1954,7 +1955,7 @@ def store_roles_list(request):
     """
     store = _get_store_or_forbid(request)
     if store is None:
-        return HttpResponseForbidden("Mağaza bilgisi bulunamadı.")
+        return HttpResponseForbidden(_kpt("Mağaza bilgisi bulunamadı."))
 
     from django.db.models import Count
 
@@ -2011,14 +2012,14 @@ def store_role_create(request):
     """
     store = _get_store_or_forbid(request)
     if store is None:
-        return HttpResponseForbidden("Mağaza bilgisi bulunamadı.")
+        return HttpResponseForbidden(_kpt("Mağaza bilgisi bulunamadı."))
 
     if request.method == 'POST':
         name = (request.POST.get('name') or '').strip()
         description = (request.POST.get('description') or '').strip()
 
         if not name:
-            messages.error(request, 'Rol adı zorunludur.')
+            messages.error(request, _kpt('Rol adı zorunludur.'))
             return render(request, 'management/stores/store_role_form.html', {
                 'feature_groups': _get_feature_groups(store),
                 'store': store,
@@ -2053,11 +2054,11 @@ def store_role_create(request):
                     )
 
             write_log(request, 'Mağaza Rolleri', f'Yeni rol oluşturuldu: {name}')
-            messages.success(request, f'"{name}" rolü başarıyla oluşturuldu.')
+            messages.success(request, _kpt('"%(name)s" rolü başarıyla oluşturuldu.') % {'name': name})
             return redirect('stores:store-roles-list')
 
         except Exception as e:
-            messages.error(request, f'Rol oluşturulurken hata: {error_text(e)}')
+            messages.error(request, _kpt('Rol oluşturulurken hata: %(error_text_e)s') % {'error_text_e': error_text(e)})
 
     return render(request, 'management/stores/store_role_form.html', {
         'feature_groups': _get_feature_groups(store),
@@ -2087,7 +2088,7 @@ def store_role_update(request, role_id):
     """
     store = _get_store_or_forbid(request)
     if store is None:
-        return HttpResponseForbidden("Mağaza bilgisi bulunamadı.")
+        return HttpResponseForbidden(_kpt("Mağaza bilgisi bulunamadı."))
 
     from django.http import Http404
     try:
@@ -2098,7 +2099,7 @@ def store_role_update(request, role_id):
             is_deleted=False,
         )
     except Roles.DoesNotExist:
-        raise Http404("Bu rol mağazanıza ait değil veya bulunamadı.")
+        raise Http404(_kpt("Bu rol mağazanıza ait değil veya bulunamadı."))
 
     # Mevcut seçili yetki id'leri (grup durumunu belirlemek için)
     checked_perm_ids = set(
@@ -2118,7 +2119,7 @@ def store_role_update(request, role_id):
         description = (request.POST.get('description') or '').strip()
 
         if not name:
-            messages.error(request, 'Rol adı zorunludur.')
+            messages.error(request, _kpt('Rol adı zorunludur.'))
             return render(request, 'management/stores/store_role_form.html', {
                 'record': role,
                 'feature_groups': _get_feature_groups(store, checked_perm_ids),
@@ -2153,11 +2154,11 @@ def store_role_update(request, role_id):
                     )
 
             write_log(request, 'Mağaza Rolleri', f'Rol güncellendi: {name}')
-            messages.success(request, f'"{name}" rolü başarıyla güncellendi.')
+            messages.success(request, _kpt('"%(name)s" rolü başarıyla güncellendi.') % {'name': name})
             return redirect('stores:store-roles-list')
 
         except Exception as e:
-            messages.error(request, f'Rol güncellenirken hata: {error_text(e)}')
+            messages.error(request, _kpt('Rol güncellenirken hata: %(error_text_e)s') % {'error_text_e': error_text(e)})
             # Hata durumunda mevcut seçimleri koru
             checked_perm_ids = valid_ids
 
@@ -2186,7 +2187,7 @@ def store_role_delete(request, role_id):
     """
     store = _get_store_or_forbid(request)
     if store is None:
-        return HttpResponseForbidden("Mağaza bilgisi bulunamadı.")
+        return HttpResponseForbidden(_kpt("Mağaza bilgisi bulunamadı."))
 
     from django.http import Http404
     try:
@@ -2197,7 +2198,7 @@ def store_role_delete(request, role_id):
             is_deleted=False,
         )
     except Roles.DoesNotExist:
-        raise Http404("Bu rol mağazanıza ait değil veya bulunamadı.")
+        raise Http404(_kpt("Bu rol mağazanıza ait değil veya bulunamadı."))
 
     # Bu role atanmış aktif kullanıcı sayısı
     active_user_count = Users.objects.filter(
@@ -2245,7 +2246,7 @@ def store_role_toggle_status(request, role_id):
     """
     store = _get_store_or_forbid(request)
     if store is None:
-        return JsonResponse({'result': False, 'msg': 'Mağaza bilgisi bulunamadı.'}, status=403)
+        return JsonResponse({'result': False, 'msg': _kpt('Mağaza bilgisi bulunamadı.')}, status=403)
 
     try:
         role = Roles.objects.get(
@@ -2255,7 +2256,7 @@ def store_role_toggle_status(request, role_id):
             is_deleted=False,
         )
     except Roles.DoesNotExist:
-        return JsonResponse({'result': False, 'msg': 'Rol bulunamadı.'}, status=404)
+        return JsonResponse({'result': False, 'msg': _kpt('Rol bulunamadı.')}, status=404)
 
     role.is_active = not role.is_active
     role.save(update_fields=['is_active'])
@@ -2266,7 +2267,7 @@ def store_role_toggle_status(request, role_id):
     return JsonResponse({
         'result': True,
         'is_active': role.is_active,
-        'message': f'"{role.name}" rolü {status_text} yapıldı.',
+        'message': _kpt('"%(role_name)s" rolü %(status_text)s yapıldı.') % {'role_name': role.name, 'status_text': status_text},
     })
 
 
@@ -2290,7 +2291,7 @@ def store_personnel_change_role(request):
     """
     store = _get_store_or_forbid(request)
     if store is None:
-        return JsonResponse({'result': False, 'error_msg': 'Mağaza bilgisi bulunamadı.'}, status=403)
+        return JsonResponse({'result': False, 'error_msg': _kpt('Mağaza bilgisi bulunamadı.')}, status=403)
 
     user_id = (request.POST.get('user_id') or '').strip()
     role_id = (request.POST.get('role_id') or '').strip()
@@ -2303,10 +2304,10 @@ def store_personnel_change_role(request):
     try:
         target_user = manageable_users(Users.objects.filter(store=store), request.user).get(id=user_id)
     except Users.DoesNotExist:
-        return JsonResponse({'result': False, 'error_msg': 'Personel bu mağazada bulunamadı.'})
+        return JsonResponse({'result': False, 'error_msg': _kpt('Personel bu mağazada bulunamadı.')})
     # Kişi kendi rolünü, korumalı hesabın (mağaza sahibi) rolünü değiştiremez.
     if not request.user.is_superuser and (target_user.pk == request.user.pk or target_user.is_protected):
-        return JsonResponse({'result': False, 'error_msg': 'Bu personelin rolü buradan değiştirilemez.'})
+        return JsonResponse({'result': False, 'error_msg': _kpt('Bu personelin rolü buradan değiştirilemez.')})
 
     # Rol atama veya kaldırma
     if not role_id:
@@ -2315,7 +2316,7 @@ def store_personnel_change_role(request):
         target_user.role = None
         target_user.save(update_fields=['role'])
         write_log(request, 'Personel Rol Atama', f'{target_user.username} rolü kaldırıldı (eski: {old_role_name})')
-        return JsonResponse({'result': True, 'message': f'{target_user.username} kullanıcısının rolü kaldırıldı.'})
+        return JsonResponse({'result': True, 'message': _kpt('%(target_user_username)s kullanıcısının rolü kaldırıldı.') % {'target_user_username': target_user.username}})
 
     # Atanacak rolü bul — global STORE veya bu mağazanın izole rolü
     try:
@@ -2326,11 +2327,11 @@ def store_personnel_change_role(request):
             is_deleted=False,
         )
     except Roles.DoesNotExist:
-        return JsonResponse({'result': False, 'error_msg': 'Geçerli bir rol bulunamadı.'})
+        return JsonResponse({'result': False, 'error_msg': _kpt('Geçerli bir rol bulunamadı.')})
 
     # Güvenlik: Rol bu mağazaya ait mi veya global mi?
     if new_role.store is not None and new_role.store_id != store.id:
-        return JsonResponse({'result': False, 'error_msg': 'Bu rol mağazanıza ait değil.'})
+        return JsonResponse({'result': False, 'error_msg': _kpt('Bu rol mağazanıza ait değil.')})
 
     old_role_name = target_user.role.name if target_user.role else '-'
     target_user.role = new_role
@@ -2343,7 +2344,7 @@ def store_personnel_change_role(request):
 
     return JsonResponse({
         'result': True,
-        'message': f'{target_user.username} kullanıcısına "{new_role.name}" rolü atandı.',
+        'message': _kpt('%(target_user_username)s kullanıcısına "%(new_role_name)s" rolü atandı.') % {'target_user_username': target_user.username, 'new_role_name': new_role.name},
     })
 
 
@@ -2410,14 +2411,14 @@ def reset_preview_endpoint(request):
     selected = [b.strip() for b in buckets_raw.split(',') if b.strip()]
 
     if not store_id:
-        return JsonResponse({'result': False, 'error_msg': 'Mağaza seçilmedi.'})
+        return JsonResponse({'result': False, 'error_msg': _kpt('Mağaza seçilmedi.')})
     if not selected:
-        return JsonResponse({'result': False, 'error_msg': 'En az bir grup seçilmeli.'})
+        return JsonResponse({'result': False, 'error_msg': _kpt('En az bir grup seçilmeli.')})
 
     try:
         store = Stores.objects.get(id=store_id, is_deleted=False)
     except Stores.DoesNotExist:
-        return JsonResponse({'result': False, 'error_msg': 'Mağaza bulunamadı.'})
+        return JsonResponse({'result': False, 'error_msg': _kpt('Mağaza bulunamadı.')})
 
     try:
         preview = _reset_service.build_preview(store, selected)
@@ -2451,28 +2452,27 @@ def reset_execute_endpoint(request):
     selected = [b.strip() for b in buckets_raw.split(',') if b.strip()]
 
     if not store_id:
-        return JsonResponse({'result': False, 'error_msg': 'Mağaza seçilmedi.'})
+        return JsonResponse({'result': False, 'error_msg': _kpt('Mağaza seçilmedi.')})
     if not selected:
-        return JsonResponse({'result': False, 'error_msg': 'En az bir grup seçilmeli.'})
+        return JsonResponse({'result': False, 'error_msg': _kpt('En az bir grup seçilmeli.')})
 
     try:
         store = Stores.objects.get(id=store_id, is_deleted=False)
     except Stores.DoesNotExist:
-        return JsonResponse({'result': False, 'error_msg': 'Mağaza bulunamadı.'})
+        return JsonResponse({'result': False, 'error_msg': _kpt('Mağaza bulunamadı.')})
 
     # Defansif onay: mağaza adı tam eşleşmeli
     expected = (store.title or store.store_id or '').strip()
     if not expected:
         return JsonResponse({
             'result': False,
-            'error_msg': 'Mağaza adı tanımsız — onay yapılamaz.',
+            'error_msg': _kpt('Mağaza adı tanımsız — onay yapılamaz.'),
         })
     if confirm_title != expected:
         return JsonResponse({
             'result': False,
             'error_msg': (
-                f'Onay metni eşleşmedi. Beklenen: "{expected}", '
-                f'gelen: "{confirm_title}"'
+                _kpt('Onay metni eşleşmedi. Beklenen: "%(expected)s", gelen: "%(confirm_title)s"') % {'expected': expected, 'confirm_title': confirm_title}
             ),
         })
 

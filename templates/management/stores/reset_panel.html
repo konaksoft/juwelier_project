@@ -1,4 +1,5 @@
 {% extends 'management/base.html' %}
+{% load i18n kp_i18n %}
 {% load static %}
 
 {% block header %}
@@ -102,8 +103,8 @@
                         <div class="d-flex align-items-center gap-3">
                             <i class="bi bi-exclamation-octagon-fill" style="font-size: 2.25rem;"></i>
                             <div>
-                                <h3>Mağaza Sıfırlama Merkezi</h3>
-                                <p>Bu ekran yalnızca yetkili yöneticiler içindir. Silinen veriler geri getirilemez.</p>
+                                <h3>{% trans "Mağaza Sıfırlama Merkezi" %}</h3>
+                                <p>{% trans "Bu ekran yalnızca yetkili yöneticiler içindir. Silinen veriler geri getirilemez." %}</p>
                             </div>
                         </div>
                     </div>
@@ -114,7 +115,7 @@
                         <div class="card mb-5 shadow-sm border-start border-4 border-danger">
                             <div class="card-body py-4 d-flex justify-content-between align-items-center flex-wrap gap-3">
                                 <div>
-                                    <div class="text-muted small mb-1">Sıfırlanacak Mağaza</div>
+                                    <div class="text-muted small mb-1">{% trans "Sıfırlanacak Mağaza" %}</div>
                                     <div class="fs-4 fw-bold">
                                         <i class="bi bi-shop me-2"></i>
                                         {{ locked_store.title|default:"(Adsız)" }}
@@ -123,7 +124,7 @@
                                 </div>
                                 <a href="{% url 'stores:store-detail' locked_store.id %}"
                                    class="btn btn-light">
-                                    <i class="bi bi-arrow-left me-1"></i> Mağaza Detayına Dön
+                                    <i class="bi bi-arrow-left me-1"></i> {% trans "Mağaza Detayına Dön" %}
                                 </a>
                             </div>
                         </div>
@@ -133,9 +134,9 @@
                     {% else %}
                         <div class="card mb-5 shadow-sm">
                             <div class="card-body py-4">
-                                <label class="form-label fw-bold mb-2">Mağaza</label>
+                                <label class="form-label fw-bold mb-2">{% trans "Mağaza" %}</label>
                                 <select id="storeSelector" class="form-select form-select-lg">
-                                    <option value="">— Sıfırlanacak mağazayı seçin —</option>
+                                    <option value="">{% trans "— Sıfırlanacak mağazayı seçin —" %}</option>
                                     {% for s in stores %}
                                         <option value="{{ s.id }}"
                                                 data-title="{{ s.title|default:s.store_id }}">
@@ -154,24 +155,24 @@
                     <div class="card shadow-sm" id="previewCard" style="display:none;">
                         <div class="card-header">
                             <h4 class="card-title mb-0">
-                                <i class="bi bi-eye me-2"></i> Silme Önizlemesi
+                                <i class="bi bi-eye me-2"></i> {% trans "Silme Önizlemesi" %}
                             </h4>
                         </div>
                         <div class="card-body">
                             <div id="previewLoader" class="text-center py-4" style="display:none;">
                                 <div class="spinner-border text-danger"></div>
-                                <p class="text-muted mt-2 mb-0">Sayım hesaplanıyor...</p>
+                                <p class="text-muted mt-2 mb-0">{% trans "Sayım hesaplanıyor..." %}</p>
                             </div>
                             <div id="previewContent"></div>
                         </div>
                         <div class="card-footer d-flex justify-content-between align-items-center">
                             <div>
-                                Toplam:
-                                <span class="grand-total-pill" id="grandTotalPill">0 kayıt</span>
+                                {% trans "Toplam:" %}
+                                <span class="grand-total-pill" id="grandTotalPill">{% trans "0 kayıt" %}</span>
                             </div>
                             <button type="button" class="btn btn-danger btn-lg"
                                     id="openConfirmBtn" disabled>
-                                <i class="bi bi-trash3 me-1"></i> Seçilenleri Sıfırla
+                                <i class="bi bi-trash3 me-1"></i> {% trans "Seçilenleri Sıfırla" %}
                             </button>
                         </div>
                     </div>
@@ -188,38 +189,37 @@
                 <div class="modal-header bg-danger text-white">
                     <h5 class="modal-title">
                         <i class="bi bi-exclamation-octagon-fill me-2"></i>
-                        Tehlikeli İşlem — Onay Gerekli
+                        {% trans "Tehlikeli İşlem — Onay Gerekli" %}
                     </h5>
                 </div>
                 <div class="modal-body">
                     <div class="alert alert-warning">
-                        Bu işlem <strong>geri alınamaz.</strong> Aşağıdaki veri grupları
-                        seçili mağazadan kalıcı olarak silinecektir:
+                        {% trans "Bu işlem" %} <strong>{% trans "geri alınamaz." %}</strong> {% trans "Aşağıdaki veri grupları seçili mağazadan kalıcı olarak silinecektir:" %}
                     </div>
 
                     <ul class="list-group mb-4" id="confirmBucketList"></ul>
 
                     <div class="mb-3">
                         <label class="form-label fw-bold">
-                            Devam etmek için aşağıya mağazanın <u>tam adını</u> yazın:
+                            {% trans "Devam etmek için aşağıya mağazanın" %} <u>{% trans "tam adını" %}</u> {% trans "yazın:" %}
                         </label>
                         <div class="text-muted small mb-2">
-                            Beklenen: <code id="expectedTitleHint"></code>
+                            {% trans "Beklenen:" %} <code id="expectedTitleHint"></code>
                         </div>
                         <input type="text" id="confirmInput" class="form-control"
-                               autocomplete="off" placeholder="Mağaza adını buraya yazın...">
+                               autocomplete="off" placeholder="{% trans "Mağaza adını buraya yazın..." %}">
                     </div>
                 </div>
                 <div class="modal-footer">
                     <button type="button" class="btn btn-light" data-bs-dismiss="modal">
-                        İptal
+                        {% trans "İptal" %}
                     </button>
                     <button type="button" class="btn btn-danger" id="executeBtn" disabled>
                         <span id="executeBtnText">
-                            <i class="bi bi-trash3 me-1"></i> Onayla ve Sıfırla
+                            <i class="bi bi-trash3 me-1"></i> {% trans "Onayla ve Sıfırla" %}
                         </span>
                         <span id="executeBtnCountdown" style="display:none;">
-                            <span class="countdown-pill">5</span> sn sonra etkinleşir...
+                            <span class="countdown-pill">5</span> {% trans "sn sonra etkinleşir..." %}
                         </span>
                     </button>
                 </div>
@@ -240,11 +240,11 @@
             const BUCKET_META = {{ bucket_meta_json|safe }};
 
             const TR_DEPENDENCY_LABELS = {
-                'A': 'İşlem ve Finans Geçmişi',
-                'B': 'Operasyonel Geçmiş',
-                'C1': 'Müşteriler & Tedarikçiler',
-                'C2': 'Ürün Kataloğu',
-                'D': 'Finansal Altyapı',
+                'A': '{% tjs "İşlem ve Finans Geçmişi" %}',
+                'B': '{% tjs "Operasyonel Geçmiş" %}',
+                'C1': '{% tjs "Müşteriler & Tedarikçiler" %}',
+                'C2': '{% tjs "Ürün Kataloğu" %}',
+                'D': '{% tjs "Finansal Altyapı" %}',
             };
 
             // ── State ────────────────────────────────────────────────
@@ -262,7 +262,7 @@
                     <div class="col-12 col-lg-6">
                         <div class="bucket-card" data-code="${b.code}">
                             <div class="lock-overlay" style="display:none;">
-                                <i class="bi bi-lock-fill"></i> Bağımlılıkla seçildi
+                                <i class="bi bi-lock-fill"></i> {% tjs "Bağımlılıkla seçildi" %}
                             </div>
                             <div class="bucket-header">
                                 <div class="bucket-icon">
@@ -395,7 +395,7 @@
                     execBtn.disabled = data.preview.grand_total === 0;
                 }).catch(err => {
                     loader.style.display = 'none';
-                    content.innerHTML = `<div class="alert alert-danger">Sunucu hatası: ${err}</div>`;
+                    content.innerHTML = `<div class="alert alert-danger">{% tjs "Sunucu hatası:" %} ${err}</div>`;
                 });
             }
 
@@ -423,7 +423,7 @@
                                 <i class="bi ${meta.icon} me-2"></i>
                                 Grup ${code} — ${meta.title}
                                 ${isCascaded ? '<span class="cascade-badge">Bağımlılıkla</span>' : ''}
-                                <span class="ms-auto badge bg-${meta.color}">${total.toLocaleString('tr-TR')} kayıt</span>
+                                <span class="ms-auto badge bg-${meta.color}">${total.toLocaleString('tr-TR')} {% tjs "kayıt" %}</span>
                             </h6>
                             ${rows
                                 ? `<table class="table table-sm preview-table mb-0">${rows}</table>`
@@ -434,7 +434,7 @@
 
                 content.innerHTML = html;
                 document.getElementById('grandTotalPill').textContent =
-                    preview.grand_total.toLocaleString('tr-TR') + ' kayıt';
+                    preview.grand_total.toLocaleString('tr-TR') + ' {% tjs "kayıt" %}';
             }
 
             // ── Onay Modali ─────────────────────────────────────────
@@ -528,11 +528,11 @@
                     if (!data.result) {
                         Swal.fire({
                             icon: 'error',
-                            title: 'Sıfırlama Başarısız',
-                            text: data.error_msg || 'Bilinmeyen hata',
+                            title: '{% tjs "Sıfırlama Başarısız" %}',
+                            text: data.error_msg || '{% tjs "Bilinmeyen hata" %}',
                         });
                         btn.disabled = false;
-                        btn.innerHTML = '<i class="bi bi-trash3 me-1"></i> Onayla ve Sıfırla';
+                        btn.innerHTML = '<i class="bi bi-trash3 me-1"></i> {% tjs "Onayla ve Sıfırla" %}';
                         return;
                     }
 
@@ -541,12 +541,12 @@
 
                     Swal.fire({
                         icon: 'success',
-                        title: 'Sıfırlama Tamamlandı',
+                        title: '{% tjs "Sıfırlama Tamamlandı" %}',
                         html: `
-                            <p><strong>${data.executed.join(', ')}</strong> grupları başarıyla sıfırlandı.</p>
-                            <p class="text-muted">Toplam <strong>${totalDeleted.toLocaleString('tr-TR')}</strong> kayıt silindi.</p>
+                            <p><strong>${data.executed.join(', ')}</strong> {% tjs "grupları başarıyla sıfırlandı." %}</p>
+                            <p class="text-muted">{% tjs "Toplam" %} <strong>${totalDeleted.toLocaleString('tr-TR')}</strong> {% tjs "kayıt silindi." %}</p>
                         `,
-                        confirmButtonText: 'Tamam',
+                        confirmButtonText: '{% tjs "Tamam" %}',
                     }).then(() => {
                         // State'i sıfırla
                         selectedBuckets.clear();
@@ -558,11 +558,11 @@
                     confirmModal.hide();
                     Swal.fire({
                         icon: 'error',
-                        title: 'Sunucu Hatası',
+                        title: '{% tjs "Sunucu Hatası" %}',
                         text: String(err),
                     });
                     btn.disabled = false;
-                    btn.innerHTML = '<i class="bi bi-trash3 me-1"></i> Onayla ve Sıfırla';
+                    btn.innerHTML = '<i class="bi bi-trash3 me-1"></i> {% tjs "Onayla ve Sıfırla" %}';
                 });
             });
 
