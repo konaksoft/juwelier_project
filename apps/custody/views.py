@@ -14,6 +14,7 @@ FAZ 22 — Emanet Kriz Fix kapsamı:
        - customer_custody_history → müşteri bazlı emanet ekstresi
        - custody_reverse → REVERSAL yazımı (UI butonu)
 """
+from django.utils.translation import gettext as _kpt
 import random
 import logging
 from decimal import Decimal, InvalidOperation
@@ -219,12 +220,12 @@ def add_custody(request):
             prod_id = request.POST.get('product_id')
             if not prod_id:
                 return JsonResponse({'result': False,
-                                     'error_msg': 'Ziynet ürünü seçilmelidir.'})
+                                     'error_msg': _kpt('Ziynet ürünü seçilmelidir.')})
             try:
                 product = scope_products(Products.objects.all(), request.user).get(id=prod_id)
             except Products.DoesNotExist:
                 return JsonResponse({'result': False,
-                                     'error_msg': 'Seçilen ürün bulunamadı.'})
+                                     'error_msg': _kpt('Seçilen ürün bulunamadı.')})
 
             # Adet veya gram girişi (ürünün is_gram_bullion'ına göre)
             raw_val = (request.POST.get('quantity_piece') or '0').strip().replace(',', '.')
@@ -232,10 +233,10 @@ def add_custody(request):
                 raw_amount = Decimal(raw_val) if raw_val else Decimal('0')
             except (InvalidOperation, ValueError):
                 return JsonResponse({'result': False,
-                                     'error_msg': 'Adet/Gram alanı sayısal olmalıdır.'})
+                                     'error_msg': _kpt('Adet/Gram alanı sayısal olmalıdır.')})
             if raw_amount <= 0:
                 return JsonResponse({'result': False,
-                                     'error_msg': 'Adet/Gram 0\'dan büyük olmalıdır.'})
+                                     'error_msg': _kpt('Adet/Gram 0\'dan büyük olmalıdır.')})
 
             if getattr(product, 'is_gram_bullion', False):
                 qty_gram = raw_amount
@@ -252,10 +253,10 @@ def add_custody(request):
                     unit_cost_hs = Decimal(override_raw)
                 except (InvalidOperation, ValueError):
                     return JsonResponse({'result': False,
-                                         'error_msg': 'Birim Has alanı geçersiz.'})
+                                         'error_msg': _kpt('Birim Has alanı geçersiz.')})
                 if unit_cost_hs <= 0:
                     return JsonResponse({'result': False,
-                                         'error_msg': 'Birim Has 0\'dan büyük olmalıdır.'})
+                                         'error_msg': _kpt('Birim Has 0\'dan büyük olmalıdır.')})
             else:
                 unit_cost_hs = Decimal(str(product.buy_price_hs or '0'))
 
@@ -270,10 +271,10 @@ def add_custody(request):
 
             if qty_gram <= 0:
                 return JsonResponse({'result': False,
-                                     'error_msg': 'Gram 0\'dan büyük olmalıdır.'})
+                                     'error_msg': _kpt('Gram 0\'dan büyük olmalıdır.')})
             if mileage < 1 or mileage > 999:
                 return JsonResponse({'result': False,
-                                     'error_msg': 'Milyem 1 ile 999 arasında olmalıdır.'})
+                                     'error_msg': _kpt('Milyem 1 ile 999 arasında olmalıdır.')})
 
             # Ana Hurdalar sayfasıyla AYNI kategoriyi yakala (icontains).
             category = Categories.objects.filter(name__icontains='Hurda').first()
@@ -355,13 +356,13 @@ def add_custody(request):
 
             if len(b_name) < 2:
                 return JsonResponse({'result': False,
-                                     'error_msg': 'Bilezik adı en az 2 karakter olmalıdır.'})
+                                     'error_msg': _kpt('Bilezik adı en az 2 karakter olmalıdır.')})
             if qty_gram <= 0:
                 return JsonResponse({'result': False,
-                                     'error_msg': 'Gram 0\'dan büyük olmalıdır.'})
+                                     'error_msg': _kpt('Gram 0\'dan büyük olmalıdır.')})
             if mileage < 1 or mileage > 999:
                 return JsonResponse({'result': False,
-                                     'error_msg': 'Milyem 1 ile 999 arasında olmalıdır.'})
+                                     'error_msg': _kpt('Milyem 1 ile 999 arasında olmalıdır.')})
 
             # Ana Bilezikler sayfasıyla AYNI kategori (icontains).
             category = Categories.objects.filter(name__icontains='Bilezik').first()
@@ -425,7 +426,7 @@ def add_custody(request):
 
         else:
             return JsonResponse({'result': False,
-                                 'error_msg': 'Geçersiz emanet türü.'})
+                                 'error_msg': _kpt('Geçersiz emanet türü.')})
 
         # ============================================================
         # 2. KISIM — EMANET DEFTERİNE KAYIT (CustomerCustodyLedger)
@@ -436,7 +437,7 @@ def add_custody(request):
             row = CustomerCustodyLedger.objects.get(id=custody_id, store=store)
             if row.is_deleted or not row.is_active:
                 return JsonResponse({'result': False,
-                                     'error_msg': 'Bu kayıt iptal/silinmiş; düzenlenemez.'})
+                                     'error_msg': _kpt('Bu kayıt iptal/silinmiş; düzenlenemez.')})
             row.description = description
             row.save(update_fields=['description'])
         else:
@@ -500,7 +501,7 @@ def add_custody(request):
         })
 
     except Customers.DoesNotExist:
-        return JsonResponse({'result': False, 'error_msg': 'Müşteri bulunamadı.'})
+        return JsonResponse({'result': False, 'error_msg': _kpt('Müşteri bulunamadı.')})
     except Exception as e:
         logger.exception("Emanet ekleme hatası")
         return JsonResponse({'result': False, 'error_msg': f"Hata: {error_text(e)}"})
@@ -529,7 +530,7 @@ def delete(request):
     cascade_children = cascade_raw in ('1', 'true', 'yes', 'on')
 
     if not ids:
-        return JsonResponse({'result': False, 'error_msg': 'Kayıt seçilmedi.'}, status=400)
+        return JsonResponse({'result': False, 'error_msg': _kpt('Kayıt seçilmedi.')}, status=400)
 
     audit = extract_audit_context(request)
     rows = CustomerCustodyLedger.objects.filter(id__in=ids, store=request.user.store)
@@ -608,7 +609,7 @@ def change_status(request):
     if not obj_id:
         ids = request.POST.getlist('ids[]')
         if not ids:
-            return JsonResponse({'result': False, 'error_msg': 'Kayıt seçilmedi.'})
+            return JsonResponse({'result': False, 'error_msg': _kpt('Kayıt seçilmedi.')})
         rows = CustomerCustodyLedger.objects.filter(
             id__in=ids, store=request.user.store, is_deleted=False, is_active=True,
         )
@@ -625,7 +626,7 @@ def change_status(request):
             id=obj_id, store=request.user.store, is_deleted=False, is_active=True,
         )
     except CustomerCustodyLedger.DoesNotExist:
-        return JsonResponse({'result': False, 'error_msg': 'Kayıt bulunamadı veya iptal edilmiş.'})
+        return JsonResponse({'result': False, 'error_msg': _kpt('Kayıt bulunamadı veya iptal edilmiş.')})
 
     # FAZ 26 — BUG-FIX: Teslim Et erken validasyon.
     # `_toggle_full_delivery` zaten dahili kontrol yapıyor; ancak burada
@@ -635,13 +636,12 @@ def change_status(request):
     if row.custody_type != CustomerCustodyLedger.CUSTODY_IN:
         return JsonResponse({
             'result': False,
-            'error_msg': 'Sadece Emanet (IN) kayıtlarından teslim alınabilir. '
-                        'Diğer kayıtlar için "İptal" (REVERSAL) kullanılmalıdır.',
+            'error_msg': _kpt('Sadece Emanet (IN) kayıtlarından teslim alınabilir. Diğer kayıtlar için "İptal" (REVERSAL) kullanılmalıdır.'),
         })
     if row.has_reversal:
         return JsonResponse({
             'result': False,
-            'error_msg': 'Bu kayıt zaten REVERSAL ile iptal edilmiş; teslim yapılamaz.',
+            'error_msg': _kpt('Bu kayıt zaten REVERSAL ile iptal edilmiş; teslim yapılamaz.'),
         })
     _remaining_now = row.remaining_amount_hs
     if _remaining_now <= Decimal('0.0005'):
@@ -663,7 +663,7 @@ def change_status(request):
 
     transfer_amount = _decimal_or_zero(transfer_val)
     if transfer_amount <= 0:
-        return JsonResponse({'result': False, 'error_msg': 'Miktar 0 dan büyük olmalı.'})
+        return JsonResponse({'result': False, 'error_msg': _kpt('Miktar 0 dan büyük olmalı.')})
 
     is_gram_based = row.quantity_gram > 0
     # A-3: Kalan miktar üzerinden validasyon (parent OUT'ları dahil).
@@ -688,12 +688,12 @@ def change_status(request):
 
     # ── Kısmi teslim (APPEND-ONLY) ────────────────────────────────
     if row.custody_type != CustomerCustodyLedger.CUSTODY_IN:
-        return JsonResponse({'result': False, 'error_msg': 'Sadece IN kayıtlarından kısmi teslim alınabilir.'})
+        return JsonResponse({'result': False, 'error_msg': _kpt('Sadece IN kayıtlarından kısmi teslim alınabilir.')})
 
     # Oran kalan üzerinden değil orijinal üzerinden hesaplanır (HS oranı tutarlı kalır).
     ratio_base = row.quantity_gram if is_gram_based else Decimal(row.quantity_piece)
     if ratio_base <= 0:
-        return JsonResponse({'result': False, 'error_msg': 'Orijinal miktar geçersiz.'})
+        return JsonResponse({'result': False, 'error_msg': _kpt('Orijinal miktar geçersiz.')})
     ratio = transfer_amount / ratio_base
 
     if is_gram_based:
@@ -875,16 +875,16 @@ def custody_reverse(request):
     cascade_children = cascade_raw in ('1', 'true', 'yes', 'on')
 
     if not obj_id:
-        return JsonResponse({'result': False, 'error_msg': 'Kayıt ID zorunludur.'}, status=400)
+        return JsonResponse({'result': False, 'error_msg': _kpt('Kayıt ID zorunludur.')}, status=400)
     if not reason:
-        return JsonResponse({'result': False, 'error_msg': 'İptal nedeni zorunludur.'}, status=400)
+        return JsonResponse({'result': False, 'error_msg': _kpt('İptal nedeni zorunludur.')}, status=400)
 
     try:
         row = CustomerCustodyLedger.objects.select_for_update().get(
             id=obj_id, store=request.user.store, is_deleted=False,
         )
     except CustomerCustodyLedger.DoesNotExist:
-        return JsonResponse({'result': False, 'error_msg': 'Kayıt bulunamadı.'}, status=404)
+        return JsonResponse({'result': False, 'error_msg': _kpt('Kayıt bulunamadı.')}, status=404)
 
     audit = extract_audit_context(request)
     try:
@@ -1281,7 +1281,7 @@ def custody_by_process_no(request, process_no):
     store = request.user.store
     process_no = (process_no or '').strip()
     if not process_no:
-        return JsonResponse({'result': False, 'error_msg': 'Geçersiz işlem no.'}, status=400)
+        return JsonResponse({'result': False, 'error_msg': _kpt('Geçersiz işlem no.')}, status=400)
 
     qs = (CustomerCustodyLedger.objects
           .filter(store=store, process_no=process_no)
@@ -1379,7 +1379,7 @@ def custody_to_stock_transfer(request):
     """
     obj_id = request.POST.get('id')
     if not obj_id:
-        return JsonResponse({'result': False, 'error_msg': 'Kayıt ID zorunludur.'}, status=400)
+        return JsonResponse({'result': False, 'error_msg': _kpt('Kayıt ID zorunludur.')}, status=400)
 
     try:
         custody_in = CustomerCustodyLedger.objects.select_for_update().get(
@@ -1387,7 +1387,7 @@ def custody_to_stock_transfer(request):
             is_active=True, is_deleted=False,
         )
     except CustomerCustodyLedger.DoesNotExist:
-        return JsonResponse({'result': False, 'error_msg': 'Kayıt bulunamadı veya pasif.'}, status=404)
+        return JsonResponse({'result': False, 'error_msg': _kpt('Kayıt bulunamadı veya pasif.')}, status=404)
 
     qty_gram_raw = request.POST.get('quantity_gram', '').strip()
     qty_piece_raw = request.POST.get('quantity_piece', '').strip()
@@ -1460,7 +1460,7 @@ def custody_to_stock_reverse(request):
     reason = (request.POST.get('reason') or '').strip()
 
     if not obj_id:
-        return JsonResponse({'result': False, 'error_msg': 'Kayıt ID zorunludur.'}, status=400)
+        return JsonResponse({'result': False, 'error_msg': _kpt('Kayıt ID zorunludur.')}, status=400)
     if not reason:
         return JsonResponse({'result': False, 'error_msg': 'Geri alma nedeni zorunludur.'}, status=400)
 
@@ -1472,7 +1472,7 @@ def custody_to_stock_reverse(request):
     except CustomerCustodyLedger.DoesNotExist:
         return JsonResponse({
             'result': False,
-            'error_msg': 'Stoğa transfer kaydı bulunamadı.',
+            'error_msg': _kpt('Stoğa transfer kaydı bulunamadı.'),
         }, status=404)
 
     audit = extract_audit_context(request)
@@ -1646,18 +1646,18 @@ def custody_settlement(request):
     amount_hs = _decimal_or_zero(request.POST.get('amount_hs', '0'))
 
     if not customer_id:
-        return JsonResponse({'result': False, 'error_msg': 'Müşteri zorunludur.'}, status=400)
+        return JsonResponse({'result': False, 'error_msg': _kpt('Müşteri zorunludur.')}, status=400)
     if amount_hs <= 0:
-        return JsonResponse({'result': False, 'error_msg': 'amount_hs pozitif olmalı.'}, status=400)
+        return JsonResponse({'result': False, 'error_msg': _kpt('amount_hs pozitif olmalı.')}, status=400)
     if method not in ('offset', 'cash', 'fx', 'product'):
-        return JsonResponse({'result': False, 'error_msg': 'Geçersiz yöntem.'}, status=400)
+        return JsonResponse({'result': False, 'error_msg': _kpt('Geçersiz yöntem.')}, status=400)
 
     try:
         # Satır kilidi: aynı emanet eşzamanlı iki istekle iki kez ödenmesin.
         customer = Customers.objects.select_for_update(of=('self',)).get(
             pk=customer_id, store=request.user.store)
     except Customers.DoesNotExist:
-        return JsonResponse({'result': False, 'error_msg': 'Müşteri bulunamadı.'}, status=404)
+        return JsonResponse({'result': False, 'error_msg': _kpt('Müşteri bulunamadı.')}, status=404)
 
     audit = extract_audit_context(request)
     description = (request.POST.get('description') or '').strip()
@@ -1684,7 +1684,7 @@ def custody_settlement(request):
         if amount_hs > get_custody_balance_hs(customer):
             return JsonResponse({
                 'result': False,
-                'error_msg': 'Mahsuplaşma miktarı emanet bakiyesinden büyük.',
+                'error_msg': _kpt('Mahsuplaşma miktarı emanet bakiyesinden büyük.'),
             }, status=400)
 
         # CUSTODY OUT yaz (ortak)
@@ -1728,14 +1728,14 @@ def custody_settlement(request):
 
             bank_account_id = request.POST.get('bank_account_id')
             if not bank_account_id:
-                raise InvalidLedgerStateError('Kasa seçimi zorunlu.')
+                raise InvalidLedgerStateError(_kpt('Kasa seçimi zorunlu.'))
             try:
                 bank_account = BankAccount.objects.get(
                     pk=bank_account_id, store=request.user.store,
                     is_active=True, is_deleted=False,
                 )
             except BankAccount.DoesNotExist:
-                raise InvalidLedgerStateError('Kasa bulunamadı.')
+                raise InvalidLedgerStateError(_kpt('Kasa bulunamadı.'))
 
             if method == 'cash':
                 payment_currency = 'TRY'
@@ -1746,7 +1746,7 @@ def custody_settlement(request):
                 payment_currency = (request.POST.get('currency') or 'USD').upper()
                 payment_amount = _decimal_or_zero(request.POST.get('fx_amount', '0'))
                 if payment_amount <= 0:
-                    raise InvalidLedgerStateError('Döviz miktarı zorunlu.')
+                    raise InvalidLedgerStateError(_kpt('Döviz miktarı zorunlu.'))
 
             payments = pay_custody_outs(
                 outs=fifo_outs, bank_account=bank_account,
@@ -1806,7 +1806,7 @@ def custody_settlement_preview(request):
     try:
         customer = Customers.objects.get(pk=customer_id, store=request.user.store)
     except Customers.DoesNotExist:
-        return JsonResponse({'result': False, 'error_msg': 'Müşteri bulunamadı.'}, status=404)
+        return JsonResponse({'result': False, 'error_msg': _kpt('Müşteri bulunamadı.')}, status=404)
 
     from apps.banking.exchange_rate_service import get_current_has_rate
     from apps.customers.services.ledger import LedgerService
