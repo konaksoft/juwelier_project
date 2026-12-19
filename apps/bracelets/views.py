@@ -27,6 +27,7 @@
 # (`apps/process/wholesale_views.py`) güncellenir.
 # ============================================================================
 
+from django.utils.translation import gettext as _
 from decimal import Decimal, ROUND_HALF_UP
 import logging
 
@@ -428,7 +429,7 @@ def bracelet_add(request):
     try:
         category = Categories.objects.get(name__icontains='Bilezik')
     except Categories.DoesNotExist:
-        return JsonResponse({'error': True, 'error_msg': 'Bilezik kategorisi bulunamadı!'}, status=400)
+        return JsonResponse({'error': True, 'error_msg': _('Bilezik kategorisi bulunamadı!')}, status=400)
 
     bracelet_id = (request.POST.get('bracelet_id') or '').strip()
     name = (request.POST.get('bracelet_name') or "").strip()
@@ -440,16 +441,16 @@ def bracelet_add(request):
     )
     total_gram = d_quantize(total_gram, 3)
     if total_gram <= 0:
-        return JsonResponse({'error': True, 'error_msg': 'Toplam gram 0\u2019dan büyük olmalı!'}, status=400)
+        return JsonResponse({'error': True, 'error_msg': _('Toplam gram 0\u2019dan büyük olmalı!')}, status=400)
 
     # milyem (tam sayı)
     raw_mileage = parse_decimal_locale(request.POST.get('product_mileage'), default="0")
     try:
         product_mileage = Decimal(int(raw_mileage))
     except Exception:
-        return JsonResponse({'error': True, 'error_msg': 'Geçersiz milyem!'}, status=400)
+        return JsonResponse({'error': True, 'error_msg': _('Geçersiz milyem!')}, status=400)
     if product_mileage <= 0:
-        return JsonResponse({'error': True, 'error_msg': 'Milyem 0\u2019dan büyük olmalı!'}, status=400)
+        return JsonResponse({'error': True, 'error_msg': _('Milyem 0\u2019dan büyük olmalı!')}, status=400)
 
     # GRAM BAŞINA HAS (giriş başına; havuz WAC'ı update_..._weighted_mileage'da)
     buy_price_hs_per_gram = d_quantize(product_mileage / Decimal('1000'), 3)
@@ -467,7 +468,7 @@ def bracelet_add(request):
         try:
             row = Bracelets.objects.select_related('product').get(id=bracelet_id, store=store)
         except Bracelets.DoesNotExist:
-            return JsonResponse({'error': True, 'error_msg': 'Kayıt bulunamadı!'}, status=404)
+            return JsonResponse({'error': True, 'error_msg': _('Kayıt bulunamadı!')}, status=404)
 
         p = row.product
 
@@ -491,9 +492,7 @@ def bracelet_add(request):
                 'error': True,
                 'error_code': 'MULTI_SOURCE_POOL',
                 'error_msg': (
-                    f"'{p.name}' havuzunda birden fazla aktif giriş veya satış geçmişi "
-                    f"var. Doğrudan güncellenemez — lütfen 'İşlemler > İptal' üzerinden "
-                    f"ilgili girişi geri sarın ve yeni giriş yapın."
+                    _("'%(p_name)s' havuzunda birden fazla aktif giriş veya satış geçmişi var. Doğrudan güncellenemez — lütfen 'İşlemler > İptal' üzerinden ilgili girişi geri sarın ve yeni giriş yapın.") % {'p_name': p.name}
                 ),
             }, status=409)
 
@@ -1155,7 +1154,7 @@ def get_pool_sources(request):
     bracelet_ids = request.GET.getlist('ids[]') or []
     store = request.user.store
     if not bracelet_ids:
-        return JsonResponse({'result': False, 'error_msg': 'Kayıt seçilmedi.'})
+        return JsonResponse({'result': False, 'error_msg': _('Kayıt seçilmedi.')})
 
     try:
         rows = Bracelets.objects.filter(id__in=bracelet_ids, store=store)
@@ -1222,7 +1221,7 @@ def get_pool_contents(request):
     bracelet_ids = request.GET.getlist('ids[]') or []
     store = request.user.store
     if not bracelet_ids:
-        return JsonResponse({'result': False, 'error_msg': 'Kayıt seçilmedi.'})
+        return JsonResponse({'result': False, 'error_msg': _('Kayıt seçilmedi.')})
 
     try:
         row = (Bracelets.objects
@@ -1230,7 +1229,7 @@ def get_pool_contents(request):
                .select_related('product')
                .first())
         if not row or not row.product:
-            return JsonResponse({'result': False, 'error_msg': 'Havuz bulunamadı.'})
+            return JsonResponse({'result': False, 'error_msg': _('Havuz bulunamadı.')})
 
         p = row.product
 
@@ -1417,12 +1416,12 @@ def delete(request):
                         except StockLedger.DoesNotExist:
                             return JsonResponse({
                                 'result': False, 'error': True,
-                                'error_msg': f"Ledger satırı bulunamadı: {selected_ledger_id}",
+                                'error_msg': _('Ledger satırı bulunamadı: %(selected_ledger_id)s') % {'selected_ledger_id': selected_ledger_id},
                             }, status=400)
                     else:
                         return JsonResponse({
                             'result': False, 'error': True,
-                            'error_msg': f"Seçilen işlem bulunamadı: {selected_process_no}",
+                            'error_msg': _('Seçilen işlem bulunamadı: %(selected_process_no)s') % {'selected_process_no': selected_process_no},
                         }, status=400)
                 else:
                     # Merkezi servis: stok + cari + process status atomik
@@ -1446,8 +1445,7 @@ def delete(request):
                         'result': False,
                         'error': 'MULTI_SOURCE_POOL',
                         'error_msg': (
-                            f"'{p.name}' havuzuna {len(linked_procs)} farklı alış kaydı "
-                            f"eklenmiş. Doğrudan silinemez — lütfen iptal edilecek işlemi seçin."
+                            _("'%(p_name)s' havuzuna %(len_linked_procs)s farklı alış kaydı eklenmiş. Doğrudan silinemez — lütfen iptal edilecek işlemi seçin.") % {'p_name': p.name, 'len_linked_procs': len(linked_procs)}
                         ),
                         'product_id': str(p.id),
                         'bracelet_id': str(r.id),
@@ -1634,13 +1632,12 @@ def pool_detail(request, bracelet_id):
         if bracelet is None:
             messages.warning(
                 request,
-                "Aradığınız bilezik havuzu bulunamadı. Ana listeye yönlendirildiniz."
+                _("Aradığınız bilezik havuzu bulunamadı. Ana listeye yönlendirildiniz.")
             )
         else:
             messages.info(
                 request,
-                "Bu havuzda iptal edilmemiş işlem kalmadığı için ana listeye "
-                "yönlendirildiniz."
+                _('Bu havuzda iptal edilmemiş işlem kalmadığı için ana listeye yönlendirildiniz.')
             )
         return redirect('bracelets:index')
 
@@ -1733,15 +1730,15 @@ def pool_process_detail(request, bracelet_id, process_no):
             id=bracelet_id, store=store, is_deleted=False,
         )
     except Bracelets.DoesNotExist:
-        return JsonResponse({'error': True, 'error_msg': 'Havuz bulunamadı.'}, status=404)
+        return JsonResponse({'error': True, 'error_msg': _('Havuz bulunamadı.')}, status=404)
 
     product = bracelet.product
     if not product:
-        return JsonResponse({'error': True, 'error_msg': 'Havuza bağlı ürün yok.'}, status=404)
+        return JsonResponse({'error': True, 'error_msg': _('Havuza bağlı ürün yok.')}, status=404)
 
     process_no = (process_no or '').strip()
     if not process_no:
-        return JsonResponse({'error': True, 'error_msg': 'İşlem numarası eksik.'}, status=400)
+        return JsonResponse({'error': True, 'error_msg': _('İşlem numarası eksik.')}, status=400)
 
     proc = (Process.objects
             .select_related('supplier', 'customer', 'created_by')
@@ -1758,7 +1755,7 @@ def pool_process_detail(request, bracelet_id, process_no):
     if not proc and not ledger_rows:
         return JsonResponse({
             'error': True,
-            'error_msg': 'Bu işleme ait kayıt bulunamadı.',
+            'error_msg': _('Bu işleme ait kayıt bulunamadı.'),
         }, status=404)
 
     process_info = None
@@ -1857,11 +1854,11 @@ def pool_ledger(request, bracelet_id):
             id=bracelet_id, store=store, is_deleted=False,
         )
     except Bracelets.DoesNotExist:
-        return JsonResponse({'error': True, 'error_msg': 'Havuz bulunamadı.'}, status=404)
+        return JsonResponse({'error': True, 'error_msg': _('Havuz bulunamadı.')}, status=404)
 
     product = bracelet.product
     if not product:
-        return JsonResponse({'error': True, 'error_msg': 'Havuza bağlı ürün yok.'}, status=404)
+        return JsonResponse({'error': True, 'error_msg': _('Havuza bağlı ürün yok.')}, status=404)
 
     try:
         draw = int(request.GET.get('draw', 1))
@@ -2213,11 +2210,11 @@ def pool_bulk_cancel(request, bracelet_id):
             id=bracelet_id, store=store, is_deleted=False,
         )
     except Bracelets.DoesNotExist:
-        return JsonResponse({'result': False, 'error_msg': 'Havuz bulunamadı.'}, status=404)
+        return JsonResponse({'result': False, 'error_msg': _('Havuz bulunamadı.')}, status=404)
 
     product = bracelet.product
     if not product:
-        return JsonResponse({'result': False, 'error_msg': 'Havuza bağlı ürün yok.'}, status=404)
+        return JsonResponse({'result': False, 'error_msg': _('Havuza bağlı ürün yok.')}, status=404)
 
     active_procs = list(
         Process.objects.filter(
@@ -2231,7 +2228,7 @@ def pool_bulk_cancel(request, bracelet_id):
     if not active_procs:
         return JsonResponse({
             'result': False,
-            'error_msg': 'Bu havuzda iptal edilebilecek aktif işlem yok.',
+            'error_msg': _('Bu havuzda iptal edilebilecek aktif işlem yok.'),
         })
 
     cancelled_count = 0
