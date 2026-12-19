@@ -1,3 +1,4 @@
+from django.utils.translation import gettext as _
 from apps.helpers.errors import error_text
 from apps.roles.decorators import role_required
 from django.conf import settings
@@ -142,7 +143,7 @@ def delete(request):
             return JsonResponse({'result': True})
         except Exception as e:
             return JsonResponse({'result': False, 'error': True, 'error_msg': error_text(e)})
-    return JsonResponse({'result': False, 'error': True, 'error_msg': 'Geçersiz istek.'})
+    return JsonResponse({'result': False, 'error': True, 'error_msg': _('Geçersiz istek.')})
 
 
 @login_required(login_url='login')
@@ -161,4 +162,4 @@ def change_status(request):
             return JsonResponse({'result': True})
         except Exception as e:
             return JsonResponse({'result': False, 'error': True, 'error_msg': error_text(e)})
-    return JsonResponse({'result': False, 'error': True, 'error_msg': 'Geçersiz istek.'})
+    return JsonResponse({'result': False, 'error': True, 'error_msg': _('Geçersiz istek.')})

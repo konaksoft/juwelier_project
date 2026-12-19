@@ -1,3 +1,4 @@
+from django.utils.translation import gettext as _
 import json
 from decimal import Decimal
 from functools import wraps
@@ -40,20 +41,20 @@ def chamber_president_required(view_func):
         if user.is_superuser:
             chamber = _get_user_chamber(user)
             if not chamber:
-                messages.error(request, 'Panelini açmak için önce aktif bir dernek tanımlayın.')
+                messages.error(request, _('Panelini açmak için önce aktif bir dernek tanımlayın.'))
                 return redirect('chambers:index')
             request.president_chamber = chamber
             return view_func(request, *args, **kwargs)
 
         role = getattr(user, 'role', None)
         if not role or role.category != 'CHAMBER' or not role.is_active or role.is_deleted:
-            return HttpResponseForbidden("Bu sayfaya erişim yetkiniz bulunmamaktadır.")
+            return HttpResponseForbidden(_("Bu sayfaya erişim yetkiniz bulunmamaktadır."))
 
         chamber = Chambers.objects.filter(
             president_user=user, is_active=True, is_deleted=False
         ).first()
         if not chamber:
-            return HttpResponseForbidden("Hesabınıza bağlı aktif bir dernek bulunamadı.")
+            return HttpResponseForbidden(_("Hesabınıza bağlı aktif bir dernek bulunamadı."))
 
         request.president_chamber = chamber
         return view_func(request, *args, **kwargs)
@@ -216,7 +217,7 @@ def chamber_dashboard_save_prices(request):
     try:
         items = json.loads(request.POST.get('items', '[]'))
     except json.JSONDecodeError:
-        return JsonResponse({'status': 'error', 'message': 'Geçersiz JSON.'}, status=400)
+        return JsonResponse({'status': 'error', 'message': _('Geçersiz JSON.')}, status=400)
 
     updated = 0
     allowed = _chamber_products(chamber)
@@ -275,7 +276,7 @@ def index_view(request):
 @require_POST
 def add_chamber(request):
     if not can_view_all_stores(request.user):
-        return HttpResponseForbidden("Yetkiniz bulunmamaktadır.")
+        return HttpResponseForbidden(_("Yetkiniz bulunmamaktadır."))
 
     record_id = request.POST.get("record_id")
     name = (request.POST.get("name") or "").strip()
@@ -317,10 +318,10 @@ def add_chamber(request):
             write_log(request, "Dernekler", f"DERNEK GÜNCELLENDİ. ID={chamber.id}")
             return JsonResponse({"result": True})
         except Chambers.DoesNotExist:
-            return JsonResponse({"error": True, "error_msg": "Dernek bulunamadı."})
+            return JsonResponse({"error": True, "error_msg": _("Dernek bulunamadı.")})
 
     if Chambers.objects.filter(name=name, is_deleted=False).exists():
-        return JsonResponse({"error": True, "error_msg": "Bu isimde bir dernek/oda zaten kayıtlı."})
+        return JsonResponse({"error": True, "error_msg": _("Bu isimde bir dernek/oda zaten kayıtlı.")})
 
     chamber = Chambers.objects.create(
         name=name,
@@ -346,7 +347,7 @@ def add_chamber(request):
 @require_POST
 def delete_chamber(request):
     if not request.user.is_superuser:
-        return HttpResponseForbidden("Yetkiniz bulunmamaktadır.")
+        return HttpResponseForbidden(_("Yetkiniz bulunmamaktadır."))
 
     ids = request.POST.getlist('ids[]')
     try:
@@ -366,7 +367,7 @@ def delete_chamber(request):
 @require_POST
 def change_status(request):
     if not request.user.is_superuser:
-        return HttpResponseForbidden("Yetkiniz bulunmamaktadır.")
+        return HttpResponseForbidden(_("Yetkiniz bulunmamaktadır."))
 
     ids = request.POST.getlist('ids[]')
     try:
@@ -694,7 +695,7 @@ def get_available_president_users(request, record_id):
 def assign_president_user(request):
     """Bir derneğe başkan kullanıcısı atar veya kaldırır."""
     if not can_view_all_stores(request.user):
-        return HttpResponseForbidden("Yetkiniz bulunmamaktadır.")
+        return HttpResponseForbidden(_("Yetkiniz bulunmamaktadır."))
 
     chamber_id = request.POST.get('chamber_id')
     user_id = request.POST.get('user_id')
@@ -726,7 +727,7 @@ def quick_create_president(request):
     Kullanıcı CHAMBER kategorili ilk aktif role atanır.
     """
     if not can_view_all_stores(request.user):
-        return HttpResponseForbidden("Yetkiniz bulunmamaktadır.")
+        return HttpResponseForbidden(_("Yetkiniz bulunmamaktadır."))
 
     chamber_id = request.POST.get('chamber_id')
     first_name = (request.POST.get('first_name') or '').strip()
@@ -736,7 +737,7 @@ def quick_create_president(request):
     password = (request.POST.get('password') or '').strip()
 
     if not all([first_name, last_name, email, username, password]):
-        return JsonResponse({'error': True, 'error_msg': 'Tüm alanlar zorunludur.'})
+        return JsonResponse({'error': True, 'error_msg': _('Tüm alanlar zorunludur.')})
 
     chamber = get_object_or_404(Chambers, id=chamber_id, is_deleted=False)
 
@@ -747,7 +748,7 @@ def quick_create_president(request):
 
     chamber_role = Roles.objects.filter(category='CHAMBER', is_deleted=False, is_active=True).first()
     if not chamber_role:
-        return JsonResponse({'error': True, 'error_msg': 'CHAMBER kategorisinde aktif bir rol bulunamadı. Önce rol oluşturun.'})
+        return JsonResponse({'error': True, 'error_msg': _('CHAMBER kategorisinde aktif bir rol bulunamadı. Önce rol oluşturun.')})
 
     with transaction.atomic():
         user = Users(
