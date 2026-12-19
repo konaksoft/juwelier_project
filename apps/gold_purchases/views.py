@@ -1,3 +1,4 @@
+from django.utils.translation import gettext as _kpt
 import logging
 import random
 from datetime import datetime  # Sadece bu import kalmalı
@@ -430,7 +431,7 @@ def _check_supplier_or_404(request):
 def get_print_data(request):
     ids_param = request.GET.get('ids', '')
     if not ids_param:
-        return JsonResponse({'result': False, 'error_msg': 'Seçili ürün yok.'})
+        return JsonResponse({'result': False, 'error_msg': _kpt('Seçili ürün yok.')})
 
     product_ids = ids_param.split(',')
     # Pırlanta etiketinde 4C fallback'i için DiamondStone kayıtları gereklidir;
@@ -769,7 +770,7 @@ def gold_purchase_add(request):
     store = request.user.store
     _check_supplier_or_404(request)
     if not record_id and parse_decimal_locale(request.POST.get('gold_rate')) <= 0:
-        return JsonResponse({'error': True, 'error_msg': 'Lütfen altın ayarını seçin.'})
+        return JsonResponse({'error': True, 'error_msg': _kpt('Lütfen altın ayarını seçin.')})
     # Kategori kontrolü (Hata almamak için try-except veya get_or_create kullanılabilir)
     try:
         category = Categories.objects.get(name='Barkodlu Ürünler', is_deleted=False)
@@ -897,9 +898,7 @@ def gold_purchase_add(request):
 
                     if not source_product:
                         raise ValueError(
-                            f"Bu ayar ({milyem}) için mağazanızda "
-                            f"{source_type} ürünü bulunamadı. "
-                            f"Lütfen önce ilgili {source_type.lower()} kaydını oluşturun."
+                            _kpt('Bu ayar (%(milyem)s) için mağazanızda %(source_type)s ürünü bulunamadı. Lütfen önce ilgili %(source_type_lower)s kaydını oluşturun.') % {'milyem': milyem, 'source_type': source_type, 'source_type_lower': source_type.lower()}
                         )
 
                     melt_loss_gram = parse_decimal_locale(
@@ -1372,7 +1371,7 @@ def delete(request):
             return JsonResponse({'result': True})
         except Exception as e:
             return JsonResponse({'result': False, 'error': True, 'error_msg': error_text(e)})
-    return JsonResponse({'result': False, 'error': True, 'error_msg': 'Geçersiz istek.'})
+    return JsonResponse({'result': False, 'error': True, 'error_msg': _kpt('Geçersiz istek.')})
 
 
 @login_required(login_url='login')
@@ -1389,7 +1388,7 @@ def change_status(request):
                 return JsonResponse({'result': True, 'updated': products.count()})
         except Exception as e:
             return JsonResponse({'result': False, 'error': True, 'error_msg': error_text(e)})
-    return JsonResponse({'result': False, 'error': True, 'error_msg': 'Geçersiz istek.'})
+    return JsonResponse({'result': False, 'error': True, 'error_msg': _kpt('Geçersiz istek.')})
 
 
 @login_required(login_url='login')
@@ -1447,14 +1446,14 @@ def gold_purchases_import_excel(request):
     excel_file = request.FILES.get('excel_file')
     if not excel_file:
         return JsonResponse({
-            'result': False, 'error_msg': 'Lütfen bir Excel dosyası seçiniz.'
+            'result': False, 'error_msg': _kpt('Lütfen bir Excel dosyası seçiniz.')
         }, status=400)
 
     allowed_ext = ('.xlsx', '.xls')
     if not excel_file.name.lower().endswith(allowed_ext):
         return JsonResponse({
             'result': False,
-            'error_msg': 'Sadece .xlsx ve .xls dosyaları kabul edilir.'
+            'error_msg': _kpt('Sadece .xlsx ve .xls dosyaları kabul edilir.')
         }, status=400)
 
     try:
@@ -1925,7 +1924,7 @@ def gold_purchases_export(request):
 def mark_as_printed(request):
     ids = request.POST.getlist('ids[]')
     if not ids:
-        return JsonResponse({'result': False, 'message': 'ID listesi boş.'})
+        return JsonResponse({'result': False, 'message': _kpt('ID listesi boş.')})
 
     try:
         with transaction.atomic():
@@ -2022,7 +2021,7 @@ def get_details(request):
     )
     p = gp.product
     if not p:
-        return JsonResponse({'result': False, 'error_msg': 'Ürün bulunamadı.'})
+        return JsonResponse({'result': False, 'error_msg': _kpt('Ürün bulunamadı.')})
 
     image_url = ''
     if p.image:
@@ -2155,19 +2154,19 @@ def category_add(request):
     barcode_prefix = (request.POST.get('barcode_prefix') or '').strip().upper()
 
     if not name:
-        return JsonResponse({'result': False, 'error_msg': 'Kategori adı zorunludur.'})
+        return JsonResponse({'result': False, 'error_msg': _kpt('Kategori adı zorunludur.')})
     if not barcode_prefix:
-        return JsonResponse({'result': False, 'error_msg': 'Barkod kısayolu (prefix) zorunludur.'})
+        return JsonResponse({'result': False, 'error_msg': _kpt('Barkod kısayolu (prefix) zorunludur.')})
     if len(barcode_prefix) > 10:
         return JsonResponse({'result': False, 'error_msg': 'Prefix en fazla 10 karakter olabilir.'})
 
     # Aynı prefix bu mağazada var mı?
     if ProductCategory.objects.filter(store=store, barcode_prefix=barcode_prefix, is_deleted=False).exists():
-        return JsonResponse({'result': False, 'error_msg': f'"{barcode_prefix}" kısayolu zaten kullanılıyor.'})
+        return JsonResponse({'result': False, 'error_msg': _kpt('"%(barcode_prefix)s" kısayolu zaten kullanılıyor.') % {'barcode_prefix': barcode_prefix}})
 
     # Aynı isim bu mağazada var mı?
     if ProductCategory.objects.filter(store=store, name=name, is_deleted=False).exists():
-        return JsonResponse({'result': False, 'error_msg': f'"{name}" adında bir kategori zaten var.'})
+        return JsonResponse({'result': False, 'error_msg': _kpt('"%(name)s" adında bir kategori zaten var.') % {'name': name}})
 
     cat = ProductCategory.objects.create(
         store=store,
@@ -2199,7 +2198,7 @@ def category_delete(request):
         cat.save(update_fields=['is_deleted'])
         return JsonResponse({'result': True})
     except ProductCategory.DoesNotExist:
-        return JsonResponse({'result': False, 'error_msg': 'Kategori bulunamadı.'})
+        return JsonResponse({'result': False, 'error_msg': _kpt('Kategori bulunamadı.')})
 
 
 # ═══════════════════════════════════════════════════════════════════════════════
@@ -2264,7 +2263,7 @@ def template_save(request):
     template_name = (request.POST.get('template_name') or '').strip()
 
     if not template_name:
-        return JsonResponse({'result': False, 'error_msg': 'Şablon adı zorunludur.'})
+        return JsonResponse({'result': False, 'error_msg': _kpt('Şablon adı zorunludur.')})
 
     material_type = (request.POST.get('material_type') or 'GOLD').upper().strip()
     if material_type not in ('GOLD', 'SILVER', 'DIAMOND', 'WATCH'):
@@ -2358,7 +2357,7 @@ def template_delete(request):
         tmpl.save(update_fields=['is_deleted'])
         return JsonResponse({'result': True})
     except BarcodeTemplate.DoesNotExist:
-        return JsonResponse({'result': False, 'error_msg': 'Şablon bulunamadı.'})
+        return JsonResponse({'result': False, 'error_msg': _kpt('Şablon bulunamadı.')})
 
 
 # ═══════════════════════════════════════════════════════════════════════════════
@@ -2452,7 +2451,7 @@ def backup_export(request):
     return JsonResponse({
         'result': True,
         'task_id': task_id,
-        'message': 'Yedekleme başlatıldı. Hazır olduğunda bildirilecek.',
+        'message': _kpt('Yedekleme başlatıldı. Hazır olduğunda bildirilecek.'),
     })
 
 
@@ -2476,12 +2475,12 @@ def backup_import(request):
     zip_file = request.FILES.get('zip_file')
     if not zip_file:
         return JsonResponse({
-            'result': False, 'error_msg': 'Lütfen bir ZIP dosyası seçiniz.'
+            'result': False, 'error_msg': _kpt('Lütfen bir ZIP dosyası seçiniz.')
         }, status=400)
 
     if not zip_file.name.lower().endswith('.zip'):
         return JsonResponse({
-            'result': False, 'error_msg': 'Sadece .zip dosyaları kabul edilir.'
+            'result': False, 'error_msg': _kpt('Sadece .zip dosyaları kabul edilir.')
         }, status=400)
 
     tmp_dir = None
@@ -2502,7 +2501,7 @@ def backup_import(request):
         if not os.path.isfile(xlsx_path):
             return JsonResponse({
                 'result': False,
-                'error_msg': 'ZIP içinde "urunler.xlsx" dosyası bulunamadı.'
+                'error_msg': _kpt('ZIP içinde "urunler.xlsx" dosyası bulunamadı.')
             }, status=400)
 
         # 3. gorseller/ klasöründeki dosyaları indexle (barkod → tam yol)
@@ -3234,8 +3233,7 @@ def multi_material_product_add(request):
         return JsonResponse({
             'error': True,
             'error_msg': (
-                f"Bu endpoint yalnızca WATCH veya DIAMOND için kullanılabilir. "
-                f"Gelen: '{mat_type}'. Altın için /gold-purchases/add kullanın."
+                _kpt("Bu endpoint yalnızca WATCH veya DIAMOND için kullanılabilir. Gelen: '%(mat_type)s'. Altın için /gold-purchases/add kullanın.") % {'mat_type': mat_type}
             ),
         }, status=400)
 
@@ -3252,9 +3250,7 @@ def multi_material_product_add(request):
             return JsonResponse({
                 'error': True,
                 'error_msg': (
-                    'Pırlanta ürünü en az 1 taş kaydı gerektirir. '
-                    'Lütfen taş tablosuna geçerli karat değerine (> 0) sahip '
-                    'en az bir taş ekleyin.'
+                    _kpt('Pırlanta ürünü en az 1 taş kaydı gerektirir. Lütfen taş tablosuna geçerli karat değerine (> 0) sahip en az bir taş ekleyin.')
                 ),
             }, status=400)
 
@@ -3772,7 +3768,7 @@ def multi_material_product_update(request):
     if not gp_id and not product_id:
         return JsonResponse({
             'error': True,
-            'error_msg': 'Güncelleme için gold_purchase_id veya product_id zorunludur.',
+            'error_msg': _kpt('Güncelleme için gold_purchase_id veya product_id zorunludur.'),
         }, status=400)
 
     gp_qs = GoldPurchases.objects.filter(store=store, is_deleted=False)
@@ -3788,7 +3784,7 @@ def multi_material_product_update(request):
     if gp is None or gp.product is None:
         # Başka mağazanın kaydı da buraya düşer → veri SIZMAZ.
         return JsonResponse({
-            'error': True, 'error_msg': 'Kayıt bulunamadı.',
+            'error': True, 'error_msg': _kpt('Kayıt bulunamadı.'),
         }, status=404)
 
     record = gp.product
@@ -3799,8 +3795,7 @@ def multi_material_product_update(request):
         return JsonResponse({
             'error': True,
             'error_msg': (
-                f"Bu endpoint yalnızca WATCH/DIAMOND ürünleri günceller. "
-                f"Kayıtlı tip: '{stored_type}'. Altın için /gold-purchases/add kullanın."
+                _kpt("Bu endpoint yalnızca WATCH/DIAMOND ürünleri günceller. Kayıtlı tip: '%(stored_type)s'. Altın için /gold-purchases/add kullanın.") % {'stored_type': stored_type}
             ),
         }, status=400)
 
@@ -3809,8 +3804,7 @@ def multi_material_product_update(request):
         return JsonResponse({
             'error': True,
             'error_msg': (
-                f"Ürün tipi değiştirilemez. Kayıtlı: '{stored_type}', "
-                f"gelen: '{posted_type}'."
+                _kpt("Ürün tipi değiştirilemez. Kayıtlı: '%(stored_type)s', gelen: '%(posted_type)s'.") % {'stored_type': stored_type, 'posted_type': posted_type}
             ),
         }, status=400)
     mat_type = stored_type
@@ -3821,9 +3815,7 @@ def multi_material_product_update(request):
             return JsonResponse({
                 'error': True,
                 'error_msg': (
-                    'Pırlanta ürünü en az 1 taş kaydı gerektirir. '
-                    'Lütfen taş tablosuna geçerli karat değerine (> 0) sahip '
-                    'en az bir taş ekleyin.'
+                    _kpt('Pırlanta ürünü en az 1 taş kaydı gerektirir. Lütfen taş tablosuna geçerli karat değerine (> 0) sahip en az bir taş ekleyin.')
                 ),
             }, status=400)
 

@@ -1,4 +1,5 @@
 # apps/scraps/views.py
+from django.utils.translation import gettext as _
 import logging
 import re
 from decimal import Decimal, ROUND_HALF_UP
@@ -832,7 +833,7 @@ def scrap_add(request):
     try:
         category = Categories.objects.get(name__icontains='Hurda')
     except Categories.DoesNotExist:
-        return JsonResponse({'result': False, 'error': 'Hurda kategorisi bulunamadı!'}, status=400)
+        return JsonResponse({'result': False, 'error': _('Hurda kategorisi bulunamadı!')}, status=400)
 
     scrap_id = request.POST.get('scrap_id')
 
@@ -874,7 +875,7 @@ def scrap_add(request):
         scrap_material_type = 'GOLD'
 
     if gram <= 0 or product_mileage <= 0:
-        return JsonResponse({'result': False, 'error': 'Geçersiz değerler girildi!'}, status=400)
+        return JsonResponse({'result': False, 'error': _('Geçersiz değerler girildi!')}, status=400)
 
     # -----------------------------------------
     # 1. GÜNCELLEME (Mevcut bir kaydı UI'dan düzenleme)
@@ -883,7 +884,7 @@ def scrap_add(request):
         try:
             scrap = Scraps.objects.select_related('product').get(id=scrap_id, store=store)
         except Scraps.DoesNotExist:
-            return JsonResponse({'result': False, 'error': 'Kayıt bulunamadı!'}, status=404)
+            return JsonResponse({'result': False, 'error': _('Kayıt bulunamadı!')}, status=404)
 
         p = scrap.product
 
@@ -914,10 +915,7 @@ def scrap_add(request):
             return JsonResponse({
                 'result': False,
                 'error': (
-                    'Bu havuz birden fazla giriş kaydından oluşuyor veya satış '
-                    'geçmişine sahip; doğrudan düzenlenemez. Lütfen ilgili '
-                    'işlemi "İşlemler > İptal" üzerinden iptal edip yeni bir '
-                    'giriş yapın.'
+                    _('Bu havuz birden fazla giriş kaydından oluşuyor veya satış geçmişine sahip; doğrudan düzenlenemez. Lütfen ilgili işlemi "İşlemler > İptal" üzerinden iptal edip yeni bir giriş yapın.')
                 ),
             }, status=409)
 
@@ -1553,7 +1551,7 @@ def get_pool_sources(request):
     scrap_ids = request.GET.getlist('ids[]') or []
     store = request.user.store
     if not scrap_ids:
-        return JsonResponse({'result': False, 'error_msg': 'Kayıt seçilmedi.'})
+        return JsonResponse({'result': False, 'error_msg': _('Kayıt seçilmedi.')})
 
     try:
         scraps = Scraps.objects.filter(id__in=scrap_ids, store=store)
@@ -1626,7 +1624,7 @@ def get_pool_contents(request):
     scrap_ids = request.GET.getlist('ids[]') or []
     store = request.user.store
     if not scrap_ids:
-        return JsonResponse({'result': False, 'error_msg': 'Kayıt seçilmedi.'})
+        return JsonResponse({'result': False, 'error_msg': _('Kayıt seçilmedi.')})
 
     try:
         row = (Scraps.objects
@@ -1634,7 +1632,7 @@ def get_pool_contents(request):
                .select_related('product')
                .first())
         if not row or not row.product:
-            return JsonResponse({'result': False, 'error_msg': 'Havuz bulunamadı.'})
+            return JsonResponse({'result': False, 'error_msg': _('Havuz bulunamadı.')})
 
         p = row.product
 
@@ -1832,12 +1830,12 @@ def delete(request):
                         except StockLedger.DoesNotExist:
                             return JsonResponse({
                                 'result': False, 'error': True,
-                                'error_msg': f"Ledger satırı bulunamadı: {selected_ledger_id}",
+                                'error_msg': _('Ledger satırı bulunamadı: %(selected_ledger_id)s') % {'selected_ledger_id': selected_ledger_id},
                             }, status=400)
                     else:
                         return JsonResponse({
                             'result': False, 'error': True,
-                            'error_msg': f"Seçilen işlem bulunamadı: {selected_process_no}",
+                            'error_msg': _('Seçilen işlem bulunamadı: %(selected_process_no)s') % {'selected_process_no': selected_process_no},
                         }, status=400)
                 else:
                     # Merkezi servis: stok + cari + process status atomik
@@ -1866,9 +1864,7 @@ def delete(request):
                         'result': False,
                         'error': 'MULTI_SOURCE_POOL',
                         'error_msg': (
-                            f"'{p.name}' havuzuna {len(linked_procs)} farklı alış kaydı "
-                            f"eklenmiş. Doğrudan silinemez — lütfen iptal edilecek "
-                            f"işlemi seçin."
+                            _("'%(p_name)s' havuzuna %(len_linked_procs)s farklı alış kaydı eklenmiş. Doğrudan silinemez — lütfen iptal edilecek işlemi seçin.") % {'p_name': p.name, 'len_linked_procs': len(linked_procs)}
                         ),
                         'product_id': str(p.id),
                         'scrap_id': str(s.id),
@@ -2154,13 +2150,12 @@ def pool_detail(request, scrap_id):
         if scrap is None:
             messages.warning(
                 request,
-                "Aradığınız hurda havuzu bulunamadı. Ana listeye yönlendirildiniz."
+                _("Aradığınız hurda havuzu bulunamadı. Ana listeye yönlendirildiniz.")
             )
         else:
             messages.info(
                 request,
-                "Bu havuzda iptal edilmemiş işlem kalmadığı için ana listeye "
-                "yönlendirildiniz."
+                _('Bu havuzda iptal edilmemiş işlem kalmadığı için ana listeye yönlendirildiniz.')
             )
         return redirect(target_url_name)
 
@@ -2285,15 +2280,15 @@ def pool_process_detail(request, scrap_id, process_no):
             id=scrap_id, store=store, is_deleted=False,
         )
     except Scraps.DoesNotExist:
-        return JsonResponse({'error': True, 'error_msg': 'Havuz bulunamadı.'}, status=404)
+        return JsonResponse({'error': True, 'error_msg': _('Havuz bulunamadı.')}, status=404)
 
     product = scrap.product
     if not product:
-        return JsonResponse({'error': True, 'error_msg': 'Havuza bağlı ürün yok.'}, status=404)
+        return JsonResponse({'error': True, 'error_msg': _('Havuza bağlı ürün yok.')}, status=404)
 
     process_no = (process_no or '').strip()
     if not process_no:
-        return JsonResponse({'error': True, 'error_msg': 'İşlem numarası eksik.'}, status=400)
+        return JsonResponse({'error': True, 'error_msg': _('İşlem numarası eksik.')}, status=400)
 
     # Process eşleştirme (tedarikçili/müşterili işlemler için)
     proc = (Process.objects
@@ -2312,7 +2307,7 @@ def pool_process_detail(request, scrap_id, process_no):
     if not proc and not ledger_rows:
         return JsonResponse({
             'error': True,
-            'error_msg': 'Bu işleme ait kayıt bulunamadı.',
+            'error_msg': _('Bu işleme ait kayıt bulunamadı.'),
         }, status=404)
 
     # Process bilgisi
@@ -2436,11 +2431,11 @@ def pool_ledger(request, scrap_id):
             id=scrap_id, store=store, is_deleted=False,
         )
     except Scraps.DoesNotExist:
-        return JsonResponse({'error': True, 'error_msg': 'Havuz bulunamadı.'}, status=404)
+        return JsonResponse({'error': True, 'error_msg': _('Havuz bulunamadı.')}, status=404)
 
     product = scrap.product
     if not product:
-        return JsonResponse({'error': True, 'error_msg': 'Havuza bağlı ürün yok.'}, status=404)
+        return JsonResponse({'error': True, 'error_msg': _('Havuza bağlı ürün yok.')}, status=404)
 
     try:
         draw = int(request.GET.get('draw', 1))
@@ -2853,11 +2848,11 @@ def pool_bulk_cancel(request, scrap_id):
             id=scrap_id, store=store, is_deleted=False,
         )
     except Scraps.DoesNotExist:
-        return JsonResponse({'result': False, 'error_msg': 'Havuz bulunamadı.'}, status=404)
+        return JsonResponse({'result': False, 'error_msg': _('Havuz bulunamadı.')}, status=404)
 
     product = scrap.product
     if not product:
-        return JsonResponse({'result': False, 'error_msg': 'Havuza bağlı ürün yok.'}, status=404)
+        return JsonResponse({'result': False, 'error_msg': _('Havuza bağlı ürün yok.')}, status=404)
 
     # Aktif (iptal edilmemiş, tamamlanmış) PURCHASE Process kayıtları
     active_procs = list(
@@ -2872,7 +2867,7 @@ def pool_bulk_cancel(request, scrap_id):
     if not active_procs:
         return JsonResponse({
             'result': False,
-            'error_msg': 'Bu havuzda iptal edilebilecek aktif işlem yok.',
+            'error_msg': _('Bu havuzda iptal edilebilecek aktif işlem yok.'),
         })
 
     cancelled_count = 0
