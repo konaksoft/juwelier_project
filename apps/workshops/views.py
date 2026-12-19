@@ -1,3 +1,4 @@
+from django.utils.translation import gettext as _
 from datetime import timedelta
 
 from django.contrib.auth.decorators import login_required
@@ -72,7 +73,7 @@ def delete(request):
             raise
         except Exception as e:
             return JsonResponse({'result': False, 'error': True, 'error_msg': error_text(e)})
-    return JsonResponse({'result': False, 'error': True, 'error_msg': 'Geçersiz istek.'})
+    return JsonResponse({'result': False, 'error': True, 'error_msg': _('Geçersiz istek.')})
 
 
 @login_required(login_url='login')
@@ -93,7 +94,7 @@ def change_status(request):
             raise
         except Exception as e:
             return JsonResponse({'result': False, 'error': True, 'error_msg': error_text(e)})
-    return JsonResponse({'result': False, 'error': True, 'error_msg': 'Geçersiz istek.'})
+    return JsonResponse({'result': False, 'error': True, 'error_msg': _('Geçersiz istek.')})
 
 
 @login_required(login_url='login')
@@ -169,11 +170,11 @@ def ensure_workshop_token(workshop):
 @login_required(login_url='login')
 def send_bulk_report_mail(request):
     if request.method != 'POST':
-        return JsonResponse({'result': False, 'error_msg': 'Geçersiz İstek'})
+        return JsonResponse({'result': False, 'error_msg': _('Geçersiz İstek')})
 
     period = request.POST.get('period')  # daily, weekly, monthly
     if not period:
-        return JsonResponse({'result': False, 'error_msg': 'Periyot seçilmedi'})
+        return JsonResponse({'result': False, 'error_msg': _('Periyot seçilmedi')})
 
     store = request.user.store
 
@@ -218,7 +219,7 @@ def send_bulk_report_mail(request):
                 sent_count += 1
             # -----------------------------------------
 
-        return JsonResponse({'result': True, 'message': f'{sent_count} atölyeye rapor maili gönderildi.'})
+        return JsonResponse({'result': True, 'message': _('%(sent_count)s atölyeye rapor maili gönderildi.') % {'sent_count': sent_count}})
 
     except Exception as e:
         return JsonResponse({'result': False, 'error_msg': error_text(e)})
