@@ -1,3 +1,4 @@
+from django.utils.translation import gettext as _
 from django.db.models import Q
 from decimal import Decimal
 from datetime import timedelta
@@ -162,22 +163,22 @@ def suppliers_detail(request, record_id):
             delta = now - last_date_aware
             days = delta.days
             if days < 0:
-                karar_relative_last = 'Yakın zaman'
+                karar_relative_last = _('Yakın zaman')
             elif days == 0:
                 hours = delta.seconds // 3600
                 if hours == 0:
                     mins = (delta.seconds % 3600) // 60
-                    karar_relative_last = f'{mins} dk önce' if mins > 0 else 'Az önce'
+                    karar_relative_last = (_('%(n)s dk önce') % {'n': mins}) if mins > 0 else _('Az önce')
                 else:
-                    karar_relative_last = f'{hours} saat önce'
+                    karar_relative_last = _('%(n)s saat önce') % {'n': hours}
             elif days == 1:
-                karar_relative_last = 'Dün'
+                karar_relative_last = _('Dün')
             elif days < 30:
-                karar_relative_last = f'{days} gün önce'
+                karar_relative_last = _('%(n)s gün önce') % {'n': days}
             elif days < 365:
-                karar_relative_last = f'{days // 30} ay önce'
+                karar_relative_last = _('%(n)s ay önce') % {'n': days // 30}
             else:
-                karar_relative_last = f'{days // 365} yıl önce'
+                karar_relative_last = _('%(n)s yıl önce') % {'n': days // 365}
         except Exception:
             # Tarih hesaplama hatası UI'ı çökertmesin
             karar_relative_last = None
@@ -877,7 +878,7 @@ def supplier_fis_data(request):
     """
     sid = request.GET.get('supplier_id')
     if not sid:
-        return JsonResponse({'result': False, 'error_msg': 'Tedarikçi ID gerekli'}, status=400)
+        return JsonResponse({'result': False, 'error_msg': _('Tedarikçi ID gerekli')}, status=400)
 
     s = get_object_or_404(Suppliers, id=sid, is_deleted=False, store=request.user.store)
     is_cantaci = s.account_type == 'CANTACI'
@@ -1457,11 +1458,7 @@ def _write_adjustment_ledger(*, supplier, currency, net_balance, target_balance,
     # transaction otomatik rollback edilir → veri bütünlüğü korunur.
     if amount is None or amount <= 0:
         raise ValueError(
-            f'[ADJUSTMENT-GUARD] Geçersiz amount={amount} '
-            f'(supplier={getattr(supplier, "id", None)}, currency={currency}, '
-            f'net_balance={net_balance}, target_balance={target_balance}). '
-            f'SupplierLedger\'a sıfır/negatif tutar yazımı engellendi; '
-            f'transaction rollback edildi.'
+            _("[ADJUSTMENT-GUARD] Geçersiz amount=%(amount)s (supplier=%(getattr_supplier_id_None)s, currency=%(currency)s, net_balance=%(net_balance)s, target_balance=%(target_balance)s). SupplierLedger'a sıfır/negatif tutar yazımı engellendi; transaction rollback edildi.") % {'amount': amount, 'getattr_supplier_id_None': getattr(supplier, "id", None), 'currency': currency, 'net_balance': net_balance, 'target_balance': target_balance}
         )
 
     # Açıklama: Kullanıcı notu + sistem etiketi (raporlarda parse edilebilir)
@@ -1541,7 +1538,7 @@ def supplier_adjustment_create(request):
     """
     if request.method != 'POST':
         return JsonResponse(
-            {'error': True, 'error_msg': 'Geçersiz istek.'}, status=405
+            {'error': True, 'error_msg': _('Geçersiz istek.')}, status=405
         )
 
     u = request.user
@@ -1556,21 +1553,21 @@ def supplier_adjustment_create(request):
     # ── Validasyon ──
     if not supplier_id:
         return JsonResponse(
-            {'error': True, 'error_msg': 'Tedarikçi seçilmedi.'}, status=400
+            {'error': True, 'error_msg': _('Tedarikçi seçilmedi.')}, status=400
         )
     if mode not in ('ALL', 'BY_CURRENCY', 'CUSTOM'):
         return JsonResponse(
-            {'error': True, 'error_msg': 'Geçersiz mod. ALL / BY_CURRENCY / CUSTOM bekleniyor.'},
+            {'error': True, 'error_msg': _('Geçersiz mod. ALL / BY_CURRENCY / CUSTOM bekleniyor.')},
             status=400,
         )
     if len(description) < 3:
         return JsonResponse(
-            {'error': True, 'error_msg': 'Açıklama zorunludur (en az 3 karakter). Denetim için gereklidir.'},
+            {'error': True, 'error_msg': _('Açıklama zorunludur (en az 3 karakter). Denetim için gereklidir.')},
             status=400,
         )
     if mode in ('BY_CURRENCY', 'CUSTOM') and not currency:
         return JsonResponse(
-            {'error': True, 'error_msg': 'Para birimi seçilmelidir.'}, status=400
+            {'error': True, 'error_msg': _('Para birimi seçilmelidir.')}, status=400
         )
 
     # CUSTOM modunda target_amount parse
@@ -1579,7 +1576,7 @@ def supplier_adjustment_create(request):
         target_amount = _parse_adjustment_amount(target_amount_raw)
         if target_amount is None:
             return JsonResponse(
-                {'error': True, 'error_msg': 'Hedef tutar geçersiz formatta.'},
+                {'error': True, 'error_msg': _('Hedef tutar geçersiz formatta.')},
                 status=400,
             )
         if target_amount < 0:
@@ -1603,7 +1600,7 @@ def supplier_adjustment_create(request):
                     .get(pk=supplier_id, store=request.user.store))
     except Suppliers.DoesNotExist:
         return JsonResponse(
-            {'error': True, 'error_msg': 'Tedarikçi bulunamadı.'}, status=404
+            {'error': True, 'error_msg': _('Tedarikçi bulunamadı.')}, status=404
         )
     # Kilit alındıktan sonra bakiye okunur — bu noktadan transaction commit'ine
     # kadar başka bir thread bu supplier'a SupplierLedger satırı ekleyemez
@@ -1632,10 +1629,10 @@ def supplier_adjustment_create(request):
         try:
             expected_balance = json.loads(expected_balance_raw)
             if not isinstance(expected_balance, dict):
-                raise ValueError('expected_balance bir dict olmalı.')
+                raise ValueError(_('expected_balance bir dict olmalı.'))
         except (json.JSONDecodeError, ValueError) as exc:
             return JsonResponse(
-                {'error': True, 'error_msg': f'expected_balance JSON parse hatası: {error_text(exc)}'},
+                {'error': True, 'error_msg': _('expected_balance JSON parse hatası: %(error_text_exc)s') % {'error_text_exc': error_text(exc)}},
                 status=400,
             )
 
@@ -1653,8 +1650,7 @@ def supplier_adjustment_create(request):
                     {
                         'error': True,
                         'error_msg': (
-                            f'expected_balance[{cur_norm}] geçersiz Decimal: '
-                            f'{expected_net_raw!r}'
+                            _('expected_balance[%(cur_norm)s] geçersiz Decimal: %(expected_net_raw)s') % {'cur_norm': cur_norm, 'expected_net_raw': repr(expected_net_raw)}
                         ),
                     },
                     status=400,
@@ -1675,9 +1671,7 @@ def supplier_adjustment_create(request):
                     'error': True,
                     'error_code': 'BALANCE_CHANGED',
                     'error_msg': (
-                        'Bakiye, modal açıldıktan sonra değişti. Başka bir '
-                        'kullanıcı bu tedarikçiye işlem yapmış olabilir. '
-                        'Lütfen sayfayı yenileyip tekrar deneyin.'
+                        _('Bakiye, modal açıldıktan sonra değişti. Başka bir kullanıcı bu tedarikçiye işlem yapmış olabilir. Lütfen sayfayı yenileyip tekrar deneyin.')
                     ),
                     'mismatches': mismatches,
                 },
@@ -1716,7 +1710,7 @@ def supplier_adjustment_create(request):
             # Tüm para birimlerinin netini 0'a çek.
             if not balance:
                 return JsonResponse(
-                    {'error': True, 'error_msg': 'Bu tedarikçi için düzeltilecek bakiye bulunmuyor.'},
+                    {'error': True, 'error_msg': _('Bu tedarikçi için düzeltilecek bakiye bulunmuyor.')},
                     status=400,
                 )
             for cur, amounts in balance.items():
@@ -1735,7 +1729,7 @@ def supplier_adjustment_create(request):
 
             if not entries:
                 return JsonResponse(
-                    {'error': True, 'error_msg': 'Tüm para birimlerinin net bakiyesi zaten sıfır.'},
+                    {'error': True, 'error_msg': _('Tüm para birimlerinin net bakiyesi zaten sıfır.')},
                     status=400,
                 )
 
@@ -1743,13 +1737,13 @@ def supplier_adjustment_create(request):
             cur_data = balance.get(currency)
             if not cur_data:
                 return JsonResponse(
-                    {'error': True, 'error_msg': f'{currency} para biriminde işlem bulunmuyor.'},
+                    {'error': True, 'error_msg': _('%(currency)s para biriminde işlem bulunmuyor.') % {'currency': currency}},
                     status=400,
                 )
             net = Decimal(str(cur_data.get('net', Decimal('0'))))
             if net == 0:
                 return JsonResponse(
-                    {'error': True, 'error_msg': f'{currency} bakiyesi zaten sıfır.'},
+                    {'error': True, 'error_msg': _('%(currency)s bakiyesi zaten sıfır.') % {'currency': currency}},
                     status=400,
                 )
             result = _write_adjustment_ledger(
@@ -1771,7 +1765,7 @@ def supplier_adjustment_create(request):
                 return JsonResponse(
                     {
                         'error': True,
-                        'error_msg': f'{currency} bakiyesi zaten {target_amount}. Düzeltme gereksiz.',
+                        'error_msg': _('%(currency)s bakiyesi zaten %(target_amount)s. Düzeltme gereksiz.') % {'currency': currency, 'target_amount': target_amount},
                     },
                     status=400,
                 )
@@ -1809,8 +1803,7 @@ def supplier_adjustment_create(request):
                 'error': True,
                 'error_code': 'ADJ_PROCESS_NO_COLLISION',
                 'error_msg': (
-                    'Düzeltme fişi numarası üretilemedi (eşzamanlı işlem '
-                    'çakışması). Lütfen birkaç saniye bekleyip tekrar deneyin.'
+                    _('Düzeltme fişi numarası üretilemedi (eşzamanlı işlem çakışması). Lütfen birkaç saniye bekleyip tekrar deneyin.')
                 ),
             },
             status=500,
@@ -1841,9 +1834,7 @@ def supplier_adjustment_create(request):
                 'error': True,
                 'error_code': 'ADJ_AMOUNT_GUARD',
                 'error_msg': (
-                    'Düzeltme tutarı hesaplanamadı (sıfır veya negatif). '
-                    'Bakiyenin değişmiş olabileceğini kontrol edip sayfayı '
-                    'yenileyin. Sorun devam ederse destek ile iletişime geçin.'
+                    _('Düzeltme tutarı hesaplanamadı (sıfır veya negatif). Bakiyenin değişmiş olabileceğini kontrol edip sayfayı yenileyin. Sorun devam ederse destek ile iletişime geçin.')
                 ),
             },
             status=500,
@@ -1871,7 +1862,7 @@ def supplier_adjustment_create(request):
         'mode': mode,
         'entries': entries,
         'entries_count': len(entries),
-        'message': 'Cari düzeltme başarıyla uygulandı.',
+        'message': _('Cari düzeltme başarıyla uygulandı.'),
     })
 
 
@@ -1915,20 +1906,20 @@ def _parse_opening_balance_entries(raw_json):
     import json
 
     if not raw_json:
-        raise ValueError('entries parametresi boş.')
+        raise ValueError(_('entries parametresi boş.'))
 
     try:
         data = json.loads(raw_json)
     except (json.JSONDecodeError, ValueError) as exc:
-        raise ValueError(f'entries JSON parse hatası: {exc}')
+        raise ValueError(_('entries JSON parse hatası: %(exc)s') % {'exc': exc})
 
     if not isinstance(data, list):
-        raise ValueError('entries bir liste olmalı.')
+        raise ValueError(_('entries bir liste olmalı.'))
 
     cleaned = []
     for idx, item in enumerate(data):
         if not isinstance(item, dict):
-            raise ValueError(f'entries[{idx}] dict olmalı.')
+            raise ValueError(_('entries[%(idx)s] dict olmalı.') % {'idx': idx})
         cleaned.append({
             'currency':         item.get('currency'),
             'direction':        item.get('direction'),
@@ -1971,7 +1962,7 @@ def supplier_opening_balance_create(request):
     """
     if request.method != 'POST':
         return JsonResponse(
-            {'error': True, 'error_msg': 'Geçersiz istek.'}, status=405
+            {'error': True, 'error_msg': _('Geçersiz istek.')}, status=405
         )
 
     supplier_id = (request.POST.get('supplier_id') or '').strip()
@@ -1980,15 +1971,14 @@ def supplier_opening_balance_create(request):
 
     if not supplier_id:
         return JsonResponse(
-            {'error': True, 'error_msg': 'Tedarikçi seçilmedi.'}, status=400
+            {'error': True, 'error_msg': _('Tedarikçi seçilmedi.')}, status=400
         )
     if len(description) < 3:
         return JsonResponse(
             {
                 'error': True,
                 'error_msg': (
-                    'Açıklama zorunludur (en az 3 karakter). '
-                    'Açılış kaynağı için referans/not girin.'
+                    _('Açıklama zorunludur (en az 3 karakter). Açılış kaynağı için referans/not girin.')
                 ),
             },
             status=400,
@@ -2005,7 +1995,7 @@ def supplier_opening_balance_create(request):
         return JsonResponse(
             {
                 'error': True,
-                'error_msg': 'En az bir açılış satırı girmelisiniz.',
+                'error_msg': _('En az bir açılış satırı girmelisiniz.'),
             },
             status=400,
         )
@@ -2016,7 +2006,7 @@ def supplier_opening_balance_create(request):
                     .get(pk=supplier_id, store=request.user.store))
     except Suppliers.DoesNotExist:
         return JsonResponse(
-            {'error': True, 'error_msg': 'Tedarikçi bulunamadı.'}, status=404
+            {'error': True, 'error_msg': _('Tedarikçi bulunamadı.')}, status=404
         )
 
     # İdempotent kontrol — kilitten sonra okuma (race-safe).
@@ -2030,9 +2020,7 @@ def supplier_opening_balance_create(request):
                 'error': True,
                 'error_code': 'OB_ALREADY_EXISTS',
                 'error_msg': (
-                    'Bu tedarikçi için açılış carisi daha önce girilmiş '
-                    f'(Fiş No: {existing_ob.process_no}). Mevcut bakiyeyi '
-                    'değiştirmek için "Cariyi Düzelt" akışını kullanın.'
+                    _('Bu tedarikçi için açılış carisi daha önce girilmiş (Fiş No: %(existing_ob_process_no)s). Mevcut bakiyeyi değiştirmek için "Cariyi Düzelt" akışını kullanın.') % {'existing_ob_process_no': existing_ob.process_no}
                 ),
                 'existing_process_no': existing_ob.process_no,
             },
@@ -2075,9 +2063,7 @@ def supplier_opening_balance_create(request):
                 'error': True,
                 'error_code': 'OB_UNEXPECTED',
                 'error_msg': (
-                    'Açılış carisi yazımında beklenmedik hata. '
-                    'Lütfen tekrar deneyin; sorun sürerse destek ile '
-                    'iletişime geçin.'
+                    _('Açılış carisi yazımında beklenmedik hata. Lütfen tekrar deneyin; sorun sürerse destek ile iletişime geçin.')
                 ),
             },
             status=500,
@@ -2103,7 +2089,7 @@ def supplier_opening_balance_create(request):
         'process_no': result['process_no'],
         'entries': result['entries'],
         'entries_count': result['entries_count'],
-        'message': 'Açılış carisi başarıyla kaydedildi.',
+        'message': _('Açılış carisi başarıyla kaydedildi.'),
     })
 
 
@@ -2206,7 +2192,7 @@ def supplier_process_detail(request):
         supplier = Suppliers.objects.get(pk=supplier_id, store=request.user.store)
     except (Suppliers.DoesNotExist, ValueError):
         return JsonResponse(
-            {'error': True, 'error_msg': 'Tedarikçi bulunamadı.'}, status=404
+            {'error': True, 'error_msg': _('Tedarikçi bulunamadı.')}, status=404
         )
 
     # ADJ- prefix kontrolü (SupplierLedgerService üzerinden)
