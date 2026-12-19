@@ -1,3 +1,4 @@
+from django.utils.translation import gettext as _kpt
 import io
 from django.shortcuts import render, redirect
 from django.db.models import Sum, Q, F, Count, Case, When, Value, DecimalField, IntegerField
@@ -1802,7 +1803,7 @@ def queue_report(request):
     if not report_type:
         return JsonResponse({'error': True, 'message': 'report_type gerekli'}, status=400)
     if report_type == 'profit' and request.user.store_id and not has_menu(request.user, MENU_STORE):
-        return JsonResponse({'error': True, 'message': 'Kar raporu için yetkiniz yok.'}, status=403)
+        return JsonResponse({'error': True, 'message': _kpt('Kar raporu için yetkiniz yok.')}, status=403)
 
     start_date = request.GET.get('start_date') or request.POST.get('start_date', '')
     end_date = request.GET.get('end_date') or request.POST.get('end_date', '')
@@ -1828,7 +1829,7 @@ def queue_report(request):
     )
     remember_report_owner(task_id, request.user)
 
-    return JsonResponse({'task_id': task_id, 'message': 'Rapor sıraya alındı.'})
+    return JsonResponse({'task_id': task_id, 'message': _kpt('Rapor sıraya alındı.')})
 
 
 @login_required(login_url='login')
@@ -1836,29 +1837,29 @@ def check_report_status(request, task_id):
     from apps.dashboard.models import GeneratedReports
 
     if not is_report_owner(task_id, request.user):
-        return JsonResponse({'status': 'FAILED', 'error': 'Rapor bulunamadı. Lütfen yeniden oluşturun.'}, status=404)
+        return JsonResponse({'status': 'FAILED', 'error': _kpt('Rapor bulunamadı. Lütfen yeniden oluşturun.')}, status=404)
 
     try:
         rec = GeneratedReports.objects.get(task_id=task_id)
     except GeneratedReports.DoesNotExist:
-        return JsonResponse({'status': 'PENDING', 'message': 'Kayıt bulunamadı.'})
+        return JsonResponse({'status': 'PENDING', 'message': _kpt('Kayıt bulunamadı.')})
 
     if rec.status == 'SUCCESS' and rec.file:
         file_url = rec.file.url
         return JsonResponse({
             'status': 'SUCCESS',
             'file_url': request.build_absolute_uri(file_url),
-            'message': 'Rapor hazır.',
+            'message': _kpt('Rapor hazır.'),
         })
     elif rec.status == 'FAILED':
         return JsonResponse({
             'status': 'FAILED',
-            'error': rec.error_message or 'Rapor oluşturulamadı.',
+            'error': rec.error_message or _kpt('Rapor oluşturulamadı.'),
         })
     else:
         return JsonResponse({
             'status': 'PENDING',
-            'message': 'Rapor hazırlanıyor...',
+            'message': _kpt('Rapor hazırlanıyor...'),
         })
 
 
@@ -1967,7 +1968,7 @@ def api_employee_performance(request):
         start_date_param, end_date_param, period, today_date
     )
     if start_date is None:
-        return JsonResponse({'error': 'Geçersiz tarih'}, status=400)
+        return JsonResponse({'error': _kpt('Geçersiz tarih')}, status=400)
 
     perf_data = get_employee_performance(store, start_date, end_date)
 
@@ -2258,7 +2259,7 @@ def api_date_range_summary(request):
         start_date_param, end_date_param, period, today_date
     )
     if start_date is None:
-        return JsonResponse({'error': 'Geçersiz tarih'}, status=400)
+        return JsonResponse({'error': _kpt('Geçersiz tarih')}, status=400)
 
     summary = get_date_range_summary(store, start_date, end_date)
 
