@@ -14,6 +14,7 @@ process-bazlı akışı bozulmadan paralel çalışır):
 
 from __future__ import annotations
 
+from django.utils.translation import gettext as _
 import json
 from decimal import Decimal, InvalidOperation
 
@@ -122,12 +123,12 @@ def cari_collect(request, customer_id):
 
     if not bank_account_id:
         return JsonResponse(
-            {'result': False, 'error_msg': 'Kasa/banka hesabı seçilmelidir.'},
+            {'result': False, 'error_msg': _('Kasa/banka hesabı seçilmelidir.')},
             status=400,
         )
     if amount is None or amount <= 0:
         return JsonResponse(
-            {'result': False, 'error_msg': 'Tutar pozitif olmalıdır.'},
+            {'result': False, 'error_msg': _('Tutar pozitif olmalıdır.')},
             status=400,
         )
 
@@ -187,7 +188,7 @@ def cari_custody_offset(request, customer_id):
 
     if amount_hs is None or amount_hs <= 0:
         return JsonResponse(
-            {'result': False, 'error_msg': 'Has miktarı pozitif olmalıdır.'},
+            {'result': False, 'error_msg': _('Has miktarı pozitif olmalıdır.')},
             status=400,
         )
 
@@ -241,12 +242,12 @@ def cari_reverse(request, customer_id):
 
     if not entry_id:
         return JsonResponse(
-            {'result': False, 'error_msg': 'Kayıt ID zorunludur.'},
+            {'result': False, 'error_msg': _('Kayıt ID zorunludur.')},
             status=400,
         )
     if not reason:
         return JsonResponse(
-            {'result': False, 'error_msg': 'İptal nedeni zorunludur.'},
+            {'result': False, 'error_msg': _('İptal nedeni zorunludur.')},
             status=400,
         )
 
@@ -301,7 +302,7 @@ def cari_approve(request, customer_id):
 
     if not entry_id:
         return JsonResponse(
-            {'result': False, 'error_msg': 'Kayıt ID zorunludur.'},
+            {'result': False, 'error_msg': _('Kayıt ID zorunludur.')},
             status=400,
         )
 
@@ -767,7 +768,7 @@ def cari_preview_close(request, customer_id):
     has_rate = effective_rate if (effective_rate and effective_rate > 0) else has_rate_market
     if has_rate <= 0:
         return JsonResponse(
-            {'result': False, 'error_msg': 'Has kuru servisi yanıt vermedi.'},
+            {'result': False, 'error_msg': _('Has kuru servisi yanıt vermedi.')},
             status=503,
         )
 
@@ -782,7 +783,7 @@ def cari_preview_close(request, customer_id):
         fx_rate = get_current_fx_rate(currency, store) or Decimal('0')
         if fx_rate <= 0:
             return JsonResponse(
-                {'result': False, 'error_msg': f'{currency} kuru bulunamadı.'},
+                {'result': False, 'error_msg': _('%(currency)s kuru bulunamadı.') % {'currency': currency}},
                 status=503,
             )
         collection_tl = (amount * fx_rate).quantize(Decimal('0.01'))
@@ -881,7 +882,7 @@ def cari_collect_with_products(request, customer_id):
             description = (body_data.get('description') or '').strip()
         except (ValueError, TypeError, json.JSONDecodeError):
             return JsonResponse(
-                {'result': False, 'error_msg': 'Geçersiz JSON gövdesi.'},
+                {'result': False, 'error_msg': _('Geçersiz JSON gövdesi.')},
                 status=400,
             )
     else:
@@ -893,7 +894,7 @@ def cari_collect_with_products(request, customer_id):
 
     if direction not in ('collect', 'pay'):
         return JsonResponse(
-            {'result': False, 'error_msg': "direction 'collect' veya 'pay' olmalı."},
+            {'result': False, 'error_msg': _("direction 'collect' veya 'pay' olmalı.")},
             status=400,
         )
 
@@ -903,7 +904,7 @@ def cari_collect_with_products(request, customer_id):
             items = json.loads(items_raw)
         except (ValueError, TypeError):
             return JsonResponse(
-                {'result': False, 'error_msg': 'items JSON parse hatası.'},
+                {'result': False, 'error_msg': _('items JSON parse hatası.')},
                 status=400,
             )
     else:
@@ -911,7 +912,7 @@ def cari_collect_with_products(request, customer_id):
 
     if not items or not isinstance(items, list):
         return JsonResponse(
-            {'result': False, 'error_msg': 'En az bir kalem gönderin.'},
+            {'result': False, 'error_msg': _('En az bir kalem gönderin.')},
             status=400,
         )
 
@@ -919,7 +920,7 @@ def cari_collect_with_products(request, customer_id):
     if direction == 'collect' and cash_amount and cash_amount > 0:
         if not bank_account_id:
             return JsonResponse(
-                {'result': False, 'error_msg': 'Nakit kısım için kasa zorunlu.'},
+                {'result': False, 'error_msg': _('Nakit kısım için kasa zorunlu.')},
                 status=400,
             )
         bank_account = get_object_or_404(
@@ -946,7 +947,7 @@ def cari_collect_with_products(request, customer_id):
         return _ledger_error_response(exc)
     except Exception as ex:
         return JsonResponse(
-            {'result': False, 'error_msg': f'İşlem hatası: {error_text(ex)}'},
+            {'result': False, 'error_msg': _('İşlem hatası: %(error_text_ex)s') % {'error_text_ex': error_text(ex)}},
             status=400,
         )
 
@@ -1038,9 +1039,7 @@ def cari_reverse_product_collection(request, customer_id):
         return JsonResponse({
             'success': False,
             'error': (
-                'Bu endpoint yalnız PRC- veya PAY- prefix\'li ürün ile '
-                'tahsilat/ödeme işlemlerini geri alır. Diğer iptal '
-                'akışları için ilgili ekranı kullanın.'
+                _("Bu endpoint yalnız PRC- veya PAY- prefix'li ürün ile tahsilat/ödeme işlemlerini geri alır. Diğer iptal akışları için ilgili ekranı kullanın.")
             ),
         }, status=400)
 

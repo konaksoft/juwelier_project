@@ -1,4 +1,5 @@
 {% extends 'management/base.html' %}
+{% load i18n kp_i18n %}
 {% load static %}
 
 {% block header %}
@@ -25,14 +26,13 @@
     <div class="card">
         <div class="card-header">
             <div>
-                <h3 class="card-title">Cari Onay Bekleyenler</h3>
+                <h3 class="card-title">{% trans "Cari Onay Bekleyenler" %}</h3>
                 <div class="text-muted small">
-                    Eşik üstü kur farkı / iskonto / silme / iptal kayıtları —
-                    onaylanana kadar bakiyeye dahil edilmez.
+                    {% trans "Eşik üstü kur farkı / iskonto / silme / iptal kayıtları — onaylanana kadar bakiyeye dahil edilmez." %}
                 </div>
             </div>
             <button type="button" class="kp-cd__btn kp-cd__btn--quiet kp-cd__btn--sm" onclick="loadPending()">
-                <i class="fa-solid fa-rotate"></i> Yenile
+                <i class="fa-solid fa-rotate"></i> {% trans "Yenile" %}
             </button>
         </div>
         <div class="card-body p-0">
@@ -40,18 +40,18 @@
                 <table class="table table-row-dashed mb-0">
                     <thead>
                         <tr class="fw-bold text-muted">
-                            <th>Tarih</th>
-                            <th>Müşteri</th>
-                            <th>Tip</th>
-                            <th class="text-end">Has</th>
+                            <th>{% trans "Tarih" %}</th>
+                            <th>{% trans "Müşteri" %}</th>
+                            <th>{% trans "Tip" %}</th>
+                            <th class="text-end">{% trans "Has" %}</th>
                             <th class="text-end">Euro</th>
-                            <th>Açıklama</th>
-                            <th>Yazan</th>
-                            <th class="text-end">Aksiyon</th>
+                            <th>{% trans "Açıklama" %}</th>
+                            <th>{% trans "Yazan" %}</th>
+                            <th class="text-end">{% trans "Aksiyon" %}</th>
                         </tr>
                     </thead>
                     <tbody id="pendingTbody">
-                        <tr><td colspan="8" class="text-center p-4 text-muted">Yükleniyor…</td></tr>
+                        <tr><td colspan="8" class="text-center p-4 text-muted">{% trans "Yükleniyor…" %}</td></tr>
                     </tbody>
                 </table>
             </div>
@@ -88,23 +88,23 @@
         }).then(r => r.json().then(j => ({ok: r.ok, body: j})));
     }
     function fmtHs(v) {
-        return Number(v || 0).toLocaleString('tr-TR', {
+        return Number(v || 0).toLocaleString((window.KP_LANG === 'en' ? 'en-GB' : 'tr-TR'), {
             minimumFractionDigits: 3, maximumFractionDigits: 3,
         });
     }
     function fmtTl(v) {
-        return Number(v || 0).toLocaleString('tr-TR', {
+        return Number(v || 0).toLocaleString((window.KP_LANG === 'en' ? 'en-GB' : 'tr-TR'), {
             minimumFractionDigits: 2, maximumFractionDigits: 2,
         });
     }
     function pillFor(t) {
         const m = {
-            'FX_GAIN': ['pill-fx', 'Kur Farkı'],
-            'FX_LOSS': ['pill-fx', 'Kur Karı'],
-            'DISCOUNT': ['pill-discount', 'İskonto'],
-            'WRITEOFF': ['pill-writeoff', 'Silme'],
-            'REVERSAL': ['pill-reversal', 'İPTAL'],
-            'CORRECTION': ['pill-writeoff', 'Düzeltme'],
+            'FX_GAIN': ['pill-fx', '{% tjs "Kur Farkı" %}'],
+            'FX_LOSS': ['pill-fx', '{% tjs "Kur Karı" %}'],
+            'DISCOUNT': ['pill-discount', '{% tjs "İskonto" %}'],
+            'WRITEOFF': ['pill-writeoff', '{% tjs "Silme" %}'],
+            'REVERSAL': ['pill-reversal', '{% tjs "İPTAL" %}'],
+            'CORRECTION': ['pill-writeoff', '{% tjs "Düzeltme" %}'],
         };
         const [cls, label] = m[t] || ['pill-writeoff', t];
         return `<span class="pill ${cls}">${label}</span>`;
@@ -120,7 +120,7 @@
             if (!ok || !body.result) return;
             const tbody = document.getElementById('pendingTbody');
             if (!body.data.length) {
-                tbody.innerHTML = '<tr><td colspan="8" class="text-center p-4 text-success">Onay bekleyen kayıt yok 🎉</td></tr>';
+                tbody.innerHTML = '<tr><td colspan="8" class="text-center p-4 text-success">{% tjs "Onay bekleyen kayıt yok 🎉" %}</td></tr>';
                 return;
             }
             tbody.innerHTML = body.data.map(r => {
@@ -141,7 +141,7 @@
                     <td class="text-end">
                         <button class="btn btn-sm btn-light-success"
                                 onclick="approveEntry('${r.customer_id}','${r.id}')">
-                            <i class="fa-solid fa-check"></i> Onayla
+                            <i class="fa-solid fa-check"></i> {% tjs "Onayla" %}
                         </button>
                     </td>
                 </tr>`;
@@ -150,11 +150,11 @@
     }
 
     function approveEntry(customerId, entryId) {
-        if (!confirm('Bu kaydı onaylıyor musunuz?')) return;
+        if (!confirm('{% tjs "Bu kaydı onaylıyor musunuz?" %}')) return;
         jpost(`/customers/${customerId}/cari/approve`, {entry_id: entryId})
             .then(({ok, body}) => {
                 if (!ok || !body.result) {
-                    alert(body.error_msg || 'Onaylanamadı');
+                    alert(body.error_msg || '{% tjs "Onaylanamadı" %}');
                     return;
                 }
                 loadPending();
