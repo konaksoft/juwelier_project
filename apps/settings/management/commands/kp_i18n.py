@@ -19,8 +19,9 @@ from django.conf import settings
 from django.core.management.base import BaseCommand, CommandError
 
 LANGS = ('de', 'en', 'tr')
-PY_RE = re.compile(r"""(?<![\w.])_\(\s*('(?:[^'\\]|\\.)*'|"(?:[^"\\]|\\.)*")\s*\)""")
-TAG_RE = re.compile(r"""\{%\s*(?:trans|translate|tjs)\s+("(?:[^"\\]|\\.)*"|'(?:[^'\\]|\\.)*')""")
+PY_RE = re.compile(r"""(?<![\w.])(?:_|_kpt)\(\s*('(?:[^'\\]|\\.)*'|"(?:[^"\\]|\\.)*")\s*\)""")
+TAG_RE = re.compile(r"""\{%\s*(?:trans|translate|tjs)\s+("(?:[^"\\]|\\.)*"|'(?:[^'\\]|\\.)*')(?:\s+context\s+("(?:[^"\\]|\\.)*"|'(?:[^'\\]|\\.)*'))?""")
+CTX_SEP = '\x04'  # GNU gettext: msgctxt + EOT + msgid
 
 
 def _locale_dir():
@@ -49,13 +50,24 @@ def read_po(path):
         line = raw.strip()
         if line.startswith('#') or not line:
             if 'msgid' in buf:
-                out[buf['msgid']] = buf.get('msgstr', '')
+                out[buf.get('ctx', '') + buf['msgid']] = buf.get('msgstr', '')
                 buf = {}
+            continue
+        if line.startswith('msgctxt '):
+            if 'msgid' in buf:
+                out[buf.get('ctx', '') + buf['msgid']] = buf.get('msgstr', '')
+                buf = {}
+            key = 'ctx'
+            buf[key] = _unq(line[8:])
             continue
         if line.startswith('msgid '):
             if 'msgid' in buf:
-                out[buf['msgid']] = buf.get('msgstr', '')
+                out[buf.get('ctx', '') + buf['msgid']] = buf.get('msgstr', '')
                 buf = {}
+            ctx = buf.pop('ctx', None)
+            buf = {}
+            if ctx is not None:
+                buf['ctx'] = ctx + CTX_SEP
             key = 'msgid'
             buf[key] = _unq(line[6:])
         elif line.startswith('msgstr '):
@@ -64,7 +76,7 @@ def read_po(path):
         elif line.startswith('"') and key:
             buf[key] += _unq(line)
     if 'msgid' in buf:
-        out[buf['msgid']] = buf.get('msgstr', '')
+        out[buf.get('ctx', '') + buf['msgid']] = buf.get('msgstr', '')
     return out
 
 
@@ -85,6 +97,9 @@ def write_po(path, lang, entries, sources):
             continue
         for src in sorted(sources.get(mid, ()))[:3]:
             lines.append(f'#: {src}')
+        if CTX_SEP in mid:
+            ctx, mid = mid.split(CTX_SEP, 1)
+            lines.append(f'msgctxt "{_esc(ctx)}"')
         lines.append(f'msgid "{_esc(mid)}"')
         lines.append(f'msgstr "{_esc(mstr)}"')
         lines.append('')
@@ -132,6 +147,8 @@ def extract():
                 text = open(p, encoding='utf-8', errors='ignore').read()
                 for m in TAG_RE.finditer(text):
                     s = _unq(m.group(1))
+                    if m.group(2):
+                        s = _unq(m.group(2)) + CTX_SEP + s
                     line = text.count('\n', 0, m.start()) + 1
                     found.setdefault(s, set()).add(f'{rel}:{line}')
     # Python: yalnız `gettext as _` içe aktaran uygulama dosyaları
@@ -142,7 +159,7 @@ def extract():
                 continue
             p = os.path.join(d, fn)
             text = open(p, encoding='utf-8', errors='ignore').read()
-            if not re.search(r'gettext(?:_lazy)?\s+as\s+_\b', text):
+            if not re.search(r'gettext(?:_lazy)?\s+as\s+_(?:kpt)?\b', text):
                 continue
             rel = os.path.relpath(p, settings.BASE_DIR).replace('\\', '/')
             for m in PY_RE.finditer(text):
@@ -168,7 +185,7 @@ class Command(BaseCommand):
                 merged = OrderedDict()
                 for mid in found:
                     if lang == 'tr':
-                        merged[mid] = mid
+                        merged[mid] = mid.split(CTX_SEP)[-1]
                     else:
                         merged[mid] = old.get(mid, '')
                 # Şablondan kalkmış ama çevirisi olan girdiler korunur (sonradan geri gelebilir)
