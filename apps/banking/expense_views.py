@@ -30,6 +30,7 @@
 #   - Yeni IncomeExpenseLedger.expense_category FK opsiyonel doldurulur.
 # ============================================================================
 
+from django.utils.translation import gettext as _
 import json
 import logging
 from datetime import datetime, timedelta
@@ -68,7 +69,7 @@ def _store_or_error(request):
     store = _get_store(request)
     if not store:
         return None, JsonResponse(
-            {'result': False, 'msg': 'Kullanıcıya bağlı mağaza bulunamadı.'},
+            {'result': False, 'msg': _('Kullanıcıya bağlı mağaza bulunamadı.')},
             status=400,
         )
     return store, None
@@ -178,13 +179,13 @@ def expense_bulk_save(request):
         body = json.loads(request.body.decode('utf-8') or '{}')
     except (ValueError, UnicodeDecodeError):
         return JsonResponse(
-            {'result': False, 'msg': 'Geçersiz JSON gövdesi.'}, status=400
+            {'result': False, 'msg': _('Geçersiz JSON gövdesi.')}, status=400
         )
 
     entries = body.get('entries') or []
     if not isinstance(entries, list) or len(entries) == 0:
         return JsonResponse(
-            {'result': False, 'msg': 'En az bir gider satırı gereklidir.'},
+            {'result': False, 'msg': _('En az bir gider satırı gereklidir.')},
             status=400,
         )
 
@@ -192,7 +193,7 @@ def expense_bulk_save(request):
     if len(entries) > 200:
         return JsonResponse(
             {'result': False,
-             'msg': 'Tek seferde en fazla 200 gider satırı gönderilebilir.'},
+             'msg': _('Tek seferde en fazla 200 gider satırı gönderilebilir.')},
             status=400,
         )
 
@@ -204,7 +205,7 @@ def expense_bulk_save(request):
         if not isinstance(raw, dict):
             return JsonResponse({
                 'result': False,
-                'msg': f'Satır {idx}: geçersiz format.',
+                'msg': _('Satır %(idx)s: geçersiz format.') % {'idx': idx},
                 'row': idx,
             }, status=400)
 
@@ -217,7 +218,7 @@ def expense_bulk_save(request):
         if not account_id:
             return JsonResponse({
                 'result': False,
-                'msg': f'Satır {idx}: kasa seçilmedi.',
+                'msg': _('Satır %(idx)s: kasa seçilmedi.') % {'idx': idx},
                 'row': idx,
             }, status=400)
 
@@ -225,7 +226,7 @@ def expense_bulk_save(request):
         if amount is None or amount <= 0:
             return JsonResponse({
                 'result': False,
-                'msg': f'Satır {idx}: tutar pozitif olmalıdır.',
+                'msg': _('Satır %(idx)s: tutar pozitif olmalıdır.') % {'idx': idx},
                 'row': idx,
             }, status=400)
 
@@ -243,13 +244,13 @@ def expense_bulk_save(request):
         if not account:
             return JsonResponse({
                 'result': False,
-                'msg': f'Satır {idx}: kasa bulunamadı veya aktif değil.',
+                'msg': _('Satır %(idx)s: kasa bulunamadı veya aktif değil.') % {'idx': idx},
                 'row': idx,
             }, status=400)
         if account.currency == 'FX' and (not currency or currency == 'TRY'):
             return JsonResponse({
                 'result': False,
-                'msg': f'Satır {idx}: döviz kasası için para birimi belirtilmeli.',
+                'msg': _('Satır %(idx)s: döviz kasası için para birimi belirtilmeli.') % {'idx': idx},
                 'row': idx,
             }, status=400)
 
@@ -261,7 +262,7 @@ def expense_bulk_save(request):
             if not category:
                 return JsonResponse({
                     'result': False,
-                    'msg': f'Satır {idx}: kategori bulunamadı veya aktif değil.',
+                    'msg': _('Satır %(idx)s: kategori bulunamadı veya aktif değil.') % {'idx': idx},
                     'row': idx,
                 }, status=400)
 
@@ -269,7 +270,7 @@ def expense_bulk_save(request):
         if not category and not description:
             return JsonResponse({
                 'result': False,
-                'msg': f'Satır {idx}: kategori veya açıklama girilmelidir.',
+                'msg': _('Satır %(idx)s: kategori veya açıklama girilmelidir.') % {'idx': idx},
                 'row': idx,
             }, status=400)
 
@@ -393,8 +394,7 @@ def expense_bulk_save(request):
     return JsonResponse({
         'result': True,
         'msg': (
-            f'{len(cleaned_rows)} gider satırı kaydedildi. '
-            f'Toplam: {_fmt_amount(total_amount)} €'
+            _('%(len_cleaned_rows)s gider satırı kaydedildi. Toplam: %(fmt_amount_total_amount)s €') % {'len_cleaned_rows': len(cleaned_rows), 'fmt_amount_total_amount': _fmt_amount(total_amount)}
         ),
         'count': len(cleaned_rows),
         'total_amount': _fmt_amount(total_amount),
@@ -482,7 +482,7 @@ def expense_categories_save(request):
 
     if not name:
         return JsonResponse(
-            {'result': False, 'msg': 'Kategori adı boş olamaz.'}, status=400
+            {'result': False, 'msg': _('Kategori adı boş olamaz.')}, status=400
         )
 
     try:
@@ -497,13 +497,13 @@ def expense_categories_save(request):
         cat = ExpenseCategory.objects.filter(id=cat_id, store=store).first()
         if not cat:
             return JsonResponse(
-                {'result': False, 'msg': 'Kategori bulunamadı.'}, status=404
+                {'result': False, 'msg': _('Kategori bulunamadı.')}, status=404
             )
         # Sistem preseti adı değiştirilemez (sadece görünüm + display_order)
         if cat.is_system_preset and cat.name != name:
             return JsonResponse({
                 'result': False,
-                'msg': 'Sistem preseti kategorinin adı değiştirilemez.',
+                'msg': _('Sistem preseti kategorinin adı değiştirilemez.'),
             }, status=400)
 
         # Aynı isimde başka kategori var mı? (kendisi hariç)
@@ -513,7 +513,7 @@ def expense_categories_save(request):
         if dup:
             return JsonResponse({
                 'result': False,
-                'msg': 'Bu isimde başka bir kategori zaten var.',
+                'msg': _('Bu isimde başka bir kategori zaten var.'),
             }, status=400)
 
         cat.name = name
@@ -577,7 +577,7 @@ def expense_categories_toggle(request):
     cat = ExpenseCategory.objects.filter(id=cat_id, store=store).first()
     if not cat:
         return JsonResponse(
-            {'result': False, 'msg': 'Kategori bulunamadı.'}, status=404
+            {'result': False, 'msg': _('Kategori bulunamadı.')}, status=404
         )
 
     cat.is_active = not cat.is_active
@@ -585,7 +585,7 @@ def expense_categories_toggle(request):
 
     return JsonResponse({
         'result': True,
-        'msg': 'Aktif yapıldı.' if cat.is_active else 'Pasif yapıldı.',
+        'msg': _('Aktif yapıldı.') if cat.is_active else _('Pasif yapıldı.'),
         'is_active': cat.is_active,
     })
 
@@ -616,7 +616,7 @@ def expense_categories_delete(request):
     cat = ExpenseCategory.objects.filter(id=cat_id, store=store).first()
     if not cat:
         return JsonResponse(
-            {'result': False, 'msg': 'Kategori bulunamadı.'}, status=404
+            {'result': False, 'msg': _('Kategori bulunamadı.')}, status=404
         )
 
     if cat.is_system_preset:
@@ -632,8 +632,7 @@ def expense_categories_delete(request):
         return JsonResponse({
             'result': False,
             'msg': (
-                'Bu kategoriye bağlı gider kaydı var. Geçmiş raporları korumak '
-                'için silmek yerine pasif yapın.'
+                _('Bu kategoriye bağlı gider kaydı var. Geçmiş raporları korumak için silmek yerine pasif yapın.')
             ),
         }, status=400)
 
@@ -710,7 +709,7 @@ def expense_report_data(request):
         )
     except ValueError:
         return JsonResponse(
-            {'result': False, 'msg': 'Geçersiz tarih formatı (YYYY-MM-DD).'},
+            {'result': False, 'msg': _('Geçersiz tarih formatı (YYYY-MM-DD).')},
             status=400,
         )
 
@@ -849,7 +848,7 @@ def expense_reverse(request):
     entry_id = (request.POST.get('entry_id') or '').strip()
     if not entry_id:
         return JsonResponse(
-            {'result': False, 'msg': 'Gider kaydı ID gerekli.'}, status=400
+            {'result': False, 'msg': _('Gider kaydı ID gerekli.')}, status=400
         )
 
     entry = (
@@ -860,26 +859,25 @@ def expense_reverse(request):
     )
     if not entry:
         return JsonResponse(
-            {'result': False, 'msg': 'Gider kaydı bulunamadı.'}, status=404
+            {'result': False, 'msg': _('Gider kaydı bulunamadı.')}, status=404
         )
 
     if entry.entry_type != IncomeExpenseLedger.EntryType.OTHER_EXPENSE:
         return JsonResponse({
             'result': False,
-            'msg': 'Sadece manuel gider kayıtları bu ekrandan iptal edilebilir.',
+            'msg': _('Sadece manuel gider kayıtları bu ekrandan iptal edilebilir.'),
         }, status=400)
 
     if entry.is_reversed:
         return JsonResponse(
-            {'result': False, 'msg': 'Bu kayıt zaten iptal edilmiş.'}, status=400
+            {'result': False, 'msg': _('Bu kayıt zaten iptal edilmiş.')}, status=400
         )
 
     if entry.related_customer_ledger_id:
         return JsonResponse({
             'result': False,
             'msg': (
-                'Müşteri carisine bağlı kayıtlar buradan iptal edilemez. '
-                'Mevcut iptal akışını kullanın.'
+                _('Müşteri carisine bağlı kayıtlar buradan iptal edilemez. Mevcut iptal akışını kullanın.')
             ),
         }, status=400)
 
@@ -887,7 +885,7 @@ def expense_reverse(request):
     if not payment:
         return JsonResponse({
             'result': False,
-            'msg': 'Bu gider kaydı bir ödeme satırına bağlı değil; iptal edilemez.',
+            'msg': _('Bu gider kaydı bir ödeme satırına bağlı değil; iptal edilemez.'),
         }, status=400)
 
     if payment.is_cancelled:
@@ -896,14 +894,14 @@ def expense_reverse(request):
         entry.save(update_fields=['is_reversed'])
         return JsonResponse({
             'result': True,
-            'msg': 'Bu ödeme zaten iptal edilmişti; gider kaydı senkronize edildi.',
+            'msg': _('Bu ödeme zaten iptal edilmişti; gider kaydı senkronize edildi.'),
         })
 
     account = payment.bank_account
     if not account:
         return JsonResponse({
             'result': False,
-            'msg': 'Ödemenin bağlı olduğu kasa bulunamadı.',
+            'msg': _('Ödemenin bağlı olduğu kasa bulunamadı.'),
         }, status=400)
 
     amount = Decimal(str(payment.amount))
@@ -966,7 +964,7 @@ def expense_reverse(request):
 
     return JsonResponse({
         'result': True,
-        'msg': f'{_fmt_amount(amount)} {cb_currency} gider iptal edildi; bakiye geri yüklendi.',
+        'msg': _('%(fmt_amount_amount)s %(cb_currency)s gider iptal edildi; bakiye geri yüklendi.') % {'fmt_amount_amount': _fmt_amount(amount), 'cb_currency': cb_currency},
     })
 
 

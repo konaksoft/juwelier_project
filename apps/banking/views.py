@@ -1,3 +1,4 @@
+from django.utils.translation import gettext as _
 import json
 import logging
 from datetime import timedelta
@@ -41,7 +42,7 @@ def _get_store(request):
 def _require_store(request):
     store = _get_store(request)
     if not store:
-        return JsonResponse({'result': False, 'msg': 'Kullanıcıya bağlı mağaza bulunamadı.'})
+        return JsonResponse({'result': False, 'msg': _('Kullanıcıya bağlı mağaza bulunamadı.')})
     return None
 
 
@@ -193,7 +194,7 @@ def get_all_transactions(request):
 @login_required(login_url='login')
 def sync_transactions(request):
     if request.method != 'POST':
-        return JsonResponse({'result': False, 'msg': 'Geçersiz istek.'})
+        return JsonResponse({'result': False, 'msg': _('Geçersiz istek.')})
 
     err = _require_store(request)
     if err:
@@ -235,7 +236,7 @@ def sync_transactions(request):
         log.exception(f"[Banking] sync_transactions hatası: {e}")
         return JsonResponse({
             'result': False,
-            'msg': 'Banka hareketleri alınırken beklenmeyen bir hata oluştu. Lütfen daha sonra tekrar deneyin.',
+            'msg': _('Banka hareketleri alınırken beklenmeyen bir hata oluştu. Lütfen daha sonra tekrar deneyin.'),
             'error_type': 'connection_error',
         })
 
@@ -247,7 +248,7 @@ def sync_transactions(request):
 @login_required(login_url='login')
 def auto_match_transactions(request):
     if request.method != 'POST':
-        return JsonResponse({'result': False, 'msg': 'Geçersiz istek.'})
+        return JsonResponse({'result': False, 'msg': _('Geçersiz istek.')})
 
     err = _require_store(request)
     if err:
@@ -260,7 +261,7 @@ def auto_match_transactions(request):
         result = matcher.auto_match_pending()
         return JsonResponse({
             'result': True,
-            'msg': f"{result['matched']} hareket otomatik eşleştirildi, {result['skipped']} atlandı.",
+            'msg': _('%(result_matched)s hareket otomatik eşleştirildi, %(result_skipped)s atlandı.') % {'result_matched': result['matched'], 'result_skipped': result['skipped']},
             'matched': result['matched'],
             'skipped': result['skipped'],
         })
@@ -275,7 +276,7 @@ def auto_match_transactions(request):
 @login_required(login_url='login')
 def match_transaction(request):
     if request.method != 'POST':
-        return JsonResponse({'result': False, 'msg': 'Geçersiz istek.'})
+        return JsonResponse({'result': False, 'msg': _('Geçersiz istek.')})
 
     err = _require_store(request)
     if err:
@@ -289,7 +290,7 @@ def match_transaction(request):
     invoice_id = body.get('invoice_id')
 
     if not customer_id and not invoice_id:
-        return JsonResponse({'result': False, 'msg': 'Müşteri veya fatura seçilmedi.'})
+        return JsonResponse({'result': False, 'msg': _('Müşteri veya fatura seçilmedi.')})
 
     try:
         bank_txn = BankTransaction.objects.get(id=txn_id, store=store)
@@ -312,9 +313,9 @@ def match_transaction(request):
         return JsonResponse({'result': True, 'msg': ' '.join(messages)})
 
     except BankTransaction.DoesNotExist:
-        return JsonResponse({'result': False, 'msg': 'Banka hareketi bulunamadı.'})
+        return JsonResponse({'result': False, 'msg': _('Banka hareketi bulunamadı.')})
     except Customers.DoesNotExist:
-        return JsonResponse({'result': False, 'msg': 'Hedef kayıt bulunamadı.'})
+        return JsonResponse({'result': False, 'msg': _('Hedef kayıt bulunamadı.')})
     except Exception as e:
         return JsonResponse({'result': False, 'msg': error_text(e)[:300]})
 
@@ -326,7 +327,7 @@ def match_transaction(request):
 @login_required(login_url='login')
 def unmatch_transaction(request):
     if request.method != 'POST':
-        return JsonResponse({'result': False, 'msg': 'Geçersiz istek.'})
+        return JsonResponse({'result': False, 'msg': _('Geçersiz istek.')})
 
     err = _require_store(request)
     if err:
@@ -346,10 +347,10 @@ def unmatch_transaction(request):
             bank_txn.payment_status = BankTransaction.PaymentStatus.UNPAID
             bank_txn.save()
 
-        return JsonResponse({'result': True, 'msg': 'Eşleşme kaldırıldı.'})
+        return JsonResponse({'result': True, 'msg': _('Eşleşme kaldırıldı.')})
 
     except BankTransaction.DoesNotExist:
-        return JsonResponse({'result': False, 'msg': 'Banka hareketi bulunamadı.'})
+        return JsonResponse({'result': False, 'msg': _('Banka hareketi bulunamadı.')})
     except Exception as e:
         return JsonResponse({'result': False, 'msg': error_text(e)[:300]})
 
@@ -361,7 +362,7 @@ def unmatch_transaction(request):
 @login_required(login_url='login')
 def mark_as_read(request):
     if request.method != 'POST':
-        return JsonResponse({'result': False, 'msg': 'Geçersiz istek.'})
+        return JsonResponse({'result': False, 'msg': _('Geçersiz istek.')})
 
     err = _require_store(request)
     if err:
@@ -372,21 +373,21 @@ def mark_as_read(request):
     txn_ids = body.get('transaction_ids', [])
 
     if not txn_ids:
-        return JsonResponse({'result': False, 'msg': 'Kayıt seçilmedi.'})
+        return JsonResponse({'result': False, 'msg': _('Kayıt seçilmedi.')})
 
     try:
         transactions = BankTransaction.objects.filter(id__in=txn_ids, store=store)
         api_ids = [t.api_transaction_id for t in transactions if t.api_transaction_id]
 
         if not api_ids:
-            return JsonResponse({'result': False, 'msg': 'Entegratör ID bulunamadı.'})
+            return JsonResponse({'result': False, 'msg': _('Entegratör ID bulunamadı.')})
 
         client = ESurecBankingClient()
         result = client.mark_read(api_ids, store)
 
         if result.get('result'):
             transactions.update(is_read=True)
-            return JsonResponse({'result': True, 'msg': f'{len(api_ids)} kayıt okundu olarak işaretlendi.'})
+            return JsonResponse({'result': True, 'msg': _('%(len_api_ids)s kayıt okundu olarak işaretlendi.') % {'len_api_ids': len(api_ids)}})
 
         return JsonResponse({'result': False, 'msg': result.get('msg', 'Hata.')})
 
@@ -401,7 +402,7 @@ def mark_as_read(request):
 @login_required(login_url='login')
 def create_invoice_from_transaction(request):
     if request.method != 'POST':
-        return JsonResponse({'result': False, 'msg': 'Geçersiz istek.'})
+        return JsonResponse({'result': False, 'msg': _('Geçersiz istek.')})
 
     err = _require_store(request)
     if err:
@@ -428,7 +429,7 @@ def create_invoice_from_transaction(request):
             id=txn_id, store=store
         )
     except BankTransaction.DoesNotExist:
-        return JsonResponse({'result': False, 'msg': 'Banka hareketi bulunamadı.'})
+        return JsonResponse({'result': False, 'msg': _('Banka hareketi bulunamadı.')})
 
     # Cari yoksa otomatik eşleştir
     if not bank_txn.customer_id:
@@ -442,7 +443,7 @@ def create_invoice_from_transaction(request):
         else:
             return JsonResponse({
                 'result': False,
-                'msg': 'Cari müşteri bulunamadı. Önce manuel eşleştirme yapın.',
+                'msg': _('Cari müşteri bulunamadı. Önce manuel eşleştirme yapın.'),
             })
 
     try:
@@ -496,7 +497,7 @@ def suggest_customer_for_transaction(request):
         })
 
     except BankTransaction.DoesNotExist:
-        return JsonResponse({'result': False, 'msg': 'Banka hareketi bulunamadı.'})
+        return JsonResponse({'result': False, 'msg': _('Banka hareketi bulunamadı.')})
     except Exception as e:
         return JsonResponse({'result': False, 'msg': error_text(e)[:300]})
 
@@ -611,10 +612,10 @@ def get_fx_breakdown(request):
     try:
         account = BankAccount.objects.get(id=account_id, store=store, is_deleted=False)
     except BankAccount.DoesNotExist:
-        return JsonResponse({'result': False, 'msg': 'Hesap bulunamadı.'})
+        return JsonResponse({'result': False, 'msg': _('Hesap bulunamadı.')})
 
     if account.currency != 'FX':
-        return JsonResponse({'result': False, 'msg': 'Bu hesap FX tipinde değil.'})
+        return JsonResponse({'result': False, 'msg': _('Bu hesap FX tipinde değil.')})
 
     breakdown = _get_fx_breakdown(account)
     result = []
@@ -630,7 +631,7 @@ def get_fx_breakdown(request):
 @login_required(login_url='login')
 def save_bank_account(request):
     if request.method != 'POST':
-        return JsonResponse({'result': False, 'msg': 'Geçersiz istek.'})
+        return JsonResponse({'result': False, 'msg': _('Geçersiz istek.')})
 
     err = _require_store(request)
     if err:
@@ -647,17 +648,17 @@ def save_bank_account(request):
     account_type = (body.get('account_type') or '').strip().upper()
 
     if not name:
-        return JsonResponse({'result': False, 'msg': 'Hesap adı zorunludur.'})
+        return JsonResponse({'result': False, 'msg': _('Hesap adı zorunludur.')})
 
     # account_type validasyonu
     valid_types = {c[0] for c in BankAccount.AccountType.choices}
     if account_type and account_type not in valid_types:
-        return JsonResponse({'result': False, 'msg': f'Geçersiz hesap tipi: {account_type}'})
+        return JsonResponse({'result': False, 'msg': _('Geçersiz hesap tipi: %(account_type)s') % {'account_type': account_type}})
 
     if record_id:
         acc = BankAccount.objects.filter(id=record_id, store=store, is_deleted=False).first()
         if not acc:
-            return JsonResponse({'result': False, 'msg': 'Hesap bulunamadı.'})
+            return JsonResponse({'result': False, 'msg': _('Hesap bulunamadı.')})
         msg = 'Banka hesabı güncellendi.'
     else:
         acc = BankAccount(store=store)
@@ -690,7 +691,7 @@ def save_bank_account(request):
 @login_required(login_url='login')
 def delete_bank_account(request):
     if request.method != 'POST':
-        return JsonResponse({'result': False, 'msg': 'Geçersiz istek.'})
+        return JsonResponse({'result': False, 'msg': _('Geçersiz istek.')})
 
     err = _require_store(request)
     if err:
@@ -703,7 +704,7 @@ def delete_bank_account(request):
     updated = BankAccount.objects.filter(id=account_id, store=store).update(is_deleted=True)
     if updated:
         return JsonResponse({'result': True, 'msg': 'Hesap silindi.'})
-    return JsonResponse({'result': False, 'msg': 'Hesap bulunamadı.'})
+    return JsonResponse({'result': False, 'msg': _('Hesap bulunamadı.')})
 
 
 # ──────────────────────────────────────────────────────
@@ -725,10 +726,10 @@ def integration_settings(request):
     store = _get_store(request)
     if not store:
         if request.headers.get('X-Requested-With') == 'XMLHttpRequest':
-            return JsonResponse({'result': False, 'msg': 'Kullanıcıya bağlı mağaza bulunamadı.'})
+            return JsonResponse({'result': False, 'msg': _('Kullanıcıya bağlı mağaza bulunamadı.')})
         return render(request, 'management/banking/settings.html', {
             'title': 'e-Süreç Entegrasyon Ayarları',
-            'error_msg': 'Kullanıcıya bağlı mağaza bulunamadı.',
+            'error_msg': _('Kullanıcıya bağlı mağaza bulunamadı.'),
         })
 
     # ── Yetki kontrolü: Superuser veya mağaza sahibi ─────────────
@@ -736,10 +737,10 @@ def integration_settings(request):
         user_store = _get_store(request)
         if not user_store or str(user_store.id) != str(store.id):
             if request.headers.get('X-Requested-With') == 'XMLHttpRequest':
-                return JsonResponse({'result': False, 'msg': 'Bu işlem için yetkiniz yok.'}, status=403)
+                return JsonResponse({'result': False, 'msg': _('Bu işlem için yetkiniz yok.')}, status=403)
             return render(request, 'management/banking/settings.html', {
                 'title': 'e-Süreç Entegrasyon Ayarları',
-                'error_msg': 'Bu işlem için yetkiniz yok.',
+                'error_msg': _('Bu işlem için yetkiniz yok.'),
             })
 
     # ── Credential al veya oluştur ────────────────────────────────
@@ -756,7 +757,7 @@ def integration_settings(request):
         if action == 'save_token':
             raw_token = (body.get('tenant_token') or '').strip()
             if not raw_token:
-                return JsonResponse({'result': False, 'msg': 'Token boş olamaz.'})
+                return JsonResponse({'result': False, 'msg': _('Token boş olamaz.')})
 
             cred.tenant_token = raw_token
             cred.is_active = True
@@ -772,7 +773,7 @@ def integration_settings(request):
             ])
             return JsonResponse({
                 'result': True,
-                'msg': 'Token başarıyla kaydedildi. Bağlantıyı test etmeniz önerilir.',
+                'msg': _('Token başarıyla kaydedildi. Bağlantıyı test etmeniz önerilir.'),
             })
 
         elif action == 'test_connection':
@@ -785,10 +786,10 @@ def integration_settings(request):
             cred.save(update_fields=['is_active', 'updated_at'])
             return JsonResponse({
                 'result': True,
-                'msg': 'e-Süreç entegrasyonu devre dışı bırakıldı.',
+                'msg': _('e-Süreç entegrasyonu devre dışı bırakıldı.'),
             })
 
-        return JsonResponse({'result': False, 'msg': 'Geçersiz action parametresi.'})
+        return JsonResponse({'result': False, 'msg': _('Geçersiz action parametresi.')})
 
     # ── GET: Ayar sayfasını render et ─────────────────────────────
     return render(request, 'management/banking/settings.html', {
@@ -829,7 +830,7 @@ def get_commission_rates(request):
     # Hesabın bu mağazaya ait olduğunu doğrula
     ba = BankAccount.objects.filter(id=ba_id, store=store, is_deleted=False).first()
     if not ba:
-        return JsonResponse({'result': False, 'msg': 'Hesap bulunamadı.'})
+        return JsonResponse({'result': False, 'msg': _('Hesap bulunamadı.')})
 
     rates = POSCommissionRate.objects.filter(
         bank_account=ba, is_active=True
@@ -848,7 +849,7 @@ def save_commission_rate(request):
         {bank_account_id, card_type, installment_count, commission_rate, maturity_days}
     """
     if request.method != 'POST':
-        return JsonResponse({'result': False, 'msg': 'Geçersiz istek.'})
+        return JsonResponse({'result': False, 'msg': _('Geçersiz istek.')})
 
     err = _require_store(request)
     if err:
@@ -860,7 +861,7 @@ def save_commission_rate(request):
     ba_id = (body.get('bank_account_id') or '').strip()
     ba = BankAccount.objects.filter(id=ba_id, store=store, is_deleted=False, account_type='POS').first()
     if not ba:
-        return JsonResponse({'result': False, 'msg': 'POS hesabı bulunamadı.'})
+        return JsonResponse({'result': False, 'msg': _('POS hesabı bulunamadı.')})
 
     card_type = (body.get('card_type') or 'GENERIC').strip().upper()
     installment_count = int(body.get('installment_count', 1) or 1)
@@ -868,7 +869,7 @@ def save_commission_rate(request):
     maturity_days = int(body.get('maturity_days', 1) or 1)
 
     if commission_rate is None:
-        return JsonResponse({'result': False, 'msg': 'Komisyon oranı gereklidir.'})
+        return JsonResponse({'result': False, 'msg': _('Komisyon oranı gereklidir.')})
 
     try:
         svc = POSCommissionService()
@@ -889,7 +890,7 @@ def save_commission_rate(request):
 def delete_commission_rate(request):
     """Komisyon oranını soft-delete yapar."""
     if request.method != 'POST':
-        return JsonResponse({'result': False, 'msg': 'Geçersiz istek.'})
+        return JsonResponse({'result': False, 'msg': _('Geçersiz istek.')})
 
     err = _require_store(request)
     if err:
@@ -903,8 +904,8 @@ def delete_commission_rate(request):
     svc = POSCommissionService()
     deleted = svc.delete_rate(rate_id, _get_store(request))
     if deleted:
-        return JsonResponse({'result': True, 'msg': 'Komisyon oranı silindi.'})
-    return JsonResponse({'result': False, 'msg': 'Oran bulunamadı.'})
+        return JsonResponse({'result': True, 'msg': _('Komisyon oranı silindi.')})
+    return JsonResponse({'result': False, 'msg': _('Oran bulunamadı.')})
 
 
 @login_required(login_url='login')
@@ -937,12 +938,12 @@ def calculate_commission_preview(request):
 
     ba = BankAccount.objects.filter(id=ba_id, store=store, is_deleted=False).first()
     if not ba:
-        return JsonResponse({'result': False, 'msg': 'Hesap bulunamadı.'})
+        return JsonResponse({'result': False, 'msg': _('Hesap bulunamadı.')})
 
     try:
         amount = Decimal(amount_str)
     except Exception:
-        return JsonResponse({'result': False, 'msg': 'Geçersiz tutar.'})
+        return JsonResponse({'result': False, 'msg': _('Geçersiz tutar.')})
 
     svc = POSCommissionService()
     try:
@@ -1096,7 +1097,7 @@ def commission_report(request):
 def reconcile_run_all(request):
     """Mağazanın tüm PENDING ödemelerine toplu mutabakat çalıştırır."""
     if request.method != 'POST':
-        return JsonResponse({'result': False, 'msg': 'Geçersiz istek.'})
+        return JsonResponse({'result': False, 'msg': _('Geçersiz istek.')})
 
     err = _require_store(request)
     if err:
@@ -1110,9 +1111,7 @@ def reconcile_run_all(request):
         return JsonResponse({
             'result': True,
             'msg': (
-                f"{result['matched']} eşleşti, "
-                f"{result['discrepancy']} uyuşmazlık, "
-                f"{result['pending']} bekliyor."
+                _('%(result_matched)s eşleşti, %(result_discrepancy)s uyuşmazlık, %(result_pending)s bekliyor.') % {'result_matched': result['matched'], 'result_discrepancy': result['discrepancy'], 'result_pending': result['pending']}
             ),
             'matched': result['matched'],
             'discrepancy': result['discrepancy'],
@@ -1127,7 +1126,7 @@ def reconcile_run_all(request):
 def reconcile_manual_match(request):
     """Payment ile BankTransaction arasında manuel mutabakat eşleştirmesi."""
     if request.method != 'POST':
-        return JsonResponse({'result': False, 'msg': 'Geçersiz istek.'})
+        return JsonResponse({'result': False, 'msg': _('Geçersiz istek.')})
 
     err = _require_store(request)
     if err:
@@ -1157,9 +1156,9 @@ def reconcile_manual_match(request):
         return JsonResponse(result)
 
     except Payment.DoesNotExist:
-        return JsonResponse({'result': False, 'msg': 'Ödeme kaydı bulunamadı.'})
+        return JsonResponse({'result': False, 'msg': _('Ödeme kaydı bulunamadı.')})
     except BankTransaction.DoesNotExist:
-        return JsonResponse({'result': False, 'msg': 'Banka hareketi bulunamadı.'})
+        return JsonResponse({'result': False, 'msg': _('Banka hareketi bulunamadı.')})
     except Exception as e:
         log.exception("[Banking] reconcile_manual_match hatası: %s", e)
         return JsonResponse({'result': False, 'msg': error_text(e)[:300]})

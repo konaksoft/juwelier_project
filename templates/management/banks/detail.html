@@ -1,4 +1,5 @@
 {% extends 'management/base.html' %}
+{% load i18n kp_i18n %}
 {% load static %}
 
 {% block header %}
@@ -162,40 +163,40 @@
                     <!-- =============== HESAP BAŞLIĞI (TR: geri + kasa adı breadcrumb) =============== -->
                     <div class="ks-topbar">
                         <div class="ks-crumb">
-                            <a href="{% url 'bank-management:index' %}" class="ks-back" title="Kasa Yönetimine Dön">
-                                <i class="fa-solid fa-arrow-left"></i> Kasa Yönetimi
+                            <a href="{% url 'bank-management:index' %}" class="ks-back" title="{% trans "Kasa Yönetimine Dön" %}">
+                                <i class="fa-solid fa-arrow-left"></i> {% trans "Kasa Yönetimi" %}
                             </a>
                             <span class="ks-sep">/</span>
                             <h1 class="ks-name">{{ account.name }}</h1>
                         </div>
                         <div class="ks-top-right">
                             {% if account.is_active %}
-                                <span class="ks-pill ks-pill--ok">Aktif</span>
+                                <span class="ks-pill ks-pill--ok">{% trans "Aktif" %}</span>
                             {% else %}
-                                <span class="ks-pill ks-pill--off">Pasif</span>
+                                <span class="ks-pill ks-pill--off">{% trans "Pasif" %}</span>
                             {% endif %}
                             {% if account.account_type == 'POS' %}
-                                <span class="ks-pill ks-pill--pos">POS Kasası</span>
+                                <span class="ks-pill ks-pill--pos">{% trans "POS Kasası" %}</span>
                             {% elif account.account_type == 'BANK' %}
-                                <span class="ks-pill ks-pill--bank">Havale/EFT</span>
+                                <span class="ks-pill ks-pill--bank">{% trans "Havale/EFT" %}</span>
                             {% elif account.account_type == 'CASH' %}
-                                <span class="ks-pill ks-pill--ok">Nakit Kasası</span>
+                                <span class="ks-pill ks-pill--ok">{% trans "Nakit Kasası" %}</span>
                             {% endif %}
                             <button class="kp-cd__btn kp-cd__btn--quiet" id="btnAdjustment"
                                     data-bs-toggle="modal" data-bs-target="#modalAdjustment"
-                                    title="Kasa bakiye duzeltme / acilis fisi olustur">
-                                <i class="fa-solid fa-sliders"></i> <span class="ks-btn-label">Bakiye Düzelt</span>
+                                    title="{% trans "Kasa bakiye duzeltme / acilis fisi olustur" %}">
+                                <i class="fa-solid fa-sliders"></i> <span class="ks-btn-label">{% trans "Bakiye Düzelt" %}</span>
                             </button>
                             <!-- FAZ 31 / BUG-3: Manuel Gider Girişi -->
                             <button class="kp-cd__btn kp-cd__btn--quiet" id="btnManualExpense"
                                     data-bs-toggle="modal" data-bs-target="#modalManualExpense"
-                                    title="Manuel gider gir (kira, fatura, maaş vb.)">
-                                <i class="fa-solid fa-money-bill-trend-up"></i> <span class="ks-btn-label">Gider Ekle</span>
+                                    title="{% trans "Manuel gider gir (kira, fatura, maaş vb.)" %}">
+                                <i class="fa-solid fa-money-bill-trend-up"></i> <span class="ks-btn-label">{% trans "Gider Ekle" %}</span>
                             </button>
                             <button class="kp-cd__btn ks-close" id="btnDailyClose"
                                     data-bs-toggle="modal" data-bs-target="#modalDailyClose"
-                                    title="Gun sonu kasa kapanisi (Z-Raporu)">
-                                <i class="fa-solid fa-cash-register"></i> <span class="ks-btn-label">Gün Sonu Kapanış</span>
+                                    title="{% trans "Gun sonu kasa kapanisi (Z-Raporu)" %}">
+                                <i class="fa-solid fa-cash-register"></i> <span class="ks-btn-label">{% trans "Gün Sonu Kapanış" %}</span>
                             </button>
                         </div>
                     </div>
@@ -203,44 +204,44 @@
                     <!-- =============== ÖZET KARTLARI (TR 4 kart düzeni) =============== -->
                     <div class="ks-kpis">
                         <div class="ks-kpi">
-                            <div class="ks-kpi-label">Mevcut Kasa Bakiyesi</div>
+                            <div class="ks-kpi-label">{% trans "Mevcut Kasa Bakiyesi" %}</div>
                             <div class="ks-kpi-big {% if summary.balance_is_negative %}neg{% endif %}" id="kpiBalanceNet">{{ summary.balance_net|floatformat:2 }} {{ account.currency }}</div>
                             {% if summary.balance_is_negative %}
-                                <span class="ks-pill ks-pill--off mt-1"><i class="fa-solid fa-triangle-exclamation me-1"></i>EKSİ BAKİYE</span>
+                                <span class="ks-pill ks-pill--off mt-1"><i class="fa-solid fa-triangle-exclamation me-1"></i>{% trans "EKSİ BAKİYE" %}</span>
                             {% endif %}
-                            <div class="ks-kpi-foot"><i class="fa-solid fa-database"></i> Kasa defterine göre</div>
+                            <div class="ks-kpi-foot"><i class="fa-solid fa-database"></i> {% trans "Kasa defterine göre" %}</div>
                         </div>
                         <div class="ks-kpi">
-                            <div class="ks-kpi-label">Toplam Kasa Hareketleri</div>
+                            <div class="ks-kpi-label">{% trans "Toplam Kasa Hareketleri" %}</div>
                             <div class="ks-kpi-cols">
                                 <div>
-                                    <div class="ks-kpi-k">Giriş</div>
+                                    <div class="ks-kpi-k">{% trans "Giriş" %}</div>
                                     <div class="ks-kpi-v pos" id="kpiTotalIn">{{ summary.total_in|floatformat:2 }} {{ account.currency }}</div>
                                 </div>
                                 <div>
-                                    <div class="ks-kpi-k">Çıkış</div>
+                                    <div class="ks-kpi-k">{% trans "Çıkış" %}</div>
                                     <div class="ks-kpi-v neg" id="kpiTotalOut">{{ summary.total_out|floatformat:2 }} {{ account.currency }}</div>
                                 </div>
                                 <div>
-                                    <div class="ks-kpi-k">Komisyon</div>
+                                    <div class="ks-kpi-k">{% trans "Komisyon" %}</div>
                                     <div class="ks-kpi-v warn" id="kpiCommission">{{ summary.total_commission|floatformat:2 }} {{ account.currency }}</div>
                                 </div>
                             </div>
-                            <div class="ks-kpi-foot"><i class="fa-solid fa-right-left"></i> Tüm onaylı hareketler</div>
+                            <div class="ks-kpi-foot"><i class="fa-solid fa-right-left"></i> {% trans "Tüm onaylı hareketler" %}</div>
                         </div>
                         <div class="ks-kpi">
-                            <div class="ks-kpi-label">Kasa Bilgileri</div>
+                            <div class="ks-kpi-label">{% trans "Kasa Bilgileri" %}</div>
                             <div class="ks-kpi-meta">
-                                <div><span>Para Birimi</span><b>{{ account.currency }}</b></div>
-                                <div><span>Banka / Kurum</span><b>{{ account.bank_name|default:"-" }}</b></div>
-                                <div><span>IBAN</span><b>{{ account.iban|default:"-" }}</b></div>
-                                <div><span>Tolerans</span><b>{{ account.reconciliation_tolerance }} €</b></div>
+                                <div><span>{% trans "Para Birimi" %}</span><b>{{ account.currency }}</b></div>
+                                <div><span>{% trans "Banka / Kurum" %}</span><b>{{ account.bank_name|default:"-" }}</b></div>
+                                <div><span>{% trans "IBAN" %}</span><b>{{ account.iban|default:"-" }}</b></div>
+                                <div><span>{% trans "Tolerans" %}</span><b>{{ account.reconciliation_tolerance }} €</b></div>
                             </div>
                         </div>
                         <div class="ks-kpi">
-                            <div class="ks-kpi-label">Son Kapanış</div>
+                            <div class="ks-kpi-label">{% trans "Son Kapanış" %}</div>
                             <div id="ksLastClose">
-                                <div class="ks-kpi-empty"><i class="fa-solid fa-cash-register"></i> Yükleniyor…</div>
+                                <div class="ks-kpi-empty"><i class="fa-solid fa-cash-register"></i> {% trans "Yükleniyor…" %}</div>
                             </div>
                         </div>
                     </div>
@@ -249,7 +250,7 @@
                         <!-- FAZ 20: Merkez Döviz Kasası — Döviz bazlı bakiye gruplama -->
                         <div class="kp-cd__panel">
                             <div class="ks-fx pt-4">
-                                <span class="kp-cd__bal-label mb-0"><i class="fa-solid fa-coins text-warning me-1"></i> Döviz Bakiye Dağılımı</span>
+                                <span class="kp-cd__bal-label mb-0"><i class="fa-solid fa-coins text-warning me-1"></i> {% trans "Döviz Bakiye Dağılımı" %}</span>
                                 {% for code, amount in summary.fx_breakdown.items %}
                                     <div class="ks-fx__item">
                                         <div class="kp-cd__bal-note mt-0">{{ code }}</div>
@@ -265,16 +266,16 @@
                     <!-- =============== FiLTRELER + EXPORT =============== -->
                     <div class="card w-100">
                         <div class="card-header">
-                            <h3 class="card-title">İşlem Geçmişi</h3>
+                            <h3 class="card-title">{% trans "İşlem Geçmişi" %}</h3>
                             <div class="card-toolbar">
                                 <a href="{% url 'bank-management:export' account.id %}?format=pdf"
-                                   class="kp-cd__btn kp-cd__btn--quiet kp-cd__btn--sm" id="btnExportPdf" title="PDF İndir">
+                                   class="kp-cd__btn kp-cd__btn--quiet kp-cd__btn--sm" id="btnExportPdf" title="{% trans "PDF İndir" %}">
                                     <i class="fa-solid fa-file-pdf text-danger"></i> PDF
                                 </a>
                                 <a href="{% url 'bank-management:export' account.id %}?format=excel"
                                    class="kp-cd__btn kp-cd__btn--quiet kp-cd__btn--sm" id="btnExportExcel"
-                                   title="Excel İndir">
-                                    <i class="fa-solid fa-file-excel text-success"></i> Excel
+                                   title="{% trans "Excel İndir" %}">
+                                    <i class="fa-solid fa-file-excel text-success"></i> {% trans "Excel" %}
                                 </a>
                             </div>
                         </div>
@@ -282,56 +283,56 @@
 
                             <div class="ks-filters">
                                 <div class="ks-quick" id="ksQuickDates" style="flex:1 0 100%;">
-                                    <button type="button" class="ks-q" data-q="today">Bugün</button>
-                                    <button type="button" class="ks-q" data-q="yesterday">Dün</button>
-                                    <button type="button" class="ks-q" data-q="7d">Son 7 Gün</button>
-                                    <button type="button" class="ks-q" data-q="month">Bu Ay</button>
-                                    <button type="button" class="ks-q" data-q="year">Bu Yıl</button>
-                                    <button type="button" class="ks-q active" data-q="all">Tümü</button>
+                                    <button type="button" class="ks-q" data-q="today">{% trans "Bugün" %}</button>
+                                    <button type="button" class="ks-q" data-q="yesterday">{% trans "Dün" %}</button>
+                                    <button type="button" class="ks-q" data-q="7d">{% trans "Son 7 Gün" %}</button>
+                                    <button type="button" class="ks-q" data-q="month">{% trans "Bu Ay" %}</button>
+                                    <button type="button" class="ks-q" data-q="year">{% trans "Bu Yıl" %}</button>
+                                    <button type="button" class="ks-q active" data-q="all">{% trans "Tümü" %}</button>
                                 </div>
                                 <div>
-                                    <label class="form-label small mb-1">Başlangıç</label>
+                                    <label class="form-label small mb-1">{% trans "Başlangıç" %}</label>
                                     <input type="text" id="filterDateFrom"
                                            class="form-control form-control-sm form-control-solid"
-                                           placeholder="Tarih seçin" style="width:150px;">
+                                           placeholder="{% trans "Tarih seçin" %}" style="width:150px;">
                                 </div>
                                 <div>
-                                    <label class="form-label small mb-1">Bitiş</label>
+                                    <label class="form-label small mb-1">{% trans "Bitiş" %}</label>
                                     <input type="text" id="filterDateTo"
                                            class="form-control form-control-sm form-control-solid"
-                                           placeholder="Tarih seçin" style="width:150px;">
+                                           placeholder="{% trans "Tarih seçin" %}" style="width:150px;">
                                 </div>
                                 <div>
-                                    <label class="form-label small mb-1">Ödeme Tipi</label>
+                                    <label class="form-label small mb-1">{% trans "Ödeme Tipi" %}</label>
                                     <select id="filterPaymentType" class="form-select form-select-sm form-select-solid"
                                             style="width:150px;">
-                                        <option value="">Tümü</option>
-                                        <option value="CREDIT_CARD">Kredi Karti</option>
-                                        <option value="TRANSFER">Havale/EFT</option>
-                                        <option value="CASH">Nakit</option>
-                                        <option value="COMMISSION">Komisyon</option>
-                                        <option value="EXPENSE">Manuel Gider</option>
-                                        <option value="ADJUSTMENT">Bakiye Düzeltme / Açılış</option>
+                                        <option value="">{% trans "Tümü" %}</option>
+                                        <option value="CREDIT_CARD">{% trans "Kredi Karti" %}</option>
+                                        <option value="TRANSFER">{% trans "Havale/EFT" %}</option>
+                                        <option value="CASH">{% trans "Nakit" %}</option>
+                                        <option value="COMMISSION">{% trans "Komisyon" %}</option>
+                                        <option value="EXPENSE">{% trans "Manuel Gider" %}</option>
+                                        <option value="ADJUSTMENT">{% trans "Bakiye Düzeltme / Açılış" %}</option>
                                     </select>
                                 </div>
                                 <div>
-                                    <label class="form-label small mb-1">Mutabakat</label>
+                                    <label class="form-label small mb-1">{% trans "Mutabakat" %}</label>
                                     <select id="filterReconStatus" class="form-select form-select-sm form-select-solid"
                                             style="width:150px;">
-                                        <option value="">Tümü</option>
-                                        <option value="PENDING">Beklemede</option>
-                                        <option value="MATCHED">Eşleşti</option>
-                                        <option value="PARTIAL">Kısmi</option>
-                                        <option value="DISCREPANCY">Uyumsuz</option>
-                                        <option value="MANUAL">Manuel</option>
-                                        <option value="NOT_REQUIRED">Gerekli Değil</option>
+                                        <option value="">{% trans "Tümü" %}</option>
+                                        <option value="PENDING">{% trans "Beklemede" %}</option>
+                                        <option value="MATCHED">{% trans "Eşleşti" %}</option>
+                                        <option value="PARTIAL">{% trans "Kısmi" %}</option>
+                                        <option value="DISCREPANCY">{% trans "Uyumsuz" %}</option>
+                                        <option value="MANUAL">{% trans "Manuel" %}</option>
+                                        <option value="NOT_REQUIRED">{% trans "Gerekli Değil" %}</option>
                                     </select>
                                 </div>
                                 <button class="btn btn-sm btn-primary" id="btnFilter">
-                                    <i class="fa-solid fa-filter me-1"></i> Filtrele
+                                    <i class="fa-solid fa-filter me-1"></i> {% trans "Filtrele" %}
                                 </button>
                                 <button class="btn btn-sm btn-light" id="btnFilterReset">
-                                    <i class="fa-solid fa-rotate-left me-1"></i> Sıfırla
+                                    <i class="fa-solid fa-rotate-left me-1"></i> {% trans "Sıfırla" %}
                                 </button>
                             </div>
 
@@ -341,16 +342,16 @@
                                        class="table table-row-dashed table-row-gray-300 gy-4 gs-4 align-middle">
                                     <thead>
                                     <tr class="fw-bold text-gray-500 fs-7 text-uppercase">
-                                        <th>Tarih</th>
-                                        <th>İslem No</th>
-                                        <th>Ödeme Tipi</th>
-                                        <th class="text-end">Brüt Tutar</th>
-                                        <th class="text-end">Net Tutar</th>
-                                        <th class="text-center">Yön</th>
-                                        <th class="text-center">Mutabakat</th>
-                                        <th>Müşteri</th>
-                                        <th>Personel</th>
-                                        <th class="text-center">Detay</th>
+                                        <th>{% trans "Tarih" %}</th>
+                                        <th>{% trans "İslem No" %}</th>
+                                        <th>{% trans "Ödeme Tipi" %}</th>
+                                        <th class="text-end">{% trans "Brüt Tutar" %}</th>
+                                        <th class="text-end">{% trans "Net Tutar" %}</th>
+                                        <th class="text-center">{% trans "Yön" %}</th>
+                                        <th class="text-center">{% trans "Mutabakat" %}</th>
+                                        <th>{% trans "Müşteri" %}</th>
+                                        <th>{% trans "Personel" %}</th>
+                                        <th class="text-center">{% trans "Detay" %}</th>
                                     </tr>
                                     </thead>
                                     <tbody></tbody>
@@ -364,7 +365,7 @@
                     <div class="card w-100">
                         <div class="card-header">
                             <h3 class="card-title">
-                                <i class="fa-solid fa-cash-register me-2 text-warning"></i>Geçmiş Kapanışlar
+                                <i class="fa-solid fa-cash-register me-2 text-warning"></i>{% trans "Geçmiş Kapanışlar" %}
                             </h3>
                         </div>
                         <div class="card-body">
@@ -373,17 +374,17 @@
                                        class="table table-row-dashed table-row-gray-300 gy-3 gs-4 align-middle">
                                     <thead>
                                     <tr class="fw-bold text-gray-500 fs-7 text-uppercase">
-                                        <th>Tarih</th>
-                                        <th class="text-end">Sistem Bakiyesi</th>
-                                        <th class="text-end">Fiziksel Sayim</th>
-                                        <th class="text-end">Fark</th>
-                                        <th>Not</th>
-                                        <th>Kapatan</th>
+                                        <th>{% trans "Tarih" %}</th>
+                                        <th class="text-end">{% trans "Sistem Bakiyesi" %}</th>
+                                        <th class="text-end">{% trans "Fiziksel Sayim" %}</th>
+                                        <th class="text-end">{% trans "Fark" %}</th>
+                                        <th>{% trans "Not" %}</th>
+                                        <th>{% trans "Kapatan" %}</th>
                                     </tr>
                                     </thead>
                                     <tbody id="closesBody">
                                     <tr>
-                                        <td colspan="6" class="text-center text-muted py-4">Yükleniyor...</td>
+                                        <td colspan="6" class="text-center text-muted py-4">{% trans "Yükleniyor..." %}</td>
                                     </tr>
                                     </tbody>
                                 </table>
@@ -404,7 +405,7 @@
             <div class="modal-content">
                 <div class="modal-header">
                     <h3 class="modal-title fw-bold">
-                        <i class="fa-solid fa-right-left me-2 text-info"></i>Kasa Arasi Virman Detayi
+                        <i class="fa-solid fa-right-left me-2 text-info"></i>{% trans "Kasa Arasi Virman Detayi" %}
                     </h3>
                     <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
                 </div>
@@ -416,31 +417,31 @@
                         <table class="table table-row-dashed gy-3 gs-3 mb-0">
                             <tbody>
                             <tr>
-                                <td class="text-muted fw-semibold" style="width:40%;">Referans No</td>
+                                <td class="text-muted fw-semibold" style="width:40%;">{% trans "Referans No" %}</td>
                                 <td class="fw-bold" id="tdReference">-</td>
                             </tr>
                             <tr>
-                                <td class="text-muted fw-semibold">Gonderen Kasa</td>
+                                <td class="text-muted fw-semibold">{% trans "Gonderen Kasa" %}</td>
                                 <td class="fw-bold" id="tdFromAccount">-</td>
                             </tr>
                             <tr>
-                                <td class="text-muted fw-semibold">Alici Kasa</td>
+                                <td class="text-muted fw-semibold">{% trans "Alici Kasa" %}</td>
                                 <td class="fw-bold" id="tdToAccount">-</td>
                             </tr>
                             <tr>
-                                <td class="text-muted fw-semibold">Tutar</td>
+                                <td class="text-muted fw-semibold">{% trans "Tutar" %}</td>
                                 <td class="fw-bold text-primary fs-5" id="tdAmount">-</td>
                             </tr>
                             <tr>
-                                <td class="text-muted fw-semibold">Tarih</td>
+                                <td class="text-muted fw-semibold">{% trans "Tarih" %}</td>
                                 <td class="fw-bold" id="tdDate">-</td>
                             </tr>
                             <tr>
-                                <td class="text-muted fw-semibold">Islemi Yapan</td>
+                                <td class="text-muted fw-semibold">{% trans "Islemi Yapan" %}</td>
                                 <td class="fw-bold" id="tdPerformedBy">-</td>
                             </tr>
                             <tr>
-                                <td class="text-muted fw-semibold">Aciklama</td>
+                                <td class="text-muted fw-semibold">{% trans "Aciklama" %}</td>
                                 <td id="tdNotes">-</td>
                             </tr>
                             </tbody>
@@ -448,7 +449,7 @@
                     </div>
                 </div>
                 <div class="modal-footer">
-                    <button type="button" class="btn btn-sm btn-light" data-bs-dismiss="modal">Kapat</button>
+                    <button type="button" class="btn btn-sm btn-light" data-bs-dismiss="modal">{% trans "Kapat" %}</button>
                 </div>
             </div>
         </div>
@@ -462,7 +463,7 @@
             <div class="modal-content">
                 <div class="modal-header">
                     <h3 class="modal-title fw-bold">
-                        <i class="fa-solid fa-cash-register me-2 text-warning"></i>Gün Sonu Kapanış
+                        <i class="fa-solid fa-cash-register me-2 text-warning"></i>{% trans "Gün Sonu Kapanış" %}
                     </h3>
                     <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
                 </div>
@@ -473,22 +474,21 @@
                         <div class="p-3 mb-4 rounded-3"
                              style="background: rgba(220,53,69,0.08); border: 1px dashed rgba(220,53,69,0.5);">
                             <div class="d-flex justify-content-between align-items-center">
-                                <span class="fw-semibold text-muted">Sistem Bakiyesi (Net) <span
-                                        class="badge bg-danger ms-1">EKSİ</span></span>
+                                <span class="fw-semibold text-muted">{% trans "Sistem Bakiyesi (Net)" %} <span
+                                        class="badge bg-danger ms-1">{% trans "EKSİ" %}</span></span>
                                 <strong class="fs-4 text-danger"
                                         id="closeSystemBalance">{{ summary.balance_net|floatformat:2 }} {{ account.currency }}</strong>
                             </div>
                             <div class="mt-2 small text-muted">
                                 <i class="fa-solid fa-info-circle text-warning me-1"></i>
-                                Kasa bakiyesi negatif. Bu durum gün içi operasyonlarda (virman öncesi işlem vb.) normal
-                                olabilir. Gün sonu kapanışında bakiyenin pozitife dönmesi beklenir.
+                                {% trans "Kasa bakiyesi negatif. Bu durum gün içi operasyonlarda (virman öncesi işlem vb.) normal olabilir. Gün sonu kapanışında bakiyenin pozitife dönmesi beklenir." %}
                             </div>
                         </div>
                     {% else %}
                         <div class="p-3 mb-4 rounded-3"
                              style="background: rgba(0,123,255,0.08); border: 1px dashed rgba(0,123,255,0.3);">
                             <div class="d-flex justify-content-between align-items-center">
-                                <span class="fw-semibold text-muted">Sistem Bakiyesi (Net)</span>
+                                <span class="fw-semibold text-muted">{% trans "Sistem Bakiyesi (Net)" %}</span>
                                 <strong class="fs-4 text-primary"
                                         id="closeSystemBalance">{{ summary.balance_net|floatformat:2 }} {{ account.currency }}</strong>
                             </div>
@@ -498,55 +498,55 @@
                     {% if account.currency == 'FX' %}
                         <!-- FAZ 20.4: Merkez Döviz Kasası — hangi döviz için kapanış? -->
                         <div class="mb-3">
-                            <label for="closeFxCurrency" class="form-label fw-bold">Döviz Cinsi</label>
+                            <label for="closeFxCurrency" class="form-label fw-bold">{% trans "Döviz Cinsi" %}</label>
                             <select class="form-select form-select-solid" id="closeFxCurrency">
-                                <option value="USD">USD — Amerikan Doları</option>
-                                <option value="EUR">EUR — Euro</option>
-                                <option value="GBP">GBP — İngiliz Sterlini</option>
-                                <option value="CHF">CHF — İsviçre Frangı</option>
-                                <option value="CAD">CAD — Kanada Doları</option>
-                                <option value="AUD">AUD — Avustralya Doları</option>
-                                <option value="QAR">QAR — Katar Riyali</option>
-                                <option value="SAR">SAR — Suudi Arabistan Riyali</option>
+                                <option value="USD">{% trans "USD — Amerikan Doları" %}</option>
+                                <option value="EUR">{% trans "EUR — Euro" %}</option>
+                                <option value="GBP">{% trans "GBP — İngiliz Sterlini" %}</option>
+                                <option value="CHF">{% trans "CHF — İsviçre Frangı" %}</option>
+                                <option value="CAD">{% trans "CAD — Kanada Doları" %}</option>
+                                <option value="AUD">{% trans "AUD — Avustralya Doları" %}</option>
+                                <option value="QAR">{% trans "QAR — Katar Riyali" %}</option>
+                                <option value="SAR">{% trans "SAR — Suudi Arabistan Riyali" %}</option>
                             </select>
                         </div>
                         <div class="mb-3 p-2 rounded bg-light text-center" id="closeFxBalance">
-                            <span class="text-muted small">Seçili döviz bakiyesi</span>
+                            <span class="text-muted small">{% trans "Seçili döviz bakiyesi" %}</span>
                             <div class="fw-bold fs-5" id="closeFxBalanceAmount">-</div>
                         </div>
                     {% endif %}
 
                     <div class="mb-4">
                         <label class="form-label fw-bold" id="closePhysicalLabel">
-                            Fiziksel Kasa Sayimi ({% if account.currency == 'FX' %}
+                            {% trans "Fiziksel Kasa Sayimi (" %}{% if account.currency == 'FX' %}
                             <span id="closePhysicalCurLabel">USD</span>{% else %}{{ account.currency }}{% endif %}) *
                         </label>
                         <input type="text" inputmode="decimal" id="closePhysicalCount"
                                class="form-control form-control-solid form-control-lg"
-                               placeholder="Eldeki gerçek miktarı girin (Örn: {{ summary.balance_net|floatformat:2 }})"
+                               placeholder="{% trans "Eldeki gerçek miktarı girin (Örn:" %} {{ summary.balance_net|floatformat:2 }})"
                                style="font-size: 1.25rem; font-weight: 700;">
                     </div>
 
                     <!-- Fark (otomatik hesaplanir) -->
                     <div class="p-3 mb-4 rounded-3" id="closeDiffPanel" style="display:none;">
                         <div class="d-flex justify-content-between align-items-center">
-                            <span class="fw-semibold">Fark</span>
+                            <span class="fw-semibold">{% trans "Fark" %}</span>
                             <strong class="fs-4" id="closeDiffDisplay">0.00 €</strong>
                         </div>
                         <div class="text-muted small mt-1" id="closeDiffNote"></div>
                     </div>
 
                     <div class="mb-3">
-                        <label class="form-label">Not (Opsiyonel)</label>
+                        <label class="form-label">{% trans "Not (Opsiyonel)" %}</label>
                         <input type="text" id="closeNote" class="form-control form-control-solid"
-                               placeholder="Ornek: Kasa tamam, 50 € bozukluk eksik">
+                               placeholder="{% trans "Ornek: Kasa tamam, 50 € bozukluk eksik" %}">
                     </div>
 
                 </div>
                 <div class="modal-footer">
-                    <button type="button" class="btn btn-light" data-bs-dismiss="modal">Vazgec</button>
+                    <button type="button" class="btn btn-light" data-bs-dismiss="modal">{% trans "Vazgec" %}</button>
                     <button type="button" class="btn btn-warning" id="btnSaveDailyClose">
-                        <i class="fa-solid fa-check me-1"></i> Kapanisi Kaydet
+                        <i class="fa-solid fa-check me-1"></i> {% trans "Kapanisi Kaydet" %}
                     </button>
                 </div>
             </div>
@@ -558,14 +558,14 @@
         <div class="modal-dialog modal-dialog-centered">
             <div class="modal-content">
                 <div class="modal-header bg-info text-white">
-                    <h5 class="modal-title"><i class="fa-solid fa-sliders me-2"></i> Bakiye Düzeltme / Açılış Fişi</h5>
+                    <h5 class="modal-title"><i class="fa-solid fa-sliders me-2"></i> {% trans "Bakiye Düzeltme / Açılış Fişi" %}</h5>
                     <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
                 </div>
                 <div class="modal-body">
                     <div class="mb-4 p-3 rounded-3" id="adjBalanceCard"
                          style="background: rgba(0,123,255,0.05); border: 1px dashed rgba(0,123,255,0.3);">
                         <div class="d-flex justify-content-between align-items-center">
-                            <span class="fw-semibold text-muted">Mevcut Bakiye</span>
+                            <span class="fw-semibold text-muted">{% trans "Mevcut Bakiye" %}</span>
                             <strong class="fs-5 text-primary" id="adjBalanceDisplay">
                                 {% if account.currency == 'FX' and summary.fx_breakdown %}
                                     {% for code, amount in summary.fx_breakdown.items %}
@@ -581,16 +581,16 @@
                     {% if account.currency == 'FX' %}
                         <!-- FAZ 20.2: Merkez Döviz Kasası — döviz cinsi seçici -->
                         <div class="mb-3">
-                            <label for="adjCurrency" class="form-label fw-semibold">Döviz Cinsi</label>
+                            <label for="adjCurrency" class="form-label fw-semibold">{% trans "Döviz Cinsi" %}</label>
                             <select class="form-select form-select-solid" id="adjCurrency">
-                                <option value="USD">USD — Amerikan Doları</option>
-                                <option value="EUR">EUR — Euro</option>
-                                <option value="GBP">GBP — İngiliz Sterlini</option>
-                                <option value="CHF">CHF — İsviçre Frangı</option>
-                                <option value="CAD">CAD — Kanada Doları</option>
-                                <option value="AUD">AUD — Avustralya Doları</option>
-                                <option value="QAR">QAR — Katar Riyali</option>
-                                <option value="SAR">SAR — Suudi Arabistan Riyali</option>
+                                <option value="USD">{% trans "USD — Amerikan Doları" %}</option>
+                                <option value="EUR">{% trans "EUR — Euro" %}</option>
+                                <option value="GBP">{% trans "GBP — İngiliz Sterlini" %}</option>
+                                <option value="CHF">{% trans "CHF — İsviçre Frangı" %}</option>
+                                <option value="CAD">{% trans "CAD — Kanada Doları" %}</option>
+                                <option value="AUD">{% trans "AUD — Avustralya Doları" %}</option>
+                                <option value="QAR">{% trans "QAR — Katar Riyali" %}</option>
+                                <option value="SAR">{% trans "SAR — Suudi Arabistan Riyali" %}</option>
                             </select>
                         </div>
                     {% endif %}
@@ -600,16 +600,16 @@
                         <div class="mb-3">
                             <label for="adjPhysicalCount" class="form-label fw-semibold">
                                 <i class="fa-solid fa-calculator me-1 text-info"></i>
-                                Sayim Sonucu (Gercek Kasa Tutari — {{ account.currency }})
+                                {% trans "Sayim Sonucu (Gercek Kasa Tutari —" %} {{ account.currency }})
                             </label>
                             <input type="text" inputmode="decimal" class="form-control form-control-lg"
                                    id="adjPhysicalCount"
-                                   placeholder="Kasadaki gercek tutari girin...">
+                                   placeholder="{% trans "Kasadaki gercek tutari girin..." %}">
                         </div>
                         <div class="mb-3 d-none" id="adjDiffPanel">
                             <div class="p-3 rounded-3" id="adjDiffCard" style="border: 1px dashed #ccc;">
                                 <div class="d-flex justify-content-between align-items-center">
-                                    <span class="fw-semibold text-muted">Hesaplanan Fark</span>
+                                    <span class="fw-semibold text-muted">{% trans "Hesaplanan Fark" %}</span>
                                     <strong class="fs-5" id="adjDiffDisplay">-</strong>
                                 </div>
                                 <div class="small mt-1" id="adjDiffNote"></div>
@@ -618,20 +618,20 @@
                     {% endif %}
 
                     <div class="mb-3">
-                        <label class="form-label fw-semibold">İşlem Yönü</label>
+                        <label class="form-label fw-semibold">{% trans "İşlem Yönü" %}</label>
                         <div class="d-flex gap-3">
                             <div class="form-check">
                                 <input class="form-check-input" type="radio" name="adjDirection" id="adjDirectionIn"
                                        value="in" checked>
                                 <label class="form-check-label text-success fw-bold" for="adjDirectionIn">
-                                    <i class="fa-solid fa-arrow-down me-1"></i> Kasaya Giriş (+)
+                                    <i class="fa-solid fa-arrow-down me-1"></i> {% trans "Kasaya Giriş (+)" %}
                                 </label>
                             </div>
                             <div class="form-check">
                                 <input class="form-check-input" type="radio" name="adjDirection" id="adjDirectionOut"
                                        value="out">
                                 <label class="form-check-label text-danger fw-bold" for="adjDirectionOut">
-                                    <i class="fa-solid fa-arrow-up me-1"></i> Kasadan Çıkış (-)
+                                    <i class="fa-solid fa-arrow-up me-1"></i> {% trans "Kasadan Çıkış (-)" %}
                                 </label>
                             </div>
                         </div>
@@ -639,7 +639,7 @@
 
                     <div class="mb-3">
                         <label for="adjAmount" class="form-label fw-semibold" id="adjAmountLabel">
-                            Tutar ({% if account.currency == 'FX' %}<span id="adjCurrencyLabel">USD</span>{% else %}
+                            {% trans "Tutar (" %}{% if account.currency == 'FX' %}<span id="adjCurrencyLabel">USD</span>{% else %}
                             {{ account.currency }}{% endif %})
                         </label>
                         <input type="number" step="0.01" min="0.01" class="form-control form-control-lg" id="adjAmount"
@@ -647,21 +647,21 @@
                     </div>
 
                     <div class="mb-3">
-                        <label for="adjNotes" class="form-label fw-semibold">Açıklama / Not</label>
+                        <label for="adjNotes" class="form-label fw-semibold">{% trans "Açıklama / Not" %}</label>
                         <textarea class="form-control" id="adjNotes" rows="2"
-                                  placeholder="Örn: Sisteme geçiş sermayesi, Sayım farkı düzeltmesi"></textarea>
+                                  placeholder="{% trans "Örn: Sisteme geçiş sermayesi, Sayım farkı düzeltmesi" %}"></textarea>
                     </div>
 
                     <div class="alert alert-light border small mb-0">
                         <i class="fa-solid fa-info-circle text-info me-1"></i>
-                        Bu işlem bir satış/alış <strong>değildir</strong>. Karşılığında mal veya stok hareketi oluşmaz.
+                        {% trans "Bu işlem bir satış/alış" %} <strong>{% trans "değildir" %}</strong>. {% trans "Karşılığında mal veya stok hareketi oluşmaz." %}
                         Kasa bakiyesini doğrudan etkiler ancak günlük ciro raporuna dahil olmaz.
                     </div>
                 </div>
                 <div class="modal-footer">
-                    <button type="button" class="btn btn-light" data-bs-dismiss="modal">Vazgeç</button>
+                    <button type="button" class="btn btn-light" data-bs-dismiss="modal">{% trans "Vazgeç" %}</button>
                     <button type="button" class="btn btn-info text-white" id="btnSaveAdjustment">
-                        <i class="fa-solid fa-check me-1"></i> Kaydet
+                        <i class="fa-solid fa-check me-1"></i> {% trans "Kaydet" %}
                     </button>
                 </div>
             </div>
@@ -675,7 +675,7 @@
                 <div class="modal-header bg-danger text-white">
                     <h5 class="modal-title">
                         <i class="fa-solid fa-money-bill-trend-up me-2"></i>
-                        Manuel Gider Girişi
+                        {% trans "Manuel Gider Girişi" %}
                     </h5>
                     <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
                 </div>
@@ -683,7 +683,7 @@
                     <div class="mb-4 p-3 rounded-3"
                          style="background: rgba(220,53,69,0.05); border: 1px dashed rgba(220,53,69,0.3);">
                         <div class="d-flex justify-content-between align-items-center">
-                            <span class="fw-semibold text-muted">Mevcut Bakiye</span>
+                            <span class="fw-semibold text-muted">{% trans "Mevcut Bakiye" %}</span>
                             <strong class="fs-5 text-danger">
                                 {% if account.currency == 'FX' and summary.fx_breakdown %}
                                     {% for code, amount in summary.fx_breakdown.items %}
@@ -698,23 +698,23 @@
 
                     {% if account.currency == 'FX' %}
                         <div class="mb-3">
-                            <label for="expCurrency" class="form-label fw-semibold">Döviz Cinsi</label>
+                            <label for="expCurrency" class="form-label fw-semibold">{% trans "Döviz Cinsi" %}</label>
                             <select class="form-select form-select-solid" id="expCurrency">
-                                <option value="USD">USD — Amerikan Doları</option>
-                                <option value="EUR">EUR — Euro</option>
-                                <option value="GBP">GBP — İngiliz Sterlini</option>
-                                <option value="CHF">CHF — İsviçre Frangı</option>
-                                <option value="CAD">CAD — Kanada Doları</option>
-                                <option value="AUD">AUD — Avustralya Doları</option>
-                                <option value="QAR">QAR — Katar Riyali</option>
-                                <option value="SAR">SAR — Suudi Arabistan Riyali</option>
+                                <option value="USD">{% trans "USD — Amerikan Doları" %}</option>
+                                <option value="EUR">{% trans "EUR — Euro" %}</option>
+                                <option value="GBP">{% trans "GBP — İngiliz Sterlini" %}</option>
+                                <option value="CHF">{% trans "CHF — İsviçre Frangı" %}</option>
+                                <option value="CAD">{% trans "CAD — Kanada Doları" %}</option>
+                                <option value="AUD">{% trans "AUD — Avustralya Doları" %}</option>
+                                <option value="QAR">{% trans "QAR — Katar Riyali" %}</option>
+                                <option value="SAR">{% trans "SAR — Suudi Arabistan Riyali" %}</option>
                             </select>
                         </div>
                     {% endif %}
 
                     <div class="mb-3">
                         <label for="expAmount" class="form-label fw-semibold">
-                            Gider Tutarı (
+                            {% trans "Gider Tutarı (" %}
                             {% if account.currency == 'FX' %}
                                 <span id="expCurrencyLabel">USD</span>
                             {% else %}
@@ -728,23 +728,22 @@
 
                     <div class="mb-3">
                         <label for="expDescription" class="form-label fw-semibold">
-                            Gider Açıklaması <span class="text-danger">*</span>
+                            {% trans "Gider Açıklaması" %} <span class="text-danger">*</span>
                         </label>
                         <textarea class="form-control" id="expDescription" rows="2"
-                                  placeholder="Örn: Kira, Elektrik faturası, Personel maaşı, Su faturası" required></textarea>
+                                  placeholder="{% trans "Örn: Kira, Elektrik faturası, Personel maaşı, Su faturası" %}" required></textarea>
                     </div>
 
                     <div class="alert alert-light border small mb-0">
                         <i class="fa-solid fa-circle-info text-danger me-1"></i>
-                        Bu işlem kasa bakiyesini <strong>düşürür</strong> ve Gelir/Gider Defteri'ne
-                        <strong>Diğer Gider</strong> olarak yazılır. Aylık kâr/zarar raporunda görünür.
-                        Bu işlem bir <strong>satış/alış değildir</strong>.
+                        {% trans "Bu işlem kasa bakiyesini" %} <strong>{% trans "düşürür" %}</strong> {% trans "ve Gelir/Gider Defteri'ne" %}
+                        <strong>{% trans "Diğer Gider" %}</strong> {% trans "olarak yazılır. Aylık kâr/zarar raporunda görünür. Bu işlem bir" %} <strong>{% trans "satış/alış değildir" %}</strong>.
                     </div>
                 </div>
                 <div class="modal-footer">
-                    <button type="button" class="btn btn-light" data-bs-dismiss="modal">Vazgeç</button>
+                    <button type="button" class="btn btn-light" data-bs-dismiss="modal">{% trans "Vazgeç" %}</button>
                     <button type="button" class="btn btn-danger" id="btnSaveManualExpense">
-                        <i class="fa-solid fa-check me-1"></i> Gideri Kaydet
+                        <i class="fa-solid fa-check me-1"></i> {% trans "Gideri Kaydet" %}
                     </button>
                 </div>
             </div>
@@ -762,24 +761,24 @@
 
             // FAZ 20.1: Inline Türkçe dil objesi (CDN CORS hatası çözümü)
             var _dtTurkish = {
-                emptyTable: "Tabloda veri bulunmuyor",
-                info: "_TOTAL_ kayıttan _START_ - _END_ arası gösteriliyor",
-                infoEmpty: "Kayıt yok",
-                infoFiltered: "(_MAX_ toplam kayıttan filtrelendi)",
-                lengthMenu: "_MENU_ kayıt göster",
-                loadingRecords: "Yükleniyor...",
-                processing: "İşleniyor...",
-                search: "Ara:",
-                zeroRecords: "Eşleşen kayıt bulunamadı",
-                paginate: {first: "İlk", last: "Son", next: "Sonraki", previous: "Önceki"},
-                aria: {sortAscending: ": artan sıralama", sortDescending: ": azalan sıralama"}
+                emptyTable: "{% tjs "Tabloda veri bulunmuyor" %}",
+                info: "{% tjs "_TOTAL_ kayıttan _START_ - _END_ arası gösteriliyor" %}",
+                infoEmpty: "{% tjs "Kayıt yok" %}",
+                infoFiltered: "{% tjs "(_MAX_ toplam kayıttan filtrelendi)" %}",
+                lengthMenu: "{% tjs "_MENU_ kayıt göster" %}",
+                loadingRecords: "{% tjs "Yükleniyor..." %}",
+                processing: "{% tjs "İşleniyor..." %}",
+                search: "{% tjs "Ara:" %}",
+                zeroRecords: "{% tjs "Eşleşen kayıt bulunamadı" %}",
+                paginate: {first: "{% tjs "İlk" %}", last: "{% tjs "Son" %}", next: "{% tjs "Sonraki" %}", previous: "{% tjs "Önceki" %}"},
+                aria: {sortAscending: "{% tjs ": artan sıralama" %}", sortDescending: "{% tjs ": azalan sıralama" %}"}
             };
 
             var CSRF = document.querySelector("input[name='csrfmiddlewaretoken']").value;
             var ACCOUNT_ID = "{{ account.id }}";
             var CURRENCY = "{{ account.currency }}";
             // Negatif bakiye desteği: locale noktalama (54.268,00) ve standart (-54268.00) formatlarını parse et
-            var _rawBalance = "{{ summary.balance_net|default:'0' }}".replace(/\./g, '').replace(',', '.');
+            var _rawBalance = "{{ summary.balance_net|default:'0' }}".replace(window.KP_THOUS_RE || /\./g, '').replace(',', '.');
             var SYSTEM_BALANCE = parseFloat(_rawBalance);
             if (isNaN(SYSTEM_BALANCE)) SYSTEM_BALANCE = 0;
             var PAYMENTS_URL = "{% url 'bank-management:detail_payments' account.id %}";
@@ -825,7 +824,7 @@
                 if (rate < 36) return 'USD';
                 if (rate < 41) return 'EUR';
                 if (rate < 50) return 'GBP';
-                return 'Döviz';
+                return '{% tjs "Döviz" %}';
             }
 
             var DAILY_CLOSES_LIST_URL = "{% url 'bank-management:daily_close_list' account.id %}";
@@ -870,7 +869,7 @@
                             return '<span class="badge badge-light-primary fw-bold js-open-process-modal"'
                                 + ' data-process-no="' + data + '"'
                                 + ' style="cursor:pointer;letter-spacing:.3px;"'
-                                + ' title="İşlem röntgenini aç">' + data + '</span>';
+                                + ' title="{% tjs "İşlem röntgenini aç" %}">' + data + '</span>';
                         }
                     },
                     {
@@ -899,7 +898,7 @@
                                 displayCur = _guessFxCodeJS(rate, row.reference || '');
                             }
                             return '<span class="fw-bold">' +
-                                num.toLocaleString('tr-TR', {minimumFractionDigits: 2, maximumFractionDigits: 2}) +
+                                num.toLocaleString((window.KP_LANG === 'en' ? 'en-GB' : 'tr-TR'), {minimumFractionDigits: 2, maximumFractionDigits: 2}) +
                                 ' ' + displayCur + '</span>';
                         }
                     },
@@ -919,7 +918,7 @@
                                 commInfo = ' <span class="text-muted small">(%' + row.commission_rate + ')</span>';
                             }
                             return '<span class="fw-bold">' +
-                                num.toLocaleString('tr-TR', {minimumFractionDigits: 2, maximumFractionDigits: 2}) +
+                                num.toLocaleString((window.KP_LANG === 'en' ? 'en-GB' : 'tr-TR'), {minimumFractionDigits: 2, maximumFractionDigits: 2}) +
                                 ' ' + displayCur + '</span>' + commInfo;
                         }
                     },
@@ -928,9 +927,9 @@
                         className: 'text-center',
                         render: function (data) {
                             if (data === 'IN') {
-                                return '<span class="badge badge-light-success"><i class="fa-solid fa-arrow-down me-1"></i>Giris</span>';
+                                return '<span class="badge badge-light-success"><i class="fa-solid fa-arrow-down me-1"></i>{% tjs "Giris" %}</span>';
                             }
-                            return '<span class="badge badge-light-danger"><i class="fa-solid fa-arrow-up me-1"></i>Cikis</span>';
+                            return '<span class="badge badge-light-danger"><i class="fa-solid fa-arrow-up me-1"></i>{% tjs "Cikis" %}</span>';
                         }
                     },
                     {
@@ -963,7 +962,7 @@
                         render: function (data, type, row) {
                             if (!row.is_transfer) return '<span class="text-muted">-</span>';
                             return '<button type="button" class="btn btn-sm btn-icon btn-light-primary btn-transfer-detail" ' +
-                                'data-payment-id="' + row.id + '" title="Transfer Detayi">' +
+                                'data-payment-id="' + row.id + '" title="{% tjs "Transfer Detayi" %}">' +
                                 '<i class="fa-solid fa-eye"></i></button>';
                         }
                     }
@@ -1055,7 +1054,7 @@
 
             // Fiziksel sayim girilince farki anlik hesapla (negatif bakiye destekli)
             $('#closePhysicalCount').on('input', function () {
-                var rawVal = this.value.replace(/\./g, '').replace(',', '.');
+                var rawVal = this.value.replace(window.KP_THOUS_RE || /\./g, '').replace(',', '.');
                 var physical = parseFloat(rawVal);
                 if (isNaN(physical)) physical = 0;
                 var diff = physical - SYSTEM_BALANCE;
@@ -1064,34 +1063,34 @@
                 if (this.value) {
                     panel.show();
                     var cls = 'text-success';
-                    var note = 'Kasa tamam.';
+                    var note = '{% tjs "Kasa tamam." %}';
 
                     if (diff > 0.01) {
                         cls = 'text-warning';
-                        note = 'Kasada ' + Math.abs(diff).toLocaleString('tr-TR', {
+                        note = '{% tjs "Kasada" %} ' + Math.abs(diff).toLocaleString((window.KP_LANG === 'en' ? 'en-GB' : 'tr-TR'), {
                             minimumFractionDigits: 2,
                             maximumFractionDigits: 2
-                        }) + ' ' + CURRENCY + ' FAZLA var.';
+                        }) + ' ' + CURRENCY + ' {% tjs "FAZLA var." %}';
                     } else if (diff < -0.01) {
                         cls = 'text-danger';
-                        note = 'Kasada ' + Math.abs(diff).toLocaleString('tr-TR', {
+                        note = '{% tjs "Kasada" %} ' + Math.abs(diff).toLocaleString((window.KP_LANG === 'en' ? 'en-GB' : 'tr-TR'), {
                             minimumFractionDigits: 2,
                             maximumFractionDigits: 2
-                        }) + ' ' + CURRENCY + ' EKSiK var.';
+                        }) + ' ' + CURRENCY + ' {% tjs "EKSiK var." %}';
                     }
 
-                    var sysDisplay = SYSTEM_BALANCE.toLocaleString('tr-TR', {
+                    var sysDisplay = SYSTEM_BALANCE.toLocaleString((window.KP_LANG === 'en' ? 'en-GB' : 'tr-TR'), {
                         minimumFractionDigits: 2,
                         maximumFractionDigits: 2
                     });
-                    var diffDisplay = (diff >= 0 ? '+' : '') + diff.toLocaleString('tr-TR', {
+                    var diffDisplay = (diff >= 0 ? '+' : '') + diff.toLocaleString((window.KP_LANG === 'en' ? 'en-GB' : 'tr-TR'), {
                         minimumFractionDigits: 2,
                         maximumFractionDigits: 2
                     });
 
                     // Negatif sistem bakiyesi varsa ek uyarı
                     if (SYSTEM_BALANCE < -0.01) {
-                        note += ' (Sistem bakiyesi negatif: ' + sysDisplay + ' ' + CURRENCY + ')';
+                        note += ' {% tjs "(Sistem bakiyesi negatif:" %} ' + sysDisplay + ' ' + CURRENCY + ')';
                     }
 
                     $('#closeDiffDisplay').text(diffDisplay + ' ' + CURRENCY).attr('class', 'fs-4 ' + cls);
@@ -1103,26 +1102,26 @@
 
             // Kapanisi kaydet (negatif bakiye destekli)
             $('#btnSaveDailyClose').on('click', function () {
-                var rawPhysical = ($('#closePhysicalCount').val() || '').replace(/\./g, '').replace(',', '.');
+                var rawPhysical = ($('#closePhysicalCount').val() || '').replace(window.KP_THOUS_RE || /\./g, '').replace(',', '.');
                 var physical = parseFloat(rawPhysical);
                 if (isNaN(physical) || physical < 0) {
-                    Swal.fire('Uyarı', 'Fiziksel kasa sayımı girin.', 'warning');
+                    Swal.fire('{% tjs "Uyarı" %}', '{% tjs "Fiziksel kasa sayımı girin." %}', 'warning');
                     return;
                 }
 
                 var diff = physical - SYSTEM_BALANCE;
                 var fmtOpts = {minimumFractionDigits: 2, maximumFractionDigits: 2};
-                var confirmMsg = 'Sistem: ' + SYSTEM_BALANCE.toLocaleString('tr-TR', fmtOpts) + ' ' + CURRENCY +
-                    '<br>Fiziksel: ' + physical.toLocaleString('tr-TR', fmtOpts) + ' ' + CURRENCY +
-                    '<br><b>Fark: ' + (diff >= 0 ? '+' : '') + diff.toLocaleString('tr-TR', fmtOpts) + ' ' + CURRENCY + '</b>';
+                var confirmMsg = '{% tjs "Sistem:" %} ' + SYSTEM_BALANCE.toLocaleString((window.KP_LANG === 'en' ? 'en-GB' : 'tr-TR'), fmtOpts) + ' ' + CURRENCY +
+                    '<br>{% tjs "Fiziksel:" %} ' + physical.toLocaleString((window.KP_LANG === 'en' ? 'en-GB' : 'tr-TR'), fmtOpts) + ' ' + CURRENCY +
+                    '<br><b>{% tjs "Fark:" %} ' + (diff >= 0 ? '+' : '') + diff.toLocaleString((window.KP_LANG === 'en' ? 'en-GB' : 'tr-TR'), fmtOpts) + ' ' + CURRENCY + '</b>';
 
                 Swal.fire({
-                    title: 'Gün Sonu Kapanış Onayı',
+                    title: '{% tjs "Gün Sonu Kapanış Onayı" %}',
                     html: confirmMsg,
                     icon: Math.abs(diff) < 0.01 ? 'success' : 'warning',
                     showCancelButton: true,
-                    confirmButtonText: 'Kapanışı Kaydet',
-                    cancelButtonText: 'Vazgeç'
+                    confirmButtonText: '{% tjs "Kapanışı Kaydet" %}',
+                    cancelButtonText: '{% tjs "Vazgeç" %}'
                 }).then(function (result) {
                     if (!result.isConfirmed) return;
 
@@ -1154,7 +1153,7 @@
 
                                     Swal.fire({
                                         icon: 'success',
-                                        title: 'Başarılı',
+                                        title: '{% tjs "Başarılı" %}',
                                         text: data.msg,
                                         timer: 2000,
                                         showConfirmButton: false
@@ -1167,7 +1166,7 @@
                                 }, 300);
 
                             } else {
-                                Swal.fire('Hata', data.msg, 'error');
+                                Swal.fire('{% tjs "Hata" %}', data.msg, 'error');
                             }
                         });
                 });
@@ -1186,15 +1185,15 @@
                             var lc = res.data[0];
                             var lcDiff = parseFloat(lc.difference) || 0;
                             lastBox.html('<div class="ks-kpi-v" style="font-size:16px;">' + kpEscape(lc.date) + '</div>' +
-                                '<div class="ks-kpi-sub">Sayım: ' + parseFloat(lc.physical_count).toLocaleString('tr-TR', {minimumFractionDigits: 2}) + ' ' + CURRENCY + '</div>' +
+                                '<div class="ks-kpi-sub">{% tjs "Sayım:" %} ' + parseFloat(lc.physical_count).toLocaleString((window.KP_LANG === 'en' ? 'en-GB' : 'tr-TR'), {minimumFractionDigits: 2}) + ' ' + CURRENCY + '</div>' +
                                 '<div class="ks-kpi-sub ' + (Math.abs(lcDiff) <= 0.01 ? 'text-success' : 'text-danger') + '">Fark: ' + (lcDiff >= 0 ? '+' : '') + lcDiff.toFixed(2) + ' ' + CURRENCY + '</div>' +
                                 '<div class="ks-kpi-sub">' + kpEscape(lc.closed_by || '') + '</div>');
                         } else {
-                            lastBox.html('<div class="ks-kpi-empty"><i class="fa-solid fa-cash-register"></i> Henüz kapanış yok</div>' +
-                                '<div class="ks-kpi-sub">Bu kasada hiç gün sonu kapanışı yapılmamış.</div>');
+                            lastBox.html('<div class="ks-kpi-empty"><i class="fa-solid fa-cash-register"></i> {% tjs "Henüz kapanış yok" %}</div>' +
+                                '<div class="ks-kpi-sub">{% tjs "Bu kasada hiç gün sonu kapanışı yapılmamış." %}</div>');
                         }
                         if (!res.result || !res.data || res.data.length === 0) {
-                            body.html('<tr><td colspan="6" class="text-center text-muted py-4">Henuz kapanıs kaydı yok.</td></tr>');
+                            body.html('<tr><td colspan="6" class="text-center text-muted py-4">{% tjs "Henuz kapanıs kaydı yok." %}</td></tr>');
                             return;
                         }
 
@@ -1207,8 +1206,8 @@
 
                             html += '<tr>' +
                                 '<td class="fw-semibold">' + c.date + '</td>' +
-                                '<td class="text-end">' + parseFloat(c.system_balance).toLocaleString('tr-TR', {minimumFractionDigits: 2}) + ' ' + CURRENCY + '</td>' +
-                                '<td class="text-end">' + parseFloat(c.physical_count).toLocaleString('tr-TR', {minimumFractionDigits: 2}) + ' ' + CURRENCY + '</td>' +
+                                '<td class="text-end">' + parseFloat(c.system_balance).toLocaleString((window.KP_LANG === 'en' ? 'en-GB' : 'tr-TR'), {minimumFractionDigits: 2}) + ' ' + CURRENCY + '</td>' +
+                                '<td class="text-end">' + parseFloat(c.physical_count).toLocaleString((window.KP_LANG === 'en' ? 'en-GB' : 'tr-TR'), {minimumFractionDigits: 2}) + ' ' + CURRENCY + '</td>' +
                                 '<td class="text-end fw-bold ' + diffCls + '">' + (diff >= 0 ? '+' : '') + diff.toFixed(2) + ' ' + CURRENCY + '</td>' +
                                 '<td>' + kpEscape(c.note || '-') + '</td>' +
                                 '<td class="text-muted small">' + kpEscape(c.closed_by || '-') + '</td>' +
@@ -1263,7 +1262,7 @@
                     var display = document.getElementById('adjDiffDisplay');
                     var note = document.getElementById('adjDiffNote');
                     var card = document.getElementById('adjDiffCard');
-                    var rawVal = this.value.replace(/\./g, '').replace(',', '.');
+                    var rawVal = this.value.replace(window.KP_THOUS_RE || /\./g, '').replace(',', '.');
                     var physical = parseFloat(rawVal);
 
                     if (this.value === '' || isNaN(physical)) {
@@ -1275,12 +1274,12 @@
                     panel.classList.remove('d-none');
 
                     var absDiff = Math.abs(diff);
-                    var fmtDiff = absDiff.toLocaleString('tr-TR', {minimumFractionDigits: 2, maximumFractionDigits: 2});
+                    var fmtDiff = absDiff.toLocaleString((window.KP_LANG === 'en' ? 'en-GB' : 'tr-TR'), {minimumFractionDigits: 2, maximumFractionDigits: 2});
 
                     if (diff > 0.001) {
                         display.textContent = '+' + fmtDiff + ' ' + CURRENCY;
                         display.className = 'fs-5 text-success fw-bold';
-                        note.textContent = 'Kasada ' + fmtDiff + ' ' + CURRENCY + ' FAZLA var. Giris (+) secildi.';
+                        note.textContent = '{% tjs "Kasada" %} ' + fmtDiff + ' ' + CURRENCY + ' {% tjs "FAZLA var. Giris (+) secildi." %}';
                         note.className = 'small mt-1 text-success';
                         card.style.borderColor = '#28a745';
                         document.getElementById('adjDirectionIn').checked = true;
@@ -1288,7 +1287,7 @@
                     } else if (diff < -0.001) {
                         display.textContent = '-' + fmtDiff + ' ' + CURRENCY;
                         display.className = 'fs-5 text-danger fw-bold';
-                        note.textContent = 'Kasada ' + fmtDiff + ' ' + CURRENCY + ' EKSIK var. Cikis (-) secildi.';
+                        note.textContent = '{% tjs "Kasada" %} ' + fmtDiff + ' ' + CURRENCY + ' {% tjs "EKSIK var. Cikis (-) secildi." %}';
                         note.className = 'small mt-1 text-danger';
                         card.style.borderColor = '#dc3545';
                         document.getElementById('adjDirectionOut').checked = true;
@@ -1296,7 +1295,7 @@
                     } else {
                         display.textContent = '0,00 ' + CURRENCY;
                         display.className = 'fs-5 text-muted fw-bold';
-                        note.textContent = 'Kasa bakiyesi dogru. Duzeltme gerekmiyor.';
+                        note.textContent = '{% tjs "Kasa bakiyesi dogru. Duzeltme gerekmiyor." %}';
                         note.className = 'small mt-1 text-muted';
                         card.style.borderColor = '#6c757d';
                         document.getElementById('adjDirectionIn').checked = true;
@@ -1317,23 +1316,23 @@
                 var displayCurrency = (CURRENCY === 'FX') ? adjCurrency : CURRENCY;
 
                 if (amountVal <= 0) {
-                    Swal.fire('Uyarı', 'Lütfen geçerli bir tutar girin.', 'warning');
+                    Swal.fire('{% tjs "Uyarı" %}', '{% tjs "Lütfen geçerli bir tutar girin." %}', 'warning');
                     return;
                 }
 
                 var finalAmount = direction === 'out' ? -amountVal : amountVal;
-                var directionText = direction === 'out' ? 'ÇIKIŞ' : 'GİRİŞ';
+                var directionText = direction === 'out' ? '{% tjs "ÇIKIŞ" %}' : 'GİRİŞ';
 
                 Swal.fire({
-                    title: 'Düzeltme Fişi Onayı',
+                    title: '{% tjs "Düzeltme Fişi Onayı" %}',
                     html: '<div class="text-center">' +
                         '<div class="fs-5 fw-bold mb-2">' + amountVal.toFixed(2) + ' ' + displayCurrency + ' ' + directionText + '</div>' +
                         (notes ? '<div class="text-muted small">' + kpEscape(notes) + '</div>' : '') +
                         '</div>',
                     icon: 'question',
                     showCancelButton: true,
-                    confirmButtonText: 'Kaydet',
-                    cancelButtonText: 'Vazgeç',
+                    confirmButtonText: '{% tjs "Kaydet" %}',
+                    cancelButtonText: '{% tjs "Vazgeç" %}',
                     confirmButtonColor: '#0dcaf0',
                 }).then(function (result) {
                     if (!result.isConfirmed) return;
@@ -1353,7 +1352,7 @@
                             if (data.result) {
                                 Swal.fire({
                                     icon: 'success',
-                                    title: 'Kaydedildi',
+                                    title: '{% tjs "Kaydedildi" %}',
                                     text: data.msg,
                                     timer: 2000,
                                     showConfirmButton: false,
@@ -1366,11 +1365,11 @@
                                     location.reload();
                                 }, 1500);
                             } else {
-                                Swal.fire('Hata', data.msg || 'İşlem kaydedilemedi.', 'error');
+                                Swal.fire('{% tjs "Hata" %}', data.msg || '{% tjs "İşlem kaydedilemedi." %}', 'error');
                             }
                         })
                         .catch(function () {
-                            Swal.fire('Hata', 'Sunucu hatası.', 'error');
+                            Swal.fire('{% tjs "Hata" %}', '{% tjs "Sunucu hatası." %}', 'error');
                         });
                 });
             });
@@ -1398,7 +1397,7 @@
                     var descEl = document.getElementById('expDescription');
                     if (!amtEl || !descEl) {
                         if (typeof Swal !== 'undefined') {
-                            Swal.fire('Hata', 'Form elemanları yüklenemedi.', 'error');
+                            Swal.fire('{% tjs "Hata" %}', '{% tjs "Form elemanları yüklenemedi." %}', 'error');
                         }
                         return;
                     }
@@ -1407,13 +1406,13 @@
                     var rawAmt = (amtEl.value || '0').toString().replace(',', '.');
                     var amount = parseFloat(rawAmt);
                     if (!isFinite(amount) || amount <= 0) {
-                        Swal.fire('Uyarı', 'Lütfen geçerli bir tutar girin.', 'warning');
+                        Swal.fire('{% tjs "Uyarı" %}', '{% tjs "Lütfen geçerli bir tutar girin." %}', 'warning');
                         return;
                     }
 
                     var description = (descEl.value || '').trim();
                     if (!description) {
-                        Swal.fire('Uyarı', 'Gider açıklaması zorunludur.', 'warning');
+                        Swal.fire('{% tjs "Uyarı" %}', '{% tjs "Gider açıklaması zorunludur." %}', 'warning');
                         return;
                     }
 
@@ -1421,10 +1420,10 @@
                     var displayCurrency = (CURRENCY === 'FX') ? expCurrency : CURRENCY;
 
                     Swal.fire({
-                        title: 'Gider Onayı',
+                        title: '{% tjs "Gider Onayı" %}',
                         html: '<div class="text-center">' +
                             '<div class="fs-5 fw-bold text-danger mb-2">' +
-                            amount.toFixed(2) + ' ' + displayCurrency + ' GİDER' +
+                            amount.toFixed(2) + ' ' + displayCurrency + ' {% tjs "GİDER" %}' +
                             '</div>' +
                             '<div class="text-muted small">' +
                             description.replace(/</g, '&lt;').replace(/>/g, '&gt;') +
@@ -1432,8 +1431,8 @@
                             '</div>',
                         icon: 'question',
                         showCancelButton: true,
-                        confirmButtonText: 'Gideri Kaydet',
-                        cancelButtonText: 'Vazgeç',
+                        confirmButtonText: '{% tjs "Gideri Kaydet" %}',
+                        cancelButtonText: '{% tjs "Vazgeç" %}',
                         confirmButtonColor: '#dc3545',
                     }).then(function (result) {
                         if (!result.isConfirmed) return;
@@ -1456,7 +1455,7 @@
                                 if (data && data.result) {
                                     Swal.fire({
                                         icon: 'success',
-                                        title: 'Gider Kaydedildi',
+                                        title: '{% tjs "Gider Kaydedildi" %}',
                                         text: data.msg || '',
                                         timer: 2000,
                                         showConfirmButton: false,
@@ -1468,11 +1467,11 @@
                                     }
                                     setTimeout(function () { location.reload(); }, 1500);
                                 } else {
-                                    Swal.fire('Hata', (data && data.msg) || 'İşlem kaydedilemedi.', 'error');
+                                    Swal.fire('{% tjs "Hata" %}', (data && data.msg) || '{% tjs "İşlem kaydedilemedi." %}', 'error');
                                 }
                             })
                             .catch(function () {
-                                Swal.fire('Hata', 'Sunucu hatası.', 'error');
+                                Swal.fire('{% tjs "Hata" %}', '{% tjs "Sunucu hatası." %}', 'error');
                             });
                     });
                 });
@@ -1497,12 +1496,12 @@
                         $('#transferDetailLoading').addClass('d-none');
                         if (!data.result) {
                             $('#transferDetailContent').removeClass('d-none')
-                                .html('<div class="alert alert-warning mb-0">' + (data.msg || 'Detay alinamadi.') + '</div>');
+                                .html('<div class="alert alert-warning mb-0">' + (data.msg || '{% tjs "Detay alinamadi." %}') + '</div>');
                             return;
                         }
                         var d = data.data;
                         var numAmount = parseFloat(d.amount) || 0;
-                        var fmtAmount = numAmount.toLocaleString('tr-TR', {
+                        var fmtAmount = numAmount.toLocaleString((window.KP_LANG === 'en' ? 'en-GB' : 'tr-TR'), {
                             minimumFractionDigits: 2,
                             maximumFractionDigits: 2
                         }) + ' €';
@@ -1518,7 +1517,7 @@
                     .catch(function () {
                         $('#transferDetailLoading').addClass('d-none');
                         $('#transferDetailContent').removeClass('d-none')
-                            .html('<div class="alert alert-danger mb-0">Sunucu hatasi.</div>');
+                            .html('<div class="alert alert-danger mb-0">{% tjs "Sunucu hatasi." %}</div>');
                     });
             });
 
