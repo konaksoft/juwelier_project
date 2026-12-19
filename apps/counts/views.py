@@ -1,3 +1,4 @@
+from django.utils.translation import gettext as _kpt
 import json
 from collections import defaultdict
 from decimal import Decimal
@@ -259,7 +260,7 @@ def start_or_continue_session(request):
     """
     user_store = request.user.store
     if not user_store:
-        return JsonResponse({'error': True, 'error_msg': 'Kullanıcının bağlı olduğu bir mağaza tanımlı değil.'})
+        return JsonResponse({'error': True, 'error_msg': _kpt('Kullanıcının bağlı olduğu bir mağaza tanımlı değil.')})
 
     scope_type, scope_filter, scope_label, err = _normalize_scope_payload(
         request.POST.get('scope_type'),
@@ -278,15 +279,14 @@ def start_or_continue_session(request):
                 'scope_type': session.scope_type,
                 'scope_filter': session.scope_filter or {},
                 'scope_label': session.scope_label or '',
-                'message': 'Devam eden sayım oturumu bulundu.',
+                'message': _kpt('Devam eden sayım oturumu bulundu.'),
             })
         # Kapsam uyumsuz — kullanıcıya conflict döndür
         return JsonResponse({
             'error': True,
             'conflict': True,
             'error_msg': (
-                'Bu mağaza için zaten açık bir sayım oturumu var ve kapsamı '
-                'farklı. Önce mevcut oturumu bitirin veya sıfırlayın.'
+                _kpt('Bu mağaza için zaten açık bir sayım oturumu var ve kapsamı farklı. Önce mevcut oturumu bitirin veya sıfırlayın.')
             ),
             'existing_session': {
                 'session_id': str(session.id),
@@ -311,7 +311,7 @@ def start_or_continue_session(request):
         'scope_type': new_session.scope_type,
         'scope_filter': new_session.scope_filter or {},
         'scope_label': new_session.scope_label or '',
-        'message': 'Yeni sayım oturumu başlatıldı.'
+        'message': _kpt('Yeni sayım oturumu başlatıldı.')
     })
 
 
@@ -325,11 +325,11 @@ def close_session(request):
     session = get_object_or_404(scope_to_store(InventoryCountSession.objects.all(), request.user), id=session_id)
     try:
         if session.is_closed:
-            return JsonResponse({'error': True, 'error_msg': 'Sayım oturumu zaten kapatılmış.'})
+            return JsonResponse({'error': True, 'error_msg': _kpt('Sayım oturumu zaten kapatılmış.')})
         session.is_closed = True
         session.end_time = timezone.now()
         session.save()
-        return JsonResponse({'result': True, 'message': 'Sayım oturumu kapatıldı.'})
+        return JsonResponse({'result': True, 'message': _kpt('Sayım oturumu kapatıldı.')})
     except Exception as e:
         return JsonResponse({'error': True, 'error_msg': error_text(e)})
 
@@ -343,7 +343,7 @@ def get_stock_count_data(request):
     """
     user_store = request.user.store
     if not user_store:
-        return JsonResponse({'error': True, 'error_msg': 'Kullanıcının bağlı olduğu bir mağaza yok.'})
+        return JsonResponse({'error': True, 'error_msg': _kpt('Kullanıcının bağlı olduğu bir mağaza yok.')})
 
     # Aktif oturumu bul (kapsamı öğrenmek için)
     active_session = InventoryCountSession.objects.filter(
@@ -415,14 +415,14 @@ def scan_barcode_for_count(request):
     ).first()
 
     if not product:
-        return JsonResponse({'error': True, 'error_msg': f'"{code}" kodlu ürün (Barkod veya RFID) bulunamadı.'})
+        return JsonResponse({'error': True, 'error_msg': _kpt('"%(code)s" kodlu ürün (Barkod veya RFID) bulunamadı.') % {'code': code}})
 
     # Satılmış ürün guard'ı — sayım kapsamına alınmamalı, count_is_status güncellenmemeli.
     if _is_product_sold(product):
         return JsonResponse({
             'error': True,
             'sold': True,
-            'error_msg': 'Bu ürün satılmış olduğu için sayıma dahil edilemez.',
+            'error_msg': _kpt('Bu ürün satılmış olduğu için sayıma dahil edilemez.'),
             'product_id': str(product.id),
             'barcode': product.barcode or code,
         })
@@ -432,7 +432,7 @@ def scan_barcode_for_count(request):
         return JsonResponse({
             'error': True,
             'out_of_scope': True,
-            'error_msg': f'"{product.barcode or code}" ürünü bu sayım kapsamında değil.',
+            'error_msg': _kpt('"%(product_barcode_or_code)s" ürünü bu sayım kapsamında değil.') % {'product_barcode_or_code': product.barcode or code},
             'product_id': str(product.id),
             'barcode': product.barcode or code,
         })
@@ -480,7 +480,7 @@ def bulk_scan_for_count(request):
     try:
         body = json.loads(request.body)
     except (json.JSONDecodeError, ValueError):
-        return JsonResponse({'error': True, 'error_msg': 'Geçersiz JSON formatı.'}, status=400)
+        return JsonResponse({'error': True, 'error_msg': _kpt('Geçersiz JSON formatı.')}, status=400)
 
     session_id = body.get('session_id', '')
     codes = body.get('codes', [])
@@ -489,7 +489,7 @@ def bulk_scan_for_count(request):
         return JsonResponse({'error': True, 'error_msg': 'Oturum ID zorunludur.'})
 
     if not codes or not isinstance(codes, list):
-        return JsonResponse({'error': True, 'error_msg': 'Kod listesi boş veya geçersiz.'})
+        return JsonResponse({'error': True, 'error_msg': _kpt('Kod listesi boş veya geçersiz.')})
 
     # Kodları temizle (boşluk, satır sonu vb.)
     clean_codes = []
@@ -499,14 +499,14 @@ def bulk_scan_for_count(request):
             clean_codes.append(cleaned)
 
     if not clean_codes:
-        return JsonResponse({'error': True, 'error_msg': 'Geçerli kod bulunamadı.'})
+        return JsonResponse({'error': True, 'error_msg': _kpt('Geçerli kod bulunamadı.')})
 
     # Oturum doğrulama
     try:
         session = scope_to_store(InventoryCountSession.objects.all(), request.user).get(
             id=session_id, is_closed=False)
     except InventoryCountSession.DoesNotExist:
-        return JsonResponse({'error': True, 'error_msg': 'Geçerli bir açık sayım oturumu bulunamadı.'})
+        return JsonResponse({'error': True, 'error_msg': _kpt('Geçerli bir açık sayım oturumu bulunamadı.')})
 
     store = session.store
     scope_type = session.scope_type
@@ -628,15 +628,15 @@ def bulk_scan_for_count(request):
     found_rows = [product_row(p) for p in new_products]
     already_rows = [product_row(p) for p in already_counted_products]
     # Satılmış ürünler hatalı/yabancı listesine "Satılmış ürün sayıma dahil edilemez." mesajıyla düşer.
-    error_rows = [{'barcode': code, 'message': 'Tanımsız / Yabancı Kod'} for code in error_codes]
+    error_rows = [{'barcode': code, 'message': _kpt('Tanımsız / Yabancı Kod')} for code in error_codes]
     for p in sold_list:
         error_rows.append({
             'barcode': p.barcode or (p.rfid_code or ''),
-            'message': 'Satılmış ürün sayıma dahil edilemez.',
+            'message': _kpt('Satılmış ürün sayıma dahil edilemez.'),
         })
     out_of_scope_rows = [{
         **product_row(p),
-        'message': 'Kapsam Dışı',
+        'message': _kpt('Kapsam Dışı'),
     } for p in out_of_scope_list]
 
     # ─── 7. KAPSAM-İÇİ GÜNCEL TOPLAMLARI HESAPLA ───
@@ -684,13 +684,13 @@ def bulk_scan_for_count(request):
 def get_product_image(request):
     product_id = request.GET.get('product_id')
     if not product_id:
-        return JsonResponse({'error': True, 'error_msg': 'Ürün ID gerekli.'})
+        return JsonResponse({'error': True, 'error_msg': _kpt('Ürün ID gerekli.')})
 
     try:
         product = scope_products(
             Products.objects.select_related('category'), request.user).get(id=product_id)
     except Products.DoesNotExist:
-        return JsonResponse({'error': True, 'error_msg': 'Ürün bulunamadı.'})
+        return JsonResponse({'error': True, 'error_msg': _kpt('Ürün bulunamadı.')})
 
     image_url = ''
     if product.image and hasattr(product.image, 'url'):
@@ -723,7 +723,7 @@ def scope_options(request):
     """
     user_store = request.user.store
     if not user_store:
-        return JsonResponse({'error': True, 'error_msg': 'Kullanıcının mağazası tanımlı değil.'})
+        return JsonResponse({'error': True, 'error_msg': _kpt('Kullanıcının mağazası tanımlı değil.')})
 
     base_products = Products.objects.filter(
         store=user_store,
@@ -1006,7 +1006,7 @@ def reset_session(request):
     """
     user_store = request.user.store
     if not user_store:
-        return JsonResponse({'error': True, 'error_msg': 'Kullanıcının mağazası tanımlı değil.'})
+        return JsonResponse({'error': True, 'error_msg': _kpt('Kullanıcının mağazası tanımlı değil.')})
 
     session = InventoryCountSession.objects.filter(store=user_store, is_closed=False).first()
     if session:
@@ -1026,5 +1026,5 @@ def reset_session(request):
 
     return JsonResponse({
         'result': True,
-        'message': 'Sıfırlama tamamlandı. Oturum kapatıldı.'
+        'message': _kpt('Sıfırlama tamamlandı. Oturum kapatıldı.')
     })
