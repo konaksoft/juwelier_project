@@ -92,7 +92,7 @@ def _add_protected_products_to_inventory(store):
 @role_required('STORES_STORES_VIEW')
 def stores_view(request):
     context = {
-        'title': 'Mağaza Tanımları',
+        'title': _kpt('Mağaza Tanımları'),
         'stores': Stores.objects.filter(is_deleted=False),
         'packages': Packages.objects.filter(is_active=True).order_by('order', 'name'),
         'available_chambers': Chambers.objects.filter(is_active=True, is_deleted=False).order_by('name'),
@@ -1988,7 +1988,7 @@ def store_roles_list(request):
         'roles': roles,
         'system_roles': system_roles,
         'store': store,
-        'title': 'Mağaza Rolleri',
+        'title': _kpt('Mağaza Rolleri'),
     })
 
 
@@ -2023,7 +2023,7 @@ def store_role_create(request):
             return render(request, 'management/stores/store_role_form.html', {
                 'feature_groups': _get_feature_groups(store),
                 'store': store,
-                'title': 'Yeni Mağaza Rolü',
+                'title': _kpt('Yeni Mağaza Rolü'),
                 'form_action': 'create',
             })
 
@@ -2063,7 +2063,7 @@ def store_role_create(request):
     return render(request, 'management/stores/store_role_form.html', {
         'feature_groups': _get_feature_groups(store),
         'store': store,
-        'title': 'Yeni Mağaza Rolü',
+        'title': _kpt('Yeni Mağaza Rolü'),
         'form_action': 'create',
     })
 
@@ -2390,7 +2390,7 @@ def reset_panel_view(request):
         })
 
     context = {
-        'title': 'Mağaza Sıfırlama Merkezi',
+        'title': _kpt('Mağaza Sıfırlama Merkezi'),
         'stores': stores,
         'locked_store': locked_store,
         'bucket_meta_json': json.dumps(bucket_meta, ensure_ascii=False),

@@ -19,7 +19,7 @@ from django.conf import settings
 from django.core.management.base import BaseCommand, CommandError
 
 LANGS = ('de', 'en', 'tr')
-PY_RE = re.compile(r"""(?<![\w.])(?:_|_kpt)\(\s*('(?:[^'\\]|\\.)*'|"(?:[^"\\]|\\.)*")\s*\)""")
+PY_RE = re.compile(r"""(?<![\w.])(?:_|_kpt|_lazy)\(\s*('(?:[^'\\]|\\.)*'|"(?:[^"\\]|\\.)*")\s*\)""")
 TAG_RE = re.compile(r"""\{%\s*(?:trans|translate|tjs)\s+("(?:[^"\\]|\\.)*"|'(?:[^'\\]|\\.)*')(?:\s+context\s+("(?:[^"\\]|\\.)*"|'(?:[^'\\]|\\.)*'))?""")
 CTX_SEP = '\x04'  # GNU gettext: msgctxt + EOT + msgid
 
