@@ -1,4 +1,5 @@
 # apps/repairs/views.py
+from django.utils.translation import gettext as _
 import re
 from decimal import Decimal, InvalidOperation
 from uuid import uuid4
@@ -284,7 +285,7 @@ def repair_add(request):
         return JsonResponse(
             {
                 "result": True,
-                "message": f"Tamir kaydı {'Eklendi' if not record_id else 'Güncellendi'}.",
+                "message": (_('Tamir kaydı Eklendi.') if not record_id else _('Tamir kaydı Güncellendi.')),
                 "repair_id": record.id,
                 "tracking_code": record.tracking_code,
                 "status": record.get_status_display(),
@@ -503,7 +504,7 @@ def delete_repairs(request):
             return JsonResponse({"result": True})
         except Exception as e:
             return JsonResponse({"result": False, "error": True, "error_msg": error_text(e)})
-    return JsonResponse({"result": False, "error": True, "error_msg": "Geçersiz istek."})
+    return JsonResponse({"result": False, "error": True, "error_msg": _("Geçersiz istek.")})
 
 
 @login_required(login_url="login")
@@ -518,13 +519,13 @@ def change_repair_status(request):
             return JsonResponse({"result": True})
         except Exception as e:
             return JsonResponse({"result": False, "error": True, "error_msg": error_text(e)})
-    return JsonResponse({"result": False, "error": True, "error_msg": "Geçersiz istek."})
+    return JsonResponse({"result": False, "error": True, "error_msg": _("Geçersiz istek.")})
 
 
 @login_required(login_url="login")
 def change_status(request):
     if request.method != "POST":
-        return JsonResponse({"result": False, "error": True, "error_msg": "Geçersiz istek."})
+        return JsonResponse({"result": False, "error": True, "error_msg": _("Geçersiz istek.")})
 
     rec_id = request.POST.get("repair_id")
     status = request.POST.get("status")
@@ -534,7 +535,7 @@ def change_status(request):
         if record.is_completed:
             return JsonResponse({
                 "result": False, "error": True,
-                "error_msg": "Tamamlanan işlemler için durum değişikliği yapılamaz!"
+                "error_msg": _("Tamamlanan işlemler için durum değişikliği yapılamaz!")
             })
 
         prev_status = record.status
@@ -657,7 +658,7 @@ def change_status_bulk(request):
 @login_required(login_url="login")
 def get_repair_details(request, repair_id):
     if not repair_id:
-        return JsonResponse({"result": False, "error": True, "error_msg": "Kayıt ID eksik."})
+        return JsonResponse({"result": False, "error": True, "error_msg": _("Kayıt ID eksik.")})
     try:
         r = get_object_or_404(scope_to_store(Repairs.objects.all(), request.user), id=repair_id)
 
