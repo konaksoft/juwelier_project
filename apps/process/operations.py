@@ -1697,6 +1697,7 @@ def _product_name(p):
     return "-"
 
 
+# Çeviri kataloğu için: _kpt("Perakende"), _kpt("Toptan"), _kpt("Hızlı İşlem")
 _PROCESS_TYPE_TR = {
     "RETAIL": "Perakende",
     "WHOLESALE": "Toptan",
@@ -1706,7 +1707,9 @@ _PROCESS_TYPE_TR = {
 
 def _proc_kind_tr(p: Process) -> str:
     code = (getattr(p, "process_type", None) or "").upper()
-    return _PROCESS_TYPE_TR.get(code, code or "-")
+    label = _PROCESS_TYPE_TR.get(code)
+    # Yalnız görünen etiket; karşılaştırmalarda kod (RETAIL/WHOLESALE) kullanılır
+    return _kpt(label) if label else (code or "-")
 
 
 def _proc_no(p: Process) -> str:

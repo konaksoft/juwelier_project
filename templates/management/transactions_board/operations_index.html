@@ -1,4 +1,5 @@
 {% extends 'management/transactions_board/base.html' %}
+{% load i18n kp_i18n %}
 {% load static %}
 
 {% block header %}
@@ -1322,22 +1323,22 @@
         <!-- TR düzeni: başlık · özet şeridi · araç çubuğu · sekmeler (veri ucu aynı: ops_detail) -->
         <header class="txc-head">
             <div class="txc-title-row">
-                <h1 class="txc-title">İşlem Merkezi</h1>
-                <p class="txc-sub">Günlük işlemlerin anlık takibi</p>
+                <h1 class="txc-title">{% trans "İşlem Merkezi" %}</h1>
+                <p class="txc-sub">{% trans "Günlük işlemlerin anlık takibi" %}</p>
             </div>
             <div class="txc-head-right">
-                <span class="txc-updated-wrap">Son güncelleme: <b id="txcUpdated">—</b></span>
+                <span class="txc-updated-wrap">{% trans "Son güncelleme:" %} <b id="txcUpdated">—</b></span>
                 <button type="button" class="txc-icon-btn" id="btnList" title="Listele / Yenile">
                     <i class="fa-solid fa-rotate"></i>
                 </button>
             </div>
         </header>
 
-        <section class="txc-kpis" aria-label="Özet">
+        <section class="txc-kpis" aria-label="{% trans "Özet" %}">
             <div class="txc-kpi">
                 <span class="txc-kpi-ico count"><i class="fa-solid fa-chart-line"></i></span>
                 <div class="txc-kpi-body">
-                    <span class="txc-kpi-label" title="Listelenen işlem satırı sayısı (iptaller dahil)">İşlem Sayısı</span>
+                    <span class="txc-kpi-label" title="{% trans "Listelenen işlem satırı sayısı (iptaller dahil)" %}">{% trans "İşlem Sayısı" %}</span>
                     <span class="txc-kpi-value" id="txcKpiCount">0</span>
                     <span class="txc-kpi-foot" id="txcKpiCountFoot">&nbsp;</span>
                 </div>
@@ -1345,29 +1346,29 @@
             <div class="txc-kpi">
                 <span class="txc-kpi-ico buy"><i class="fa-solid fa-cart-plus"></i></span>
                 <div class="txc-kpi-body">
-                    <span class="txc-kpi-label">Toplam Alış (HAS)</span>
+                    <span class="txc-kpi-label">{% trans "Toplam Alış (HAS)" %}</span>
                     <span class="txc-kpi-value"><span id="stat_purchase_has">0,000</span><small>HS</small></span>
                 </div>
             </div>
             <div class="txc-kpi">
                 <span class="txc-kpi-ico sell"><i class="fa-solid fa-cart-shopping"></i></span>
                 <div class="txc-kpi-body">
-                    <span class="txc-kpi-label">Toplam Satış (HAS)</span>
+                    <span class="txc-kpi-label">{% trans "Toplam Satış (HAS)" %}</span>
                     <span class="txc-kpi-value"><span id="stat_sale_has">0,000</span><small>HS</small></span>
                 </div>
             </div>
             <div class="txc-kpi">
                 <span class="txc-kpi-ico cash"><i class="fa-solid fa-money-bill-transfer"></i></span>
                 <div class="txc-kpi-body">
-                    <span class="txc-kpi-label" title="Nakit giriş − nakit çıkış">Nakit Hareket</span>
+                    <span class="txc-kpi-label" title="{% trans "Nakit giriş − nakit çıkış" %}">{% trans "Nakit Hareket" %}</span>
                     <span class="txc-kpi-value"><span id="stat_profit">0,00</span><small>{{ store_currency_symbol|default:'€' }}</small></span>
-                    <span class="txc-kpi-foot">Giriş <b id="stat_cash_in">0,00</b> · Çıkış <b id="stat_cash_out">0,00</b></span>
+                    <span class="txc-kpi-foot">{% trans "Giriş" %} <b id="stat_cash_in">0,00</b> {% trans "· Çıkış" %} <b id="stat_cash_out">0,00</b></span>
                 </div>
             </div>
             <div class="txc-kpi txc-kpi-status">
                 <span class="txc-kpi-ico cancel"><i class="fa-solid fa-circle-xmark"></i></span>
                 <div class="txc-kpi-body">
-                    <span class="txc-kpi-label">İptal</span>
+                    <span class="txc-kpi-label">{% trans "İptal" %}</span>
                     <span class="txc-kpi-value" id="txcKpiCancel">0</span>
                 </div>
             </div>
@@ -1376,48 +1377,48 @@
         <section class="txc-toolbar">
             <div class="txc-search">
                 <i class="fa-solid fa-magnifying-glass txc-search-ico"></i>
-                <label for="f_process_no" class="visually-hidden">İşlem No</label>
-                <input type="text" id="f_process_no" autocomplete="off" placeholder="İşlem No ile ara (Enter)…">
-                <button type="button" class="txc-search-clear" id="txcSearchClear" title="Temizle"><i class="fa-solid fa-xmark"></i></button>
+                <label for="f_process_no" class="visually-hidden">{% trans "İşlem No" %}</label>
+                <input type="text" id="f_process_no" autocomplete="off" placeholder="{% trans "İşlem No ile ara (Enter)…" %}">
+                <button type="button" class="txc-search-clear" id="txcSearchClear" title="{% trans "Temizle" %}"><i class="fa-solid fa-xmark"></i></button>
             </div>
-            <div class="txc-dates" role="tablist" aria-label="Tarih aralığı">
-                <button type="button" class="txc-date-btn active" data-preset="TODAY">Bugün</button>
-                <button type="button" class="txc-date-btn" data-preset="YESTERDAY">Dün</button>
-                <button type="button" class="txc-date-btn" data-preset="LAST7">Son 7 Gün</button>
-                <button type="button" class="txc-date-btn" data-preset="MONTH">Bu Ay</button>
-                <button type="button" class="txc-date-btn" data-preset="CUSTOM"><i class="fa-solid fa-calendar-days"></i>Özel Tarih</button>
-                <button type="button" class="txc-date-btn" data-preset="ALL"><i class="fa-solid fa-infinity"></i>Tümü</button>
+            <div class="txc-dates" role="tablist" aria-label="{% trans "Tarih aralığı" %}">
+                <button type="button" class="txc-date-btn active" data-preset="TODAY">{% trans "Bugün" %}</button>
+                <button type="button" class="txc-date-btn" data-preset="YESTERDAY">{% trans "Dün" %}</button>
+                <button type="button" class="txc-date-btn" data-preset="LAST7">{% trans "Son 7 Gün" %}</button>
+                <button type="button" class="txc-date-btn" data-preset="MONTH">{% trans "Bu Ay" %}</button>
+                <button type="button" class="txc-date-btn" data-preset="CUSTOM"><i class="fa-solid fa-calendar-days"></i>{% trans "Özel Tarih" %}</button>
+                <button type="button" class="txc-date-btn" data-preset="ALL"><i class="fa-solid fa-infinity"></i>{% trans "Tümü" %}</button>
             </div>
             <div class="txc-tb-spacer"></div>
             <button type="button" class="txc-advbtn" id="txcAdvBtn" aria-expanded="false">
-                <i class="fa-solid fa-sliders"></i>Gelişmiş Filtre<span class="txc-advdot"></span>
+                <i class="fa-solid fa-sliders"></i>{% trans "Gelişmiş Filtre" %}<span class="txc-advdot"></span>
             </button>
         </section>
 
         <div id="dateRangeWrap" class="txc-pop-row">
-            <div class="txc-field"><label for="f_date_from">Başlangıç</label><input type="text" id="f_date_from" placeholder="YYYY-AA-GG"></div>
-            <div class="txc-field"><label for="f_date_to">Bitiş</label><input type="text" id="f_date_to" placeholder="YYYY-AA-GG"></div>
-            <button type="button" class="txc-btn gold" id="txcDateApply">Uygula</button>
+            <div class="txc-field"><label for="f_date_from">{% trans "Başlangıç" %}</label><input type="text" id="f_date_from" placeholder="YYYY-AA-GG"></div>
+            <div class="txc-field"><label for="f_date_to">{% trans "Bitiş" %}</label><input type="text" id="f_date_to" placeholder="YYYY-AA-GG"></div>
+            <button type="button" class="txc-btn gold" id="txcDateApply">{% trans "Uygula" %}</button>
         </div>
 
         <div id="txcAdvPop" class="txc-pop-row" hidden>
-            <div class="txc-field"><label for="f_supplier_id">Tedarikçi ID (Bağlama için)</label><input type="text" id="f_supplier_id" placeholder="Tedarikçi ID"></div>
-            <button type="button" class="txc-btn gold" id="txcAdvApply">Uygula</button>
-            <button type="button" class="txc-btn" id="txcAdvReset">Temizle</button>
-            <span class="txc-pop-hint">Toplu iptal, aramadaki işlem numarasının <strong>tüm satırlarını</strong> iptal eder.</span>
-            <button type="button" id="btnGroupCancel" class="txc-btn danger" title="İşlem No girildiğinde tüm satırları iptal eder">
-                <i class="fa-solid fa-circle-xmark"></i> Toplu İptal
+            <div class="txc-field"><label for="f_supplier_id">{% trans "Tedarikçi ID (Bağlama için)" %}</label><input type="text" id="f_supplier_id" placeholder="{% trans "Tedarikçi ID" %}"></div>
+            <button type="button" class="txc-btn gold" id="txcAdvApply">{% trans "Uygula" %}</button>
+            <button type="button" class="txc-btn" id="txcAdvReset">{% trans "Temizle" %}</button>
+            <span class="txc-pop-hint">{% trans "Toplu iptal, aramadaki işlem numarasının" %} <strong>{% trans "tüm satırlarını" %}</strong> {% trans "iptal eder." %}</span>
+            <button type="button" id="btnGroupCancel" class="txc-btn danger" title="{% trans "İşlem No girildiğinde tüm satırları iptal eder" %}">
+                <i class="fa-solid fa-circle-xmark"></i> {% trans "Toplu İptal" %}
             </button>
         </div>
 
         <section class="txc-tabsrow">
-            <div class="txc-tabs" role="tablist" aria-label="İşlem türü">
-                <button type="button" class="txc-tab active" data-kind="ALL"><i class="fa-solid fa-list-ul"></i>Tümü</button>
-                <button type="button" class="txc-tab" data-kind="RETAIL"><i class="fa-solid fa-shop"></i>Perakende</button>
-                <button type="button" class="txc-tab" data-kind="WHOLESALE"><i class="fa-solid fa-truck"></i>Toptan</button>
-                <button type="button" class="txc-tab" data-kind="OB"><i class="fa-solid fa-link"></i>Açık Bağlama</button>
-                <button type="button" class="txc-tab" data-kind="CONV"><i class="fa-solid fa-arrows-rotate"></i>Borç Çevirme</button>
-                <button type="button" class="txc-tab" data-kind="CANCELED"><i class="fa-solid fa-circle-xmark"></i>İptal</button>
+            <div class="txc-tabs" role="tablist" aria-label="{% trans "İşlem türü" %}">
+                <button type="button" class="txc-tab active" data-kind="ALL"><i class="fa-solid fa-list-ul"></i>{% trans "Tümü" %}</button>
+                <button type="button" class="txc-tab" data-kind="RETAIL"><i class="fa-solid fa-shop"></i>{% trans "Perakende" %}</button>
+                <button type="button" class="txc-tab" data-kind="WHOLESALE"><i class="fa-solid fa-truck"></i>{% trans "Toptan" %}</button>
+                <button type="button" class="txc-tab" data-kind="OB"><i class="fa-solid fa-link"></i>{% trans "Açık Bağlama" %}</button>
+                <button type="button" class="txc-tab" data-kind="CONV"><i class="fa-solid fa-arrows-rotate"></i>{% trans "Borç Çevirme" %}</button>
+                <button type="button" class="txc-tab" data-kind="CANCELED"><i class="fa-solid fa-circle-xmark"></i>{% trans "İptal" %}</button>
             </div>
         </section>
 
@@ -1425,31 +1426,31 @@
         <div class="ops-card">
             <div class="d-flex align-items-center justify-content-between mb-3">
                 <h5 class="ops-h5">
-                    <i class="bi bi-list-check"></i> İşlem Satırları
+                    <i class="bi bi-list-check"></i> {% trans "İşlem Satırları" %}
                 </h5>
                 <span class="txc-hint" id="txcHint"></span>
                 <span class="row-count-badge">
                     <i class="bi bi-file-text"></i>
-                    <span id="procCount">0</span> satır
+                    <span id="procCount">0</span> {% trans "satır" %}
                 </span>
             </div>
             <div class="table-responsive">
                 <table class="table table-sm table-hover align-middle text-nowrap w-100 ops-table mb-0">
                     <thead>
                     <tr>
-                        <th class="text-start">İşlem</th>
-                        <th class="text-start">Ürün</th>
-                        <th class="text-end">Miktar</th>
-                        <th class="text-end">Tutar</th>
-                        <th class="text-end">Karşılık</th>
-                        <th class="text-end">Tarih</th>
-                        <th class="text-end" style="width:120px">İşlemler</th>
+                        <th class="text-start">{% trans "İşlem" %}</th>
+                        <th class="text-start">{% trans "Ürün" %}</th>
+                        <th class="text-end">{% trans "Miktar" %}</th>
+                        <th class="text-end">{% trans "Tutar" %}</th>
+                        <th class="text-end">{% trans "Karşılık" %}</th>
+                        <th class="text-end">{% trans "Tarih" %}</th>
+                        <th class="text-end" style="width:120px">{% trans "İşlemler" %}</th>
                     </tr>
                     </thead>
                     <tbody id="tblProcBody">
                     <tr class="ops-muted">
                         <td colspan="7" class="text-center py-4">
-                            <i class="bi bi-hourglass-split me-2"></i>Kayıtlar yükleniyor…
+                            <i class="bi bi-hourglass-split me-2"></i>{% trans "Kayıtlar yükleniyor…" %}
                         </td>
                     </tr>
                     </tbody>
@@ -1461,36 +1462,35 @@
         <div class="ops-card" id="bindCard" style="display:none;">
             <div class="d-flex align-items-center justify-content-between mb-2">
                 <h5 class="ops-h5">
-                    <i class="bi bi-link-45deg"></i> Bağlama / Çeviri
+                    <i class="bi bi-link-45deg"></i> {% trans "Bağlama / Çeviri" %}
                 </h5>
                 <span class="row-count-badge">
                     <i class="bi bi-diagram-3"></i>
-                    <span id="bindCount">0</span> satır
+                    <span id="bindCount">0</span> {% trans "satır" %}
                 </span>
             </div>
             <div class="ops-muted mb-3" style="font-size:.85rem;">
                 <i class="bi bi-info-circle me-1"></i>
-                <strong>OB</strong> (Açıktan Bağlama) işlemleri tek satırda <em>Takas</em> olarak gösterilir.
-                İptalde iki taraf birlikte geriye alınır.
+                <strong>OB</strong> {% trans "(Açıktan Bağlama) işlemleri tek satırda" %} <em>{% trans "Takas" %}</em> {% trans "olarak gösterilir. İptalde iki taraf birlikte geriye alınır." %}
             </div>
             <div class="table-responsive">
                 <table class="table table-sm table-hover align-middle text-nowrap w-100 ops-table mb-0">
                     <thead>
                     <tr>
-                        <th><i class="bi bi-calendar-event me-1"></i>Tarih</th>
-                        <th class="text-start"><i class="bi bi-person-badge me-1"></i>Tedarikçi</th>
-                        <th><i class="bi bi-arrow-left-right me-1"></i>Tür</th>
-                        <th><i class="bi bi-123 me-1"></i>Miktar</th>
-                        <th class="text-end"><i class="bi bi-currency-exchange me-1"></i>Tutar</th>
+                        <th><i class="bi bi-calendar-event me-1"></i>{% trans "Tarih" %}</th>
+                        <th class="text-start"><i class="bi bi-person-badge me-1"></i>{% trans "Tedarikçi" %}</th>
+                        <th><i class="bi bi-arrow-left-right me-1"></i>{% trans "Tür" %}</th>
+                        <th><i class="bi bi-123 me-1"></i>{% trans "Miktar" %}</th>
+                        <th class="text-end"><i class="bi bi-currency-exchange me-1"></i>{% trans "Tutar" %}</th>
                         <th><i class="bi bi-cash me-1"></i>PB</th>
-                        <th><i class="bi bi-hash me-1"></i>İşlem No</th>
-                        <th style="width:120px"><i class="bi bi-gear me-1"></i>İşlem</th>
+                        <th><i class="bi bi-hash me-1"></i>{% trans "İşlem No" %}</th>
+                        <th style="width:120px"><i class="bi bi-gear me-1"></i>{% trans "İşlem" %}</th>
                     </tr>
                     </thead>
                     <tbody id="tblBindBody">
                     <tr class="ops-muted">
                         <td colspan="8" class="text-center py-4">
-                            <i class="bi bi-info-circle me-2"></i>Tedarikçi filtresi ile listeleyebilirsiniz.
+                            <i class="bi bi-info-circle me-2"></i>{% trans "Tedarikçi filtresi ile listeleyebilirsiniz." %}
                         </td>
                     </tr>
                     </tbody>
@@ -1499,18 +1499,18 @@
         </div>
 
         <footer class="txc-summary">
-            <div class="txc-sum-item"><span class="txc-sum-label">Alış (HAS)</span><span class="txc-sum-value buy" id="txcSumBuy">0,000</span></div>
+            <div class="txc-sum-item"><span class="txc-sum-label">{% trans "Alış (HAS)" %}</span><span class="txc-sum-value buy" id="txcSumBuy">0,000</span></div>
             <div class="txc-sum-sep"></div>
-            <div class="txc-sum-item"><span class="txc-sum-label">Satış (HAS)</span><span class="txc-sum-value sell" id="txcSumSell">0,000</span></div>
+            <div class="txc-sum-item"><span class="txc-sum-label">{% trans "Satış (HAS)" %}</span><span class="txc-sum-value sell" id="txcSumSell">0,000</span></div>
             <div class="txc-sum-sep"></div>
-            <div class="txc-sum-item" title="Alış (HAS) − Satış (HAS)"><span class="txc-sum-label">Net HAS</span><span class="txc-sum-value" id="txcSumNet">0,000</span></div>
+            <div class="txc-sum-item" title="{% trans "Alış (HAS) − Satış (HAS)" %}"><span class="txc-sum-label">{% trans "Net HAS" %}</span><span class="txc-sum-value" id="txcSumNet">0,000</span></div>
         </footer>
 
         <!-- Working Overlay -->
         <div id="workingOverlay">
             <div class="working-box">
                 <div class="spinner"></div>
-                <span style="font-weight:600;font-size:1.05rem;color:var(--text-primary);">İşleniyor…</span>
+                <span style="font-weight:600;font-size:1.05rem;color:var(--text-primary);">{% trans "İşleniyor…" %}</span>
             </div>
         </div>
     </div>
@@ -1535,7 +1535,7 @@
             $overlay.style.display = on ? 'flex' : 'none'
         };
 
-        function toastOK(t = 'İşlem başarılı') {
+        function toastOK(t = '{% tjs "İşlem başarılı" %}') {
             if (window.Swal) {
                 Swal.fire({
                     toast: true,
@@ -1550,9 +1550,9 @@
             } else alert(t)
         }
 
-        function toastErr(m = 'Bir hata oluştu') {
+        function toastErr(m = '{% tjs "Bir hata oluştu" %}') {
             if (window.Swal) {
-                Swal.fire({icon: 'error', title: 'Hata', text: m, confirmButtonColor: '#FFD700'})
+                Swal.fire({icon: 'error', title: '{% tjs "Hata" %}', text: m, confirmButtonColor: '#FFD700'})
             } else alert(m)
         }
 
@@ -1650,7 +1650,7 @@
 
         function fmtTr(x, dec) {
             const n = Number(x) || 0;
-            return n.toLocaleString('tr-TR', {minimumFractionDigits: dec, maximumFractionDigits: dec});
+            return n.toLocaleString(window.KP_LANG === 'en' ? 'en-GB' : 'tr-TR', {minimumFractionDigits: dec, maximumFractionDigits: dec});
         }
 
         function updateStats(s) {
@@ -1683,13 +1683,13 @@
         function renderProc(allRows) {
             const canceled = allRows.filter(isCanceledRow).length;
             document.getElementById('txcKpiCount').textContent = allRows.length;
-            document.getElementById('txcKpiCountFoot').textContent = canceled ? (canceled + ' iptal dahil') : '\u00a0';
+            document.getElementById('txcKpiCountFoot').textContent = canceled ? (canceled + ' {% tjs "iptal dahil" %}') : '\u00a0';
             document.getElementById('txcKpiCancel').textContent = canceled;
             const rows = curKind === 'CANCELED' ? allRows.filter(isCanceledRow) : allRows;
             procCountEl.textContent = rows.length;
-            document.getElementById('txcHint').textContent = allRows.length >= 500 ? 'En yeni 500 satır gösteriliyor' : '';
+            document.getElementById('txcHint').textContent = allRows.length >= 500 ? '{% tjs "En yeni 500 satır gösteriliyor" %}' : '';
             if (!rows.length) {
-                const msg = curKind === 'CANCELED' ? 'Bu aralıkta iptal edilmiş işlem yok.' : 'Bu aralıkta kayıt bulunamadı.';
+                const msg = curKind === 'CANCELED' ? '{% tjs "Bu aralıkta iptal edilmiş işlem yok." %}' : '{% tjs "Bu aralıkta kayıt bulunamadı." %}';
                 tblProcBody.innerHTML = '<tr class="ops-muted"><td colspan="7" class="text-center py-4"><i class="bi bi-clipboard2-x me-2"></i>' + msg + '</td></tr>';
                 return;
             }
@@ -1699,14 +1699,14 @@
                 const cancel = isCanceledRow(r);
                 let actionHtml;
                 if (cancel) {
-                    actionHtml = '<span class="txc-chip cancel"><i class="bi bi-x-octagon me-1"></i>İptal edildi</span>';
+                    actionHtml = '<span class="txc-chip cancel"><i class="bi bi-x-octagon me-1"></i>{% tjs "İptal edildi" %}</span>';
                 } else {
                     const dis = r.can_cancel ? '' : 'disabled';
-                    const tip = r.can_cancel ? 'Satırı iptal et' : (r.disable_reason || 'İptal edilemez.');
-                    actionHtml = `<button class="btn btn-danger btn-sm ${dis}" data-action="cancel-proc" data-id="${r.row_id}" title="${kpEscape(tip)}"><i class="bi bi-x-octagon me-1"></i>İptal</button>`;
+                    const tip = r.can_cancel ? '{% tjs "Satırı iptal et" %}' : (r.disable_reason || '{% tjs "İptal edilemez." %}');
+                    actionHtml = `<button class="btn btn-danger btn-sm ${dis}" data-action="cancel-proc" data-id="${r.row_id}" title="${kpEscape(tip)}"><i class="bi bi-x-octagon me-1"></i>{% tjs "İptal" %}</button>`;
                 }
                 const pno = r.process_no
-                    ? `<span class="txc-pno js-open-process-modal" data-process-no="${kpEscape(r.process_no)}" title="İşlem röntgenini görüntüle"><i class="fa-solid fa-magnifying-glass-chart me-1"></i>${kpEscape(r.process_no)}</span>`
+                    ? `<span class="txc-pno js-open-process-modal" data-process-no="${kpEscape(r.process_no)}" title="{% tjs "İşlem röntgenini görüntüle" %}"><i class="fa-solid fa-magnifying-glass-chart me-1"></i>${kpEscape(r.process_no)}</span>`
                     : '';
                 const dt = (r.date || '-').split(' ');
                 return `<tr class="${cancel ? 'is-canceled' : ''}">
@@ -1725,13 +1725,13 @@
         function renderBind(rows) {
             bindCountEl.textContent = rows.length;
             if (!rows.length) {
-                tblBindBody.innerHTML = '<tr class="ops-muted"><td colspan="8" class="text-center py-4"><i class="bi bi-info-circle me-2"></i>Tedarikçi filtresi ile listeleyebilirsiniz.</td></tr>';
+                tblBindBody.innerHTML = '<tr class="ops-muted"><td colspan="8" class="text-center py-4"><i class="bi bi-info-circle me-2"></i>{% tjs "Tedarikçi filtresi ile listeleyebilirsiniz." %}</td></tr>';
                 return
             }
             const html = rows.map(r => {
                 const amt = (typeof r.amount === 'number') ? Number(r.amount).toFixed(3).replace(/\.?0+$/, '') : r.amount;
                 const dis = r.can_cancel ? '' : 'disabled';
-                const tip = r.can_cancel ? 'Satırı iptal et' : (r.tooltip || 'İptal edilemez.');
+                const tip = r.can_cancel ? '{% tjs "Satırı iptal et" %}' : (r.tooltip || '{% tjs "İptal edilemez." %}');
                 const kindKey = (r.kind || '').toString().toUpperCase();
                 const kindTxt = tBindKind(kindKey);
                 const kindHtml = kindKey === 'SWAP' ? `${kindTxt} <span class="badge-ob">OB</span>` : kindTxt;
@@ -1750,24 +1750,24 @@
                               <i class="fa-solid fa-magnifying-glass-chart me-1"></i>${kpEscape(r.process_no)}
                            </span>`
                         : '-'}</td>
-                    <td><button class="btn btn-danger btn-sm ${dis}" data-action="cancel-bind" data-id="${r.row_id}" title="${kpEscape(tip)}"><i class="bi bi-x-circle me-1"></i>İptal</button></td>
+                    <td><button class="btn btn-danger btn-sm ${dis}" data-action="cancel-bind" data-id="${r.row_id}" title="${kpEscape(tip)}"><i class="bi bi-x-circle me-1"></i>{% tjs "İptal" %}</button></td>
                 </tr>`
             }).join('');
             tblBindBody.innerHTML = html;
         }
 
         const TX_TR = {
-            'SALE': 'Satış',
-            'PURCHASE': 'Alış',
-            'RETURN': 'İade',
-            'EXCHANGE': 'Çeviri',
-            'TRANSFER': 'Virman',
-            'ADJUSTMENT': 'Düzeltme',
-            'EXPENSE': 'Manuel Gider',
-            'PAYMENT_IN': 'Tahsilat',
-            'PAYMENT_OUT': 'Ödeme',
-            'ORDER_IN': 'Sipariş',
-            'ORDER_OUT': 'Sipariş'
+            'SALE': '{% tjs "Satış" %}',
+            'PURCHASE': '{% tjs "Alış" %}',
+            'RETURN': '{% tjs "İade" %}',
+            'EXCHANGE': '{% tjs "Çeviri" %}',
+            'TRANSFER': '{% tjs "Virman" %}',
+            'ADJUSTMENT': '{% tjs "Düzeltme" %}',
+            'EXPENSE': '{% tjs "Manuel Gider" %}',
+            'PAYMENT_IN': '{% tjs "Tahsilat" %}',
+            'PAYMENT_OUT': '{% tjs "Ödeme" %}',
+            'ORDER_IN': '{% tjs "Sipariş" %}',
+            'ORDER_OUT': '{% tjs "Sipariş" %}'
         };
 
         function tTx(v) {
@@ -1775,7 +1775,7 @@
             return TX_TR[key] || v || '-'
         }
 
-        const BIND_TR = {'ENTRY': 'Bağlama', 'EXIT': 'Çözme', 'CONVERT': 'Çeviri', 'SWAP': 'Takas'};
+        const BIND_TR = {'ENTRY': '{% tjs "Bağlama" %}', 'EXIT': '{% tjs "Çözme" %}', 'CONVERT': '{% tjs "Çeviri" %}', 'SWAP': '{% tjs "Takas" %}'};
 
         function tBindKind(v) {
             const key = (v || '').toString().toUpperCase();
@@ -1808,7 +1808,7 @@
                     document.getElementById('txcUpdated').textContent =
                         String(n.getHours()).padStart(2, '0') + ':' + String(n.getMinutes()).padStart(2, '0');
                 })
-                .catch(err => toastErr(err?.error_msg || 'Listeleme başarısız.'))
+                .catch(err => toastErr(err?.error_msg || '{% tjs "Listeleme başarısız." %}'))
                 .finally(() => showBusy(false))
         });
 
@@ -1828,14 +1828,14 @@
         function confirmAndCancel(payload) {
             const ask = window.Swal ? Swal.fire({
                 icon: 'warning',
-                title: 'İptal edilsin mi?',
-                text: 'Geri alınamaz. Devam etmek istiyor musunuz?',
+                title: '{% tjs "İptal edilsin mi?" %}',
+                text: '{% tjs "Geri alınamaz. Devam etmek istiyor musunuz?" %}',
                 showCancelButton: true,
-                confirmButtonText: 'Evet, iptal et',
-                cancelButtonText: 'Vazgeç',
+                confirmButtonText: '{% tjs "Evet, iptal et" %}',
+                cancelButtonText: '{% tjs "Vazgeç" %}',
                 confirmButtonColor: '#FFD700',
                 cancelButtonColor: '#6c757d'
-            }) : Promise.resolve({isConfirmed: confirm('İptal edilsin mi?')});
+            }) : Promise.resolve({isConfirmed: confirm('{% tjs "İptal edilsin mi?" %}')});
             ask.then(res => {
                 if (!res.isConfirmed) return;
                 showBusy(true);
@@ -1843,11 +1843,11 @@
                     .then(r => r.ok ? r.json() : r.json().then(j => Promise.reject(j)))
                     .then(d => {
                         if (d.result === true) {
-                            toastOK('Satır iptal edildi');
+                            toastOK('{% tjs "Satır iptal edildi" %}');
                             btnList.click()
-                        } else toastErr(d.error_msg || 'İptal başarısız.')
+                        } else toastErr(d.error_msg || '{% tjs "İptal başarısız." %}')
                     })
-                    .catch(err => toastErr(err?.error_msg || 'İptal sırasında hata'))
+                    .catch(err => toastErr(err?.error_msg || '{% tjs "İptal sırasında hata" %}'))
                     .finally(() => showBusy(false))
             })
         }
@@ -1855,19 +1855,19 @@
         btnGroupCancel.addEventListener('click', () => {
             const pn = (f_process_no.value || '').trim();
             if (!pn) {
-                toastErr('Toplu iptal için İşlem No girin.');
+                toastErr('{% tjs "Toplu iptal için İşlem No girin." %}');
                 return
             }
             const ask = window.Swal ? Swal.fire({
                 icon: 'warning',
-                title: 'Toplu iptal edilsin mi?',
-                text: `${pn} numaralı işlemin tüm satırları iptal edilecek.`,
+                title: '{% tjs "Toplu iptal edilsin mi?" %}',
+                text: `${pn} {% tjs "numaralı işlemin tüm satırları iptal edilecek." %}`,
                 showCancelButton: true,
-                confirmButtonText: 'Evet, iptal et',
-                cancelButtonText: 'Vazgeç',
+                confirmButtonText: '{% tjs "Evet, iptal et" %}',
+                cancelButtonText: '{% tjs "Vazgeç" %}',
                 confirmButtonColor: '#dc3545',
                 cancelButtonColor: '#6c757d'
-            }) : Promise.resolve({isConfirmed: confirm('Toplu iptal?')});
+            }) : Promise.resolve({isConfirmed: confirm('{% tjs "Toplu iptal?" %}')});
             ask.then(res => {
                 if (!res.isConfirmed) return;
                 showBusy(true);
@@ -1879,11 +1879,11 @@
                     .then(r => r.ok ? r.json() : r.json().then(j => Promise.reject(j)))
                     .then(d => {
                         if (d.result === true) {
-                            toastOK('Toplu iptal tamamlandı');
+                            toastOK('{% tjs "Toplu iptal tamamlandı" %}');
                             btnList.click()
-                        } else toastErr(d.error_msg || 'Toplu iptal başarısız.')
+                        } else toastErr(d.error_msg || '{% tjs "Toplu iptal başarısız." %}')
                     })
-                    .catch(err => toastErr(err?.error_msg || 'Toplu iptal sırasında hata'))
+                    .catch(err => toastErr(err?.error_msg || '{% tjs "Toplu iptal sırasında hata" %}'))
                     .finally(() => showBusy(false))
             })
         });
