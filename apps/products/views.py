@@ -1,3 +1,4 @@
+from django.utils.translation import gettext as _kpt
 import json
 from datetime import datetime
 from decimal import Decimal, InvalidOperation
@@ -149,25 +150,24 @@ def product_add(request):
             if not _user_store:
                 return JsonResponse({
                     'error': True,
-                    'error_msg': 'Mağaza atanmamış.'
+                    'error_msg': _kpt('Mağaza atanmamış.')
                 })
             if record.is_protected:
                 return JsonResponse({
                     'error': True,
-                    'error_msg': f"'{record.name}' korumalı bir sistem ürünüdür; düzenlenemez."
+                    'error_msg': _kpt("'%(record_name)s' korumalı bir sistem ürünüdür; düzenlenemez.") % {'record_name': record.name}
                 })
             if record.store_id is None:
                 return JsonResponse({
                     'error': True,
                     'error_msg': (
-                        f"'{record.name}' tüm mağazalarda paylaşılan standart bir "
-                        f"üründür; düzenlenemez."
+                        _kpt("'%(record_name)s' tüm mağazalarda paylaşılan standart bir üründür; düzenlenemez.") % {'record_name': record.name}
                     )
                 })
             if record.store_id != _user_store.id:
                 return JsonResponse({
                     'error': True,
-                    'error_msg': f"'{record.name}' başka bir mağazaya ait, düzenlenemez."
+                    'error_msg': _kpt("'%(record_name)s' başka bir mağazaya ait, düzenlenemez.") % {'record_name': record.name}
                 })
         else:
             record = Products()
@@ -245,7 +245,7 @@ def product_add(request):
             if _g <= 0:
                 return JsonResponse({
                     'error': True,
-                    'error_msg': "Adet bazlı ürünlerde 'Birim Ağırlık (gram)' 0'dan büyük olmalıdır."
+                    'error_msg': _kpt("Adet bazlı ürünlerde 'Birim Ağırlık (gram)' 0'dan büyük olmalıdır.")
                 })
 
         try:
@@ -521,7 +521,7 @@ def delete(request):
     if request.method == 'POST':
         ids = request.POST.getlist('ids[]')
         if not ids:
-            response_data['error_msg'] = "Silinecek kayıt seçilmedi."
+            response_data['error_msg'] = _kpt("Silinecek kayıt seçilmedi.")
             return JsonResponse(response_data)
 
         # Cross-store + global product guard (change_status ile aynı gerekçe).
@@ -530,24 +530,23 @@ def delete(request):
         # toplu seçimle silmek mümkün olmasın.
         user_store = request.user.store
         if not user_store:
-            response_data['error_msg'] = 'Mağaza atanmamış.'
+            response_data['error_msg'] = _kpt('Mağaza atanmamış.')
             return JsonResponse(response_data)
 
         try:
             records = Products.objects.filter(id__in=ids)
             for record in records:
                 if record.is_protected:
-                    response_data['error_msg'] = f"{record.name} korunduğu için silinemez."
+                    response_data['error_msg'] = _kpt('%(record_name)s korunduğu için silinemez.') % {'record_name': record.name}
                     return JsonResponse(response_data)
                 if record.store_id is None:
                     response_data['error_msg'] = (
-                        f"'{record.name}' tüm mağazalarda paylaşılan standart bir "
-                        f"üründür; silinemez."
+                        _kpt("'%(record_name)s' tüm mağazalarda paylaşılan standart bir üründür; silinemez.") % {'record_name': record.name}
                     )
                     return JsonResponse(response_data)
                 if record.store_id != user_store.id:
                     response_data['error_msg'] = (
-                        f"'{record.name}' başka bir mağazaya ait, silinemez."
+                        _kpt("'%(record_name)s' başka bir mağazaya ait, silinemez.") % {'record_name': record.name}
                     )
                     return JsonResponse(response_data)
 
@@ -576,7 +575,7 @@ def delete(request):
         except Exception as e:
             response_data['error_msg'] = error_text(e)
             return JsonResponse(response_data)
-    response_data['error_msg'] = 'Geçersiz istek.'
+    response_data['error_msg'] = _kpt('Geçersiz istek.')
     return JsonResponse(response_data)
 
 
@@ -605,12 +604,12 @@ def deletion_check(request, product_id):
     """
     user_store = request.user.store
     if not user_store:
-        return JsonResponse({'error': True, 'message': 'Mağaza atanmamış.'}, status=403)
+        return JsonResponse({'error': True, 'message': _kpt('Mağaza atanmamış.')}, status=403)
 
     try:
         product = Products.objects.get(id=product_id, is_deleted=False)
     except Products.DoesNotExist:
-        return JsonResponse({'error': True, 'message': 'Ürün bulunamadı.'}, status=404)
+        return JsonResponse({'error': True, 'message': _kpt('Ürün bulunamadı.')}, status=404)
 
     # Cross-store + protected guard
     if product.is_protected:
@@ -618,21 +617,21 @@ def deletion_check(request, product_id):
             'error': False,
             'can_delete': False,
             'reason': 'protected',
-            'message': f"'{product.name}' korumalı bir sistem ürünüdür, silinemez."
+            'message': _kpt("'%(product_name)s' korumalı bir sistem ürünüdür, silinemez.") % {'product_name': product.name}
         })
     if product.store_id is None:
         return JsonResponse({
             'error': False,
             'can_delete': False,
             'reason': 'shared',
-            'message': f"'{product.name}' tüm mağazalarda paylaşılan bir üründür, silinemez."
+            'message': _kpt("'%(product_name)s' tüm mağazalarda paylaşılan bir üründür, silinemez.") % {'product_name': product.name}
         })
     if product.store_id != user_store.id:
         return JsonResponse({
             'error': False,
             'can_delete': False,
             'reason': 'cross_store',
-            'message': "Bu ürün başka bir mağazaya ait, silinemez."
+            'message': _kpt("Bu ürün başka bir mağazaya ait, silinemez.")
         })
 
     # Ledger varlığı + stok kontrolü
@@ -674,27 +673,27 @@ def delete_single(request, product_id):
 
     user_store = request.user.store
     if not user_store:
-        return JsonResponse({'error': True, 'message': 'Mağaza atanmamış.'}, status=403)
+        return JsonResponse({'error': True, 'message': _kpt('Mağaza atanmamış.')}, status=403)
 
     try:
         product = Products.objects.get(id=product_id, is_deleted=False)
     except Products.DoesNotExist:
-        return JsonResponse({'error': True, 'message': 'Ürün bulunamadı.'}, status=404)
+        return JsonResponse({'error': True, 'message': _kpt('Ürün bulunamadı.')}, status=404)
 
     if product.is_protected:
         return JsonResponse({
             'error': True,
-            'message': f"'{product.name}' korumalı bir sistem ürünüdür, silinemez."
+            'message': _kpt("'%(product_name)s' korumalı bir sistem ürünüdür, silinemez.") % {'product_name': product.name}
         }, status=400)
     if product.store_id is None:
         return JsonResponse({
             'error': True,
-            'message': f"'{product.name}' tüm mağazalarda paylaşılan bir üründür, silinemez."
+            'message': _kpt("'%(product_name)s' tüm mağazalarda paylaşılan bir üründür, silinemez.") % {'product_name': product.name}
         }, status=403)
     if product.store_id != user_store.id:
         return JsonResponse({
             'error': True,
-            'message': 'Bu ürün başka bir mağazaya ait, silinemez.'
+            'message': _kpt('Bu ürün başka bir mağazaya ait, silinemez.')
         }, status=403)
 
     product.is_deleted = True
@@ -721,7 +720,7 @@ def change_status(request):
     if request.method == 'POST':
         ids = request.POST.getlist('ids[]')
         if not ids:
-            response_data['error_msg'] = "Kayıt seçilmedi."
+            response_data['error_msg'] = _kpt("Kayıt seçilmedi.")
             return JsonResponse(response_data)
 
         # Cross-store + global product guard.
@@ -732,24 +731,23 @@ def change_status(request):
         # gibi paylaşılan ürünleri TÜM mağazalardan kaldırabiliyordu.
         user_store = request.user.store
         if not user_store:
-            response_data['error_msg'] = 'Mağaza atanmamış.'
+            response_data['error_msg'] = _kpt('Mağaza atanmamış.')
             return JsonResponse(response_data)
 
         try:
             records = Products.objects.filter(id__in=ids)
             for record in records:
                 if record.is_protected:
-                    response_data['error_msg'] = f"{record.name} korunduğu için değiştirilemez."
+                    response_data['error_msg'] = _kpt('%(record_name)s korunduğu için değiştirilemez.') % {'record_name': record.name}
                     return JsonResponse(response_data)
                 if record.store_id is None:
                     response_data['error_msg'] = (
-                        f"'{record.name}' tüm mağazalarda paylaşılan standart bir "
-                        f"üründür; pasif/aktif durumu değiştirilemez."
+                        _kpt("'%(record_name)s' tüm mağazalarda paylaşılan standart bir üründür; pasif/aktif durumu değiştirilemez.") % {'record_name': record.name}
                     )
                     return JsonResponse(response_data)
                 if record.store_id != user_store.id:
                     response_data['error_msg'] = (
-                        f"'{record.name}' başka bir mağazaya ait, değiştirilemez."
+                        _kpt("'%(record_name)s' başka bir mağazaya ait, değiştirilemez.") % {'record_name': record.name}
                     )
                     return JsonResponse(response_data)
                 record.is_active = not record.is_active
@@ -760,7 +758,7 @@ def change_status(request):
         except Exception as e:
             response_data['error_msg'] = error_text(e)
             return JsonResponse(response_data)
-    response_data['error_msg'] = 'Geçersiz istek.'
+    response_data['error_msg'] = _kpt('Geçersiz istek.')
     return JsonResponse(response_data)
 
 
@@ -777,7 +775,7 @@ def update_inventory_ajax(request):
     try:
         payload = json.loads(updated_data_json or '{}')
     except json.JSONDecodeError:
-        return JsonResponse({'status': 'error', 'message': 'Geçersiz JSON.'}, status=400)
+        return JsonResponse({'status': 'error', 'message': _kpt('Geçersiz JSON.')}, status=400)
 
     product = get_object_or_404(
         scope_products(Products.objects.filter(is_deleted=False), request.user), id=product_id)
@@ -787,7 +785,7 @@ def update_inventory_ajax(request):
     if getattr(product, 'is_currency', False):
         return JsonResponse({
             'status': 'error',
-            'message': 'Para birimi ürünleri stok düzenlemesine kapalıdır. Kasa Yönetimi\'ni kullanın.'
+            'message': _kpt('Para birimi ürünleri stok düzenlemesine kapalıdır. Kasa Yönetimi\'ni kullanın.')
         }, status=400)
 
     # FAZ 3: StockSnapshot ile çalış
@@ -911,7 +909,7 @@ def update_inventory_bulk_ajax(request):
     try:
         items = json.loads(request.POST.get('items', '[]'))
     except json.JSONDecodeError:
-        return JsonResponse({'status': 'error', 'message': 'Geçersiz JSON.'}, status=400)
+        return JsonResponse({'status': 'error', 'message': _kpt('Geçersiz JSON.')}, status=400)
 
     field_map = {
         'total_stock_pieces': 'stock_pieces',
@@ -932,7 +930,7 @@ def update_inventory_bulk_ajax(request):
 
                 # FAZ 19: Para birimi ürünlerini toplu düzenlemeden hariç tut
                 if getattr(product, 'is_currency', False):
-                    failed.append({'product_id': pid, 'reason': 'Para birimi ürünü — stok düzenlemesi yapılamaz.'})
+                    failed.append({'product_id': pid, 'reason': _kpt('Para birimi ürünü — stok düzenlemesi yapılamaz.')})
                     continue
 
                 snap, _ = StockSnapshot.objects.get_or_create(
@@ -1502,13 +1500,13 @@ def product_reorder(request):
         raw = request.POST.get('items') or request.body.decode('utf-8')
         items = json.loads(raw) if isinstance(raw, str) else raw
         if not isinstance(items, list):
-            raise ValueError("items bir liste olmalı")
+            raise ValueError(_kpt("items bir liste olmalı"))
     except (ValueError, json.JSONDecodeError) as e:
-        return JsonResponse({'status': 'error', 'message': f'Geçersiz istek: {error_text(e)}'}, status=400)
+        return JsonResponse({'status': 'error', 'message': _kpt('Geçersiz istek: %(error_text_e)s') % {'error_text_e': error_text(e)}}, status=400)
 
     user_store = request.user.store
     if not user_store:
-        return JsonResponse({'status': 'error', 'message': 'Mağaza atanmamış.'}, status=403)
+        return JsonResponse({'status': 'error', 'message': _kpt('Mağaza atanmamış.')}, status=403)
 
     # UAT V3 P1-A: Kullanıcının mağazasına ait ürünler VEYA is_protected=True
     # global ürünler güncellenebilir. Diğer mağazaların özel ürünleri skip.
