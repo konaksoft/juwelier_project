@@ -5,7 +5,7 @@ from django import forms
 from apps.helpers.image_resize import clean_image_upload
 from apps.helpers.uploads import InvalidUpload
 from django.contrib import messages
-from django.utils.translation import gettext as _
+from django.utils.translation import gettext as _, gettext_lazy as _lazy
 from django.contrib.auth import authenticate, login, logout
 from django.contrib.auth.decorators import user_passes_test, login_required
 from django.contrib.auth.hashers import make_password
@@ -168,7 +168,7 @@ def send_user_verification(request, user_id):
     user = get_object_or_404(manageable_users(Users.objects.filter(is_deleted=False), request.user), pk=user_id)
     channel = request.POST.get('channel')  # 'email' | 'phone'
     if channel not in ('email', 'phone'):
-        return JsonResponse({'error': True, 'error_msg': 'Geçersiz kanal'})
+        return JsonResponse({'error': True, 'error_msg': _('Geçersiz kanal')})
 
     code = _gen_code()
     OtpCode.objects.create(
@@ -228,7 +228,7 @@ def confirm_user_verification(request, user_id):
         purpose=f'verify_{channel}', code=code, used=False, expires_at__gt=now
     ).exists()
     if not ok:
-        return JsonResponse({'error': True, 'error_msg': 'Kod geçersiz veya süresi dolmuş.'})
+        return JsonResponse({'error': True, 'error_msg': _('Kod geçersiz veya süresi dolmuş.')})
     clear_attempts(attempt_key)
 
     OtpCode.objects.filter(
@@ -465,26 +465,26 @@ def index_view(request):
 
 REASON_MAP = {
     "pkg_missing": {
-        "title": "Paket Bulunamadı",
-        "summary": "Hesabınıza bağlı aktif bir paket bulunamadı ya da paketin süresi dolmuş.",
+        "title": _lazy("Paket Bulunamadı"),
+        "summary": _lazy("Hesabınıza bağlı aktif bir paket bulunamadı ya da paketin süresi dolmuş."),
         "image": "/static/management/media/auth/403.png",
         "title_class": "text-warning",
     },
     "pkg_denied": {
-        "title": "Paket Kapsamı Dışı",
-        "summary": "Kullandığınız paket bu özelliği kapsamıyor.",
+        "title": _lazy("Paket Kapsamı Dışı"),
+        "summary": _lazy("Kullandığınız paket bu özelliği kapsamıyor."),
         "image": "/static/management/media/auth/403.png",
         "title_class": "text-warning",
     },
     "role_missing": {
-        "title": "Rol Atanmamış",
-        "summary": "Hesabınıza bir rol atanmamış görünüyor.",
+        "title": _lazy("Rol Atanmamış"),
+        "summary": _lazy("Hesabınıza bir rol atanmamış görünüyor."),
         "image": "/static/management/media/auth/403.png",
         "title_class": "text-danger",
     },
     "perm_denied": {
-        "title": "Yetkiniz Yok",
-        "summary": "Bu işlem için gerekli rol yetkiniz bulunmuyor.",
+        "title": _lazy("Yetkiniz Yok"),
+        "summary": _lazy("Bu işlem için gerekli rol yetkiniz bulunmuyor."),
         "image": "/static/management/media/auth/403.png",
         "title_class": "text-danger",
     },
@@ -504,13 +504,13 @@ def access_error(request):
         next_url = reverse("dashboard:index")
 
     ctx = {
-        "error_title": cfg.get("title", "Erişim Engellendi"),
+        "error_title": cfg.get("title") or _("Erişim Engellendi"),
         "error_summary": cfg.get("summary", ""),
         "error_image": cfg.get("image", "/static/management/media/auth/404-error.png"),
         "title_class": cfg.get("title_class", "text-danger"),
         "error_messages": error_messages,
         "next_url": next_url,
-        "support_text": "Hatanın devam etmesi halinde lütfen sistem yöneticinizle iletişime geçin.",
+        "support_text": _("Hatanın devam etmesi halinde lütfen sistem yöneticinizle iletişime geçin."),
     }
     return render(request, "management/accounts/error.html", ctx, status=403)
 
@@ -695,10 +695,10 @@ def add_view(request):
             # personele yalnız mağazasında geçerli bir rol verebilir.
             store_id = store_id or str(request.user.store_id or "")
             if store_id != str(request.user.store_id or ""):
-                return JsonResponse({"error": True, "error_msg": "Kullanıcının mağazası değiştirilemez."}, status=403)
+                return JsonResponse({"error": True, "error_msg": _("Kullanıcının mağazası değiştirilemez.")}, status=403)
             if role_id and role_id != str(record.role_id or ""):
                 if record.pk == request.user.pk or not roles.filter(pk=role_id).exists():
-                    return JsonResponse({"error": True, "error_msg": "Bu rolü atama yetkiniz yok."}, status=403)
+                    return JsonResponse({"error": True, "error_msg": _("Bu rolü atama yetkiniz yok.")}, status=403)
 
         password_error = _password_error(password) if password else None
         if password_error:
@@ -708,7 +708,7 @@ def add_view(request):
             validate_email(email)
         except ValidationError:
             write_log(request, "Kullanıcılar", f"E-posta doğrulama hatası: {email}")
-            return JsonResponse({"error": True, "error_msg": "Geçersiz e-posta adresi."})
+            return JsonResponse({"error": True, "error_msg": _("Geçersiz e-posta adresi.")})
 
         email = (email or "").strip()
         username = (username or "").strip()
@@ -729,7 +729,7 @@ def add_view(request):
                 return JsonResponse({
                     "error": True,
                     "error_code": "STORE_INACTIVE",
-                    "error_msg": "Ödeme yapılmadığı için mağazanız pasif. Personel eklemek için önce aboneliği/aboneliği aktifleştirin."
+                    "error_msg": _("Ödeme yapılmadığı için mağazanız pasif. Personel eklemek için önce aboneliği/aboneliği aktifleştirin.")
                 })
 
             # ─────────────────────────────────────────────────────────────
@@ -756,9 +756,7 @@ def add_view(request):
                         "error": True,
                         "error_code": "DEMO_USER_LIMIT",
                         "error_msg": (
-                            f"Demo mağazalarda en fazla {DEMO_MAX_USERS} personel "
-                            f"eklenebilir. Limit dolmuş ({current_user_count}/{DEMO_MAX_USERS}). "
-                            f"Daha fazla personel için aboneliği aktif pakete dönüştürün."
+                            _('Demo mağazalarda en fazla %(DEMO_MAX_USERS)s personel eklenebilir. Limit dolmuş (%(current_user_count)s/%(DEMO_MAX_USERS)s). Daha fazla personel için aboneliği aktif pakete dönüştürün.') % {'DEMO_MAX_USERS': DEMO_MAX_USERS, 'current_user_count': current_user_count}
                         ),
                     })
 
@@ -810,9 +808,9 @@ def add_view(request):
                 write_log(request, "Kullanıcılar", f"Kayıt hatası: {e}")
                 es = str(e)
                 if 'unique constraint "Users_username_key"' in es:
-                    return JsonResponse({"error": True, "error_msg": "Bu kullanıcı adı zaten kullanılıyor."})
+                    return JsonResponse({"error": True, "error_msg": _("Bu kullanıcı adı zaten kullanılıyor.")})
                 if 'unique constraint "Users_email_key"' in es:
-                    return JsonResponse({"error": True, "error_msg": "Bu e-posta adresi zaten kullanılıyor."})
+                    return JsonResponse({"error": True, "error_msg": _("Bu e-posta adresi zaten kullanılıyor.")})
                 return JsonResponse({"error": True, "error_msg": error_text(e)})
 
         else:
@@ -861,9 +859,9 @@ def add_view(request):
                 write_log(request, "Kullanıcılar", f"Güncelleme hatası: {e}")
                 es = str(e)
                 if 'unique constraint "Users_username_key"' in es:
-                    return JsonResponse({"error": True, "error_msg": "Bu kullanıcı adı zaten kullanılıyor."})
+                    return JsonResponse({"error": True, "error_msg": _("Bu kullanıcı adı zaten kullanılıyor.")})
                 if 'unique constraint "Users_email_key"' in es:
-                    return JsonResponse({"error": True, "error_msg": "Bu e-posta adresi zaten kullanılıyor."})
+                    return JsonResponse({"error": True, "error_msg": _("Bu e-posta adresi zaten kullanılıyor.")})
                 return JsonResponse({"error": True, "error_msg": error_text(e)})
 
     context["record"] = record
@@ -1046,7 +1044,7 @@ def reset_password_view(request):
     if request.method == 'POST':
         email = (request.POST.get('forgot_email') or '').strip()
         if not try_attempt(f'reset_ip_{_client_ip(request)}', LOGIN_IP_LIMIT):
-            messages.error(request, "Çok fazla istek gönderildi. Lütfen 15 dakika sonra tekrar deneyin.",
+            messages.error(request, _("Çok fazla istek gönderildi. Lütfen 15 dakika sonra tekrar deneyin."),
                            extra_tags='danger')
             return redirect('accounts:reset-password')
 
@@ -1080,7 +1078,7 @@ def reset_password_view(request):
                 config_key=None
             )
 
-        messages.success(request, "Bu adres kayıtlıysa şifre sıfırlama linki e-posta ile gönderildi.",
+        messages.success(request, _("Bu adres kayıtlıysa şifre sıfırlama linki e-posta ile gönderildi."),
                          extra_tags='success')
         return redirect('login')
 
@@ -1111,13 +1109,13 @@ def reset_password_confirm_view(request, uidb64, token):
 
             user.set_password(password)
             user.save(update_fields=['password'])
-            messages.success(request, "Şifreniz başarıyla değiştirildi.", extra_tags='success')
+            messages.success(request, _("Şifreniz başarıyla değiştirildi."), extra_tags='success')
             return redirect('login')
 
         return render(request, 'management/accounts/reset_password_confirm.html', ctx)
 
     else:
-        messages.error(request, "Şifre sıfırlama bağlantısı geçersiz ya da süresi dolmuş.", extra_tags='danger')
+        messages.error(request, _("Şifre sıfırlama bağlantısı geçersiz ya da süresi dolmuş."), extra_tags='danger')
         return redirect('accounts:reset-password')
 
 
@@ -1130,14 +1128,14 @@ def delete(request):
         try:
             for record in records:
                 if record.is_protected:
-                    return JsonResponse({'result': False, 'error': True, 'error_msg': 'Korunan kullanıcı silinemez.'})
+                    return JsonResponse({'result': False, 'error': True, 'error_msg': _('Korunan kullanıcı silinemez.')})
                 record.is_deleted = True
                 record.is_active = False
                 record.save()
             return JsonResponse({'result': True})
         except Exception as e:
             return JsonResponse({'result': False, 'error': True, 'error_msg': error_text(e)})
-    return JsonResponse({'result': False, 'error': True, 'error_msg': 'Geçersiz istek.'})
+    return JsonResponse({'result': False, 'error': True, 'error_msg': _('Geçersiz istek.')})
 
 
 @login_required(login_url='login')
@@ -1149,13 +1147,13 @@ def change_status(request):
             for record in records:
                 if record.is_protected:
                     return JsonResponse(
-                        {'result': False, 'error': True, 'error_msg': 'Korunan kullanıcının durumu değiştirilemez.'})
+                        {'result': False, 'error': True, 'error_msg': _('Korunan kullanıcının durumu değiştirilemez.')})
                 record.is_active = not record.is_active
                 record.save()
             return JsonResponse({'result': True})
         except Exception as e:
             return JsonResponse({'result': False, 'error': True, 'error_msg': error_text(e)})
-    return JsonResponse({'result': False, 'error': True, 'error_msg': 'Geçersiz istek.'})
+    return JsonResponse({'result': False, 'error': True, 'error_msg': _('Geçersiz istek.')})
 
 
 @login_required(login_url='login')
@@ -1295,10 +1293,10 @@ def staffs_add(request):
         return JsonResponse({"error": True, "result": False, "error_msg": str(exc)})
 
     if not username or not email:
-        return JsonResponse({"error": True, "error_msg": "Kullanıcı adı ve e-posta zorunludur."})
+        return JsonResponse({"error": True, "error_msg": _("Kullanıcı adı ve e-posta zorunludur.")})
 
     if not role_id:
-        return JsonResponse({"error": True, "error_msg": "Lütfen bir rol seçiniz."})
+        return JsonResponse({"error": True, "error_msg": _("Lütfen bir rol seçiniz.")})
 
     password_error = _password_error(password) if password else None
     if password_error:
@@ -1337,7 +1335,7 @@ def staffs_add(request):
     if identity_error:
         return JsonResponse({"error": True, "error_msg": identity_error})
     if not password:
-        return JsonResponse({"error": True, "error_msg": "Yeni personel için şifre zorunludur."})
+        return JsonResponse({"error": True, "error_msg": _("Yeni personel için şifre zorunludur.")})
 
     user = Users(
         first_name=first_name,
