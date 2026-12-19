@@ -784,7 +784,7 @@ def scrap_index(request):
     return render(request, 'management/scraps/index.html', {
         'title': 'Hurda Yönetimi',
         'view_material_type': 'GOLD',
-        'page_heading': 'Hurda',
+        'page_heading': _('Hurda'),
     })
 
 
@@ -801,7 +801,7 @@ def silver_index(request):
     return render(request, 'management/scraps/index.html', {
         'title': 'Gümüş Yönetimi',
         'view_material_type': 'SILVER',
-        'page_heading': 'Gümüş',
+        'page_heading': _('Gümüş'),
     })
 
 
