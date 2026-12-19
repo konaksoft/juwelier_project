@@ -1,3 +1,4 @@
+from django.utils.translation import gettext as _
 import uuid
 from django.contrib.auth.decorators import login_required
 from django.http import HttpResponse, JsonResponse
@@ -107,7 +108,7 @@ def contact_forms_view(request):
 @platform_admin_required
 def add_contact_form(request):
     if request.method != 'POST':
-        return JsonResponse({'result': False, 'error': True, 'error_msg': 'Geçersiz istek.'})
+        return JsonResponse({'result': False, 'error': True, 'error_msg': _('Geçersiz istek.')})
 
     record_id = request.POST.get('record_id')
     full_name = request.POST.get('full_name')
@@ -182,7 +183,7 @@ def get_all(request):
 @platform_admin_required
 def delete(request):
     if request.method != 'POST':
-        return JsonResponse({'result': False, 'error': True, 'error_msg': 'Geçersiz istek.'})
+        return JsonResponse({'result': False, 'error': True, 'error_msg': _('Geçersiz istek.')})
 
     ids = request.POST.getlist('ids[]') or request.POST.getlist('ids')
     try:
@@ -196,7 +197,7 @@ def delete(request):
 @platform_admin_required
 def change_status(request):
     if request.method != 'POST':
-        return JsonResponse({'result': False, 'error': True, 'error_msg': 'Geçersiz istek.'})
+        return JsonResponse({'result': False, 'error': True, 'error_msg': _('Geçersiz istek.')})
 
     ids = request.POST.getlist('ids[]') or request.POST.getlist('ids')
 

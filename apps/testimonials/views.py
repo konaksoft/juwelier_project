@@ -1,4 +1,5 @@
 # apps/testimonials/views.py
+from django.utils.translation import gettext as _
 from django.contrib.auth.decorators import login_required
 from django.db import transaction
 from django.http import JsonResponse
@@ -47,7 +48,7 @@ def add(request):
         try:
             row = Testimonial.objects.get(id=testimonial_id)
         except Testimonial.DoesNotExist:
-            return JsonResponse({'error': True, 'error_msg': 'Kayıt bulunamadı!'}, status=404)
+            return JsonResponse({'error': True, 'error_msg': _('Kayıt bulunamadı!')}, status=404)
 
         row.full_name = full_name
         row.company_name = company_name

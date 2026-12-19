@@ -1,3 +1,4 @@
+from django.utils.translation import gettext as _kpt
 import secrets
 from django.template.loader import render_to_string
 from asn1crypto.core import Null
@@ -438,7 +439,7 @@ def set_personel(request):
 
         return JsonResponse({'result': True})
 
-    return JsonResponse({'result': False, 'error': True, 'error_msg': 'Geçersiz istek.'})
+    return JsonResponse({'result': False, 'error': True, 'error_msg': _kpt('Geçersiz istek.')})
 
 
 @login_required(login_url='login')
@@ -468,7 +469,7 @@ def send_message(request):
         except Exception as e:
             return JsonResponse({'result': False, 'error': True, 'error_msg': error_text(e)})
 
-    return JsonResponse({'result': False, 'error': True, 'error_msg': 'Geçersiz istek.'})
+    return JsonResponse({'result': False, 'error': True, 'error_msg': _kpt('Geçersiz istek.')})
 
 
 @login_required(login_url='login')
@@ -484,7 +485,7 @@ def delete(request):
             return JsonResponse({'result': True})
         except Exception as e:
             return JsonResponse({'result': False, 'error': True, 'error_msg': error_text(e)})
-    return JsonResponse({'result': False, 'error': True, 'error_msg': 'Geçersiz istek.'})
+    return JsonResponse({'result': False, 'error': True, 'error_msg': _kpt('Geçersiz istek.')})
 
 
 @login_required(login_url='login')
@@ -500,7 +501,7 @@ def change_status(request):
             return JsonResponse({'result': True})
         except Exception as e:
             return JsonResponse({'result': False, 'error': True, 'error_msg': error_text(e)})
-    return JsonResponse({'result': False, 'error': True, 'error_msg': 'Geçersiz istek.'})
+    return JsonResponse({'result': False, 'error': True, 'error_msg': _kpt('Geçersiz istek.')})
 
 
 @login_required
@@ -535,7 +536,7 @@ def support_end(request):
         description = request.POST.get("description")
 
         if not reason or not description:
-            return JsonResponse({'result': False, 'error': True, 'error_msg': 'Lütfen sebep ve açıklama giriniz.'})
+            return JsonResponse({'result': False, 'error': True, 'error_msg': _kpt('Lütfen sebep ve açıklama giriniz.')})
 
         try:
             perRequest = PersonelSupport.objects.get(id=request_id)
@@ -561,7 +562,7 @@ def support_end(request):
         except Exception as e:
             return JsonResponse({'result': False, 'error': True, 'error_msg': error_text(e)})
 
-    return JsonResponse({'result': False, 'error': True, 'error_msg': 'Geçersiz istek.'})
+    return JsonResponse({'result': False, 'error': True, 'error_msg': _kpt('Geçersiz istek.')})
 
 
 @login_required
@@ -576,7 +577,7 @@ def confirm_customer_verification(request, customer_id):
     now = timezone.now()
 
     if not code:
-        return JsonResponse({'error': True, 'error_msg': 'Lütfen doğrulama kodunu giriniz.'})
+        return JsonResponse({'error': True, 'error_msg': _kpt('Lütfen doğrulama kodunu giriniz.')})
 
     attempt_key = f'verify_customer_{c.pk}'
     if not try_attempt(attempt_key, VERIFY_LIMIT):
@@ -600,7 +601,7 @@ def confirm_customer_verification(request, customer_id):
     ).first()
 
     if not otp_record:
-        return JsonResponse({'error': True, 'error_msg': 'Kod geçersiz veya süresi dolmuş.'})
+        return JsonResponse({'error': True, 'error_msg': _kpt('Kod geçersiz veya süresi dolmuş.')})
     clear_attempts(attempt_key)
 
     # 1. Kodu kullanıldı olarak işaretle
@@ -759,7 +760,7 @@ def get_customer_detail_json(request):
         return JsonResponse({'result': True, 'data': data})
 
     except Customers.DoesNotExist:
-        return JsonResponse({'result': False, 'error_msg': 'Müşteri bulunamadı.'}, status=404)
+        return JsonResponse({'result': False, 'error_msg': _kpt('Müşteri bulunamadı.')}, status=404)
     except Exception as e:
         return JsonResponse({'result': False, 'error_msg': error_text(e)}, status=500)
 
@@ -803,7 +804,7 @@ def toggle_support_status(request):
             )
 
         return JsonResponse({'result': True})
-    return JsonResponse({'error': True, 'error_msg': 'Geçersiz istek'})
+    return JsonResponse({'error': True, 'error_msg': _kpt('Geçersiz istek')})
 
 
 @login_required
@@ -828,7 +829,7 @@ def reactivate_support(request):
         )
 
         return JsonResponse({'result': True})
-    return JsonResponse({'error': True, 'error_msg': 'Geçersiz istek'})
+    return JsonResponse({'error': True, 'error_msg': _kpt('Geçersiz istek')})
 
 
 def _extract_youtube_id(url_or_id):
@@ -896,11 +897,11 @@ def add_training_video(request):
         order = request.POST.get('order', '0')
 
         if not title or not youtube_url or not module_name:
-            return JsonResponse({'result': False, 'error_msg': 'Tüm zorunlu alanları doldurunuz.'})
+            return JsonResponse({'result': False, 'error_msg': _kpt('Tüm zorunlu alanları doldurunuz.')})
 
         youtube_id = _extract_youtube_id(youtube_url)
         if not youtube_id:
-            return JsonResponse({'result': False, 'error_msg': 'Geçerli bir YouTube linki veya ID giriniz.'})
+            return JsonResponse({'result': False, 'error_msg': _kpt('Geçerli bir YouTube linki veya ID giriniz.')})
 
         try:
             order_val = int(order)
@@ -927,7 +928,7 @@ def add_training_video(request):
         except Exception as e:
             return JsonResponse({'result': False, 'error_msg': error_text(e)})
 
-    return JsonResponse({'result': False, 'error_msg': 'Geçersiz istek.'})
+    return JsonResponse({'result': False, 'error_msg': _kpt('Geçersiz istek.')})
 
 
 @login_required
@@ -943,8 +944,8 @@ def delete_training_video(request):
             video.delete()
             return JsonResponse({'result': True})
         except TrainingVideo.DoesNotExist:
-            return JsonResponse({'result': False, 'error_msg': 'Video bulunamadı.'})
+            return JsonResponse({'result': False, 'error_msg': _kpt('Video bulunamadı.')})
         except Exception as e:
             return JsonResponse({'result': False, 'error_msg': error_text(e)})
 
-    return JsonResponse({'result': False, 'error_msg': 'Geçersiz istek.'})
+    return JsonResponse({'result': False, 'error_msg': _kpt('Geçersiz istek.')})
