@@ -1,4 +1,5 @@
 # apps/roles/views.py
+from django.utils.translation import gettext as _
 from django.contrib.auth.decorators import login_required
 from django.core.exceptions import PermissionDenied
 from django.db import transaction
@@ -200,7 +201,7 @@ def detail_role(request, record_id):
             if request.headers.get('x-requested-with') == 'XMLHttpRequest':
                 return JsonResponse({'result': True})
 
-            messages.success(request, 'Rol başarıyla güncellendi.')
+            messages.success(request, _('Rol başarıyla güncellendi.'))
             return redirect('roles:detail', record_id=str(role.id))
 
         except Exception as e:
