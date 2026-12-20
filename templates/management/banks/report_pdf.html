@@ -1,8 +1,9 @@
+{% load i18n kp_i18n %}
 <!DOCTYPE html>
-<html lang="tr">
+{% get_current_language as KP_LC %}<html lang="{{ KP_LC }}">
 <head>
     <meta charset="utf-8"/>
-    <title>{{ account.name }} - Kasa Raporu</title>
+    <title>{{ account.name|kp_num }} {% trans "- Kasa Raporu" %}</title>
     <style>
         @page {
             size: A4 landscape;
@@ -216,12 +217,12 @@
     <table class="antet">
         <tr>
             <td class="left-col">
-                <div class="brand">{{ store.title|default:"Kuyum Plus" }}</div>
-                <div class="brand-sub">{{ store.address|default:"" }}</div>
+                <div class="brand">{{ store.title|default:"Kuyum Plus"|kp_num }}</div>
+                <div class="brand-sub">{{ store.address|default:""|kp_num }}</div>
             </td>
             <td class="right-col">
-                <div class="doc-title">{{ account.name }} — Kasa Raporu</div>
-                <div class="doc-period">Donem: {{ date_from }} — {{ date_to }}</div>
+                <div class="doc-title">{{ account.name|kp_num }} {% trans "— Kasa Raporu" %}</div>
+                <div class="doc-period">{% trans "Donem:" %} {{ date_from|kp_num }} — {{ date_to|kp_num }}</div>
             </td>
         </tr>
     </table>
@@ -231,10 +232,10 @@
     <!-- ══════ HESAP BILGILERi ══════ -->
     <table class="info-row">
         <tr>
-            <td><span class="lbl">Hesap Tipi:</span> <span class="val">{{ account.get_account_type_display }}</span></td>
-            <td><span class="lbl">Banka / Kurum:</span> <span class="val">{{ account.bank_name|default:"-" }}</span></td>
-            <td><span class="lbl">IBAN:</span> <span class="val">{{ account.iban|default:"-" }}</span></td>
-            <td><span class="lbl">Para Birimi:</span> <span class="val">{{ account.currency }}</span></td>
+            <td><span class="lbl">{% trans "Hesap Tipi:" %}</span> <span class="val">{{ account.get_account_type_display|kp_num }}</span></td>
+            <td><span class="lbl">{% trans "Banka / Kurum:" %}</span> <span class="val">{{ account.bank_name|default:"-"|kp_num }}</span></td>
+            <td><span class="lbl">{% trans "IBAN:" %}</span> <span class="val">{{ account.iban|default:"-"|kp_num }}</span></td>
+            <td><span class="lbl">{% trans "Para Birimi:" %}</span> <span class="val">{{ account.currency|kp_num }}</span></td>
         </tr>
     </table>
 
@@ -244,20 +245,20 @@
     <table class="kpi-row">
         <tr>
             <td class="kpi-cell kpi-green">
-                <div class="kpi-label">Toplam Giris</div>
-                <div class="kpi-value">{{ summary.total_in|floatformat:2 }} {% if account.currency != 'FX' %}{{ account.currency }}{% else %}€{% endif %}</div>
+                <div class="kpi-label">{% trans "Toplam Giris" %}</div>
+                <div class="kpi-value">{{ summary.total_in|floatformat:2|kp_num }} {% if account.currency != 'FX' %}{{ account.currency|kp_num }}{% else %}€{% endif %}</div>
             </td>
             <td class="kpi-cell kpi-red">
-                <div class="kpi-label">Toplam Cikis</div>
-                <div class="kpi-value">{{ summary.total_out|floatformat:2 }} {% if account.currency != 'FX' %}{{ account.currency }}{% else %}€{% endif %}</div>
+                <div class="kpi-label">{% trans "Toplam Cikis" %}</div>
+                <div class="kpi-value">{{ summary.total_out|floatformat:2|kp_num }} {% if account.currency != 'FX' %}{{ account.currency|kp_num }}{% else %}€{% endif %}</div>
             </td>
             <td class="kpi-cell kpi-orange">
-                <div class="kpi-label">Komisyon Kesintisi</div>
-                <div class="kpi-value">{{ summary.total_commission|floatformat:2 }} {% if account.currency != 'FX' %}{{ account.currency }}{% else %}€{% endif %}</div>
+                <div class="kpi-label">{% trans "Komisyon Kesintisi" %}</div>
+                <div class="kpi-value">{{ summary.total_commission|floatformat:2|kp_num }} {% if account.currency != 'FX' %}{{ account.currency|kp_num }}{% else %}€{% endif %}</div>
             </td>
             <td class="kpi-cell {% if summary.balance_net >= 0 %}kpi-blue{% else %}kpi-red{% endif %}">
-                <div class="kpi-label">Net Kasa</div>
-                <div class="kpi-value">{{ summary.balance_net|floatformat:2 }} {% if account.currency != 'FX' %}{{ account.currency }}{% else %}€{% endif %}</div>
+                <div class="kpi-label">{% trans "Net Kasa" %}</div>
+                <div class="kpi-value">{{ summary.balance_net|floatformat:2|kp_num }} {% if account.currency != 'FX' %}{{ account.currency|kp_num }}{% else %}€{% endif %}</div>
             </td>
         </tr>
     </table>
@@ -269,7 +270,7 @@
             {% for code, amount in fx_breakdown.items %}
             <td class="kpi-cell kpi-blue" style="padding: 4px 8px;">
                 <div class="kpi-label" style="font-size: 8px;">{{ code }}</div>
-                <div class="kpi-value" style="font-size: 11px;">{{ amount }}</div>
+                <div class="kpi-value" style="font-size: 11px;">{{ amount|kp_num }}</div>
             </td>
             {% endfor %}
         </tr>
@@ -280,36 +281,36 @@
     <table class="tbl">
         <thead>
             <tr>
-                <th style="width:11%;">Tarih</th>
-                <th style="width:9%;">Islem No</th>
-                <th style="width:11%;">Odeme Tipi</th>
-                <th style="width:6%;">Yon</th>
-                <th style="width:13%;">Brut Tutar</th>
-                <th style="width:13%;">Net Tutar</th>
-                <th style="width:10%;">Komisyon</th>
-                <th style="width:27%;">Musteri</th>
+                <th style="width:11%;">{% trans "Tarih" %}</th>
+                <th style="width:9%;">{% trans "Islem No" %}</th>
+                <th style="width:11%;">{% trans "Odeme Tipi" %}</th>
+                <th style="width:6%;">{% trans "Yon" %}</th>
+                <th style="width:13%;">{% trans "Brut Tutar" %}</th>
+                <th style="width:13%;">{% trans "Net Tutar" %}</th>
+                <th style="width:10%;">{% trans "Komisyon" %}</th>
+                <th style="width:27%;">{% trans "Musteri" %}</th>
             </tr>
         </thead>
         <tbody>
             {% for row in rows %}
             <tr>
-                <td class="{% if row.direction == 'Giris' %}row-in{% else %}row-out{% endif %}">{{ row.date }}</td>
-                <td class="text-center">{{ row.process_no }}</td>
-                <td>{{ row.payment_type_display }}</td>
+                <td class="{% if row.direction == 'Giris' %}row-in{% else %}row-out{% endif %}">{{ row.date|kp_num }}</td>
+                <td class="text-center">{{ row.process_no|kp_num }}</td>
+                <td>{{ row.payment_type_display|kp_num }}</td>
                 <td class="text-center {% if row.direction == 'Giris' %}dir-in{% else %}dir-out{% endif %}">
-                    {{ row.direction }}
+                    {{ row.direction|kp_num }}
                 </td>
-                <td class="text-right">{{ row.amount|floatformat:2 }} {{ row.currency }}</td>
-                <td class="text-right">{{ row.net_amount|floatformat:2 }} {{ row.currency }}</td>
+                <td class="text-right">{{ row.amount|floatformat:2|kp_num }} {{ row.currency|kp_num }}</td>
+                <td class="text-right">{{ row.net_amount|floatformat:2|kp_num }} {{ row.currency|kp_num }}</td>
                 <td class="text-right comm">
-                    {% if row.commission_amount %}{{ row.commission_amount|floatformat:2 }}{% else %}-{% endif %}
+                    {% if row.commission_amount %}{{ row.commission_amount|floatformat:2|kp_num }}{% else %}-{% endif %}
                 </td>
-                <td>{{ row.customer_name }}</td>
+                <td>{{ row.customer_name|kp_num }}</td>
             </tr>
             {% empty %}
             <tr>
                 <td colspan="8" class="text-center" style="padding:15px; color:#999;">
-                    Bu donemde islem bulunamadi.
+                    {% trans "Bu donemde islem bulunamadi." %}
                 </td>
             </tr>
             {% endfor %}
@@ -319,35 +320,35 @@
     <!-- ══════ OZET KUTUSU ══════ -->
     <table class="summary-box">
         <tr>
-            <td class="s-label">Toplam Giris:</td>
-            <td class="s-value" style="color:#166534;">{{ summary.total_in|floatformat:2 }} {% if account.currency != 'FX' %}{{ account.currency }}{% else %}€{% endif %}</td>
+            <td class="s-label">{% trans "Toplam Giris:" %}</td>
+            <td class="s-value" style="color:#166534;">{{ summary.total_in|floatformat:2|kp_num }} {% if account.currency != 'FX' %}{{ account.currency|kp_num }}{% else %}€{% endif %}</td>
         </tr>
         <tr>
-            <td class="s-label">Toplam Cikis:</td>
-            <td class="s-value" style="color:#991b1b;">{{ summary.total_out|floatformat:2 }} {% if account.currency != 'FX' %}{{ account.currency }}{% else %}€{% endif %}</td>
+            <td class="s-label">{% trans "Toplam Cikis:" %}</td>
+            <td class="s-value" style="color:#991b1b;">{{ summary.total_out|floatformat:2|kp_num }} {% if account.currency != 'FX' %}{{ account.currency|kp_num }}{% else %}€{% endif %}</td>
         </tr>
         <tr>
-            <td class="s-label">Komisyon Kesintisi:</td>
-            <td class="s-value" style="color:#92400e;">{{ summary.total_commission|floatformat:2 }} {% if account.currency != 'FX' %}{{ account.currency }}{% else %}€{% endif %}</td>
+            <td class="s-label">{% trans "Komisyon Kesintisi:" %}</td>
+            <td class="s-value" style="color:#92400e;">{{ summary.total_commission|floatformat:2|kp_num }} {% if account.currency != 'FX' %}{{ account.currency|kp_num }}{% else %}€{% endif %}</td>
         </tr>
         {% if fx_breakdown %}
         {% for code, amount in fx_breakdown.items %}
         <tr>
-            <td class="s-label">{{ code }} Bakiye:</td>
-            <td class="s-value" style="color:#1e40af;">{{ amount }} {{ code }}</td>
+            <td class="s-label">{{ code }} {% trans "Bakiye:" %}</td>
+            <td class="s-value" style="color:#1e40af;">{{ amount|kp_num }} {{ code }}</td>
         </tr>
         {% endfor %}
         {% endif %}
         <tr class="s-total">
-            <td class="s-label" style="color:#fff;">NET KASA:</td>
-            <td class="s-value" style="color:#fff;">{{ summary.balance_net|floatformat:2 }} {% if account.currency != 'FX' %}{{ account.currency }}{% else %}€{% endif %}</td>
+            <td class="s-label" style="color:#fff;">{% trans "NET KASA:" %}</td>
+            <td class="s-value" style="color:#fff;">{{ summary.balance_net|floatformat:2|kp_num }} {% if account.currency != 'FX' %}{{ account.currency|kp_num }}{% else %}€{% endif %}</td>
         </tr>
     </table>
 
     <!-- ══════ FOOTER ══════ -->
     <div class="footer">
-        <span class="left">Toplam {{ rows|length }} islem kaydi</span>
-        <span>Olusturulma: {{ print_datetime }} — {{ store.title|default:"Kuyum Plus" }}</span>
+        <span class="left">{% trans "Toplam" %} {{ rows|length|kp_num }} {% trans "islem kaydi" %}</span>
+        <span>{% trans "Olusturulma:" %} {{ print_datetime|kp_num }} — {{ store.title|default:"Kuyum Plus"|kp_num }}</span>
     </div>
 
 </body>

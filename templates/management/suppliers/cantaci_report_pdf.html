@@ -1,9 +1,10 @@
+{% load i18n kp_i18n %}
 {% load static %}
 <!DOCTYPE html>
 <html>
 <head>
     <meta charset="utf-8">
-    <title>Çantacı Ekstre Raporu</title>
+    <title>{% trans "Çantacı Ekstre Raporu" %}</title>
     <style>
         @page {
             size: A4;
@@ -67,13 +68,13 @@
     <table class="header-table">
         <tr>
             <td style="width: 60%;">
-                <h2 style="margin: 0; color: #0F1B2B;">Çantacı Ekstre Raporu</h2>
-                <p style="margin: 3px 0; font-size: 9pt; color: #666;">{{ record.company_name }}</p>
-                {% if record.phone %}<p style="margin: 2px 0; font-size: 8pt; color: #999;">Tel: {{ record.phone }}</p>{% endif %}
+                <h2 style="margin: 0; color: #0F1B2B;">{% trans "Çantacı Ekstre Raporu" %}</h2>
+                <p style="margin: 3px 0; font-size: 9pt; color: #666;">{{ record.company_name|kp_num }}</p>
+                {% if record.phone %}<p style="margin: 2px 0; font-size: 8pt; color: #999;">{% trans "Tel:" %} {{ record.phone|kp_num }}</p>{% endif %}
             </td>
             <td style="width: 40%; text-align: right;">
-                <p style="margin: 2px 0; font-size: 9pt;"><strong>Tarih:</strong> {{ report_date }}</p>
-                <p style="margin: 2px 0; font-size: 9pt;"><strong>Düzenleyen:</strong> {{ authorized }}</p>
+                <p style="margin: 2px 0; font-size: 9pt;"><strong>{% trans "Tarih:" %}</strong> {{ report_date|kp_num }}</p>
+                <p style="margin: 2px 0; font-size: 9pt;"><strong>{% trans "Düzenleyen:" %}</strong> {{ authorized|kp_num }}</p>
             </td>
         </tr>
     </table>
@@ -84,22 +85,22 @@
     <table class="kpi-table">
         <tr>
             <td>
-                <div class="kpi-label">Toplam Hurda Verildi</div>
-                <div class="kpi-value">{{ toplam_hurda_has|floatformat:3 }} HAS</div>
-                <div style="font-size: 8pt; color: #999;">{{ toplam_hurda_gram|floatformat:3 }} Gr</div>
+                <div class="kpi-label">{% trans "Toplam Hurda Verildi" %}</div>
+                <div class="kpi-value">{{ toplam_hurda_has|floatformat:3|kp_num }} {% trans "HAS" %}</div>
+                <div style="font-size: 8pt; color: #999;">{{ toplam_hurda_gram|floatformat:3|kp_num }} Gr</div>
             </td>
             <td>
-                <div class="kpi-label">Toplam Ürün Alındı</div>
-                <div class="kpi-value">{{ toplam_urun_has|floatformat:3 }} HAS</div>
-                <div style="font-size: 8pt; color: #999;">{{ toplam_urun_gram|floatformat:3 }} Gr</div>
+                <div class="kpi-label">{% trans "Toplam Ürün Alındı" %}</div>
+                <div class="kpi-value">{{ toplam_urun_has|floatformat:3|kp_num }} {% trans "HAS" %}</div>
+                <div style="font-size: 8pt; color: #999;">{{ toplam_urun_gram|floatformat:3|kp_num }} Gr</div>
             </td>
             <td>
-                <div class="kpi-label">Net Bakiye</div>
+                <div class="kpi-label">{% trans "Net Bakiye" %}</div>
                 <div class="kpi-value" style="color: {% if net_bakiye_has >= 0 %}#27ae60{% else %}#c0392b{% endif %};">
-                    {{ net_bakiye_has|floatformat:3 }} HAS
+                    {{ net_bakiye_has|floatformat:3|kp_num }} {% trans "HAS" %}
                 </div>
                 <div style="font-size: 8pt; color: #999;">
-                    {% if net_bakiye_has > 0 %}Çantacı Borçlu{% elif net_bakiye_has < 0 %}Biz Borçluyuz{% else %}Dengede{% endif %}
+                    {% if net_bakiye_has > 0 %}{% trans "Çantacı Borçlu" %}{% elif net_bakiye_has < 0 %}{% trans "Biz Borçluyuz" %}{% else %}Dengede{% endif %}
                 </div>
             </td>
         </tr>
@@ -109,44 +110,44 @@
     <table class="data-table">
         <thead>
         <tr>
-            <th>Tarih</th>
-            <th>İşlem Tipi</th>
-            <th>Açıklama</th>
-            <th class="text-right">Gram</th>
-            <th class="text-right">HAS Değeri</th>
-            <th class="text-right">TL Tutar</th>
+            <th>{% trans "Tarih" %}</th>
+            <th>{% trans "İşlem Tipi" %}</th>
+            <th>{% trans "Açıklama" %}</th>
+            <th class="text-right">{% trans "Gram" %}</th>
+            <th class="text-right">{% trans "HAS Değeri" %}</th>
+            <th class="text-right">{% trans "TL Tutar" %}</th>
         </tr>
         </thead>
         <tbody>
         {% for h in hareketler %}
             <tr>
-                <td>{{ h.created_on|date:"d.m.Y H:i" }}</td>
+                <td>{{ h.created_on|date:"d.m.Y H:i"|kp_num }}</td>
                 <td>
                     {% if h.cantaci_tx_type == 'HURDA_VERILDI' %}
-                        <span class="badge-hurda">Hurda Verildi</span>
+                        <span class="badge-hurda">{% trans "Hurda Verildi" %}</span>
                     {% elif h.cantaci_tx_type == 'URUN_ALINDI' %}
-                        <span class="badge-urun">Ürün Alındı</span>
+                        <span class="badge-urun">{% trans "Ürün Alındı" %}</span>
                     {% elif h.cantaci_tx_type == 'ODEME' %}
-                        <span class="badge-odeme">Ödeme</span>
+                        <span class="badge-odeme">{% trans "Ödeme" %}</span>
                     {% elif h.cantaci_tx_type == 'TAHSILAT' %}
-                        <span class="badge-tahsilat">Tahsilat</span>
+                        <span class="badge-tahsilat">{% trans "Tahsilat" %}</span>
                     {% else %}
-                        {{ h.cantaci_tx_type|default:"-" }}
+                        {{ h.cantaci_tx_type|default:"-"|kp_num }}
                     {% endif %}
                 </td>
-                <td>{{ h.description|default:"-" }}</td>
-                <td class="text-right">{% if h.quantity_gram %}{{ h.quantity_gram|floatformat:3 }}{% else %}-{% endif %}</td>
-                <td class="text-right">{% if h.currency == 'HS' %}{{ h.amount_value|floatformat:3 }}{% else %}-{% endif %}</td>
-                <td class="text-right">{% if h.currency == 'TRY' %}{{ h.amount_value|floatformat:2 }}{% else %}-{% endif %}</td>
+                <td>{{ h.description|default:"-"|kp_num }}</td>
+                <td class="text-right">{% if h.quantity_gram %}{{ h.quantity_gram|floatformat:3|kp_num }}{% else %}-{% endif %}</td>
+                <td class="text-right">{% if h.currency == 'HS' %}{{ h.amount_value|floatformat:3|kp_num }}{% else %}-{% endif %}</td>
+                <td class="text-right">{% if h.currency == 'TRY' %}{{ h.amount_value|floatformat:2|kp_num }}{% else %}-{% endif %}</td>
             </tr>
         {% empty %}
-            <tr><td colspan="6" class="text-center" style="padding: 20px; color: #999;">Henüz işlem kaydı bulunmamaktadır.</td></tr>
+            <tr><td colspan="6" class="text-center" style="padding: 20px; color: #999;">{% trans "Henüz işlem kaydı bulunmamaktadır." %}</td></tr>
         {% endfor %}
         </tbody>
     </table>
 
     <div class="footer">
-        <p>Bu rapor Kuyum Plus sistemi tarafından otomatik olarak oluşturulmuştur.</p>
+        <p>{% trans "Bu rapor Kuyum Plus sistemi tarafından otomatik olarak oluşturulmuştur." %}</p>
     </div>
 
 </body>

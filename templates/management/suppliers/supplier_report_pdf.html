@@ -1,9 +1,10 @@
+{% load i18n kp_i18n %}
 {% load static %}
 <!DOCTYPE html>
 <html>
 <head>
     <meta charset="utf-8">
-    <title>Tedarikçi Detay Raporu</title>
+    <title>{% trans "Tedarikçi Detay Raporu" %}</title>
     <style>
         @page {
             size: A4;
@@ -181,14 +182,14 @@
     <table border="0">
         <tr>
             <td style="width: 50%;">
-                <div class="report-title">{{ company_name }}</div>
-                <div style="font-size: 10pt; color: #d4af37;">TEDARİKÇİ DETAY RAPORU</div>
+                <div class="report-title">{{ company_name|kp_num }}</div>
+                <div style="font-size: 10pt; color: #d4af37;">{% trans "TEDARİKÇİ DETAY RAPORU" %}</div>
             </td>
             <td style="width: 50%; text-align: right;">
                 <div class="meta-info">
-                    <strong>Rapor Tarihi:</strong> {{ report_date }}<br>
-                    <strong>Rapor No:</strong> {{ report_no }}<br>
-                    <strong>Oluşturan:</strong> {{ authorized }}
+                    <strong>{% trans "Rapor Tarihi:" %}</strong> {{ report_date|kp_num }}<br>
+                    <strong>{% trans "Rapor No:" %}</strong> {{ report_no|kp_num }}<br>
+                    <strong>{% trans "Oluşturan:" %}</strong> {{ authorized|kp_num }}
                 </div>
             </td>
         </tr>
@@ -199,18 +200,18 @@
     <tr>
         <td style="width: 55%; padding-right: 15px;">
             <div class="supplier-box">
-                <div class="sup-name">{{ record.company_name }}</div>
+                <div class="sup-name">{{ record.company_name|kp_num }}</div>
                 <table border="0">
                     <tr>
                         <td>
-                            <strong>Yetkili:</strong> {{ record.person_name }} {{ record.person_surname }}<br>
-                            <strong>Telefon:</strong> {{ record.phone|default:"-" }}
+                            <strong>{% trans "Yetkili:" %}</strong> {{ record.person_name|kp_num }} {{ record.person_surname|kp_num }}<br>
+                            <strong>{% trans "Telefon:" %}</strong> {{ record.phone|default:"-"|kp_num }}
                         </td>
                     </tr>
                     <tr>
                         <td style="padding-top:5px;">
-                            <strong>Vergi:</strong> {{ record.tax_office.name }} - {{ record.tax_number }}<br>
-                            <strong>Konum:</strong> {{ record.city.name }} / {{ record.district.name }}
+                            <strong>{% trans "Vergi:" %}</strong> {{ record.tax_office.name|kp_num }} - {{ record.tax_number|kp_num }}<br>
+                            <strong>{% trans "Konum:" %}</strong> {{ record.city.name|kp_num }} / {{ record.district.name|kp_num }}
                         </td>
                     </tr>
                 </table>
@@ -218,23 +219,23 @@
         </td>
 
         <td style="width: 45%;">
-            <div class="section-header" style="margin-top: 0; font-size: 10pt;">GÜNCEL BAKİYELER</div>
+            <div class="section-header" style="margin-top: 0; font-size: 10pt;">{% trans "GÜNCEL BAKİYELER" %}</div>
             <table class="data-table">
                 <thead>
                 <tr>
-                    <th>Döviz</th>
-                    <th class="text-end">Net Durum</th>
+                    <th>{% trans "Döviz" %}</th>
+                    <th class="text-end">{% trans "Net Durum" %}</th>
                 </tr>
                 </thead>
                 <tbody>
                 {% for bal in balance_list %}
                     <tr>
-                        <td style="font-weight: bold;">{{ bal.currency }}</td>
+                        <td style="font-weight: bold;">{{ bal.currency|kp_num }}</td>
                         <td class="text-end">
                             {% if bal.net > 0 %}
-                                <span class="text-success">{{ bal.net|floatformat:2 }} (ALACAK)</span>
+                                <span class="text-success">{{ bal.net|floatformat:2|kp_num }} {% trans "(ALACAK)" %}</span>
                             {% elif bal.net < 0 %}
-                                <span class="text-danger">{{ bal.net|stringformat:"+f"|slice:"1:"|floatformat:2 }} (BORÇ)</span>
+                                <span class="text-danger">{{ bal.net|stringformat:"+f"|slice:"1:"|floatformat:2|kp_num }} {% trans "(BORÇ)" %}</span>
                             {% else %}
                                 <span class="text-muted">0,00</span>
                             {% endif %}
@@ -242,7 +243,7 @@
                     </tr>
                 {% empty %}
                     <tr>
-                        <td colspan="2" class="text-center text-muted">Bakiye kaydı yok.</td>
+                        <td colspan="2" class="text-center text-muted">{% trans "Bakiye kaydı yok." %}</td>
                     </tr>
                 {% endfor %}
                 </tbody>
@@ -255,56 +256,56 @@
     <tr>
         <td class="kpi-cell">
             <div class="kpi-box">
-                <div class="kpi-label">Toplam Hacim</div>
-                <div class="kpi-val" style="color: #d4af37;">{{ kpi_volume|floatformat:2 }} Gr</div>
+                <div class="kpi-label">{% trans "Toplam Hacim" %}</div>
+                <div class="kpi-val" style="color: #d4af37;">{{ kpi_volume|floatformat:2|kp_num }} Gr</div>
             </div>
         </td>
         <td class="kpi-cell">
             <div class="kpi-box">
-                <div class="kpi-label">Toplam İşlem</div>
-                <div class="kpi-val">{{ kpi_tx_count }} Adet</div>
+                <div class="kpi-label">{% trans "Toplam İşlem" %}</div>
+                <div class="kpi-val">{{ kpi_tx_count|kp_num }} {% trans "Adet" %}</div>
             </div>
         </td>
         <td class="kpi-cell">
             <div class="kpi-box">
-                <div class="kpi-label">İade Oranı</div>
+                <div class="kpi-label">{% trans "İade Oranı" %}</div>
                 <div class="kpi-val {% if kpi_return_rate > 5 %}text-danger{% else %}text-success{% endif %}">
-                    % {{ kpi_return_rate|floatformat:2 }}
+                    % {{ kpi_return_rate|floatformat:2|kp_num }}
                 </div>
             </div>
         </td>
         <td class="kpi-cell">
             <div class="kpi-box">
-                <div class="kpi-label">Son Hareket</div>
+                <div class="kpi-label">{% trans "Son Hareket" %}</div>
                 <div class="kpi-val" style="font-size: 11pt; padding-top:4px;">
-                    {{ kpi_last_date|date:"d.m.Y"|default:"-" }}
+                    {{ kpi_last_date|date:"d.m.Y"|default:"-"|kp_num }}
                 </div>
             </div>
         </td>
     </tr>
 </table>
 
-<div class="section-header">En Çok Çalışılan Ürün Grupları</div>
+<div class="section-header">{% trans "En Çok Çalışılan Ürün Grupları" %}</div>
 <table class="data-table">
     <thead>
     <tr>
-        <th width="40%">Ürün Adı</th>
-        <th width="30%">Kategori</th>
-        <th width="15%" class="text-end">Adet</th>
-        <th width="15%" class="text-end">Hacim</th>
+        <th width="40%">{% trans "Ürün Adı" %}</th>
+        <th width="30%">{% trans "Kategori" %}</th>
+        <th width="15%" class="text-end">{% trans "Adet" %}</th>
+        <th width="15%" class="text-end">{% trans "Hacim" %}</th>
     </tr>
     </thead>
     <tbody>
     {% for prod in top_products %}
         <tr>
-            <td>{{ prod.product__name }}</td>
-            <td>{{ prod.product__category__name|default:"-" }}</td>
-            <td class="text-end">{{ prod.total_qty|default:"0" }}</td>
-            <td class="text-end" style="font-weight: bold; color: #d4af37;">{{ prod.total_gr|floatformat:2 }} Gr</td>
+            <td>{{ prod.product__name|kp_num }}</td>
+            <td>{{ prod.product__category__name|default:"-"|kp_num }}</td>
+            <td class="text-end">{{ prod.total_qty|default:"0"|kp_num }}</td>
+            <td class="text-end" style="font-weight: bold; color: #d4af37;">{{ prod.total_gr|floatformat:2|kp_num }} Gr</td>
         </tr>
     {% empty %}
         <tr>
-            <td colspan="4" style="text-align:center; color:#777;">Veri yok.</td>
+            <td colspan="4" style="text-align:center; color:#777;">{% trans "Veri yok." %}</td>
         </tr>
     {% endfor %}
     </tbody>
@@ -312,46 +313,46 @@
 
 <br>
 
-<div class="section-header">Son 50 Finansal Hareket</div>
+<div class="section-header">{% trans "Son 50 Finansal Hareket" %}</div>
 <table class="data-table">
     <thead>
     <tr>
-        <th width="15%">Tarih</th>
-        <th width="15%">Belge No</th>
-        <th width="10%">Yön</th>
-        <th width="30%">Açıklama / Ürün</th>
-        <th width="10%" class="text-end">Miktar</th>
-        <th width="20%" class="text-end">Tutar (HS)</th>
+        <th width="15%">{% trans "Tarih" %}</th>
+        <th width="15%">{% trans "Belge No" %}</th>
+        <th width="10%">{% trans "Yön" %}</th>
+        <th width="30%">{% trans "Açıklama / Ürün" %}</th>
+        <th width="10%" class="text-end">{% trans "Miktar" %}</th>
+        <th width="20%" class="text-end">{% trans "Tutar (HS)" %}</th>
     </tr>
     </thead>
     <tbody>
     {% for p in transactions %}
         <tr>
-            <td>{{ p.date|date:"d.m.Y H:i" }}</td>
+            <td>{{ p.date|date:"d.m.Y H:i"|kp_num }}</td>
             <!-- FAZ 11 / SYNC-03: process_no monospace + vurgu (eşleştirme için) -->
-            <td style="font-family: monospace; font-size: 8pt; color: #555;">{{ p.process_no }}</td>
+            <td style="font-family: monospace; font-size: 8pt; color: #555;">{{ p.process_no|kp_num }}</td>
             <td>
                 {% if p.transaction_type in 'PURCHASE,STOCK_IN,ORDER_IN' %}
-                    <span class="text-danger" style="font-size:8pt;">▼ GİRİŞ</span>
+                    <span class="text-danger" style="font-size:8pt;">{% trans "▼ GİRİŞ" %}</span>
                 {% else %}
-                    <span class="text-success" style="font-size:8pt;">▲ ÇIKIŞ</span>
+                    <span class="text-success" style="font-size:8pt;">{% trans "▲ ÇIKIŞ" %}</span>
                 {% endif %}
             </td>
-            <td>{{ p.product.name|default:p.get_transaction_type_display|truncatechars:25 }}</td>
+            <td>{{ p.product.name|default:p.get_transaction_type_display|truncatechars:25|kp_num }}</td>
             <td class="text-end">
                 {% if p.product.is_gram_bullion %}
-                    {{ p.gram|floatformat:2 }} Gr
+                    {{ p.gram|floatformat:2|kp_num }} Gr
                 {% else %}
-                    {{ p.piece }} Ad
+                    {{ p.piece|kp_num }} {% trans "Ad" %}
                 {% endif %}
             </td>
             <td class="text-end" style="font-weight:bold;">
-                {{ p.price_hs|floatformat:2 }}
+                {{ p.price_hs|floatformat:2|kp_num }}
             </td>
         </tr>
     {% empty %}
         <tr>
-            <td colspan="6" style="text-align:center; color:#777;">Hareket yok.</td>
+            <td colspan="6" style="text-align:center; color:#777;">{% trans "Hareket yok." %}</td>
         </tr>
     {% endfor %}
     </tbody>
@@ -365,45 +366,44 @@
 <!-- ════════════════════════════════════════════════════════════════════ -->
 {% if adjustment_entries %}
     <div class="section-header" style="margin-top: 25px; background: #fff5e6; color: #b56500;">
-        Mutabakat Düzeltmeleri (Cari Sıfırlama / Eşitleme)
+        {% trans "Mutabakat Düzeltmeleri (Cari Sıfırlama / Eşitleme)" %}
     </div>
     <table class="data-table">
         <thead>
         <tr style="background: #fff5e6;">
-            <th width="15%">Tarih</th>
-            <th width="22%">Düzeltme Fişi No</th>
-            <th width="10%">Yön</th>
-            <th width="10%">Para Birimi</th>
-            <th width="13%" class="text-end">Tutar</th>
-            <th width="30%">Açıklama</th>
+            <th width="15%">{% trans "Tarih" %}</th>
+            <th width="22%">{% trans "Düzeltme Fişi No" %}</th>
+            <th width="10%">{% trans "Yön" %}</th>
+            <th width="10%">{% trans "Para Birimi" %}</th>
+            <th width="13%" class="text-end">{% trans "Tutar" %}</th>
+            <th width="30%">{% trans "Açıklama" %}</th>
         </tr>
         </thead>
         <tbody>
         {% for adj in adjustment_entries %}
             <tr>
-                <td>{{ adj.created_on|date:"d.m.Y H:i" }}</td>
-                <td style="font-family: monospace; font-size: 8pt;">{{ adj.process_no }}</td>
+                <td>{{ adj.created_on|date:"d.m.Y H:i"|kp_num }}</td>
+                <td style="font-family: monospace; font-size: 8pt;">{{ adj.process_no|kp_num }}</td>
                 <td>
                     {% if adj.transaction_type == 'ENTRY' %}
-                        <span class="text-danger" style="font-size:8pt;">▼ ENTRY</span>
+                        <span class="text-danger" style="font-size:8pt;">{% trans "▼ ENTRY" %}</span>
                     {% else %}
                         <span class="text-success" style="font-size:8pt;">▲ EXIT</span>
                     {% endif %}
                 </td>
-                <td><strong>{{ adj.currency }}</strong></td>
+                <td><strong>{{ adj.currency|kp_num }}</strong></td>
                 <td class="text-end" style="font-weight:bold;">
-                    {{ adj.amount_value|floatformat:3 }}
+                    {{ adj.amount_value|floatformat:3|kp_num }}
                 </td>
                 <td style="font-size: 8pt; color: #555;">
-                    {{ adj.description|default:"-"|truncatechars:60 }}
+                    {{ adj.description|default:"-"|truncatechars:60|kp_num }}
                 </td>
             </tr>
         {% endfor %}
         </tbody>
     </table>
     <div style="font-size: 7pt; color: #888; margin-top: 5px; font-style: italic;">
-        Yukarıdaki kayıtlar Immutable Ledger uyumlu mutabakat düzeltmesidir.
-        Mevcut hareketler silinmemiş, ters yönde yeni kayıt açılmıştır.
+        {% trans "Yukarıdaki kayıtlar Immutable Ledger uyumlu mutabakat düzeltmesidir. Mevcut hareketler silinmemiş, ters yönde yeni kayıt açılmıştır." %}
     </div>
 {% endif %}
 
@@ -411,15 +411,15 @@
     <tr>
         <td width="50%" align="center">
             <div style="width: 80%; border-top: 1px solid #333; padding-top: 5px;">
-                <strong>TESLİM EDEN (FİRMA)</strong><br><br>
-                İmza / Kaşe
+                <strong>{% trans "TESLİM EDEN (FİRMA)" %}</strong><br><br>
+                {% trans "İmza / Kaşe" %}
             </div>
         </td>
         <td width="50%" align="center">
             <div style="width: 80%; border-top: 1px solid #333; padding-top: 5px;">
-                <strong>TESLİM ALAN (KUYUMCU)</strong><br>
-                {{ company_name }}<br>
-                İmza
+                <strong>{% trans "TESLİM ALAN (KUYUMCU)" %}</strong><br>
+                {{ company_name|kp_num }}<br>
+                {% trans "İmza" %}
             </div>
         </td>
     </tr>
@@ -427,7 +427,7 @@
 
 <div id="footerContent"
      style="text-align: center; color: #888; font-size: 8pt; border-top: 1px solid #ccc; padding-top: 5px;">
-    Kuyum Plus Kuyumculuk Yönetim Sistemi tarafından otomatik olarak oluşturulmuştur. | Sayfa
+    {% trans "Kuyum Plus Kuyumculuk Yönetim Sistemi tarafından otomatik olarak oluşturulmuştur. | Sayfa" %}
     <pdf:pagenumber>
 </div>
 

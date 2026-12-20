@@ -1,9 +1,10 @@
+{% load i18n kp_i18n %}
 <!-- templates/management/prints/receipt_thermal.html -->
 <!doctype html>
-<html lang="tr">
+{% get_current_language as KP_LC %}<html lang="{{ KP_LC }}">
 <head>
     <meta charset="utf-8">
-    <title>İşlem Fişi – {{ process_no }}</title>
+    <title>{% trans "İşlem Fişi –" %} {{ process_no|kp_num }}</title>
     <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=0">
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
 
@@ -162,147 +163,147 @@
 
 <div class="screen-nav no-print">
     <button onclick="history.back()" class="btn btn-back">
-        <i class="fa-solid fa-chevron-left"></i> Geri
+        <i class="fa-solid fa-chevron-left"></i> {% trans "Geri" %}
     </button>
     <button onclick="window.print()" class="btn btn-print">
-        <i class="fa-solid fa-print"></i> Yazdır
+        <i class="fa-solid fa-print"></i> {% trans "Yazdır" %}
     </button>
 </div>
 
 <div class="receipt-container kp-receipt{% if paper == '58' %} is-58mm{% endif %}">
     <div class="center">
         {% if store_meta.name %}
-            <div class="brand">{{ store_meta.name }}</div>
+            <div class="brand">{{ store_meta.name|kp_num }}</div>
         {% else %}
-            <div class="brand">İŞLEM FİŞİ</div>
+            <div class="brand">{% trans "İŞLEM FİŞİ" %}</div>
         {% endif %}
-        <div class="kp-receipt__subtitle">İşlem & Ödeme Bilgilendirme</div>
+        <div class="kp-receipt__subtitle">{% trans "İşlem & Ödeme Bilgilendirme" %}</div>
     </div>
 
     <hr/>
 
     <div class="kline">
-        <div class="k">Fiş Türü</div>
-        <div class="v">İşlem / Ödeme</div>
+        <div class="k">{% trans "Fiş Türü" %}</div>
+        <div class="v">{% trans "İşlem / Ödeme" %}</div>
     </div>
     <div class="kline">
-        <div class="k">İşlem No</div>
-        <div class="v mono">{{ process_no }}</div>
+        <div class="k">{% trans "İşlem No" %}</div>
+        <div class="v mono">{{ process_no|kp_num }}</div>
     </div>
 
     {% if store_meta.code %}
         <div class="kline">
-            <div class="k">Şube Kodu</div>
+            <div class="k">{% trans "Şube Kodu" %}</div>
             <div class="v">{{ store_meta.code }}</div>
         </div>
     {% endif %}
 
     <div class="kline">
-        <div class="k">Tarih</div>
-        <div class="v">{{ header.created }}</div>
+        <div class="k">{% trans "Tarih" %}</div>
+        <div class="v">{{ header.created|kp_num }}</div>
     </div>
     {% if header.updated != header.created %}
         <div class="kline">
-            <div class="k">Güncelleme</div>
-            <div class="v">{{ header.updated }}</div>
+            <div class="k">{% trans "Güncelleme" %}</div>
+            <div class="v">{{ header.updated|kp_num }}</div>
         </div>
     {% endif %}
     {% if employee_name and employee_name != "-" %}
         <div class="kline">
-            <div class="k">Personel</div>
-            <div class="v">{{ employee_name }}</div>
+            <div class="k">{% trans "Personel" %}</div>
+            <div class="v">{{ employee_name|kp_num }}</div>
         </div>
     {% endif %}
     {% if customer_name and customer_name != "-" %}
         <div class="kline">
-            <div class="k">Müşteri</div>
-            <div class="v">{{ customer_name }}</div>
+            <div class="k">{% trans "Müşteri" %}</div>
+            <div class="v">{{ customer_name|kp_num }}</div>
         </div>
     {% endif %}
     {% if customer_phone and customer_phone != "-" %}
         <div class="kline">
-            <div class="k">Telefon</div>
-            <div class="v">{{ customer_phone }}</div>
+            <div class="k">{% trans "Telefon" %}</div>
+            <div class="v">{{ customer_phone|kp_num }}</div>
         </div>
     {% endif %}
 
     <hr/>
 
-    <div class="bar">İŞLEM KALEMLERİ</div>
+    <div class="bar">{% trans "İŞLEM KALEMLERİ" %}</div>
     <table>
         <thead>
         <tr>
-            <th>Ürün / İşlem</th>
-            <th class="r">Tutar</th>
+            <th>{% trans "Ürün / İşlem" %}</th>
+            <th class="r">{% trans "Tutar" %}</th>
         </tr>
         </thead>
         <tbody>
         {% for it in items %}
             <tr>
                 <td>
-                    <div class="kp-receipt__item-name">{{ it.name|default:"-" }}</div>
-                    <div class="kp-receipt__item-detail">{{ it.type }}{% if it.qty %} · {{ it.qty }}{% endif %}</div>
+                    <div class="kp-receipt__item-name">{{ it.name|default:"-"|kp_num }}</div>
+                    <div class="kp-receipt__item-detail">{{ it.type|kp_num }}{% if it.qty %} · {{ it.qty|kp_num }}{% endif %}</div>
                 </td>
-                <td class="r">{{ it.amount }} €</td>
+                <td class="r">{{ it.amount|kp_num }} €</td>
             </tr>
         {% endfor %}
         </tbody>
         <tfoot class="totals">
         <tr>
-            <td>Satış</td>
-            <td class="r">{{ totals.sale }} €</td>
+            <td>{% trans "Satış" %}</td>
+            <td class="r">{{ totals.sale|kp_num }} €</td>
         </tr>
         <tr>
-            <td>Alış / İade</td>
-            <td class="r">-{{ totals.buy }} €</td>
+            <td>{% trans "Alış / İade" %}</td>
+            <td class="r">-{{ totals.buy|kp_num }} €</td>
         </tr>
         <tr class="is-grand">
-            <td style="border-top:1px solid #000;">Net Tutar</td>
-            <td class="r" style="border-top:1px solid #000;">{{ totals.net }} €</td>
+            <td style="border-top:1px solid #000;">{% trans "Net Tutar" %}</td>
+            <td class="r" style="border-top:1px solid #000;">{{ totals.net|kp_num }} €</td>
         </tr>
         </tfoot>
     </table>
 
     <hr/>
 
-    <div class="bar">ÖDEME DETAYI</div>
+    <div class="bar">{% trans "ÖDEME DETAYI" %}</div>
     <table>
         <tbody>
         <tr>
-            <td>Ödenen (Net)</td>
-            <td class="r">{{ totals.paid_net }} €</td>
+            <td>{% trans "Ödenen (Net)" %}</td>
+            <td class="r">{{ totals.paid_net|kp_num }} €</td>
         </tr>
 
         {% if pay_breakdown_in %}
             <tr>
-                <td class="muted">Ödeme Kırılımı</td>
-                <td class="r small">{{ pay_breakdown_in }}</td>
+                <td class="muted">{% trans "Ödeme Kırılımı" %}</td>
+                <td class="r small">{{ pay_breakdown_in|kp_nums }}</td>
             </tr>
         {% endif %}
 
         {% if pay_breakdown_out %}
             <tr>
-                <td class="muted">İade</td>
-                <td class="r small">{{ pay_breakdown_out }}</td>
+                <td class="muted">{% trans "İade" %}</td>
+                <td class="r small">{{ pay_breakdown_out|kp_nums }}</td>
             </tr>
         {% endif %}
 
         {% if totals.balance_sign != 0 %}
             {% if totals.balance_sign > 0 %}
                 <tr>
-                    <td>Kalan (Müşteri → Mağaza)</td>
-                    <td class="r">{{ totals.balance }} €</td>
+                    <td>{% trans "Kalan (Müşteri → Mağaza)" %}</td>
+                    <td class="r">{{ totals.balance|kp_num }} €</td>
                 </tr>
             {% else %}
                 <tr>
-                    <td>İade (Mağaza → Müşteri)</td>
-                    <td class="r">{{ totals.balance }} €</td>
+                    <td>{% trans "İade (Mağaza → Müşteri)" %}</td>
+                    <td class="r">{{ totals.balance|kp_num }} €</td>
                 </tr>
             {% endif %}
         {% else %}
             <tr>
-                <td>Durum</td>
-                <td class="r">Tamamlandı</td>
+                <td>{% trans "Durum" %}</td>
+                <td class="r">{% trans "Tamamlandı" %}</td>
             </tr>
         {% endif %}
         </tbody>
@@ -311,20 +312,20 @@
     <hr/>
     {% if badge %}
         <div class="center">
-            <span class="pill">{{ badge.kind }}: {{ badge.value }}</span>
+            <span class="pill">{{ badge.kind|kp_num }}: {{ badge.value|kp_num }}</span>
         </div>
         <hr/>
     {% endif %}
 
     {% if store_meta.address or store_meta.phone %}
         <div class="tiny muted center" style="margin-top:5px;">
-            {% if store_meta.address %}{{ store_meta.address }}<br>{% endif %}
-            {% if store_meta.phone %}Tel: {{ store_meta.phone }}{% endif %}
+            {% if store_meta.address %}{{ store_meta.address|kp_num }}<br>{% endif %}
+            {% if store_meta.phone %}{% trans "Tel:" %} {{ store_meta.phone|kp_num }}{% endif %}
         </div>
     {% endif %}
 
-    <div class="center small muted" style="margin-top:10px">Teşekkür ederiz</div>
-    <div class="center tiny muted">Kuyum Plus</div>
+    <div class="center small muted" style="margin-top:10px">{% trans "Teşekkür ederiz" %}</div>
+    <div class="center tiny muted">{% trans "Kuyum Plus" %}</div>
 </div>
 
 {% if auto_print %}
