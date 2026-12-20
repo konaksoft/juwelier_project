@@ -33,6 +33,6 @@ window.KpPhone = (function () {
     return {
         normalize: normalize,
         isValid: isValid,
-        error: 'Lütfen geçerli bir telefon numarası girin. Örnek: +49 152 12345678 veya 5XX XXX XX XX'
+        error: (window.kpT || String)('Lütfen geçerli bir telefon numarası girin. Örnek: +49 152 12345678 veya 5XX XXX XX XX')
     };
 })();

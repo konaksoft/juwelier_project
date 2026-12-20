@@ -59,7 +59,7 @@
         if (el.tagName !== 'SELECT') return;
 
         var prevValue = el.value;
-        var html = '<option value="" selected>Seçiniz</option>';
+        var html = '<option value="" selected>' + (window.kpT || String)('Seçiniz') + '</option>';
         for (var i = 0; i < options.length; i++) {
             html +=
                 '<option value="' + options[i].value + '">' +
