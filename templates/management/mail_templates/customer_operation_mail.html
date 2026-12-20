@@ -1,6 +1,7 @@
+{% load i18n kp_i18n %}
 {% load static %}
 <!doctype html>
-<html lang="tr">
+{% get_current_language as KP_LC %}<html lang="{{ KP_LC }}">
 <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -191,35 +192,35 @@
 
     <div class="o_card header o_center">
         <a href="https://www.kuyumplus.com">
-            <img src="https://www.kuyumplus.com/static/theme/img/new_logo/1.png" width="160" alt="KuyumPlus">
+            <img src="https://www.kuyumplus.com/static/theme/img/new_logo/1.png" width="160" alt="{% trans "KuyumPlus" %}">
         </a>
-        <p class="o_sub">İşlem Bilgilendirme</p>
+        <p class="o_sub">{% trans "İşlem Bilgilendirme" %}</p>
 
         {% if summary.has_debt %}
-            <span class="pill" style="background:#fff7ed;color:#b45309;border:1px solid #fde68a">Ödeme Bekliyor</span>
+            <span class="pill" style="background:#fff7ed;color:#b45309;border:1px solid #fde68a">{% trans "Ödeme Bekliyor" %}</span>
         {% elif custody and custody.piece > 0 %}
-            <span class="pill" style="background:#eef4ff;color:#1d4ed8;border:1px solid #c7d2fe">Emanette</span>
+            <span class="pill" style="background:#eef4ff;color:#1d4ed8;border:1px solid #c7d2fe">{% trans "Emanette" %}</span>
         {% else %}
-            <span class="pill" style="background:#ecfdf5;color:#047857;border:1px solid #a7f3d0">Tamamlandı</span>
+            <span class="pill" style="background:#ecfdf5;color:#047857;border:1px solid #a7f3d0">{% trans "Tamamlandı" %}</span>
         {% endif %}
     </div>
 
     <div class="o_card" style="margin-top:10px;">
         <h2 class="o_heading">{{ subject }}</h2>
         <p class="o_text">
-            Merhaba {{ customer.first_name }} {{ customer.last_name }},<br>
-            İşleminize ait özet bilgileri aşağıda bulabilirsiniz.
+            {% blocktrans with fn=customer.first_name ln=customer.last_name %}Merhaba {{ fn|kp_num }} {{ ln|kp_num }},{% endblocktrans %}<br>
+            {% trans "İşleminize ait özet bilgileri aşağıda bulabilirsiniz." %}
         </p>
 
         <table role="presentation" style="border:0;">
             <tr>
                 <td style="border:0;padding:0 0 6px 0;">
-                    <p class="o_text" style="margin:0;"><strong>İşlem No:</strong> {{ process_no }}</p>
+                    <p class="o_text" style="margin:0;"><strong>{% trans "İşlem No:" %}</strong> {{ process_no|kp_num }}</p>
                 </td>
             </tr>
             <tr>
                 <td style="border:0;padding:0 0 6px 0;">
-                    <p class="o_text muted" style="margin:0;"><span class="muted">Tarih:</span> {{ date_str }}</p>
+                    <p class="o_text muted" style="margin:0;"><span class="muted">{% trans "Tarih:" %}</span> {{ date_str|kp_num }}</p>
                 </td>
             </tr>
         </table>
@@ -229,60 +230,60 @@
         <table>
             <thead>
             <tr>
-                <th style="width:50%;">Ürün</th>
-                <th style="width:25%;">Miktar</th>
-                <th class="num" style="width:25%;">Tutar (TL)</th>
+                <th style="width:50%;">{% trans "Ürün" %}</th>
+                <th style="width:25%;">{% trans "Miktar" %}</th>
+                <th class="num" style="width:25%;">{% trans "Tutar (TL)" %}</th>
             </tr>
             </thead>
             <tbody>
             {% for it in items %}
                 <tr>
-                    <td>{{ it.product_name }}</td>
-                    <td>{{ it.qty_str }}</td>
-                    <td class="num">{{ it.amount_eur }}</td>
+                    <td>{{ it.product_name|kp_num }}</td>
+                    <td>{{ it.qty_str|kp_num }}</td>
+                    <td class="num">{{ it.amount_eur|kp_num }}</td>
                 </tr>
             {% endfor %}
             </tbody>
         </table>
 
         {% if payments and payments.has_any %}
-            <h3 class="o_heading" style="font-size:18px;margin:18px 0 8px;">Ödeme Özeti</h3>
+            <h3 class="o_heading" style="font-size:18px;margin:18px 0 8px;">{% trans "Ödeme Özeti" %}</h3>
             <table>
                 <thead>
                 <tr>
-                    <th>Tür</th>
-                    <th class="num">Tutar (TL)</th>
-                    <th>Detay</th>
+                    <th>{% trans "Tür" %}</th>
+                    <th class="num">{% trans "Tutar (TL)" %}</th>
+                    <th>{% trans "Detay" %}</th>
                 </tr>
                 </thead>
                 <tbody>
                 {% if payments.cash > 0 %}
                     <tr>
-                        <td>Nakit</td>
-                        <td class="num">{{ payments.cash|floatformat:2 }}</td>
-                        <td>{{ payments.direction_text }}</td>
+                        <td>{% trans "Nakit" %}</td>
+                        <td class="num">{{ payments.cash|floatformat:2|kp_num }}</td>
+                        <td>{{ payments.direction_text|kp_num }}</td>
                     </tr>
                 {% endif %}
 
                 {% if payments.transfer > 0 %}
                     <tr>
-                        <td>Havale / EFT</td>
-                        <td class="num">{{ payments.transfer|floatformat:2 }}</td>
+                        <td>{% trans "Havale / EFT" %}</td>
+                        <td class="num">{{ payments.transfer|floatformat:2|kp_num }}</td>
                         <td>
-                            {% if payments.transfer_bank %}Banka: {{ payments.transfer_bank }} • {% endif %}
-                            {{ payments.direction_text }}
+                            {% if payments.transfer_bank %}{% trans "Banka:" %} {{ payments.transfer_bank|kp_num }} • {% endif %}
+                            {{ payments.direction_text|kp_num }}
                         </td>
                     </tr>
                 {% endif %}
 
                 {% if payments.credit_card > 0 %}
                     <tr>
-                        <td>Kredi Kartı</td>
-                        <td class="num">{{ payments.credit_card|floatformat:2 }}</td>
+                        <td>{% trans "Kredi Kartı" %}</td>
+                        <td class="num">{{ payments.credit_card|floatformat:2|kp_num }}</td>
                         <td>
-                            {% if payments.card_bank %}Banka: {{ payments.card_bank }}{% endif %}
-                            {% if payments.installment > 1 %} • {{ payments.installment }} taksit{% endif %}
-                            • {{ payments.direction_text }}
+                            {% if payments.card_bank %}{% trans "Banka:" %} {{ payments.card_bank|kp_num }}{% endif %}
+                            {% if payments.installment > 1 %} • {{ payments.installment|kp_num }} {% trans "taksit" %}{% endif %}
+                            • {{ payments.direction_text|kp_num }}
                         </td>
                     </tr>
                 {% endif %}
@@ -290,59 +291,59 @@
             </table>
         {% endif %}
 
-        <h3 style="margin:14px 0 6px; font-size:18px; font-weight:700;">Toplam</h3>
+        <h3 style="margin:14px 0 6px; font-size:18px; font-weight:700;">{% trans "Toplam" %}</h3>
         <table role="presentation" style="width:100%;border-collapse:collapse;">
             <tr>
-                <td style="border:none;">Genel Toplam</td>
-                <td style="border:none; text-align:right;">{{ totals.net_tl_abs }} TL</td>
+                <td style="border:none;">{% trans "Genel Toplam" %}</td>
+                <td style="border:none; text-align:right;">{{ totals.net_tl_abs|kp_num }} TL</td>
             </tr>
             <tr>
-                <td style="border:none;">Ödenen</td>
-                <td style="border:none; text-align:right;">{{ summary.paid_tl }} TL</td>
+                <td style="border:none;">{% trans "Ödenen" %}</td>
+                <td style="border:none; text-align:right;">{{ summary.paid_tl|kp_num }} TL</td>
             </tr>
             {% if summary.balance_eur_raw > 0 %}
                 <tr>
-                    <td style="border:none;">Kalan</td>
-                    <td style="border:none; text-align:right; font-weight:bold;">{{ summary.balance_eur }} TL</td>
+                    <td style="border:none;">{% trans "Kalan" %}</td>
+                    <td style="border:none; text-align:right; font-weight:bold;">{{ summary.balance_eur|kp_num }} TL</td>
                 </tr>
             {% endif %}
             {% if summary.net_hs and summary.net_hs != "0,000" %}
                 <tr>
-                    <td style="border:none; color:#6e7783;">Net (HAS)</td>
-                    <td style="border:none; text-align:right; color:#6e7783;">{{ summary.net_hs }}</td>
+                    <td style="border:none; color:#6e7783;">{% trans "Net (HAS)" %}</td>
+                    <td style="border:none; text-align:right; color:#6e7783;">{{ summary.net_hs|kp_num }}</td>
                 </tr>
             {% endif %}
         </table>
 
         {% if summary.payment_text %}
-            <p class="o_text muted" style="margin-top:10px;">Ödeme yöntemi: <strong>{{ summary.payment_text }}</strong>
+            <p class="o_text muted" style="margin-top:10px;">{% trans "Ödeme yöntemi:" %} <strong>{{ summary.payment_text|kp_num }}</strong>
             </p>
         {% endif %}
 
         {% if custody %}
             <hr class="divider">
-            <h3 class="o_heading" style="font-size:18px;margin:0 0 8px;">Emanet Bilgisi</h3>
+            <h3 class="o_heading" style="font-size:18px;margin:0 0 8px;">{% trans "Emanet Bilgisi" %}</h3>
             <p class="o_text" style="margin:0 0 8px;">
-                Ürün(ler)iniz şu an <strong>emanette</strong> tutulmaktadır. Dilediğiniz zaman teslim alabilirsiniz.
+                {% trans "Ürün(ler)iniz şu an" %} <strong>{% trans "emanette" %}</strong> {% trans "tutulmaktadır. Dilediğiniz zaman teslim alabilirsiniz." %}
             </p>
             <table>
                 <tbody>
                 {% if custody.piece > 0 %}
                     <tr>
-                        <th style="width:40%;">Adet</th>
-                        <td>{{ custody.piece }}</td>
+                        <th style="width:40%;">{% trans "Adet" %}</th>
+                        <td>{{ custody.piece|kp_num }}</td>
                     </tr>
                 {% endif %}
                 {% if custody.gram and custody.gram != "0,000" %}
                     <tr>
-                        <th>Gram</th>
-                        <td>{{ custody.gram }}</td>
+                        <th>{% trans "Gram" %}</th>
+                        <td>{{ custody.gram|kp_num }}</td>
                     </tr>
                 {% endif %}
                 {% if custody.description %}
                     <tr>
-                        <th>Açıklama</th>
-                        <td>{{ custody.description }}</td>
+                        <th>{% trans "Açıklama" %}</th>
+                        <td>{{ custody.description|kp_num }}</td>
                     </tr>
                 {% endif %}
                 </tbody>
@@ -350,14 +351,13 @@
         {% endif %}
 
         {% if summary.note %}
-            <p class="o_text muted" style="margin-top:12px; font-style: italic;">Not: {{ summary.note }}</p>
+            <p class="o_text muted" style="margin-top:12px; font-style: italic;">{% trans "Not:" %} {{ summary.note|kp_num }}</p>
         {% endif %}
 
         {% if detail_url %}
             <div style="text-align:center; margin-top:20px;">
                 <a href="{{ detail_url }}"
-                   style="display:inline-block; background:#111827; color:#fff; padding:10px 20px; text-decoration:none; border-radius:6px; font-weight:600;">Detayları
-                    Görüntüle</a>
+                   style="display:inline-block; background:#111827; color:#fff; padding:10px 20px; text-decoration:none; border-radius:6px; font-weight:600;">{% trans "Detayları Görüntüle" %}</a>
             </div>
         {% endif %}
     </div>
@@ -368,13 +368,13 @@
                 <td style="border:0;padding:0;vertical-align:middle; text-align: left;">
                     <a href="https://www.kuyumplus.com" style="display:inline-block;">
                         <img src="https://www.kuyumplus.com/static/theme/img/new_logo/1.png" width="120"
-                             alt="KuyumPlus">
+                             alt="{% trans "KuyumPlus" %}">
                     </a>
                 </td>
                 <td style="border:0;padding:0;text-align:right;vertical-align:middle;">
                     <a href="https://www.instagram.com/kuyum_plus" style="text-decoration:none; margin-left: 10px;">
                         <img src="https://cdn-icons-png.flaticon.com/512/174/174855.png" width="24" height="24"
-                             alt="Instagram">
+                             alt="{% trans "Instagram" %}">
                     </a>
                 </td>
             </tr>
@@ -385,12 +385,11 @@
                style="display:inline-block; text-decoration:none; color:#334155; font-weight:600; font-size:14px; margin-right: 15px;">0
                 216 606 88 01</a>
             <a href="mailto:destek@kuyumplus.com"
-               style="display:inline-block; text-decoration:none; color:#334155; font-weight:600; font-size:14px;">destek@kuyumplus.com</a>
+               style="display:inline-block; text-decoration:none; color:#334155; font-weight:600; font-size:14px;">{% trans "destek@kuyumplus.com" %}</a>
         </div>
 
-        <p class="muted" style="font-size:13px; margin:15px 0 4px 0;">Yenişehir Mah. Sümbül Sk. No: 6-1/79 Sweet Life
-            Center • Pendik - İstanbul</p>
-        <p class="muted" style="font-size:13px; margin:0;">© 2025 KuyumPlus. Tüm hakları saklıdır.</p>
+        <p class="muted" style="font-size:13px; margin:15px 0 4px 0;">{% trans "Yenişehir Mah. Sümbül Sk. No: 6-1/79 Sweet Life Center • Pendik - İstanbul" %}</p>
+        <p class="muted" style="font-size:13px; margin:0;">{% trans "© 2025 KuyumPlus. Tüm hakları saklıdır." %}</p>
     </div>
 
 </div>
