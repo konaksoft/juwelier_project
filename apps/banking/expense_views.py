@@ -31,6 +31,7 @@
 # ============================================================================
 
 from django.utils.translation import gettext as _
+from django.utils.translation import gettext_lazy as _lazy
 import json
 import logging
 from datetime import datetime, timedelta
@@ -54,6 +55,21 @@ from apps.banking.services import FX_SENTINEL_MAP
 from apps.process.models import Payment
 
 log = logging.getLogger(__name__)
+
+# Sistem preseti gider kategorisi adları (populate_expense_categories) seçili dilde gösterilir;
+# mağazanın kendi eklediği adlar olduğu gibi kalır. DB'deki ad Türkçe kalır.
+_PRESET_CAT_LABELS = {
+    'Yemek': _lazy('Yemek'), 'Atölye': _lazy('Atölye'), 'Kargo': _lazy('Kargo'),
+    'Kırtasiye': _lazy('Kırtasiye'), 'Personel': _lazy('Personel'), 'Kira': _lazy('Kira'),
+    'Fatura': _lazy('Fatura'), 'Vergi': _lazy('Vergi'), 'Bakım': _lazy('Bakım'),
+    'Temizlik': _lazy('Temizlik'), 'Yakıt': _lazy('Yakıt'), 'Diğer': _lazy('Diğer'),
+}
+
+
+def _cat_label(name):
+    """Kategori adını gösterim için döndürür (preset ise çevrilir)."""
+    return str(_PRESET_CAT_LABELS.get(name, name)) if name else name
+
 
 
 # ──────────────────────────────────────────────────────
@@ -296,7 +312,7 @@ def expense_bulk_save(request):
         exp_currency = row['currency']
 
         # Görüntülenecek açıklama: kategori + serbest metin
-        cat_label = category.name if category else 'Kategorisiz'
+        cat_label = category.name if category else 'Kategorisiz'  # DB'ye yazılır: dil bağımsız
         full_desc = f'{cat_label}: {description}' if description else cat_label
         full_desc = full_desc[:255]
 
@@ -427,6 +443,7 @@ def expense_categories_list(request):
         rows.append({
             'id': str(c.id),
             'name': c.name,
+            'display_name': _cat_label(c.name),
             'short_code': c.short_code,
             'icon': c.icon,
             'color_css': c.color_css,
@@ -452,6 +469,7 @@ def expense_categories_options(request):
     )
     for r in rows:
         r['id'] = str(r['id'])
+        r['name'] = _cat_label(r['name'])
     return JsonResponse({'result': True, 'data': rows})
 
 
@@ -764,7 +782,7 @@ def expense_report_data(request):
     for r in cat_rows:
         by_category.append({
             'id': str(r['expense_category_id']) if r['expense_category_id'] else None,
-            'name': r['expense_category__name'] or 'Kategorisiz',
+            'name': _cat_label(r['expense_category__name']) or _('Kategorisiz'),
             'color_css': r['expense_category__color_css'] or '',
             'icon': r['expense_category__icon'] or '',
             'total_tl': _fmt_amount(r['total_tl'] or 0),
@@ -792,8 +810,8 @@ def expense_report_data(request):
     rows = []
     for entry in qs.order_by('-created_on')[:500]:
         cat_name = (
-            entry.expense_category.name
-            if entry.expense_category_id else 'Kategorisiz'
+            _cat_label(entry.expense_category.name)
+            if entry.expense_category_id else _('Kategorisiz')
         )
         cash_name = ''
         if entry.related_payment_id and entry.related_payment.bank_account_id:
@@ -1024,7 +1042,7 @@ def expense_today_kpi(request):
     top_category = None
     if top_cat_row and top_cat_row.get('total_tl'):
         top_category = {
-            'name': top_cat_row.get('expense_category__name') or 'Kategorisiz',
+            'name': _cat_label(top_cat_row.get('expense_category__name')) or _('Kategorisiz'),
             'total_tl': _fmt_amount(top_cat_row['total_tl']),
         }
 
