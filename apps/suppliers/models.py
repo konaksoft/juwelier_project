@@ -10,6 +10,7 @@ from apps.products.models import Products
 # Locations uygulamasından modelleri import ediyoruz
 # Not: Uygulama ismin 'apps.definitions.locations' ise yolu ona göre düzenle
 from apps.definitions.locations.models import *
+from django.utils.translation import gettext_lazy as _lazy
 
 
 # ============================================================================
@@ -41,33 +42,33 @@ class LedgerCurrencyChoices(models.TextChoices):
         from apps.suppliers.services import get_ledger_currency
         currency = get_ledger_currency(product, fiat_currency='TRY')
     """
-    HS  = 'HS',  'Has Altın'
-    HG  = 'HG',  'Has Gümüş'
-    TRY = 'TRY', 'Türk Lirası'
-    USD = 'USD', 'Amerikan Doları'
-    EUR = 'EUR', 'Euro'
-    GBP = 'GBP', 'İngiliz Sterlini'
-    CAD = 'CAD', 'Kanada Doları'
-    QAR = 'QAR', 'Katar Riyali'
+    HS  = 'HS',  _lazy('Has Altın')
+    HG  = 'HG',  _lazy('Has Gümüş')
+    TRY = 'TRY', _lazy('Türk Lirası')
+    USD = 'USD', _lazy('Amerikan Doları')
+    EUR = 'EUR', _lazy('Euro')
+    GBP = 'GBP', _lazy('İngiliz Sterlini')
+    CAD = 'CAD', _lazy('Kanada Doları')
+    QAR = 'QAR', _lazy('Katar Riyali')
 
 
 class Suppliers(models.Model):
     # Mükellefiyet Türü (Fatura keserken VKN mi TCKN mi kullanılacağını belirler)
     class TaxPayerType(models.TextChoices):
-        INDIVIDUAL = 'INDIVIDUAL', 'Şahıs / Bireysel'
-        CORPORATE = 'CORPORATE', 'Tüzel Kişi / Şirket'
+        INDIVIDUAL = 'INDIVIDUAL', _lazy('Şahıs / Bireysel')
+        CORPORATE = 'CORPORATE', _lazy('Tüzel Kişi / Şirket')
 
     # Hesap Türü: Tedarikçi (klasik) veya Çantacı
     class AccountType(models.TextChoices):
-        SUPPLIER = 'SUPPLIER', 'Tedarikçi'
-        CANTACI = 'CANTACI', 'Çantacı'
+        SUPPLIER = 'SUPPLIER', _lazy('Tedarikçi')
+        CANTACI = 'CANTACI', _lazy('Çantacı')
 
     id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
 
     # --- Temel Bilgiler ---
-    company_name = models.CharField(max_length=255, verbose_name="Firma Ünvanı")
-    person_name = models.CharField(max_length=100, blank=True, null=True, verbose_name="Yetkili Adı")
-    person_surname = models.CharField(max_length=100, blank=True, null=True, verbose_name="Yetkili Soyadı")
+    company_name = models.CharField(max_length=255, verbose_name=_lazy("Firma Ünvanı"))
+    person_name = models.CharField(max_length=100, blank=True, null=True, verbose_name=_lazy("Yetkili Adı"))
+    person_surname = models.CharField(max_length=100, blank=True, null=True, verbose_name=_lazy("Yetkili Soyadı"))
 
     # --- İletişim ---
     email = models.EmailField(max_length=100, blank=True, null=True)
@@ -78,18 +79,18 @@ class Suppliers(models.Model):
         max_length=20,
         choices=TaxPayerType.choices,
         default=TaxPayerType.CORPORATE,
-        verbose_name="Mükellefiyet Türü"
+        verbose_name=_lazy("Mükellefiyet Türü")
     )
     tax_office = models.ForeignKey(
         TaxOffice,
         on_delete=models.SET_NULL,
         null=True,
         blank=True,
-        verbose_name="Vergi Dairesi",
+        verbose_name=_lazy("Vergi Dairesi"),
         related_name="suppliers"
     )
-    tax_number = models.CharField(max_length=11, blank=True, null=True, verbose_name="VKN / TCKN")
-    is_einvoice_user = models.BooleanField(default=False, verbose_name="E-Fatura Mükellefi")
+    tax_number = models.CharField(max_length=11, blank=True, null=True, verbose_name=_lazy("VKN / TCKN"))
+    is_einvoice_user = models.BooleanField(default=False, verbose_name=_lazy("E-Fatura Mükellefi"))
 
 
     city = models.ForeignKey(
@@ -97,17 +98,17 @@ class Suppliers(models.Model):
         on_delete=models.SET_NULL,
         null=True,
         blank=True,
-        verbose_name="İl"
+        verbose_name=_lazy("İl")
     )
     district = models.ForeignKey(
         District,
         on_delete=models.SET_NULL,
         null=True,
         blank=True,
-        verbose_name="İlçe"
+        verbose_name=_lazy("İlçe")
     )
-    post_code = models.CharField(max_length=10, blank=True, null=True, verbose_name="Posta Kodu")
-    company_address = models.TextField(blank=True, null=True, verbose_name="Açık Adres (Cadde, Sokak, Kapı No)")
+    post_code = models.CharField(max_length=10, blank=True, null=True, verbose_name=_lazy("Posta Kodu"))
+    company_address = models.TextField(blank=True, null=True, verbose_name=_lazy("Açık Adres (Cadde, Sokak, Kapı No)"))
 
     # --- Hesap Türü (Tedarikçi / Çantacı) ---
     account_type = models.CharField(
@@ -115,8 +116,8 @@ class Suppliers(models.Model):
         choices=AccountType.choices,
         null=True,
         blank=True,
-        verbose_name="Hesap Türü",
-        help_text="NULL veya SUPPLIER = Tedarikçi, CANTACI = Çantacı"
+        verbose_name=_lazy("Hesap Türü"),
+        help_text=_lazy("NULL veya SUPPLIER = Tedarikçi, CANTACI = Çantacı")
     )
 
     # --- Sistem Bilgileri ---
@@ -180,10 +181,10 @@ class SupplierLedger(models.Model):
 
     # Çantacı İşlem Tipleri (sadece account_type=CANTACI olan tedarikçilerde anlamlıdır)
     class CantaciTxType(models.TextChoices):
-        HURDA_VERILDI = 'HURDA_VERILDI', 'Hurda Verildi'
-        URUN_ALINDI = 'URUN_ALINDI', 'Ürün Alındı'
-        ODEME = 'ODEME', 'Ödeme'
-        TAHSILAT = 'TAHSILAT', 'Tahsilat'
+        HURDA_VERILDI = 'HURDA_VERILDI', _lazy('Hurda Verildi')
+        URUN_ALINDI = 'URUN_ALINDI', _lazy('Ürün Alındı')
+        ODEME = 'ODEME', _lazy('Ödeme')
+        TAHSILAT = 'TAHSILAT', _lazy('Tahsilat')
 
     id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
     # ------------------------------------------------------------------
@@ -202,8 +203,8 @@ class SupplierLedger(models.Model):
         choices=CantaciTxType.choices,
         null=True,
         blank=True,
-        verbose_name="Çantacı İşlem Tipi",
-        help_text="Çantacı hesaplarında işlem alt tipini belirtir"
+        verbose_name=_lazy("Çantacı İşlem Tipi"),
+        help_text=_lazy("Çantacı hesaplarında işlem alt tipini belirtir")
     )
     quantity_piece = models.IntegerField(default=0)
     quantity_gram = models.DecimalField(max_digits=12, decimal_places=3, default=Decimal('0.000'))
@@ -224,7 +225,7 @@ class SupplierLedger(models.Model):
         decimal_places=6,
         null=True,
         blank=True,
-        verbose_name="İşlem Anındaki Kur (TL Karşılığı)",
+        verbose_name=_lazy("İşlem Anındaki Kur (TL Karşılığı)"),
         help_text=(
             "İşlem anında 1 birim currency karşılığı kaç TL olduğunu saklar "
             "(örn. 1 USD = 45.50 TL için 45.500000). Fiat para birimli "
@@ -244,7 +245,7 @@ class SupplierLedger(models.Model):
         null=True,
         blank=True,
         db_index=True,
-        verbose_name="Kaynak Process UUID",
+        verbose_name=_lazy("Kaynak Process UUID"),
         help_text=(
             "Bu cari satirini olusturan Process satirinin UUID'si. "
             "Coklu kalemli toptan seansda satir-bazli iptal icin kullanilir."
@@ -274,25 +275,25 @@ class SupplierLedger(models.Model):
         on_delete=models.SET_NULL,
         null=True, blank=True,
         related_name='reversals',
-        verbose_name="İptal Edilen Orijinal Satır",
+        verbose_name=_lazy("İptal Edilen Orijinal Satır"),
     )
     reversal_target_type = models.CharField(
         max_length=5,
         null=True, blank=True,
-        verbose_name="İptal Edilen Tip",
-        help_text="Orijinal satırın transaction_type değeri (audit kolaylığı).",
+        verbose_name=_lazy("İptal Edilen Tip"),
+        help_text=_lazy("Orijinal satırın transaction_type değeri (audit kolaylığı)."),
     )
     reversed_by = models.ForeignKey(
         Users,
         on_delete=models.SET_NULL,
         null=True, blank=True,
         related_name='supplier_ledger_reversals',
-        verbose_name="İptal Eden",
+        verbose_name=_lazy("İptal Eden"),
     )
-    reversed_at = models.DateTimeField(null=True, blank=True, verbose_name="İptal Zamanı")
+    reversed_at = models.DateTimeField(null=True, blank=True, verbose_name=_lazy("İptal Zamanı"))
     reverse_reason = models.CharField(
         max_length=255, null=True, blank=True,
-        verbose_name="İptal Nedeni",
+        verbose_name=_lazy("İptal Nedeni"),
     )
 
     class Meta:

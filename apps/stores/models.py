@@ -4,34 +4,35 @@ import uuid
 
 from apps.accounts.models import *
 from apps.crm.packages.models import Packages, SaaSModule
+from django.utils.translation import gettext_lazy as _lazy
 
 # Not: Decimal ve Validators importlarına artık bu dosyada ihtiyaç kalmadı
 # çünkü price_margin_percent alanını settings uygulamasına taşıdık.
 
 class Company(models.Model):
     id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
-    title = models.CharField(max_length=255, null=True, blank=True, verbose_name='Ticari Unvan / Ad Soyad')
+    title = models.CharField(max_length=255, null=True, blank=True, verbose_name=_lazy('Ticari Unvan / Ad Soyad'))
 
     email = models.CharField(max_length=150, blank=True, null=True)
     phone = models.CharField(max_length=30, blank=True, null=True)
-    address = models.TextField(verbose_name='Adres', null=True, blank=True)
-    city = models.CharField(max_length=100, null=True, blank=True, verbose_name='İl')
-    district = models.CharField(max_length=100, null=True, blank=True, verbose_name='İlçe')
-    postal_code = models.CharField(max_length=10, null=True, blank=True, verbose_name='Posta Kodu')
+    address = models.TextField(verbose_name=_lazy('Adres'), null=True, blank=True)
+    city = models.CharField(max_length=100, null=True, blank=True, verbose_name=_lazy('İl'))
+    district = models.CharField(max_length=100, null=True, blank=True, verbose_name=_lazy('İlçe'))
+    postal_code = models.CharField(max_length=10, null=True, blank=True, verbose_name=_lazy('Posta Kodu'))
     country = models.CharField(max_length=50, default='Türkiye')
 
-    tax_office = models.CharField(max_length=100, null=True, blank=True, verbose_name='Vergi Dairesi')
-    tax_office_code = models.CharField(max_length=10, null=True, blank=True, verbose_name='Vergi Dairesi Kodu')
-    tax_number = models.CharField(max_length=45, null=True, blank=True, unique=True, verbose_name='VKN / TCKN')
-    mersis_no = models.CharField(max_length=20, null=True, blank=True, verbose_name='MERSİS No')
-    trade_registry_no = models.CharField(max_length=30, null=True, blank=True, verbose_name='Ticaret Sicil No')
+    tax_office = models.CharField(max_length=100, null=True, blank=True, verbose_name=_lazy('Vergi Dairesi'))
+    tax_office_code = models.CharField(max_length=10, null=True, blank=True, verbose_name=_lazy('Vergi Dairesi Kodu'))
+    tax_number = models.CharField(max_length=45, null=True, blank=True, unique=True, verbose_name=_lazy('VKN / TCKN'))
+    mersis_no = models.CharField(max_length=20, null=True, blank=True, verbose_name=_lazy('MERSİS No'))
+    trade_registry_no = models.CharField(max_length=30, null=True, blank=True, verbose_name=_lazy('Ticaret Sicil No'))
 
     iban = models.CharField(max_length=34, null=True, blank=True, verbose_name='IBAN')
     e_invoice_type = models.CharField(
         max_length=10,
         choices=[('TEMEL', 'Temel Fatura'), ('TICARI', 'Ticari Fatura')],
         default='TEMEL',
-        verbose_name='E-Fatura Senaryo Tipi'
+        verbose_name=_lazy('E-Fatura Senaryo Tipi')
     )
 
     avatar = models.ImageField(upload_to='Companies/', null=True, blank=True)
@@ -68,17 +69,17 @@ class Stores(models.Model):
     #   SUSPENDED       → Konasoft tarafından manuel askıya alındı
     # ------------------------------------------------------------------
     STATUS_CHOICES = [
-        ('DEMO',            'Demo'),
-        ('PENDING_PAYMENT', 'Ödeme Bekleniyor'),
-        ('ACTIVE',          'Aktif'),
-        ('EXPIRED',         'Süresi Doldu'),
-        ('SUSPENDED',       'Askıya Alındı'),
+        ('DEMO',            _lazy('Demo')),
+        ('PENDING_PAYMENT', _lazy('Ödeme Bekleniyor')),
+        ('ACTIVE',          _lazy('Aktif')),
+        ('EXPIRED',         _lazy('Süresi Doldu')),
+        ('SUSPENDED',       _lazy('Askıya Alındı')),
     ]
 
     ONBOARDING_SOURCE_CHOICES = [
-        ('corporate',  'Kurumsal (Teklif)'),
-        ('fast_track', 'Hızlı Kayıt (Demo)'),
-        ('manual',     'Manuel (Admin)'),
+        ('corporate',  _lazy('Kurumsal (Teklif)')),
+        ('fast_track', _lazy('Hızlı Kayıt (Demo)')),
+        ('manual',     _lazy('Manuel (Admin)')),
     ]
 
     # ------------------------------------------------------------------
@@ -92,14 +93,14 @@ class Stores(models.Model):
     #   MOBILE → Plasiyer / çantacı / mobil şube
     # ------------------------------------------------------------------
     BRANCH_TYPE_CHOICES = [
-        ('MAIN',   'Ana Merkez'),
-        ('BRANCH', 'Şube'),
-        ('MOBILE', 'Mobil / Plasiyer'),
+        ('MAIN',   _lazy('Ana Merkez')),
+        ('BRANCH', _lazy('Şube')),
+        ('MOBILE', _lazy('Mobil / Plasiyer')),
     ]
 
     id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
     store_id = models.CharField(max_length=25, unique=True, editable=False, blank=True, null=True,
-                                verbose_name='Mağaza Kimlik No')
+                                verbose_name=_lazy('Mağaza Kimlik No'))
     masak_public_token = models.UUIDField(default=uuid.uuid4, unique=True, editable=False)
     company = models.ForeignKey(Company, on_delete=models.CASCADE, related_name='stores', null=True, blank=True)
     package = models.ForeignKey(Packages, on_delete=models.SET_NULL, null=True, blank=True)
@@ -116,14 +117,14 @@ class Stores(models.Model):
 
     email = models.CharField(max_length=150, blank=True, null=True)
     phone = models.CharField(max_length=30, blank=True, null=True)
-    address = models.TextField(verbose_name='Adres', null=True, blank=True)
-    city = models.CharField(max_length=100, null=True, blank=True, verbose_name='İl')
-    district = models.CharField(max_length=100, null=True, blank=True, verbose_name='İlçe')
-    postal_code = models.CharField(max_length=10, null=True, blank=True, verbose_name='Posta Kodu')
+    address = models.TextField(verbose_name=_lazy('Adres'), null=True, blank=True)
+    city = models.CharField(max_length=100, null=True, blank=True, verbose_name=_lazy('İl'))
+    district = models.CharField(max_length=100, null=True, blank=True, verbose_name=_lazy('İlçe'))
+    postal_code = models.CharField(max_length=10, null=True, blank=True, verbose_name=_lazy('Posta Kodu'))
     country = models.CharField(max_length=50, default='Türkiye')
 
-    title = models.CharField(max_length=255, null=True, blank=True, verbose_name='Mağaza Adı / Ekran Adı')
-    barcode_title = models.CharField(max_length=255, null=True, blank=True, verbose_name='Barkod Adı')
+    title = models.CharField(max_length=255, null=True, blank=True, verbose_name=_lazy('Mağaza Adı / Ekran Adı'))
+    barcode_title = models.CharField(max_length=255, null=True, blank=True, verbose_name=_lazy('Barkod Adı'))
 
     avatar = models.ImageField(default='default/store.png', upload_to='Stores/', null=True, blank=True)
     description = models.TextField(null=True, blank=True)
@@ -139,25 +140,25 @@ class Stores(models.Model):
         choices=STATUS_CHOICES,
         default='ACTIVE',
         db_index=True,
-        verbose_name='Mağaza Statüsü',
-        help_text='Mağazanın yaşam döngüsündeki güncel durumu. is_active boolean\'ı ile birlikte okunur.'
+        verbose_name=_lazy('Mağaza Statüsü'),
+        help_text=_lazy('Mağazanın yaşam döngüsündeki güncel durumu. is_active boolean\'ı ile birlikte okunur.')
     )
     demo_expires_at = models.DateTimeField(
         null=True, blank=True,
-        verbose_name='Demo Bitiş Zamanı',
-        help_text='Yalnızca status=DEMO için doludur. Süre dolduğunda otomatik EXPIRED olur.'
+        verbose_name=_lazy('Demo Bitiş Zamanı'),
+        help_text=_lazy('Yalnızca status=DEMO için doludur. Süre dolduğunda otomatik EXPIRED olur.')
     )
     demo_converted_at = models.DateTimeField(
         null=True, blank=True,
-        verbose_name='Demo→Aktif Dönüşüm Zamanı',
-        help_text='Demo mağazanın ücretli pakete geçtiği an damgalanır.'
+        verbose_name=_lazy('Demo→Aktif Dönüşüm Zamanı'),
+        help_text=_lazy('Demo mağazanın ücretli pakete geçtiği an damgalanır.')
     )
     onboarding_source = models.CharField(
         max_length=20,
         choices=ONBOARDING_SOURCE_CHOICES,
         default='manual',
-        verbose_name='Kayıt Kaynağı',
-        help_text='Bu mağaza hangi akışla sisteme dahil oldu?'
+        verbose_name=_lazy('Kayıt Kaynağı'),
+        help_text=_lazy('Bu mağaza hangi akışla sisteme dahil oldu?')
     )
 
     # ------------------------------------------------------------------
@@ -172,39 +173,39 @@ class Stores(models.Model):
         on_delete=models.SET_NULL,
         null=True, blank=True,
         related_name='child_branches',
-        verbose_name='Ana Şube (Merkez)',
-        help_text='Bu kayıt bir alt şube ise bağlı olduğu ana merkez. MAIN tipindeki şubelerde NULL kalır.'
+        verbose_name=_lazy('Ana Şube (Merkez)'),
+        help_text=_lazy('Bu kayıt bir alt şube ise bağlı olduğu ana merkez. MAIN tipindeki şubelerde NULL kalır.')
     )
     branch_type = models.CharField(
         max_length=10,
         choices=BRANCH_TYPE_CHOICES,
         default='MAIN',
         db_index=True,
-        verbose_name='Şube Tipi',
-        help_text='Şubenin sistemsel rolü. MAIN: ana merkez, BRANCH: fiziksel şube, MOBILE: plasiyer/çantacı.'
+        verbose_name=_lazy('Şube Tipi'),
+        help_text=_lazy('Şubenin sistemsel rolü. MAIN: ana merkez, BRANCH: fiziksel şube, MOBILE: plasiyer/çantacı.')
     )
     branch_code = models.CharField(
         max_length=20,
         null=True, blank=True,
         unique=True,
-        verbose_name='Şube Kısa Kodu',
-        help_text='İnsan-okunabilir benzersiz kod (örn: MRK, ŞB1, PLY1). Transfer fişlerinde gösterilir.'
+        verbose_name=_lazy('Şube Kısa Kodu'),
+        help_text=_lazy('İnsan-okunabilir benzersiz kod (örn: MRK, ŞB1, PLY1). Transfer fişlerinde gösterilir.')
     )
     is_branch_active = models.BooleanField(
         default=True,
         db_index=True,
-        verbose_name='Şube Operasyonel mi?',
-        help_text='Geçici kapatma için kullanılır. Kapalı şubeye transfer başlatılamaz. is_active ile birlikte okunur.'
+        verbose_name=_lazy('Şube Operasyonel mi?'),
+        help_text=_lazy('Geçici kapatma için kullanılır. Kapalı şubeye transfer başlatılamaz. is_active ile birlikte okunur.')
     )
     allows_inbound_transfer = models.BooleanField(
         default=True,
-        verbose_name='Gelen Transferi Kabul Eder',
-        help_text='Bu şubeye başka şubelerden transfer gönderilebilir mi? Bazı plasiyer şubeler sadece çıkış-yönlü çalışabilir.'
+        verbose_name=_lazy('Gelen Transferi Kabul Eder'),
+        help_text=_lazy('Bu şubeye başka şubelerden transfer gönderilebilir mi? Bazı plasiyer şubeler sadece çıkış-yönlü çalışabilir.')
     )
     transfer_auto_approve = models.BooleanField(
         default=False,
-        verbose_name='Transferi Otomatik Onayla',
-        help_text='Tek kişi çalışan küçük şubelerde gelen transferi otomatik kabul eder. Varsayılan kapalıdır; insan onayı zorunludur.'
+        verbose_name=_lazy('Transferi Otomatik Onayla'),
+        help_text=_lazy('Tek kişi çalışan küçük şubelerde gelen transferi otomatik kabul eder. Varsayılan kapalıdır; insan onayı zorunludur.')
     )
 
     class Meta:
@@ -266,21 +267,21 @@ class StoreModule(models.Model):
     id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
     store = models.ForeignKey(
         Stores, on_delete=models.CASCADE, related_name='store_modules',
-        verbose_name="Mağaza"
+        verbose_name=_lazy("Mağaza")
     )
     module = models.ForeignKey(
         SaaSModule, on_delete=models.CASCADE, related_name='in_stores',
-        verbose_name="Modül"
+        verbose_name=_lazy("Modül")
     )
-    activated_at = models.DateTimeField(auto_now_add=True, verbose_name="Aktivasyon Tarihi")
-    note = models.CharField(max_length=200, blank=True, verbose_name="Not",
-                            help_text="Ek modül atamasına dair açıklama.")
+    activated_at = models.DateTimeField(auto_now_add=True, verbose_name=_lazy("Aktivasyon Tarihi"))
+    note = models.CharField(max_length=200, blank=True, verbose_name=_lazy("Not"),
+                            help_text=_lazy("Ek modül atamasına dair açıklama."))
 
     class Meta:
         db_table = 'StoreModules'
         unique_together = ('store', 'module')
-        verbose_name = 'Mağaza Modülü'
-        verbose_name_plural = 'Mağaza Modülleri'
+        verbose_name = _lazy('Mağaza Modülü')
+        verbose_name_plural = _lazy('Mağaza Modülleri')
 
     def __str__(self):
         store_label = self.store.title or self.store.store_id or str(self.store.id)

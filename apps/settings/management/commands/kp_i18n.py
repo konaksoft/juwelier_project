@@ -159,7 +159,7 @@ def extract():
                 continue
             p = os.path.join(d, fn)
             text = open(p, encoding='utf-8', errors='ignore').read()
-            if not re.search(r'gettext(?:_lazy)?\s+as\s+_(?:kpt)?\b', text):
+            if not re.search(r'gettext(?:_lazy)?\s+as\s+_(?:kpt|lazy)?\b', text):
                 continue
             rel = os.path.relpath(p, settings.BASE_DIR).replace('\\', '/')
             for m in PY_RE.finditer(text):

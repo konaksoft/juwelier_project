@@ -1,6 +1,7 @@
 # apps/roles/models.py
 import uuid
 from django.db import models
+from django.utils.translation import gettext_lazy as _lazy
 
 
 class Permission(models.Model):
@@ -60,9 +61,9 @@ class Roles(models.Model):
         - category='SYSTEM' / 'CHAMBER' → store her zaman NULL olmalı.
     """
     CATEGORY_CHOICES = (
-        ('SYSTEM', 'Sistem (Konasoft)'),
-        ('STORE', 'Mağaza (Kuyumcu)'),
-        ('CHAMBER', 'Dernek / Oda'),
+        ('SYSTEM', _lazy('Sistem (Konasoft)')),
+        ('STORE', _lazy('Mağaza (Kuyumcu)')),
+        ('CHAMBER', _lazy('Dernek / Oda')),
     )
 
     id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
@@ -72,8 +73,8 @@ class Roles(models.Model):
     store = models.ForeignKey(
         'stores.Stores', on_delete=models.CASCADE, null=True, blank=True,
         related_name='store_roles',
-        verbose_name='Mağaza',
-        help_text='NULL ise global rol; dolu ise yalnızca bu mağazada geçerli izole rol.'
+        verbose_name=_lazy('Mağaza'),
+        help_text=_lazy('NULL ise global rol; dolu ise yalnızca bu mağazada geçerli izole rol.')
     )
 
     name = models.CharField(max_length=100)

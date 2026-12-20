@@ -8,15 +8,16 @@ from django.conf import settings
 from apps.stores.models import Company
 
 from apps.crm.leads.models import *
+from django.utils.translation import gettext_lazy as _lazy
 
 
 class Proposals(models.Model):
     STATUS_CHOICES = (
-        ('draft', 'Taslak'),
-        ('sent', 'Gönderildi'),
-        ('accepted', 'Onaylandı'),
-        ('rejected', 'Reddedildi'),
-        ('revised', 'Revize Edildi'),
+        ('draft', _lazy('Taslak')),
+        ('sent', _lazy('Gönderildi')),
+        ('accepted', _lazy('Onaylandı')),
+        ('rejected', _lazy('Reddedildi')),
+        ('revised', _lazy('Revize Edildi')),
     )
     CURRENCY_CHOICES = (
         ('TRY', 'TRY'),
@@ -104,12 +105,12 @@ class ProposalItems(models.Model):
     package = models.ForeignKey('packages.Packages', on_delete=models.SET_NULL, null=True, blank=True)
     module = models.ForeignKey(
         'packages.SaaSModule', on_delete=models.SET_NULL, null=True, blank=True,
-        related_name='proposal_items', verbose_name='İlgili Modül'
+        related_name='proposal_items', verbose_name=_lazy('İlgili Modül')
     )
     device = models.ForeignKey('devices.Device', on_delete=models.SET_NULL, null=True, blank=True)
 
     # YENİ EKLENEN ALAN: Teklif satırının hangi mağaza için olduğu (manuel metin)
-    store_name = models.CharField(max_length=100, null=True, blank=True, verbose_name='Mağaza/Şube Adı')
+    store_name = models.CharField(max_length=100, null=True, blank=True, verbose_name=_lazy('Mağaza/Şube Adı'))
 
     description = models.CharField(max_length=255, null=True, blank=True)
     quantity = models.PositiveIntegerField(default=1, null=True, blank=True)
@@ -151,13 +152,13 @@ class ProposalItems(models.Model):
 class ProposalLogs(models.Model):
     id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
     proposal = models.ForeignKey(Proposals, on_delete=models.CASCADE, related_name='logs')
-    user = models.ForeignKey(Users, on_delete=models.SET_NULL, null=True, blank=True, verbose_name="İşlemi Yapan")
+    user = models.ForeignKey(Users, on_delete=models.SET_NULL, null=True, blank=True, verbose_name=_lazy("İşlemi Yapan"))
 
-    action = models.CharField(max_length=50, verbose_name="İşlem Tipi")  # Örn: Oluşturma, Güncelleme, Durum Değişimi
-    description = models.TextField(verbose_name="Açıklama", null=True,
+    action = models.CharField(max_length=50, verbose_name=_lazy("İşlem Tipi"))  # Örn: Oluşturma, Güncelleme, Durum Değişimi
+    description = models.TextField(verbose_name=_lazy("Açıklama"), null=True,
                                    blank=True)  # Örn: Durum Taslak -> Onaylandı olarak değişti.
 
-    created_at = models.DateTimeField(auto_now_add=True, verbose_name="İşlem Tarihi")
+    created_at = models.DateTimeField(auto_now_add=True, verbose_name=_lazy("İşlem Tarihi"))
 
     class Meta:
         db_table = 'ProposalLogs'

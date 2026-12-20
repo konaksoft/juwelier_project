@@ -19,7 +19,7 @@ class LiveBoardSettings(models.Model):
         'stores.Stores',
         on_delete=models.CASCADE,
         related_name='live_board_settings',
-        verbose_name='Mağaza',
+        verbose_name=_('Mağaza'),
     )
 
     # Özel ekran adı — kuyumcu mağaza adı yerine farklı bir isim göstermek isterse
@@ -27,8 +27,8 @@ class LiveBoardSettings(models.Model):
         max_length=255,
         blank=True,
         default='',
-        verbose_name='Özel Ekran Adı',
-        help_text='Boş bırakılırsa mağaza adı gösterilir.',
+        verbose_name=_('Özel Ekran Adı'),
+        help_text=_('Boş bırakılırsa mağaza adı gösterilir.'),
     )
 
     # Özel logo
@@ -36,18 +36,18 @@ class LiveBoardSettings(models.Model):
         upload_to='LiveBoard/logos/',
         null=True,
         blank=True,
-        verbose_name='Özel Ekran Logosu',
-        help_text='Boş bırakılırsa mağaza logosu gösterilir.',
+        verbose_name=_('Özel Ekran Logosu'),
+        help_text=_('Boş bırakılırsa mağaza logosu gösterilir.'),
     )
 
     # Görünürlük toggle'ları
     show_custom_name = models.BooleanField(
         default=True,
-        verbose_name='Özel Mağaza Adı Göster',
+        verbose_name=_('Özel Mağaza Adı Göster'),
     )
     show_custom_logo = models.BooleanField(
         default=True,
-        verbose_name='Özel Logo Göster',
+        verbose_name=_('Özel Logo Göster'),
     )
 
     # ── Kitco Canlı Spot Fiyat Panel Ayarları (juwelier_plus port) ──
@@ -93,8 +93,8 @@ class LiveBoardSettings(models.Model):
 
     class Meta:
         db_table = 'LiveBoardSettings'
-        verbose_name = 'Canlı Ekran Ayarı'
-        verbose_name_plural = 'Canlı Ekran Ayarları'
+        verbose_name = _('Canlı Ekran Ayarı')
+        verbose_name_plural = _('Canlı Ekran Ayarları')
 
     def __str__(self):
         store_label = self.store.title or str(self.store.id)

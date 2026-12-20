@@ -4,38 +4,39 @@ from apps.definitions.categories.models import *
 from decimal import Decimal
 
 from apps.stores.models import Stores
+from django.utils.translation import gettext_lazy as _lazy
 
 
 class CurrencyChoices(models.TextChoices):
     # Metaller
-    HS  = 'HS',  'Has Altın'
-    HG  = 'HG',  'Has Gümüş'
+    HS  = 'HS',  _lazy('Has Altın')
+    HG  = 'HG',  _lazy('Has Gümüş')
     # Yerel
-    TRY = 'TRY', 'Türk Lirası'
+    TRY = 'TRY', _lazy('Türk Lirası')
     # Hotfix 2026-04-27: tasks.py CURRENCY_CODE_MAP'teki tüm dövizler
     # CurrencyChoices listesinde olmalı; aksi halde Products.full_clean()
     # eski OMR/SAR/AED gibi kayıtlar üzerinde "geçerli seçim değil" fırlatır.
-    USD = 'USD', 'Amerikan Doları'
-    EUR = 'EUR', 'Euro'
-    GBP = 'GBP', 'İngiliz Sterlini'
-    CAD = 'CAD', 'Kanada Doları'
-    QAR = 'QAR', 'Katar Riyali'
-    CHF = 'CHF', 'İsviçre Frangı'
-    JPY = 'JPY', 'Japon Yeni'
-    SAR = 'SAR', 'Suudi Arabistan Riyali'
-    AED = 'AED', 'BAE Dirhemi'
-    AUD = 'AUD', 'Avustralya Doları'
-    KWD = 'KWD', 'Kuveyt Dinarı'
-    OMR = 'OMR', 'Umman Riyali'
-    RUB = 'RUB', 'Rus Rublesi'
-    BGN = 'BGN', 'Bulgar Levası'
-    NOK = 'NOK', 'Norveç Kronu'
-    SEK = 'SEK', 'İsveç Kronu'
-    DKK = 'DKK', 'Danimarka Kronu'
-    CNY = 'CNY', 'Çin Yuanı'
-    ILS = 'ILS', 'Yeni İsrail Şekeli'
-    MAD = 'MAD', 'Fas Dirhemi'
-    JOD = 'JOD', 'Ürdün Dinarı'
+    USD = 'USD', _lazy('Amerikan Doları')
+    EUR = 'EUR', _lazy('Euro')
+    GBP = 'GBP', _lazy('İngiliz Sterlini')
+    CAD = 'CAD', _lazy('Kanada Doları')
+    QAR = 'QAR', _lazy('Katar Riyali')
+    CHF = 'CHF', _lazy('İsviçre Frangı')
+    JPY = 'JPY', _lazy('Japon Yeni')
+    SAR = 'SAR', _lazy('Suudi Arabistan Riyali')
+    AED = 'AED', _lazy('BAE Dirhemi')
+    AUD = 'AUD', _lazy('Avustralya Doları')
+    KWD = 'KWD', _lazy('Kuveyt Dinarı')
+    OMR = 'OMR', _lazy('Umman Riyali')
+    RUB = 'RUB', _lazy('Rus Rublesi')
+    BGN = 'BGN', _lazy('Bulgar Levası')
+    NOK = 'NOK', _lazy('Norveç Kronu')
+    SEK = 'SEK', _lazy('İsveç Kronu')
+    DKK = 'DKK', _lazy('Danimarka Kronu')
+    CNY = 'CNY', _lazy('Çin Yuanı')
+    ILS = 'ILS', _lazy('Yeni İsrail Şekeli')
+    MAD = 'MAD', _lazy('Fas Dirhemi')
+    JOD = 'JOD', _lazy('Ürdün Dinarı')
 
 
 # ============================================================================
@@ -60,10 +61,10 @@ class MaterialType(models.TextChoices):
     Önemli: Mevcut tüm Products kayıtları default='GOLD' ile otomatik olarak
     altın sınıfına düşer. Migration sonrası hiçbir eski kayıt bozulmaz.
     """
-    GOLD    = 'GOLD',    'Altın'
-    SILVER  = 'SILVER',  'Gümüş'
-    WATCH   = 'WATCH',   'Saat'
-    DIAMOND = 'DIAMOND', 'Pırlanta'
+    GOLD    = 'GOLD',    _lazy('Altın')
+    SILVER  = 'SILVER',  _lazy('Gümüş')
+    WATCH   = 'WATCH',   _lazy('Saat')
+    DIAMOND = 'DIAMOND', _lazy('Pırlanta')
 
 
 class Products(models.Model):
@@ -88,7 +89,7 @@ class Products(models.Model):
         default=Decimal('0.00'),
         null=True,
         blank=True,
-        verbose_name="Sabit İşçilik Tutarı (Birim)"
+        verbose_name=_lazy("Sabit İşçilik Tutarı (Birim)")
     )
 
     # --- FAZ A: Çoklu Maden/Ürün Bayrağı ---
@@ -101,7 +102,7 @@ class Products(models.Model):
         choices=MaterialType.choices,
         default=MaterialType.GOLD,
         db_index=True,
-        verbose_name="Materyal Tipi",
+        verbose_name=_lazy("Materyal Tipi"),
         help_text=(
             "Ürünün fiziksel kategorisi. Mevcut tüm altın kayıtları "
             "otomatik olarak GOLD değerine düşer. Saat ve Pırlanta için "
@@ -114,8 +115,8 @@ class Products(models.Model):
     product_mileage = models.DecimalField(max_digits=10, decimal_places=4, default=Decimal('0.0000'), blank=True, null=True)
     labor_mileage = models.DecimalField(max_digits=10, decimal_places=4, default=Decimal('0.0000'), blank=True, null=True)
     piece_labor = models.DecimalField(max_digits=12, decimal_places=2, default=Decimal('0.00'), blank=True, null=True)
-    rfid_code = models.CharField(max_length=32, blank=True, null=True, unique=True, verbose_name="RFID Kodu")
-    ring_size = models.CharField(max_length=10, blank=True, null=True, verbose_name="Alyans Numarası")
+    rfid_code = models.CharField(max_length=32, blank=True, null=True, unique=True, verbose_name=_lazy("RFID Kodu"))
+    ring_size = models.CharField(max_length=10, blank=True, null=True, verbose_name=_lazy("Alyans Numarası"))
 
     sale_price_hs = models.DecimalField(max_digits=10, decimal_places=3, default=Decimal('0.000'), blank=True,
                                         null=True)
@@ -151,7 +152,7 @@ class Products(models.Model):
     # Payment tablosu üzerinden takip edilir.
     is_currency = models.BooleanField(
         default=False,
-        verbose_name="Para Birimi Ürünü",
+        verbose_name=_lazy("Para Birimi Ürünü"),
         help_text=(
             "True ise bu ürün bir para birimi temsilidir (TRY, USD, EUR vb.). "
             "Stok Yönetimi listesinde gösterilmez ve nakit işlemlerinde "
@@ -169,7 +170,7 @@ class Products(models.Model):
     display_order = models.IntegerField(
         default=0,
         db_index=True,
-        verbose_name="Görünüm Sırası",
+        verbose_name=_lazy("Görünüm Sırası"),
         help_text=(
             "Ürün listelerinde gösterim sıralaması (artan). 0 default. "
             "UI'dan drag-drop ile güncellenir."
@@ -343,35 +344,35 @@ class DiamondDetail(models.Model):
     """
 
     class Shape(models.TextChoices):
-        ROUND     = 'ROUND',     'Yuvarlak (Round)'
-        PRINCESS  = 'PRINCESS',  'Prenses (Princess)'
-        OVAL      = 'OVAL',      'Oval'
-        MARQUISE  = 'MARQUISE',  'Markiz (Marquise)'
-        PEAR      = 'PEAR',      'Damla (Pear)'
-        CUSHION   = 'CUSHION',   'Yastık (Cushion)'
-        EMERALD   = 'EMERALD',   'Zümrüt (Emerald)'
-        ASSCHER   = 'ASSCHER',   'Asscher'
-        RADIANT   = 'RADIANT',   'Radiant'
-        HEART     = 'HEART',     'Kalp (Heart)'
-        BAGUETTE  = 'BAGUETTE',  'Baget'
-        OTHER     = 'OTHER',     'Diğer'
+        ROUND     = 'ROUND',     _lazy('Yuvarlak (Round)')
+        PRINCESS  = 'PRINCESS',  _lazy('Prenses (Princess)')
+        OVAL      = 'OVAL',      _lazy('Oval')
+        MARQUISE  = 'MARQUISE',  _lazy('Markiz (Marquise)')
+        PEAR      = 'PEAR',      _lazy('Damla (Pear)')
+        CUSHION   = 'CUSHION',   _lazy('Yastık (Cushion)')
+        EMERALD   = 'EMERALD',   _lazy('Zümrüt (Emerald)')
+        ASSCHER   = 'ASSCHER',   _lazy('Asscher')
+        RADIANT   = 'RADIANT',   _lazy('Radiant')
+        HEART     = 'HEART',     _lazy('Kalp (Heart)')
+        BAGUETTE  = 'BAGUETTE',  _lazy('Baget')
+        OTHER     = 'OTHER',     _lazy('Diğer')
 
     class ColorGrade(models.TextChoices):
-        D = 'D', 'D (Renksiz)'
-        E = 'E', 'E (Renksiz)'
-        F = 'F', 'F (Renksiz)'
-        G = 'G', 'G (Neredeyse Renksiz)'
-        H = 'H', 'H (Neredeyse Renksiz)'
-        I = 'I', 'I (Neredeyse Renksiz)'
-        J = 'J', 'J (Neredeyse Renksiz)'
-        K = 'K', 'K (Hafif Sarı)'
-        L = 'L', 'L (Hafif Sarı)'
-        M = 'M', 'M (Hafif Sarı)'
-        N = 'N', 'N+ (Sarımsı)'
+        D = 'D', _lazy('D (Renksiz)')
+        E = 'E', _lazy('E (Renksiz)')
+        F = 'F', _lazy('F (Renksiz)')
+        G = 'G', _lazy('G (Neredeyse Renksiz)')
+        H = 'H', _lazy('H (Neredeyse Renksiz)')
+        I = 'I', _lazy('I (Neredeyse Renksiz)')
+        J = 'J', _lazy('J (Neredeyse Renksiz)')
+        K = 'K', _lazy('K (Hafif Sarı)')
+        L = 'L', _lazy('L (Hafif Sarı)')
+        M = 'M', _lazy('M (Hafif Sarı)')
+        N = 'N', _lazy('N+ (Sarımsı)')
 
     class ClarityGrade(models.TextChoices):
-        FL    = 'FL',    'FL (Kusursuz)'
-        IF    = 'IF',    'IF (İç Kusursuz)'
+        FL    = 'FL',    _lazy('FL (Kusursuz)')
+        IF    = 'IF',    _lazy('IF (İç Kusursuz)')
         VVS1  = 'VVS1',  'VVS1'
         VVS2  = 'VVS2',  'VVS2'
         VS1   = 'VS1',   'VS1'
@@ -383,24 +384,24 @@ class DiamondDetail(models.Model):
         I3    = 'I3',    'I3'
 
     class CutGrade(models.TextChoices):
-        EXCELLENT = 'EXCELLENT', 'Mükemmel'
-        VERY_GOOD = 'VERY_GOOD', 'Çok İyi'
-        GOOD      = 'GOOD',      'İyi'
-        FAIR      = 'FAIR',      'Orta'
-        POOR      = 'POOR',      'Zayıf'
+        EXCELLENT = 'EXCELLENT', _lazy('Mükemmel')
+        VERY_GOOD = 'VERY_GOOD', _lazy('Çok İyi')
+        GOOD      = 'GOOD',      _lazy('İyi')
+        FAIR      = 'FAIR',      _lazy('Orta')
+        POOR      = 'POOR',      _lazy('Zayıf')
 
     class CertificateLab(models.TextChoices):
-        GIA   = 'GIA',   'GIA (Gemological Institute of America)'
-        IGI   = 'IGI',   'IGI (International Gemological Institute)'
-        HRD   = 'HRD',   'HRD Antwerp'
-        AGS   = 'AGS',   'AGS (American Gem Society)'
-        GSI   = 'GSI',   'GSI (Gemological Science International)'
-        NONE  = 'NONE',  'Sertifikasız'
-        OTHER = 'OTHER', 'Diğer'
+        GIA   = 'GIA',   _lazy('GIA (Gemological Institute of America)')
+        IGI   = 'IGI',   _lazy('IGI (International Gemological Institute)')
+        HRD   = 'HRD',   _lazy('HRD Antwerp')
+        AGS   = 'AGS',   _lazy('AGS (American Gem Society)')
+        GSI   = 'GSI',   _lazy('GSI (Gemological Science International)')
+        NONE  = 'NONE',  _lazy('Sertifikasız')
+        OTHER = 'OTHER', _lazy('Diğer')
 
     class GrowthType(models.TextChoices):
-        NATURAL   = 'NATURAL',   'Doğal (Natural)'
-        LAB_GROWN = 'LAB_GROWN', 'Laboratuvar (Lab-Grown)'
+        NATURAL   = 'NATURAL',   _lazy('Doğal (Natural)')
+        LAB_GROWN = 'LAB_GROWN', _lazy('Laboratuvar (Lab-Grown)')
 
     # Etiket kısa gösterimi — tek gerçek kaynak (SSOT). ZPL ve HTML etiket
     # akışları bu mapping'i kullanır; ham enum (LAB_GROWN) ASLA etikete basılmaz.
@@ -412,33 +413,33 @@ class DiamondDetail(models.Model):
     }
 
     class Fluorescence(models.TextChoices):
-        NONE    = 'NONE',    'Yok'
-        FAINT   = 'FAINT',   'Hafif'
-        MEDIUM  = 'MEDIUM',  'Orta'
-        STRONG  = 'STRONG',  'Güçlü'
-        VSTRONG = 'VSTRONG', 'Çok Güçlü'
+        NONE    = 'NONE',    _lazy('Yok')
+        FAINT   = 'FAINT',   _lazy('Hafif')
+        MEDIUM  = 'MEDIUM',  _lazy('Orta')
+        STRONG  = 'STRONG',  _lazy('Güçlü')
+        VSTRONG = 'VSTRONG', _lazy('Çok Güçlü')
 
     class MountMetal(models.TextChoices):
-        GOLD_YELLOW = 'GOLD_YELLOW', 'Sarı Altın'
-        GOLD_WHITE  = 'GOLD_WHITE',  'Beyaz Altın'
-        GOLD_ROSE   = 'GOLD_ROSE',   'Rose (Pembe) Altın'
-        PLATINUM    = 'PLATINUM',    'Platin'
-        SILVER      = 'SILVER',      'Gümüş'
-        OTHER       = 'OTHER',       'Diğer'
+        GOLD_YELLOW = 'GOLD_YELLOW', _lazy('Sarı Altın')
+        GOLD_WHITE  = 'GOLD_WHITE',  _lazy('Beyaz Altın')
+        GOLD_ROSE   = 'GOLD_ROSE',   _lazy('Rose (Pembe) Altın')
+        PLATINUM    = 'PLATINUM',    _lazy('Platin')
+        SILVER      = 'SILVER',      _lazy('Gümüş')
+        OTHER       = 'OTHER',       _lazy('Diğer')
 
     class MountKarat(models.TextChoices):
-        K8   = '8K',   '8 Ayar (333)'
-        K14  = '14K',  '14 Ayar (585)'
-        K18  = '18K',  '18 Ayar (750)'
-        K22  = '22K',  '22 Ayar (916)'
-        K24  = '24K',  '24 Ayar (Has)'
-        NONE = 'NONE', 'Montürsüz / Yok'
+        K8   = '8K',   _lazy('8 Ayar (333)')
+        K14  = '14K',  _lazy('14 Ayar (585)')
+        K18  = '18K',  _lazy('18 Ayar (750)')
+        K22  = '22K',  _lazy('22 Ayar (916)')
+        K24  = '24K',  _lazy('24 Ayar (Has)')
+        NONE = 'NONE', _lazy('Montürsüz / Yok')
 
     class SaleCurrency(models.TextChoices):
-        USD = 'USD', 'Amerikan Doları'
-        EUR = 'EUR', 'Euro'
-        GBP = 'GBP', 'İngiliz Sterlini'
-        TRY = 'TRY', 'Türk Lirası'
+        USD = 'USD', _lazy('Amerikan Doları')
+        EUR = 'EUR', _lazy('Euro')
+        GBP = 'GBP', _lazy('İngiliz Sterlini')
+        TRY = 'TRY', _lazy('Türk Lirası')
 
     id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
 
@@ -446,8 +447,8 @@ class DiamondDetail(models.Model):
         Products,
         on_delete=models.CASCADE,
         related_name='diamond_detail',
-        verbose_name="Ürün",
-        help_text="Bu detayların ait olduğu Products kaydı (material_type='DIAMOND').",
+        verbose_name=_lazy("Ürün"),
+        help_text=_lazy("Bu detayların ait olduğu Products kaydı (material_type='DIAMOND')."),
     )
 
     # ------------------------------------------------------------------
@@ -459,8 +460,8 @@ class DiamondDetail(models.Model):
         default=MountMetal.GOLD_YELLOW,
         blank=True,
         null=True,
-        verbose_name="Montür Metali",
-        help_text="Pırlantanın oturduğu metal (sarı/beyaz altın, platin, vb.).",
+        verbose_name=_lazy("Montür Metali"),
+        help_text=_lazy("Pırlantanın oturduğu metal (sarı/beyaz altın, platin, vb.)."),
     )
 
     mount_karat = models.CharField(
@@ -469,8 +470,8 @@ class DiamondDetail(models.Model):
         default=MountKarat.K18,
         blank=True,
         null=True,
-        verbose_name="Montür Ayarı",
-        help_text="Örn: 18K. Has hesabına EKLENMEZ; yalnızca etiket/sigorta amaçlı.",
+        verbose_name=_lazy("Montür Ayarı"),
+        help_text=_lazy("Örn: 18K. Has hesabına EKLENMEZ; yalnızca etiket/sigorta amaçlı."),
     )
 
     mount_gram = models.DecimalField(
@@ -479,8 +480,8 @@ class DiamondDetail(models.Model):
         default=Decimal('0.000'),
         null=True,
         blank=True,
-        verbose_name="Montür Gramı",
-        help_text="Örn: 4.100 gr. Has hesabına EKLENMEZ.",
+        verbose_name=_lazy("Montür Gramı"),
+        help_text=_lazy("Örn: 4.100 gr. Has hesabına EKLENMEZ."),
     )
 
     # ------------------------------------------------------------------
@@ -492,8 +493,8 @@ class DiamondDetail(models.Model):
         default=SaleCurrency.USD,
         blank=True,
         null=True,
-        verbose_name="Satış Döviz Cinsi",
-        help_text="Satış ekranı bu birim × günlük kur ile TL fiyatı hesaplar.",
+        verbose_name=_lazy("Satış Döviz Cinsi"),
+        help_text=_lazy("Satış ekranı bu birim × günlük kur ile TL fiyatı hesaplar."),
     )
 
     sale_price = models.DecimalField(
@@ -502,8 +503,8 @@ class DiamondDetail(models.Model):
         default=Decimal('0.00'),
         null=True,
         blank=True,
-        verbose_name="Satış Fiyatı (Döviz Cinsinde)",
-        help_text="sale_currency biriminde ürünün satış fiyatı.",
+        verbose_name=_lazy("Satış Fiyatı (Döviz Cinsinde)"),
+        help_text=_lazy("sale_currency biriminde ürünün satış fiyatı."),
     )
 
     # ------------------------------------------------------------------
@@ -516,8 +517,8 @@ class DiamondDetail(models.Model):
         decimal_places=4,
         null=True,
         blank=True,
-        verbose_name="Karat Ağırlığı (Toplam/Summary)",
-        help_text="Tekil taşlı ürünlerde bu alan kullanılır. Çoklu taşta stones toplamı geçerlidir.",
+        verbose_name=_lazy("Karat Ağırlığı (Toplam/Summary)"),
+        help_text=_lazy("Tekil taşlı ürünlerde bu alan kullanılır. Çoklu taşta stones toplamı geçerlidir."),
     )
 
     shape = models.CharField(
@@ -525,7 +526,7 @@ class DiamondDetail(models.Model):
         choices=Shape.choices,
         null=True,
         blank=True,
-        verbose_name="Kesim Şekli (Summary)",
+        verbose_name=_lazy("Kesim Şekli (Summary)"),
     )
 
     color_grade = models.CharField(
@@ -533,7 +534,7 @@ class DiamondDetail(models.Model):
         choices=ColorGrade.choices,
         null=True,
         blank=True,
-        verbose_name="Renk Derecesi (Summary)",
+        verbose_name=_lazy("Renk Derecesi (Summary)"),
     )
 
     clarity_grade = models.CharField(
@@ -541,7 +542,7 @@ class DiamondDetail(models.Model):
         choices=ClarityGrade.choices,
         null=True,
         blank=True,
-        verbose_name="Berraklık Derecesi (Summary)",
+        verbose_name=_lazy("Berraklık Derecesi (Summary)"),
     )
 
     cut_grade = models.CharField(
@@ -549,7 +550,7 @@ class DiamondDetail(models.Model):
         choices=CutGrade.choices,
         null=True,
         blank=True,
-        verbose_name="Kesim Kalitesi (Summary)",
+        verbose_name=_lazy("Kesim Kalitesi (Summary)"),
     )
 
     # ------------------------------------------------------------------
@@ -563,15 +564,15 @@ class DiamondDetail(models.Model):
         default=CertificateLab.NONE,
         null=True,
         blank=True,
-        verbose_name="Sertifika Laboratuvarı (Piece-Level)",
+        verbose_name=_lazy("Sertifika Laboratuvarı (Piece-Level)"),
     )
 
     certificate_no = models.CharField(
         max_length=64,
         null=True,
         blank=True,
-        verbose_name="Sertifika Numarası (Piece-Level)",
-        help_text="Ürün bütünü için verilmiş sertifika. Taş bazlı sertifika DiamondStone'dadır.",
+        verbose_name=_lazy("Sertifika Numarası (Piece-Level)"),
+        help_text=_lazy("Ürün bütünü için verilmiş sertifika. Taş bazlı sertifika DiamondStone'dadır."),
     )
 
     # DİKKAT — `default` BİLİNÇLİ olarak YOK. default='NATURAL' verilseydi
@@ -584,8 +585,8 @@ class DiamondDetail(models.Model):
         choices=GrowthType.choices,
         null=True,
         blank=True,
-        verbose_name="Taş Kökeni",
-        help_text="Doğal mı laboratuvar üretimi mi (etikette NAT/LAB). Boş = bilinmiyor; eski kayıtlarda boş bırakılır, NATURAL varsayılmaz.",
+        verbose_name=_lazy("Taş Kökeni"),
+        help_text=_lazy("Doğal mı laboratuvar üretimi mi (etikette NAT/LAB). Boş = bilinmiyor; eski kayıtlarda boş bırakılır, NATURAL varsayılmaz."),
     )
 
     @property
@@ -606,8 +607,8 @@ class DiamondDetail(models.Model):
         max_length=64,
         null=True,
         blank=True,
-        verbose_name="Üretici Referans Kodu",
-        help_text="Üretici/tedarikçi tarafından parçaya atanmış referans kodu (örn: RAI5.61-27).",
+        verbose_name=_lazy("Üretici Referans Kodu"),
+        help_text=_lazy("Üretici/tedarikçi tarafından parçaya atanmış referans kodu (örn: RAI5.61-27)."),
     )
 
     # --- Ek Özellikler ---
@@ -616,7 +617,7 @@ class DiamondDetail(models.Model):
         choices=Fluorescence.choices,
         null=True,
         blank=True,
-        verbose_name="Floresans",
+        verbose_name=_lazy("Floresans"),
     )
 
     depth_pct = models.DecimalField(
@@ -624,8 +625,8 @@ class DiamondDetail(models.Model):
         decimal_places=2,
         null=True,
         blank=True,
-        verbose_name="Derinlik (%)",
-        help_text="Taşın derinlik oranı, yüzde olarak.",
+        verbose_name=_lazy("Derinlik (%)"),
+        help_text=_lazy("Taşın derinlik oranı, yüzde olarak."),
     )
 
     table_pct = models.DecimalField(
@@ -633,25 +634,25 @@ class DiamondDetail(models.Model):
         decimal_places=2,
         null=True,
         blank=True,
-        verbose_name="Tabla (%)",
-        help_text="Taşın tabla genişliği oranı, yüzde olarak.",
+        verbose_name=_lazy("Tabla (%)"),
+        help_text=_lazy("Taşın tabla genişliği oranı, yüzde olarak."),
     )
 
     # --- Montaj Bilgisi ---
     is_mounted = models.BooleanField(
         default=True,
-        verbose_name="Monte Edilmiş Mi?",
-        help_text="Varsayılan True — mount_karat/mount_gram doluysa monte sayılır.",
+        verbose_name=_lazy("Monte Edilmiş Mi?"),
+        help_text=_lazy("Varsayılan True — mount_karat/mount_gram doluysa monte sayılır."),
     )
 
     # --- Zaman damgaları ---
-    created_on = models.DateTimeField(auto_now_add=True, verbose_name="Oluşturma Tarihi")
-    updated_on = models.DateTimeField(auto_now=True, verbose_name="Son Güncelleme")
+    created_on = models.DateTimeField(auto_now_add=True, verbose_name=_lazy("Oluşturma Tarihi"))
+    updated_on = models.DateTimeField(auto_now=True, verbose_name=_lazy("Son Güncelleme"))
 
     class Meta:
         db_table = 'DiamondDetail'
-        verbose_name = "Pırlanta Detayı"
-        verbose_name_plural = "Pırlanta Detayları"
+        verbose_name = _lazy("Pırlanta Detayı")
+        verbose_name_plural = _lazy("Pırlanta Detayları")
         indexes = [
             models.Index(fields=['certificate_no'], name='diadet_cert_no_idx'),
             models.Index(fields=['shape', 'color_grade', 'clarity_grade'], name='diadet_4c_idx'),
@@ -707,18 +708,18 @@ class DiamondStone(models.Model):
     """
 
     class StoneRole(models.TextChoices):
-        CENTER = 'CENTER', 'Merkez Taş (D1)'
-        SIDE   = 'SIDE',   'Yan Taş (D2+)'
-        ACCENT = 'ACCENT', 'Aksesuar Taş'
+        CENTER = 'CENTER', _lazy('Merkez Taş (D1)')
+        SIDE   = 'SIDE',   _lazy('Yan Taş (D2+)')
+        ACCENT = 'ACCENT', _lazy('Aksesuar Taş')
 
     class StoneType(models.TextChoices):
-        DIAMOND     = 'DIAMOND',     'Pırlanta'
-        EMERALD     = 'EMERALD',     'Zümrüt'
-        RUBY        = 'RUBY',        'Yakut'
-        SAPPHIRE    = 'SAPPHIRE',    'Safir'
-        PEARL       = 'PEARL',       'İnci'
-        ALEXANDRITE = 'ALEXANDRITE', 'İskenderit'
-        OTHER       = 'OTHER',       'Diğer'
+        DIAMOND     = 'DIAMOND',     _lazy('Pırlanta')
+        EMERALD     = 'EMERALD',     _lazy('Zümrüt')
+        RUBY        = 'RUBY',        _lazy('Yakut')
+        SAPPHIRE    = 'SAPPHIRE',    _lazy('Safir')
+        PEARL       = 'PEARL',       _lazy('İnci')
+        ALEXANDRITE = 'ALEXANDRITE', _lazy('İskenderit')
+        OTHER       = 'OTHER',       _lazy('Diğer')
 
     id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
 
@@ -726,37 +727,37 @@ class DiamondStone(models.Model):
         DiamondDetail,
         on_delete=models.CASCADE,
         related_name='stones',
-        verbose_name="Pırlanta Ürünü Detayı",
+        verbose_name=_lazy("Pırlanta Ürünü Detayı"),
     )
 
     stone_type = models.CharField(
         max_length=16,
         choices=StoneType.choices,
         default=StoneType.DIAMOND,
-        verbose_name="Taş Türü",
-        help_text="Pırlanta veya renkli taş türü. Renkli taşlarda GIA renk skalası yerine serbest renk metni kullanılır.",
+        verbose_name=_lazy("Taş Türü"),
+        help_text=_lazy("Pırlanta veya renkli taş türü. Renkli taşlarda GIA renk skalası yerine serbest renk metni kullanılır."),
     )
 
     role = models.CharField(
         max_length=10,
         choices=StoneRole.choices,
         default=StoneRole.CENTER,
-        verbose_name="Taş Rolü",
-        help_text="CENTER = Merkez taş (D1). SIDE = Yan taşlar (D2+). ACCENT = aksesuar.",
+        verbose_name=_lazy("Taş Rolü"),
+        help_text=_lazy("CENTER = Merkez taş (D1). SIDE = Yan taşlar (D2+). ACCENT = aksesuar."),
     )
 
     position = models.PositiveSmallIntegerField(
         default=1,
-        verbose_name="Sıra No",
-        help_text="D1 için 1, D2 için 2, ... Etikette görünen sıra.",
+        verbose_name=_lazy("Sıra No"),
+        help_text=_lazy("D1 için 1, D2 için 2, ... Etikette görünen sıra."),
     )
 
     # --- 4C (Taş bazlı) ---
     carat_weight = models.DecimalField(
         max_digits=8,
         decimal_places=4,
-        verbose_name="Karat Ağırlığı",
-        help_text="Bu taşa özel karat. Örn: 0.26.",
+        verbose_name=_lazy("Karat Ağırlığı"),
+        help_text=_lazy("Bu taşa özel karat. Örn: 0.26."),
     )
 
     shape = models.CharField(
@@ -765,15 +766,15 @@ class DiamondStone(models.Model):
         default=DiamondDetail.Shape.ROUND,
         blank=True,
         null=True,
-        verbose_name="Kesim Şekli",
+        verbose_name=_lazy("Kesim Şekli"),
     )
 
     color_grade = models.CharField(
         max_length=24,
         blank=True,
         null=True,
-        verbose_name="Renk",
-        help_text="Pırlanta için GIA skalası (D-N). Renkli taşlar için serbest metin (örn: Yeşil, Kırmızı).",
+        verbose_name=_lazy("Renk"),
+        help_text=_lazy("Pırlanta için GIA skalası (D-N). Renkli taşlar için serbest metin (örn: Yeşil, Kırmızı)."),
     )
 
     clarity_grade = models.CharField(
@@ -781,7 +782,7 @@ class DiamondStone(models.Model):
         choices=DiamondDetail.ClarityGrade.choices,
         blank=True,
         null=True,
-        verbose_name="Berraklık",
+        verbose_name=_lazy("Berraklık"),
     )
 
     cut_grade = models.CharField(
@@ -789,7 +790,7 @@ class DiamondStone(models.Model):
         choices=DiamondDetail.CutGrade.choices,
         blank=True,
         null=True,
-        verbose_name="Kesim",
+        verbose_name=_lazy("Kesim"),
     )
 
     # --- Taş-Bazlı Sertifika (Opsiyonel; merkez taşlar genellikle sertifikalı) ---
@@ -799,7 +800,7 @@ class DiamondStone(models.Model):
         default=DiamondDetail.CertificateLab.NONE,
         blank=True,
         null=True,
-        verbose_name="Sertifika Laboratuvarı",
+        verbose_name=_lazy("Sertifika Laboratuvarı"),
     )
 
     certificate_no = models.CharField(
@@ -807,8 +808,8 @@ class DiamondStone(models.Model):
         null=True,
         blank=True,
         unique=True,
-        verbose_name="Sertifika No (Bu Taş İçin)",
-        help_text="Merkez taşlar genellikle GIA/IGI sertifikasıyla gelir. Yan taşlar sertifikasız olabilir (null).",
+        verbose_name=_lazy("Sertifika No (Bu Taş İçin)"),
+        help_text=_lazy("Merkez taşlar genellikle GIA/IGI sertifikasıyla gelir. Yan taşlar sertifikasız olabilir (null)."),
     )
 
     # --- Diğer Metadata ---
@@ -817,14 +818,14 @@ class DiamondStone(models.Model):
         choices=DiamondDetail.Fluorescence.choices,
         null=True,
         blank=True,
-        verbose_name="Floresans",
+        verbose_name=_lazy("Floresans"),
     )
 
     notes = models.CharField(
         max_length=255,
         blank=True,
         default='',
-        verbose_name="Taş Notu",
+        verbose_name=_lazy("Taş Notu"),
     )
 
     # --- Zaman damgaları ---
@@ -833,8 +834,8 @@ class DiamondStone(models.Model):
 
     class Meta:
         db_table = 'DiamondStone'
-        verbose_name = "Pırlanta Taşı"
-        verbose_name_plural = "Pırlanta Taşları"
+        verbose_name = _lazy("Pırlanta Taşı")
+        verbose_name_plural = _lazy("Pırlanta Taşları")
         ordering = ['diamond_detail', 'position']
         constraints = [
             models.UniqueConstraint(
@@ -881,37 +882,37 @@ class WatchDetail(models.Model):
     """
 
     class MovementType(models.TextChoices):
-        AUTOMATIC = 'AUTOMATIC', 'Otomatik'
-        MANUAL    = 'MANUAL',    'Manuel (Kurmalı)'
-        QUARTZ    = 'QUARTZ',    'Quartz (Pilli)'
-        SMART     = 'SMART',     'Akıllı (Smart)'
-        HYBRID    = 'HYBRID',    'Hibrit'
+        AUTOMATIC = 'AUTOMATIC', _lazy('Otomatik')
+        MANUAL    = 'MANUAL',    _lazy('Manuel (Kurmalı)')
+        QUARTZ    = 'QUARTZ',    _lazy('Quartz (Pilli)')
+        SMART     = 'SMART',     _lazy('Akıllı (Smart)')
+        HYBRID    = 'HYBRID',    _lazy('Hibrit')
 
     class CaseMaterial(models.TextChoices):
-        STEEL       = 'STEEL',       'Çelik'
-        GOLD_YELLOW = 'GOLD_YELLOW', 'Sarı Altın'
-        GOLD_WHITE  = 'GOLD_WHITE',  'Beyaz Altın'
-        GOLD_ROSE   = 'GOLD_ROSE',   'Rose (Pembe) Altın'
-        PLATINUM    = 'PLATINUM',    'Platin'
-        TITANIUM    = 'TITANIUM',    'Titanyum'
-        CERAMIC     = 'CERAMIC',     'Seramik'
-        BRONZE      = 'BRONZE',      'Bronz'
-        OTHER       = 'OTHER',       'Diğer'
+        STEEL       = 'STEEL',       _lazy('Çelik')
+        GOLD_YELLOW = 'GOLD_YELLOW', _lazy('Sarı Altın')
+        GOLD_WHITE  = 'GOLD_WHITE',  _lazy('Beyaz Altın')
+        GOLD_ROSE   = 'GOLD_ROSE',   _lazy('Rose (Pembe) Altın')
+        PLATINUM    = 'PLATINUM',    _lazy('Platin')
+        TITANIUM    = 'TITANIUM',    _lazy('Titanyum')
+        CERAMIC     = 'CERAMIC',     _lazy('Seramik')
+        BRONZE      = 'BRONZE',      _lazy('Bronz')
+        OTHER       = 'OTHER',       _lazy('Diğer')
 
     class Condition(models.TextChoices):
-        NEW       = 'NEW',       'Sıfır / Yeni'
-        LIKE_NEW  = 'LIKE_NEW',  'Sıfır Ayarında'
-        GOOD      = 'GOOD',      'İyi Durumda'
-        FAIR      = 'FAIR',      'Orta Durumda'
-        VINTAGE   = 'VINTAGE',   'Vintage / Antika'
-        FOR_PARTS = 'FOR_PARTS', 'Parça İçin'
+        NEW       = 'NEW',       _lazy('Sıfır / Yeni')
+        LIKE_NEW  = 'LIKE_NEW',  _lazy('Sıfır Ayarında')
+        GOOD      = 'GOOD',      _lazy('İyi Durumda')
+        FAIR      = 'FAIR',      _lazy('Orta Durumda')
+        VINTAGE   = 'VINTAGE',   _lazy('Vintage / Antika')
+        FOR_PARTS = 'FOR_PARTS', _lazy('Parça İçin')
 
     class SaleCurrency(models.TextChoices):
-        USD = 'USD', 'Amerikan Doları'
-        EUR = 'EUR', 'Euro'
-        GBP = 'GBP', 'İngiliz Sterlini'
-        CHF = 'CHF', 'İsviçre Frangı'
-        TRY = 'TRY', 'Türk Lirası'
+        USD = 'USD', _lazy('Amerikan Doları')
+        EUR = 'EUR', _lazy('Euro')
+        GBP = 'GBP', _lazy('İngiliz Sterlini')
+        CHF = 'CHF', _lazy('İsviçre Frangı')
+        TRY = 'TRY', _lazy('Türk Lirası')
 
     id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
 
@@ -919,8 +920,8 @@ class WatchDetail(models.Model):
         Products,
         on_delete=models.CASCADE,
         related_name='watch_detail',
-        verbose_name="Ürün",
-        help_text="Bu detayların ait olduğu Products kaydı (material_type='WATCH').",
+        verbose_name=_lazy("Ürün"),
+        help_text=_lazy("Bu detayların ait olduğu Products kaydı (material_type='WATCH')."),
     )
 
     # --- Marka / Model / Referans ---
@@ -929,16 +930,16 @@ class WatchDetail(models.Model):
         null=True,
         blank=True,
         db_index=True,
-        verbose_name="Marka",
-        help_text="Örn: Rolex, Omega, Patek Philippe, Audemars Piguet.",
+        verbose_name=_lazy("Marka"),
+        help_text=_lazy("Örn: Rolex, Omega, Patek Philippe, Audemars Piguet."),
     )
 
     model_name = models.CharField(
         max_length=150,
         null=True,
         blank=True,
-        verbose_name="Model Adı",
-        help_text="Örn: Submariner, Seamaster, Nautilus, Royal Oak.",
+        verbose_name=_lazy("Model Adı"),
+        help_text=_lazy("Örn: Submariner, Seamaster, Nautilus, Royal Oak."),
     )
 
     reference_no = models.CharField(
@@ -946,8 +947,8 @@ class WatchDetail(models.Model):
         null=True,
         blank=True,
         db_index=True,
-        verbose_name="Üretici Referans No",
-        help_text="Üreticinin model referans kodu. Örn: Rolex 126610LN.",
+        verbose_name=_lazy("Üretici Referans No"),
+        help_text=_lazy("Üreticinin model referans kodu. Örn: Rolex 126610LN."),
     )
 
     serial_no = models.CharField(
@@ -955,8 +956,8 @@ class WatchDetail(models.Model):
         null=True,
         blank=True,
         unique=True,
-        verbose_name="Seri Numarası",
-        help_text="Saatin tekil üretim seri numarası.",
+        verbose_name=_lazy("Seri Numarası"),
+        help_text=_lazy("Saatin tekil üretim seri numarası."),
     )
 
     # --- Mekanik Özellikler ---
@@ -965,7 +966,7 @@ class WatchDetail(models.Model):
         choices=MovementType.choices,
         null=True,
         blank=True,
-        verbose_name="Mekanizma Tipi",
+        verbose_name=_lazy("Mekanizma Tipi"),
     )
 
     case_material = models.CharField(
@@ -973,7 +974,7 @@ class WatchDetail(models.Model):
         choices=CaseMaterial.choices,
         null=True,
         blank=True,
-        verbose_name="Kasa Malzemesi",
+        verbose_name=_lazy("Kasa Malzemesi"),
     )
 
     case_diameter = models.DecimalField(
@@ -981,27 +982,27 @@ class WatchDetail(models.Model):
         decimal_places=1,
         null=True,
         blank=True,
-        verbose_name="Kasa Çapı (mm)",
-        help_text="Kasa genişliği mm cinsinden. Örn: 40.0, 41.5.",
+        verbose_name=_lazy("Kasa Çapı (mm)"),
+        help_text=_lazy("Kasa genişliği mm cinsinden. Örn: 40.0, 41.5."),
     )
 
     # --- Tarihsel / Durum Bilgileri ---
     year_of_mfg = models.PositiveSmallIntegerField(
         null=True,
         blank=True,
-        verbose_name="Üretim Yılı",
-        help_text="Saatin üretildiği yıl (4 haneli).",
+        verbose_name=_lazy("Üretim Yılı"),
+        help_text=_lazy("Saatin üretildiği yıl (4 haneli)."),
     )
 
     warranty_date = models.DateField(
         null=True,
         blank=True,
-        verbose_name="Garanti Bitiş Tarihi",
+        verbose_name=_lazy("Garanti Bitiş Tarihi"),
     )
 
     box_papers = models.BooleanField(
         default=False,
-        verbose_name="Box & Papers",
+        verbose_name=_lazy("Box & Papers"),
         help_text=(
             "Saatin orijinal kutusu ve/veya garanti belgesi mevcut mu? "
             "İkinci el fiyatlamada kritik bir faktördür."
@@ -1012,7 +1013,7 @@ class WatchDetail(models.Model):
         max_length=15,
         choices=Condition.choices,
         default=Condition.NEW,
-        verbose_name="Durum",
+        verbose_name=_lazy("Durum"),
     )
 
     # ------------------------------------------------------------------
@@ -1024,8 +1025,8 @@ class WatchDetail(models.Model):
         default=SaleCurrency.USD,
         blank=True,
         null=True,
-        verbose_name="Satış Döviz Cinsi",
-        help_text="Satış ekranı bu birim × günlük kur ile TL fiyatı hesaplar.",
+        verbose_name=_lazy("Satış Döviz Cinsi"),
+        help_text=_lazy("Satış ekranı bu birim × günlük kur ile TL fiyatı hesaplar."),
     )
 
     sale_price = models.DecimalField(
@@ -1034,18 +1035,18 @@ class WatchDetail(models.Model):
         default=Decimal('0.00'),
         null=True,
         blank=True,
-        verbose_name="Satış Fiyatı (Döviz Cinsinde)",
-        help_text="sale_currency biriminde saatin satış fiyatı.",
+        verbose_name=_lazy("Satış Fiyatı (Döviz Cinsinde)"),
+        help_text=_lazy("sale_currency biriminde saatin satış fiyatı."),
     )
 
     # --- Zaman damgaları ---
-    created_on = models.DateTimeField(auto_now_add=True, verbose_name="Oluşturma Tarihi")
-    updated_on = models.DateTimeField(auto_now=True, verbose_name="Son Güncelleme")
+    created_on = models.DateTimeField(auto_now_add=True, verbose_name=_lazy("Oluşturma Tarihi"))
+    updated_on = models.DateTimeField(auto_now=True, verbose_name=_lazy("Son Güncelleme"))
 
     class Meta:
         db_table = 'WatchDetail'
-        verbose_name = "Saat Detayı"
-        verbose_name_plural = "Saat Detayları"
+        verbose_name = _lazy("Saat Detayı")
+        verbose_name_plural = _lazy("Saat Detayları")
         indexes = [
             models.Index(fields=['brand', 'model_name'], name='watchdet_brand_model_idx'),
             models.Index(fields=['reference_no'], name='watchdet_ref_no_idx'),

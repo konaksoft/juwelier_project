@@ -1,5 +1,6 @@
 from django.db import models
 from apps.stores.models import Stores
+from django.utils.translation import gettext_lazy as _lazy
 
 
 class StoreConfiguration(models.Model):
@@ -7,16 +8,16 @@ class StoreConfiguration(models.Model):
 
     # --- 0. DİL & BÖLGESEL AYARLAR (juwelier_plus port) ---
     LANGUAGE_CHOICES = [
-        ('de', 'Almanca (Deutsch)'),
-        ('en', 'İngilizce (English)'),
-        ('tr', 'Türkçe'),
+        ('de', _lazy('Almanca (Deutsch)')),
+        ('en', _lazy('İngilizce (English)')),
+        ('tr', _lazy('Türkçe')),
     ]
     language_code = models.CharField(
         max_length=5,
         choices=LANGUAGE_CHOICES,
         default='tr',
-        verbose_name='Mağaza Dili',
-        help_text='Bu mağazanın tüm kullanıcıları için uygulama dilini zorlar.',
+        verbose_name=_lazy('Mağaza Dili'),
+        help_text=_lazy('Bu mağazanın tüm kullanıcıları için uygulama dilini zorlar.'),
     )
 
     # --- 0c. MAĞAZA YEREL SAAT DİLİMİ (FAZ 1 — Almanya/Avrupa Pazarı) ---
@@ -25,20 +26,20 @@ class StoreConfiguration(models.Model):
     # Ekstre/rapor/fiş zaman damgaları bu mağazaya göre yerelleştirilir.
     # Şimdilik UI'da read-only — ileride per-store middleware ile aktif edilir.
     TIMEZONE_CHOICES = [
-        ('Europe/Berlin', 'Berlin (UTC+1 / UTC+2 DST)'),
-        ('Europe/Vienna', 'Wien (UTC+1 / UTC+2 DST)'),
-        ('Europe/Zurich', 'Zürich (UTC+1 / UTC+2 DST)'),
-        ('Europe/Paris', 'Paris (UTC+1 / UTC+2 DST)'),
-        ('Europe/Amsterdam', 'Amsterdam (UTC+1 / UTC+2 DST)'),
-        ('Europe/Brussels', 'Brüssel (UTC+1 / UTC+2 DST)'),
-        ('Europe/London', 'London (UTC+0 / UTC+1 DST)'),
-        ('Europe/Istanbul', 'İstanbul (UTC+3)'),
+        ('Europe/Berlin', _lazy('Berlin (UTC+1 / UTC+2 DST)')),
+        ('Europe/Vienna', _lazy('Wien (UTC+1 / UTC+2 DST)')),
+        ('Europe/Zurich', _lazy('Zürich (UTC+1 / UTC+2 DST)')),
+        ('Europe/Paris', _lazy('Paris (UTC+1 / UTC+2 DST)')),
+        ('Europe/Amsterdam', _lazy('Amsterdam (UTC+1 / UTC+2 DST)')),
+        ('Europe/Brussels', _lazy('Brüssel (UTC+1 / UTC+2 DST)')),
+        ('Europe/London', _lazy('London (UTC+0 / UTC+1 DST)')),
+        ('Europe/Istanbul', _lazy('İstanbul (UTC+3)')),
     ]
     timezone_code = models.CharField(
         max_length=64,
         choices=TIMEZONE_CHOICES,
         default='Europe/Berlin',
-        verbose_name='Mağaza Saat Dilimi',
+        verbose_name=_lazy('Mağaza Saat Dilimi'),
         help_text=(
             'Bu mağazanın yerel saat dilimi. Rapor/ekstre/fiş zaman damgaları '
             'bu saat dilimine göre gösterilir. Sistem genel TIME_ZONE varsayılanı '
@@ -48,34 +49,34 @@ class StoreConfiguration(models.Model):
 
     # --- 0a. DİNAMİK SPOT FİYATLANDIRMA TABANIS (juwelier_plus port) ---
     BASE_SPOT_CURRENCY_CHOICES = [
-        ('USD', 'ABD Doları (USD)'),
-        ('EUR', 'Euro (EUR)'),
-        ('GBP', 'Sterlin (GBP)'),
-        ('CAD', 'Kanada Doları (CAD)'),
-        ('AUD', 'Avustralya Doları (AUD)'),
-        ('JPY', 'Japon Yeni (JPY)'),
-        ('CHF', 'İsviçre Frangı (CHF)'),
+        ('USD', _lazy('ABD Doları (USD)')),
+        ('EUR', _lazy('Euro (EUR)')),
+        ('GBP', _lazy('Sterlin (GBP)')),
+        ('CAD', _lazy('Kanada Doları (CAD)')),
+        ('AUD', _lazy('Avustralya Doları (AUD)')),
+        ('JPY', _lazy('Japon Yeni (JPY)')),
+        ('CHF', _lazy('İsviçre Frangı (CHF)')),
     ]
     base_spot_currency = models.CharField(
         max_length=3,
         choices=BASE_SPOT_CURRENCY_CHOICES,
         default='EUR',
-        verbose_name='Spot Fiyat Taban Para Birimi',
-        help_text='Dinamik spot fiyat ekranında kullanılacak para birimi. Mevcut işlem kayıtlarını etkilemez.',
+        verbose_name=_lazy('Spot Fiyat Taban Para Birimi'),
+        help_text=_lazy('Dinamik spot fiyat ekranında kullanılacak para birimi. Mevcut işlem kayıtlarını etkilemez.'),
     )
 
     BASE_SPOT_UNIT_CHOICES = [
-        ('OZ', 'Troy Ons (oz)'),
-        ('GRAM', 'Gram (g)'),
-        ('KILO', 'Kilogram (kg)'),
-        ('TOLA', 'Tola'),
+        ('OZ', _lazy('Troy Ons (oz)')),
+        ('GRAM', _lazy('Gram (g)')),
+        ('KILO', _lazy('Kilogram (kg)')),
+        ('TOLA', _lazy('Tola')),
     ]
     base_spot_unit = models.CharField(
         max_length=5,
         choices=BASE_SPOT_UNIT_CHOICES,
         default='OZ',
-        verbose_name='Spot Fiyat Taban Birimi',
-        help_text='Canlı spot fiyat okurken kullanılacak ağırlık birimi.',
+        verbose_name=_lazy('Spot Fiyat Taban Birimi'),
+        help_text=_lazy('Canlı spot fiyat okurken kullanılacak ağırlık birimi.'),
     )
 
     # --- 0b. MAĞAZA BİRİNCİL PARA BİRİMİ (juwelier_project Almanya pazarı) ---
@@ -84,14 +85,14 @@ class StoreConfiguration(models.Model):
     # - UI'da fiyat sembolleri bu birime göre gösterilir
     # - Yasal limitler bu birim cinsinden değerlendirilir
     PRIMARY_CURRENCY_CHOICES = [
-        ('EUR', 'Euro (€)'),
-        ('TRY', 'Türk Lirası (₺)'),
-        ('USD', 'ABD Doları ($)'),
-        ('GBP', 'Sterlin (£)'),
-        ('CHF', 'İsviçre Frangı (CHF)'),
-        ('CAD', 'Kanada Doları (C$)'),
-        ('AUD', 'Avustralya Doları (A$)'),
-        ('JPY', 'Japon Yeni (¥)'),
+        ('EUR', _lazy('Euro (€)')),
+        ('TRY', _lazy('Türk Lirası (₺)')),
+        ('USD', _lazy('ABD Doları ($)')),
+        ('GBP', _lazy('Sterlin (£)')),
+        ('CHF', _lazy('İsviçre Frangı (CHF)')),
+        ('CAD', _lazy('Kanada Doları (C$)')),
+        ('AUD', _lazy('Avustralya Doları (A$)')),
+        ('JPY', _lazy('Japon Yeni (¥)')),
     ]
     PRIMARY_CURRENCY_SYMBOLS = {
         'EUR': '€',
@@ -107,7 +108,7 @@ class StoreConfiguration(models.Model):
         max_length=3,
         choices=PRIMARY_CURRENCY_CHOICES,
         default='EUR',
-        verbose_name='Mağaza Birincil Para Birimi',
+        verbose_name=_lazy('Mağaza Birincil Para Birimi'),
         help_text=(
             'Tüm satış/alış/kasa işlemlerinin temel para birimi. '
             'Otomatik nakit kasası bu birimde oluşturulur, fiyat etiketleri '
@@ -126,7 +127,7 @@ class StoreConfiguration(models.Model):
     # gerekir. Kapalıysa (default) doğrudan is_approved=True kaydedilir.
     is_safe_approval_required = models.BooleanField(
         default=False,
-        verbose_name="Onaylı Kasa: Yönetici Onayı Gereksin",
+        verbose_name=_lazy("Onaylı Kasa: Yönetici Onayı Gereksin"),
         help_text=(
             "Açıldığında kasaya giriş-çıkış yapan her ödeme kaydı 'Beklemede' "
             "durumunda oluşturulur. Bakiyeye yansıması için yönetici onayı gerekir."
@@ -139,7 +140,7 @@ class StoreConfiguration(models.Model):
     # değilse hem frontend hem backend tarafında işlem reddedilir.
     enforce_customer_always = models.BooleanField(
         default=False,
-        verbose_name="Zorunluluk: Her İşlemde Müşteri Seçimi",
+        verbose_name=_lazy("Zorunluluk: Her İşlemde Müşteri Seçimi"),
         help_text=(
             "Açıldığında Hızlı İşlem ve Perakende ekranlarında her ödemede "
             "(tutar bağımsız) müşteri seçimi zorunlu hale gelir."
@@ -151,32 +152,32 @@ class StoreConfiguration(models.Model):
     # telefon numarası üzerinden yapmaktadır; geriye uyumluluk için açık.
     require_customer_phone = models.BooleanField(
         default=True,
-        verbose_name="Müşteri Kayıt: Telefon Zorunlu",
-        help_text="Yeni müşteri kaydında ve güncellemede telefon zorunlu olsun.",
+        verbose_name=_lazy("Müşteri Kayıt: Telefon Zorunlu"),
+        help_text=_lazy("Yeni müşteri kaydında ve güncellemede telefon zorunlu olsun."),
     )
 
     # --- 3. E-POSTA BİLDİRİM AYARLARI ---
 
     # A) GÜVENLİK VE DOĞRULAMA
-    notify_email_2fa = models.BooleanField(default=True, verbose_name="E-posta: İki Faktörlü Doğrulama")
+    notify_email_2fa = models.BooleanField(default=True, verbose_name=_lazy("E-posta: İki Faktörlü Doğrulama"))
 
     # B) YÖNETİM VE PERSONEL
     # -------------------------------------------------------------------------
     # Personel mağazaya giriş yaptığında yöneticiye giden mail
-    notify_email_staff_login = models.BooleanField(default=True, verbose_name="E-posta: Personel Giriş Bildirimi")
+    notify_email_staff_login = models.BooleanField(default=True, verbose_name=_lazy("E-posta: Personel Giriş Bildirimi"))
 
     # C) OPERASYONEL VE MÜŞTERİ
     # -------------------------------------------------------------------------
     # Satış, alış, iade gibi işlemlerin özeti (Fiş/Makbuz yerine geçen mail)
-    notify_email_ops = models.BooleanField(default=True, verbose_name="E-posta: Genel İşlem Özetleri")
-    notify_email_workshops = models.BooleanField(default=True, verbose_name="Atolye Mailleri")
+    notify_email_ops = models.BooleanField(default=True, verbose_name=_lazy("E-posta: Genel İşlem Özetleri"))
+    notify_email_workshops = models.BooleanField(default=True, verbose_name=_lazy("Atolye Mailleri"))
 
     # Tamir kaydı oluşturulduğunda veya durumu değiştiğinde giden mail
     notify_email_repair_updates = models.BooleanField(default=True,
-                                                      verbose_name="E-posta: Tamir Kaydı ve Durum Güncellemeleri")
+                                                      verbose_name=_lazy("E-posta: Tamir Kaydı ve Durum Güncellemeleri"))
 
     # Atölyelere veya yöneticilere gönderilen toplu raporlar
-    notify_email_reports = models.BooleanField(default=True, verbose_name="E-posta: Rapor Bildirimleri")
+    notify_email_reports = models.BooleanField(default=True, verbose_name=_lazy("E-posta: Rapor Bildirimleri"))
 
     # ─────────────────────────────────────────────────────────────
     # FAZ 38 — CARİ DEFTER PARA BİRİMİ TERCİHİ
@@ -200,7 +201,7 @@ class StoreConfiguration(models.Model):
         max_length=4,
         choices=DEBT_MODE_CHOICES,
         default=DEBT_MODE_HS,
-        verbose_name='Cari Borç Birim Modu',
+        verbose_name=_lazy('Cari Borç Birim Modu'),
         help_text=(
             'HS: Borç gram cinsinden sabit. '
             'EUR: Borç Euro cinsinden sabit (kur dalgalandıkça gram '
@@ -218,7 +219,7 @@ class StoreConfiguration(models.Model):
     # kalır ama varsayılan değer bu alandan gelir.
     allow_overpayment_default = models.BooleanField(
         default=False,
-        verbose_name='Tahsilat: Fazla Tahsilatı Varsayılan Kabul Et',
+        verbose_name=_lazy('Tahsilat: Fazla Tahsilatı Varsayılan Kabul Et'),
         help_text=(
             'Tahsilat ekranında "Fazla Tahsilatı Kabul Et" toggle\'ı '
             'varsayılan olarak açık gelsin. Kullanıcı yine kapatabilir.'
@@ -232,7 +233,7 @@ class StoreConfiguration(models.Model):
         null=True,
         blank=True,
         related_name='used_as_default_gold',
-        verbose_name='Varsayılan 24 Ayar Altın Ürünü',
+        verbose_name=_lazy('Varsayılan 24 Ayar Altın Ürünü'),
         help_text=(
             "Banka havalesi → toplu faturaya dönüştürme sırasında "
             "otomatik kalem olarak eklenecek 24 ayar külçe altın ürünü."
@@ -243,8 +244,8 @@ class StoreConfiguration(models.Model):
 
     class Meta:
         db_table = 'StoreConfiguration'
-        verbose_name = 'Mağaza Ayarı'
-        verbose_name_plural = 'Mağaza Ayarları'
+        verbose_name = _lazy('Mağaza Ayarı')
+        verbose_name_plural = _lazy('Mağaza Ayarları')
 
     def __str__(self):
         return f"Ayarlar: {self.store}"
@@ -371,65 +372,65 @@ class StoreLabelSettings(models.Model):
     store = models.OneToOneField(Stores, on_delete=models.CASCADE, related_name='label_settings')
 
     ACTIVE_SIZE_CHOICES = [
-        ('small', 'Küçük Etiket'),
-        ('large', 'Büyük Etiket'),
+        ('small', _lazy('Küçük Etiket')),
+        ('large', _lazy('Büyük Etiket')),
     ]
     active_size = models.CharField(max_length=10, choices=ACTIVE_SIZE_CHOICES, default='small',
-                                   verbose_name="Aktif Etiket Boyutu")
+                                   verbose_name=_lazy("Aktif Etiket Boyutu"))
 
-    small_design = models.JSONField(default=default_small_config, verbose_name="Küçük Etiket Tasarımı")
+    small_design = models.JSONField(default=default_small_config, verbose_name=_lazy("Küçük Etiket Tasarımı"))
 
-    large_design = models.JSONField(default=default_large_config, verbose_name="Büyük Etiket Tasarımı")
+    large_design = models.JSONField(default=default_large_config, verbose_name=_lazy("Büyük Etiket Tasarımı"))
 
     # ─── ÇOKLU MADEN ETİKET TASARIMLARI ───
     # Pırlanta ve Saat material_type'larına özel JSON config alanları.
     # null=True → mevcut kayıtlar bozulmaz (zero-regression). View'da default fonksiyonlarıyla merge edilir.
     diamond_small_design = models.JSONField(
         default=default_diamond_small_config, null=True, blank=True,
-        verbose_name="Pırlanta Küçük Etiket Tasarımı"
+        verbose_name=_lazy("Pırlanta Küçük Etiket Tasarımı")
     )
     diamond_large_design = models.JSONField(
         default=default_diamond_large_config, null=True, blank=True,
-        verbose_name="Pırlanta Büyük Etiket Tasarımı"
+        verbose_name=_lazy("Pırlanta Büyük Etiket Tasarımı")
     )
     watch_small_design = models.JSONField(
         default=default_watch_small_config, null=True, blank=True,
-        verbose_name="Saat Küçük Etiket Tasarımı"
+        verbose_name=_lazy("Saat Küçük Etiket Tasarımı")
     )
     watch_large_design = models.JSONField(
         default=default_watch_large_config, null=True, blank=True,
-        verbose_name="Saat Büyük Etiket Tasarımı"
+        verbose_name=_lazy("Saat Büyük Etiket Tasarımı")
     )
 
     BOTTOM_LEFT_CHOICES = [
-        ('MILYEM', 'Milyem'),
-        ('MALIYET', 'Maliyet (Has)'),
+        ('MILYEM', _lazy('Milyem')),
+        ('MALIYET', _lazy('Maliyet (Has)')),
     ]
     label_bottom_left_type = models.CharField(
         max_length=10, choices=BOTTOM_LEFT_CHOICES, default='MILYEM',
-        verbose_name="Sol Alt Köşe Verisi"
+        verbose_name=_lazy("Sol Alt Köşe Verisi")
     )
 
     LAYOUT_CHOICES = [
-        ('STANDARD', 'Standart (Alt Alta)'),
-        ('REFLECTED', 'Yansımalı (Kelebek)'),
-        ('SIDE_BY_SIDE', 'Yan Yana (Çiftli)'),
+        ('STANDARD', _lazy('Standart (Alt Alta)')),
+        ('REFLECTED', _lazy('Yansımalı (Kelebek)')),
+        ('SIDE_BY_SIDE', _lazy('Yan Yana (Çiftli)')),
     ]
     label_layout_mode = models.CharField(
         max_length=15, choices=LAYOUT_CHOICES, default='STANDARD',
-        verbose_name="Etiket Düzeni"
+        verbose_name=_lazy("Etiket Düzeni")
     )
 
     # Barkod Çizgileri (Grafik) Koordinat ve Boyut Ayarları
-    barcode_lines_x = models.IntegerField(default=200, verbose_name="Barkod Çizgileri X")
-    barcode_lines_y = models.IntegerField(default=127, verbose_name="Barkod Çizgileri Y")
-    barcode_lines_height = models.IntegerField(default=35, verbose_name="Barkod Çizgileri Yükseklik")
-    barcode_lines_visible = models.BooleanField(default=True, verbose_name="Barkod Çizgileri Görünür")
+    barcode_lines_x = models.IntegerField(default=200, verbose_name=_lazy("Barkod Çizgileri X"))
+    barcode_lines_y = models.IntegerField(default=127, verbose_name=_lazy("Barkod Çizgileri Y"))
+    barcode_lines_height = models.IntegerField(default=35, verbose_name=_lazy("Barkod Çizgileri Yükseklik"))
+    barcode_lines_visible = models.BooleanField(default=True, verbose_name=_lazy("Barkod Çizgileri Görünür"))
 
     # RFID Yazıcı Modu — Varsayılan True (mevcut müşteriler RFID yazıcı kullanıyor).
     # Kapatıldığında ZPL çıktısından ^RFW komutu çıkarılır, standart (RFID'siz)
     # Zebra yazıcılarda void etiket / kilitlenme sorunu önlenir.
-    rfid_mode = models.BooleanField(default=True, verbose_name="RFID Yazıcı Modu")
+    rfid_mode = models.BooleanField(default=True, verbose_name=_lazy("RFID Yazıcı Modu"))
 
     updated_at = models.DateTimeField(auto_now=True)
 

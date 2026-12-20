@@ -5,6 +5,7 @@ from django.db.models.functions import Coalesce
 from apps.stores.models import Stores
 from apps.definitions.locations.models import City, District, TaxOffice
 from decimal import Decimal
+from django.utils.translation import gettext_lazy as _lazy
 
 
 class Customers(models.Model):
@@ -19,12 +20,12 @@ class Customers(models.Model):
     gender = models.CharField(max_length=15, blank=True, null=True)
     email = models.EmailField(max_length=255, blank=True, null=True)
 
-    city = models.ForeignKey(City, on_delete=models.SET_NULL, null=True, blank=True, verbose_name="İl")
-    district = models.ForeignKey(District, on_delete=models.SET_NULL, null=True, blank=True, verbose_name="İlçe")
+    city = models.ForeignKey(City, on_delete=models.SET_NULL, null=True, blank=True, verbose_name=_lazy("İl"))
+    district = models.ForeignKey(District, on_delete=models.SET_NULL, null=True, blank=True, verbose_name=_lazy("İlçe"))
     tax_office = models.ForeignKey(TaxOffice, on_delete=models.SET_NULL, null=True, blank=True,
-                                   verbose_name="Vergi Dairesi")
+                                   verbose_name=_lazy("Vergi Dairesi"))
 
-    tax_office_code = models.CharField(max_length=10, null=True, blank=True, verbose_name="Vergi Dairesi Kodu")
+    tax_office_code = models.CharField(max_length=10, null=True, blank=True, verbose_name=_lazy("Vergi Dairesi Kodu"))
     address = models.TextField(blank=True, null=True)
 
     identification_front_image = models.ImageField(upload_to='customers/identity/', null=True, blank=True)
@@ -373,29 +374,29 @@ class CustomerLedger(models.Model):
     # üzerinden okunur.
     amount_hs = models.DecimalField(
         max_digits=18, decimal_places=3, default=Decimal('0.000'),
-        help_text='Has cinsinden tutar (daima pozitif)',
+        help_text=_lazy('Has cinsinden tutar (daima pozitif)'),
     )
     # amount_hs_signed: yalnız CORRECTION tipi için kullanılır,
     # düzeltmenin yönünü +/- ile saklar.
     amount_hs_signed = models.DecimalField(
         max_digits=18, decimal_places=3, default=Decimal('0.000'),
-        help_text='İşaretli has tutar (yalnız CORRECTION için)',
+        help_text=_lazy('İşaretli has tutar (yalnız CORRECTION için)'),
     )
     amount_eur = models.DecimalField(
         max_digits=18, decimal_places=2, default=Decimal('0.00'),
-        help_text='İşlem anındaki TL karşılığı (tarihi, sabit)',
+        help_text=_lazy('İşlem anındaki TL karşılığı (tarihi, sabit)'),
     )
     amount_fx = models.DecimalField(
         max_digits=18, decimal_places=2, default=Decimal('0.00'),
-        help_text='Döviz tahsilatlarda orijinal döviz tutarı',
+        help_text=_lazy('Döviz tahsilatlarda orijinal döviz tutarı'),
     )
     exchange_rate_eur = models.DecimalField(
         max_digits=18, decimal_places=6, default=Decimal('0.000000'),
-        help_text='1 gr Has = X TL (kaydedilme anındaki, sabit)',
+        help_text=_lazy('1 gr Has = X TL (kaydedilme anındaki, sabit)'),
     )
     fx_to_eur_rate = models.DecimalField(
         max_digits=18, decimal_places=6, default=Decimal('0.000000'),
-        help_text='Döviz tahsilatlarda 1 birim döviz = X TL (anlık)',
+        help_text=_lazy('Döviz tahsilatlarda 1 birim döviz = X TL (anlık)'),
     )
     currency = models.CharField(
         max_length=5, choices=CURRENCY_CHOICES, default=CURRENCY_TRY,
@@ -406,23 +407,23 @@ class CustomerLedger(models.Model):
     parent = models.ForeignKey(
         'self', on_delete=models.PROTECT,
         null=True, blank=True, related_name='child_entries',
-        help_text='REVERSAL/FX_GAIN/DISCOUNT için ana ledger satırı',
+        help_text=_lazy('REVERSAL/FX_GAIN/DISCOUNT için ana ledger satırı'),
     )
     # REVERSAL kaydının iptal ettiği orijinal kaydın tipini ayrıca tutmak,
     # bakiye aggregate sorgularında gereksiz JOIN'i önler.
     reversal_target_type = models.CharField(
         max_length=20, blank=True, default='',
-        help_text='REVERSAL kayıtları için: iptal edilen kaydın tipi',
+        help_text=_lazy('REVERSAL kayıtları için: iptal edilen kaydın tipi'),
     )
     related_payment = models.ForeignKey(
         'process.Payment', on_delete=models.SET_NULL,
         null=True, blank=True, related_name='customer_ledger_entries',
-        help_text='Tahsilat kayıtlarında kasaya giren Payment',
+        help_text=_lazy('Tahsilat kayıtlarında kasaya giren Payment'),
     )
     related_custody = models.ForeignKey(
         'custody.CustomerCustodyLedger', on_delete=models.SET_NULL,
         null=True, blank=True, related_name='ledger_offsets',
-        help_text='CUSTODY_OFFSET kayıtlarında bağlı emanet hareketi',
+        help_text=_lazy('CUSTODY_OFFSET kayıtlarında bağlı emanet hareketi'),
     )
 
     # ── Onay Zinciri ────────────────────────────────────────────────
