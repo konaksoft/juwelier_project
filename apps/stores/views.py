@@ -44,6 +44,7 @@ from apps.whatsapp.services import get_usage_snapshot, send_whatsapp_template_gu
 from apps.definitions.locations.models import *
 from django.core.exceptions import ValidationError
 from apps.settings.models import StoreLabelSettings
+from django.utils.translation import gettext_lazy as _lazy
 
 log = logging.getLogger(__name__)
 
@@ -1211,13 +1212,13 @@ def wa_usage_me(request):
 
 
 TEMPLATE_FRIENDLY_NAMES = {
-    "hello_world": "👋 Hoşgeldin Mesajı (Test)",
-    "islem_ozeti_kp_min_v3": "📝 İşlem Özeti (Kuyum Plus)",
-    "tamir_bilgi_min_v1": "🛠️ Tamir Bilgilendirme",
-    "twofa_login_v1": "🔐 Giriş Doğrulama (2FA)",
-    "verify_phone_v1": "📱 Telefon Numarası Doğrulama",
-    "otp_generic": "🔢 Tek Kullanımlık Şifre",
-    "appointment_reminder": "📅 Randevu Hatırlatma",
+    "hello_world": _lazy("👋 Hoşgeldin Mesajı (Test)"),
+    "islem_ozeti_kp_min_v3": _lazy("📝 İşlem Özeti (Kuyum Plus)"),
+    "tamir_bilgi_min_v1": _lazy("🛠️ Tamir Bilgilendirme"),
+    "twofa_login_v1": _lazy("🔐 Giriş Doğrulama (2FA)"),
+    "verify_phone_v1": _lazy("📱 Telefon Numarası Doğrulama"),
+    "otp_generic": _lazy("🔢 Tek Kullanımlık Şifre"),
+    "appointment_reminder": _lazy("📅 Randevu Hatırlatma"),
 }
 
 
@@ -1714,27 +1715,27 @@ def _get_allowed_permissions(store):
 # (modülleri) personeline açar veya kapatır.
 
 GROUP_LABELS = {
-    'dashboard': 'Kontrol Paneli',
-    'products': 'Ürün Yönetimi',
-    'gold_purchases': 'Barkodlama',
-    'scraps': 'Hurda İşlemleri',
-    'repairs': 'Tamir İşlemleri',
-    'counts': 'Sayım İşlemleri',
-    'suppliers': 'Tedarikçi Yönetimi',
-    'custody': 'Emanet İşlemleri',
-    'banking': 'Banka İşlemleri',
-    'workshops': 'Atölye Yönetimi',
-    'customers': 'Müşteri Yönetimi',
-    'orders': 'Sipariş Yönetimi',
-    'cash_management': 'Kasa Yönetimi',
-    'bracelets': 'Bilezik İşlemleri',
-    'transactions_board_fast': 'Hızlı İşlem',
-    'transactions_board_retail': 'Perakende İşlem',
-    'transactions_board_wholesale': 'Toptan İşlem',
-    'transactions_board_process': 'İşlemler',
+    'dashboard': _lazy('Kontrol Paneli'),
+    'products': _lazy('Ürün Yönetimi'),
+    'gold_purchases': _lazy('Barkodlama'),
+    'scraps': _lazy('Hurda İşlemleri'),
+    'repairs': _lazy('Tamir İşlemleri'),
+    'counts': _lazy('Sayım İşlemleri'),
+    'suppliers': _lazy('Tedarikçi Yönetimi'),
+    'custody': _lazy('Emanet İşlemleri'),
+    'banking': _lazy('Banka İşlemleri'),
+    'workshops': _lazy('Atölye Yönetimi'),
+    'customers': _lazy('Müşteri Yönetimi'),
+    'orders': _lazy('Sipariş Yönetimi'),
+    'cash_management': _lazy('Kasa Yönetimi'),
+    'bracelets': _lazy('Bilezik İşlemleri'),
+    'transactions_board_fast': _lazy('Hızlı İşlem'),
+    'transactions_board_retail': _lazy('Perakende İşlem'),
+    'transactions_board_wholesale': _lazy('Toptan İşlem'),
+    'transactions_board_process': _lazy('İşlemler'),
     # 'invoices' kaldırıldı — invoices app Juwelier Plus'ta yok
-    'settings': 'Mağaza Ayarları',
-    'requests': 'Talepler',
+    'settings': _lazy('Mağaza Ayarları'),
+    'requests': _lazy('Talepler'),
 }
 
 GROUP_ICONS = {

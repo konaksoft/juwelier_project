@@ -32,6 +32,7 @@ from django.db.models.functions import Coalesce
 from django.utils import timezone
 
 from apps.settings.currency import get_store_primary_currency
+from django.utils.translation import gettext as _kpt
 
 logger = logging.getLogger('dashboard.reports')
 
@@ -1064,7 +1065,7 @@ def _compute_karat_breakdown_with_has(store):
             continue
         wac = float(has / gram) if gram and gram != ZERO4 else 0.0
         row = {
-            'tip': label,
+            'tip': _kpt(label),
             'gram': float(gram),
             'has': float(has),
             'pieces': pcs,

@@ -35,6 +35,7 @@ from apps.custody.models import CustomerCustodyLedger
 from apps.customers.models import Customers, CustomerLedger
 from apps.process.models import Process, Payment
 from apps.roles.decorators import role_required
+from django.utils.translation import gettext_lazy as _lazy
 
 D0 = Decimal('0')
 
@@ -43,29 +44,29 @@ _TX_BUY = {'PURCHASE', 'STOCK_IN', 'ORDER_IN'}
 _TX_RETURN = {'RETURN'}
 
 _LEDGER_LABEL = {
-    'DEBT': 'Borç',
-    'CREDIT': 'Alacak',
-    'COLLECTION_TL': 'Tahsilat',
-    'COLLECTION_FX': 'Tahsilat (Döviz)',
-    'COLLECTION_HS': 'Tahsilat (Has)',
-    'FX_GAIN': 'Kur Farkı',
-    'FX_LOSS': 'Kur Farkı',
-    'DISCOUNT': 'İskonto',
-    'WRITEOFF': 'Borç Silme',
-    'CUSTODY_OFFSET': 'Emanet Mahsubu',
-    'REVERSAL': 'İptal',
-    'CORRECTION': 'Düzeltme',
-    'OVERPAYMENT': 'Fazla Ödeme',
+    'DEBT': _lazy('Borç'),
+    'CREDIT': _lazy('Alacak'),
+    'COLLECTION_TL': _lazy('Tahsilat'),
+    'COLLECTION_FX': _lazy('Tahsilat (Döviz)'),
+    'COLLECTION_HS': _lazy('Tahsilat (Has)'),
+    'FX_GAIN': _lazy('Kur Farkı'),
+    'FX_LOSS': _lazy('Kur Farkı'),
+    'DISCOUNT': _lazy('İskonto'),
+    'WRITEOFF': _lazy('Borç Silme'),
+    'CUSTODY_OFFSET': _lazy('Emanet Mahsubu'),
+    'REVERSAL': _lazy('İptal'),
+    'CORRECTION': _lazy('Düzeltme'),
+    'OVERPAYMENT': _lazy('Fazla Ödeme'),
 }
 
-_PAY_LABEL = {'CASH': 'Nakit', 'CREDIT_CARD': 'Kart', 'TRANSFER': 'Havale', 'COMMISSION': 'Komisyon'}
+_PAY_LABEL = {'CASH': _lazy('Nakit'), 'CREDIT_CARD': _lazy('Kart'), 'TRANSFER': _lazy('Havale'), 'COMMISSION': _lazy('Komisyon')}
 
 _CUSTODY_LABEL = {
-    'IN': 'Emanet Bırakıldı',
-    'OUT': 'Emanet Teslim',
-    'STOCK': 'Emanet Stoğa',
-    'OFFSET': 'Emanet Mahsup',
-    'REVERSAL': 'Emanet İptal',
+    'IN': _lazy('Emanet Bırakıldı'),
+    'OUT': _lazy('Emanet Teslim'),
+    'STOCK': _lazy('Emanet Stoğa'),
+    'OFFSET': _lazy('Emanet Mahsup'),
+    'REVERSAL': _lazy('Emanet İptal'),
 }
 
 
@@ -226,7 +227,7 @@ def cari_flow(request, customer_id):
         t = r.transaction_type
         label = _LEDGER_LABEL.get(t, t)
         if t == CustomerLedger.REVERSAL and r.reversal_target_type:
-            label = 'İptal · ' + _LEDGER_LABEL.get(r.reversal_target_type, r.reversal_target_type)
+            label = f"{_LEDGER_LABEL['REVERSAL']} · {_LEDGER_LABEL.get(r.reversal_target_type, r.reversal_target_type)}"
         pay_type = ''
         if r.related_payment_id and r.related_payment:
             pay_type = _PAY_LABEL.get(r.related_payment.payment_type, r.related_payment.payment_type or '')

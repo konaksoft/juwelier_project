@@ -467,7 +467,7 @@ def get_supplier_process_history(request):
             'unit_price_calc': float(unit_p),
             # FAZ 11 / CAT-01
             'line_item_type': line_item_type,
-            'line_item_label': line_item_label,
+            'line_item_label': _(line_item_label),
         })
 
     return JsonResponse({
