@@ -23,6 +23,8 @@ from apps.accounts.models import Users
 from apps.dashboard.models import GeneratedReports
 from apps.helpers.media_access import with_random_suffix
 from django.core.files.base import ContentFile
+from django.utils import translation
+from apps.settings.language import in_store_language, store_language
 
 font_path = os.path.join(settings.BASE_DIR, "static", "management", "fonts", "DejaVuSansCustom.ttf")
 if os.path.exists(font_path):
@@ -1138,6 +1140,7 @@ def generate_report_task(self, report_type, user_id, start_date_str, end_date_st
         store = user.store
         if not store:
             raise ValueError("Kullanıcının mağazası yok")
+        translation.activate(store_language(store))  # rapor PDF'i mağaza dilinde
 
         today_date = _local_today()
         start_date, end_date, period_days = _parse_date_params(start_date_str, end_date_str, period, today_date)

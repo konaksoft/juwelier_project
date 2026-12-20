@@ -27,6 +27,10 @@ from apps.helpers.image_resize import process_image
 from apps.repairs.models import Repairs, Workshops
 from apps.roles.decorators import role_required
 from apps.whatsapp.services import send_whatsapp_template_guarded, wa_preflight
+from apps.settings.language import in_store_language, store_language
+from django.utils import translation
+from django.utils.text import format_lazy
+from django.utils.translation import gettext_lazy as _lazy
 
 
 # -------------------- TZ güvenli tarih biçimleyici --------------------
@@ -159,7 +163,7 @@ def send_repair_created_mail(request, repair: Repairs):
         if not customer_email or str(customer_email).strip() == "":
             return False
 
-        subject = f"Tamir Kaydı • {repair.tracking_code}"
+        subject = format_lazy("{} • {}", _lazy("Tamir Kaydı"), repair.tracking_code)
         detail_url = build_public_repair_url(request, repair)
 
         img_url = None
@@ -305,6 +309,7 @@ def public_detail(request, token: str):
         is_deleted=False,
         is_active=True,
     )
+    translation.activate(store_language(repair))  # takip sayfası: mağaza dili
 
     img_url = None
     try:
@@ -315,7 +320,7 @@ def public_detail(request, token: str):
 
     ctx = {
         "header": {
-            "title": "Tamir Detayı",
+            "title": _("Tamir Detayı"),
             "date_str": fmt_local(repair.updated_at),
             "tracking_code": repair.tracking_code or "-",
             "customer_full": f"{repair.customer.first_name} {repair.customer.last_name}".strip(),
@@ -694,6 +699,7 @@ def get_repair_details(request, repair_id):
 @xframe_options_sameorigin  # fiş, tamir listesindeki pencerede (iframe) gösterilir
 @login_required(login_url="login")
 @role_required("REPAIRS_REPAIR_INDEX")
+@in_store_language
 def repair_receipt_view(request, repair_id):
     r = get_object_or_404(scope_to_store(Repairs.objects.filter(is_deleted=False), request.user), id=repair_id)
     paper = "58" if request.GET.get("paper") == "58" else "80"

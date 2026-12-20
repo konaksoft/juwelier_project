@@ -46,6 +46,7 @@ log = logging.getLogger(__name__)
 
 # Mevcut view'lardan save/delete'i yeniden-export (bank_urls.py'den erişim için)
 from apps.banking.views import save_bank_account, delete_bank_account  # noqa: F401
+from apps.settings.language import in_store_language, store_language
 
 
 # ──────────────────────────────────────────────────────
@@ -862,6 +863,7 @@ def bank_management_payments(request, account_id):
 # ──────────────────────────────────────────────────────
 
 @login_required(login_url='login')
+@in_store_language
 def bank_management_export(request, account_id):
     """
     Banka hesabi islem dokumunu PDF veya Excel olarak indirir.

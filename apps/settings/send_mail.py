@@ -10,7 +10,7 @@ from django.contrib.auth.tokens import default_token_generator as token_generato
 from django.core.exceptions import ObjectDoesNotExist, ValidationError
 from django.core.mail import send_mail
 from django.template.loader import render_to_string
-from django.utils import timezone
+from django.utils import timezone, translation
 from django.utils.encoding import force_bytes
 from django.utils.html import strip_tags
 from django.utils.http import urlsafe_base64_encode
@@ -70,21 +70,27 @@ class EmailService:
 
                 # --- 2. GÖNDERİM (THREAD) ---
 
+        # Dil: alıcının bağlı olduğu mağazanın dili (konu ve şablon bu dilde üretilir)
+        from apps.settings.language import store_language
+        mail_lang = store_language(user)
+
         def _send_thread():
             try:
-                html_message = render_to_string(template_name, context)
+                with translation.override(mail_lang):
+                    html_message = render_to_string(template_name, context)
+                    subject_text = str(subject)
                 plain_message = strip_tags(html_message)
                 from_email = getattr(settings, "EMAIL_FROM_ADDRESS", None) or settings.DEFAULT_FROM_EMAIL
 
                 send_mail(
-                    subject,
+                    subject_text,
                     plain_message,
                     from_email,
                     [user.email],
                     html_message=html_message,
                     fail_silently=False
                 )
-                log.info(f"EmailService: '{subject}' gönderildi -> {user.email}")
+                log.info(f"EmailService: '{subject_text}' gönderildi -> {user.email}")
             except Exception as e:
                 log.exception(f"EmailService Hatası ({user.email}): {e}")
 

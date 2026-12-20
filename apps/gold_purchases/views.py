@@ -49,6 +49,7 @@ from apps.stock_management.services.conversion_service import ConversionService
 
 # --- PIVOT FAZ E (2026-04-23): Çoklu Maden ürün uzantı tabloları ---
 from apps.products.models import MaterialType, DiamondDetail, DiamondStone, WatchDetail
+from apps.settings.language import in_store_language, store_language
 
 # --- MAĞAZA PARA BİRİMİ SSOT (2026-09-01) ---
 # Ülke/pazar farkı (Almanya EUR / Türkiye TRY) YALNIZCA
@@ -1471,6 +1472,7 @@ def gold_purchases_import_excel(request):
 
 
 @login_required(login_url='login')
+@in_store_language
 def print_barcode(request):
     product_ids = [pid.strip() for pid in request.GET.get('ids', '').split(',') if pid.strip()]
 
@@ -1529,6 +1531,7 @@ def print_barcode(request):
 
 
 @login_required(login_url='login')
+@in_store_language
 def print_barcode_normal(request):
     try:
         ids_param = request.GET.get('ids', '')
@@ -1712,10 +1715,10 @@ def print_barcode_normal(request):
         })
 
     except (ValidationError_DjangoCore, ValueError):
-        return HttpResponse('Geçersiz ürün seçimi.', status=400, content_type='text/plain; charset=utf-8')
+        return HttpResponse(_kpt('Geçersiz ürün seçimi.'), status=400, content_type='text/plain; charset=utf-8')
     except Exception:
         logger.exception('Barkod yazdırma hatası')
-        return HttpResponse('Barkod hazırlanamadı.', status=500, content_type='text/plain; charset=utf-8')
+        return HttpResponse(_kpt('Barkod hazırlanamadı.'), status=500, content_type='text/plain; charset=utf-8')
 
 
 @login_required(login_url='login')
@@ -3007,24 +3010,25 @@ def _detailed_report_filter_labels(filters, money_costs=None):
     labels = []
     group = filters.get('product_group') or ''
     if group:
-        labels.append(f"Ürün Grubu: {MATERIAL_LABELS.get(group, group)}")
+        labels.append(f"{_kpt('Ürün Grubu:')} {MATERIAL_LABELS.get(group, group)}")
     if filters.get('status') == 'tezgahta':
-        labels.append('Durum: Sadece Tezgahtakiler')
+        labels.append(_kpt('Durum: Sadece Tezgahtakiler'))
     elif filters.get('status') == 'satilan':
-        labels.append('Durum: Sadece Satılanlar')
+        labels.append(_kpt('Durum: Sadece Satılanlar'))
     if filters.get('ayar'):
-        labels.append(f"Ayar: {filters['ayar']}")
+        labels.append(f"{_kpt('Ayar:')} {filters['ayar']}")
     if filters.get('category_q'):
-        labels.append(f"Takı Tipi: {filters['category_q']}")
+        labels.append(f"{_kpt('Takı Tipi:')} {filters['category_q']}")
     if filters.get('date_from') or filters.get('date_to'):
         labels.append(
-            f"Tarih: {filters.get('date_from') or '...'} – {filters.get('date_to') or '...'}"
+            f"{_kpt('Tarih:')} {filters.get('date_from') or '...'} – {filters.get('date_to') or '...'}"
         )
     return labels
 
 
 @login_required(login_url='login')
 @role_required('GOLD_PURCHASES_GOLD_PURCHASES_INDEX')
+@in_store_language
 def export_detailed_report_pdf(request):
     """
     Kategori + Ayar bazlı raporu xhtml2pdf ile PDF olarak indirir (landscape A4).

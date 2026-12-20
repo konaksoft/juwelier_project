@@ -311,7 +311,7 @@ def add_store(request):
         if email:
             EmailService.send(
                 user=store,
-                subject="Yeni Mağaza Kaydı",
+                subject=_lazy("Yeni Mağaza Kaydı"),
                 template_name="management/mail_templates/record_mail.html",
                 context={"store_id": store.store_id}
             )
@@ -569,10 +569,10 @@ def send_store_verification(request, store_id):
         # İYS doğrulama olduğu için 'notify_email_contact_verify' anahtarını kullanıyoruz.
         EmailService.send(
             user=store,
-            subject='İYS İletişim Onayı • Doğrulama Kodu',
+            subject=_lazy('İYS İletişim Onayı • Doğrulama Kodu'),
             template_name='management/mail_templates/verify_contact_iys.html',
             context={
-                'subject': 'İYS İletişim Onayı • Doğrulama Kodu',
+                'subject': _lazy('İYS İletişim Onayı • Doğrulama Kodu'),
                 'otp_string': code,
                 'user': store,
                 'verify_url': request.build_absolute_uri('/verify'),

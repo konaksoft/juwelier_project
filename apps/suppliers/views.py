@@ -27,6 +27,7 @@ from apps.process.models import Process
 from apps.roles.decorators import role_required
 from apps.suppliers.models import Suppliers, SupplierLedger
 from apps.suppliers.services import SupplierDeleteService, SupplierDeleteBlocked
+from apps.settings.language import in_store_language, store_language
 
 
 # --- GÖRÜNÜM VE SAYFA ---
@@ -753,6 +754,7 @@ def get_balances_all(request):
 
 
 @login_required(login_url='login')
+@in_store_language
 def download_supplier_report(request, record_id):
     # 1. Tedarikçi
     s = get_object_or_404(Suppliers, id=record_id, store=request.user.store)
@@ -860,7 +862,7 @@ def download_supplier_report(request, record_id):
     pisa_status = pisa.CreatePDF(html_string, dest=response, encoding='utf-8')
 
     if pisa_status.err:
-        return HttpResponse('PDF hatası.', status=500)
+        return HttpResponse(_('PDF hatası.'), status=500)
 
     return response
 
@@ -1269,6 +1271,7 @@ def cantaci_hareketler(request):
 
 
 @login_required(login_url='login')
+@in_store_language
 def cantaci_export(request, record_id):
     """Çantacı hesabı PDF/Excel export."""
     s = get_object_or_404(Suppliers, id=record_id, account_type='CANTACI', store=request.user.store)
@@ -1286,27 +1289,27 @@ def cantaci_export(request, record_id):
             import openpyxl
             from openpyxl.styles import Font, Alignment, PatternFill
         except ImportError:
-            return HttpResponse('openpyxl kütüphanesi bulunamadı.', status=500)
+            return HttpResponse(_('openpyxl kütüphanesi bulunamadı.'), status=500)
 
         wb = openpyxl.Workbook()
         ws = wb.active
-        ws.title = "Çantacı Ekstre"
+        ws.title = _("Çantacı Ekstre")
 
         # Başlık
         header_font = Font(bold=True, size=14)
-        ws.append([f"Çantacı Ekstre - {s.company_name}"])
+        ws.append([f"{_('Çantacı Ekstre')} - {s.company_name}"])
         ws['A1'].font = header_font
-        ws.append([f"Tarih: {timezone.localtime(timezone.now()).strftime('%d.%m.%Y %H:%M')}"])
+        ws.append([f"{_('Tarih:')} {timezone.localtime(timezone.now()).strftime('%d.%m.%Y %H:%M')}"])
         ws.append([])
 
         # KPI Özet
-        ws.append(["Toplam Hurda Verildi (HAS)", float(kpi['toplam_hurda_has'])])
-        ws.append(["Toplam Ürün Alındı (HAS)", float(kpi['toplam_urun_has'])])
-        ws.append(["Net Bakiye (HAS)", float(kpi['net_bakiye_has'])])
+        ws.append([_("Toplam Hurda Verildi (HAS)"), float(kpi['toplam_hurda_has'])])
+        ws.append([_("Toplam Ürün Alındı (HAS)"), float(kpi['toplam_urun_has'])])
+        ws.append([_("Net Bakiye (HAS)"), float(kpi['net_bakiye_has'])])
         ws.append([])
 
         # Tablo Başlıkları
-        headers = ["Tarih", "İşlem Tipi", "Açıklama", "Gram", "HAS Değeri", "TL Tutar"]
+        headers = [_("Tarih"), _("İşlem Tipi"), _("Açıklama"), _("Gram"), _("HAS Değeri"), _("TL Tutar")]
         ws.append(headers)
         for cell in ws[ws.max_row]:
             cell.font = Font(bold=True)
@@ -1315,8 +1318,8 @@ def cantaci_export(request, record_id):
         # Veriler
         tx_labels = {
             'HURDA_VERILDI': 'Hurda Verildi',
-            'URUN_ALINDI': 'Ürün Alındı',
-            'ODEME': 'Ödeme',
+            'URUN_ALINDI': _('Ürün Alındı'),
+            'ODEME': _('Ödeme'),
             'TAHSILAT': 'Tahsilat',
         }
         for h in hareketler:
@@ -1345,8 +1348,8 @@ def cantaci_export(request, record_id):
         # PDF Export
         tx_labels = {
             'HURDA_VERILDI': 'Hurda Verildi',
-            'URUN_ALINDI': 'Ürün Alındı',
-            'ODEME': 'Ödeme',
+            'URUN_ALINDI': _('Ürün Alındı'),
+            'ODEME': _('Ödeme'),
             'TAHSILAT': 'Tahsilat',
         }
         context = {
@@ -1363,7 +1366,7 @@ def cantaci_export(request, record_id):
         response['Content-Disposition'] = f'attachment; filename="{filename}"'
         pisa_status = pisa.CreatePDF(html_string, dest=response, encoding='utf-8')
         if pisa_status.err:
-            return HttpResponse('PDF hatası.', status=500)
+            return HttpResponse(_('PDF hatası.'), status=500)
         return response
 
 

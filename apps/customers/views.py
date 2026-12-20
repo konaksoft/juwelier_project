@@ -42,6 +42,7 @@ from apps.customers.services.ledger import LedgerService
 from apps.customers.services.audit import extract_audit_context
 from django.core.exceptions import ValidationError
 from django.utils import timezone
+from django.utils.translation import gettext_lazy as _lazy
 
 
 # ════════════════════════════════════════════════════════════════════════════
@@ -830,7 +831,7 @@ def send_customer_verification(request, customer_id):
         display_name = f"{c.first_name or ''} {c.last_name or ''}".strip() or c.email.split('@')[0]
 
         ctx = {
-            'subject': 'İletişim Onayı • Doğrulama Kodu',
+            'subject': _lazy('İletişim Onayı • Doğrulama Kodu'),
             'otp_string': code,
             'user': {'username': display_name},
             'verify_url': request.build_absolute_uri('#'),
@@ -844,7 +845,7 @@ def send_customer_verification(request, customer_id):
         # --- EmailService Kullanımı (GÜNCELLENDİ) ---
         is_sent = EmailService.send(
             user=c,
-            subject='İletişim Onayı • Doğrulama Kodu',
+            subject=_lazy('İletişim Onayı • Doğrulama Kodu'),
             template_name='management/mail_templates/verify_contact_iys.html',
             context=ctx
         )

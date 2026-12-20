@@ -40,6 +40,8 @@ from apps.products.models import Products
 from apps.roles.decorators import MENU_STORE, has_menu, role_required
 from apps.stores.access import can_view_all_stores, price_products, scope_selection_or_404, scope_to_store
 from apps.whatsapp.services import wa_preflight, send_whatsapp_template_guarded
+from apps.settings.language import in_store_language, store_language
+from django.utils import translation
 
 logger = logging.getLogger(__name__)
 
@@ -1061,7 +1063,7 @@ def _build_public_item_payload(p, ENTRY_SET):
     karat_label = ''
     milyem = 0
     jewelry_type = ''
-    name = 'Nakit / Diğer'
+    name = _('Nakit / Diğer')
     barcode = ''
 
     if prod is not None:
@@ -1077,7 +1079,7 @@ def _build_public_item_payload(p, ENTRY_SET):
             milyem = 0
         karat_label = _karat_label_from_mileage(milyem)
         jewelry_type = _safe_str(getattr(prod, 'jewelry_type', ''), '')
-        name = _safe_str(getattr(prod, 'name', None), 'Ürün')
+        name = _safe_str(getattr(prod, 'name', None), _('Ürün'))
         barcode = _safe_str(getattr(prod, 'barcode', ''), '')
 
     # Miktar
@@ -1091,11 +1093,11 @@ def _build_public_item_payload(p, ENTRY_SET):
         piece_val = 0
 
     if piece_val > 0 and gram_val <= Decimal('0'):
-        qty_display = f"{piece_val} adet"
+        qty_display = f"{piece_val} {_('adet')}"
     elif gram_val > Decimal('0') and piece_val == 0:
         qty_display = f"{gram_val:.3f}".replace('.', ',') + " gr"
     elif piece_val > 0 and gram_val > Decimal('0'):
-        qty_display = f"{piece_val} adet × {gram_val:.3f}".replace('.', ',') + " gr"
+        qty_display = f"{piece_val} {_('adet')} × {gram_val:.3f}".replace('.', ',') + " gr"
     else:
         qty_display = '—'
 
@@ -1130,7 +1132,7 @@ def public_process_detail(request, token: str):
     if not process_no:
         return render(request, 'management/process/public_detail.html', {
             'invalid_token': True,
-            'title': 'Geçersiz Bağlantı',
+            'title': _('Geçersiz Bağlantı'),
         }, status=404)
 
     _ENTRY_SET = {"PURCHASE", "STOCK_IN", "RETURN", "ORDER_IN"}
@@ -1143,22 +1145,23 @@ def public_process_detail(request, token: str):
     if not qs.exists():
         return render(request, 'management/process/public_detail.html', {
             'invalid_token': True,
-            'title': 'İşlem Bulunamadı',
+            'title': _('İşlem Bulunamadı'),
         }, status=404)
 
     first = qs.first()
     customer = first.customer
     store = first.store
+    translation.activate(store_language(store))  # müşteri özeti: mağaza dili
 
     items = [_build_public_item_payload(p, _ENTRY_SET) for p in qs]
 
     # Ödemeler — sadece müşteri-yönlü görünüm
     pays = Payment.objects.filter(process_no=process_no).order_by('date')
-    _PAY_LABEL = {'CASH': 'Nakit', 'CREDIT_CARD': 'Kredi Kartı', 'TRANSFER': 'Havale / EFT'}
+    _PAY_LABEL = {'CASH': _('Nakit'), 'CREDIT_CARD': _('Kredi Kartı'), 'TRANSFER': _('Havale / EFT')}
     payments_pub = []
     for pay in pays:
         payments_pub.append({
-            'label': _PAY_LABEL.get(pay.payment_type, 'Diğer'),
+            'label': _PAY_LABEL.get(pay.payment_type, _('Diğer')),
             'date': fmt_local(pay.date),
             'amount': _fmt_tl(pay.amount),
             'amount_raw': float(pay.amount),
@@ -1169,11 +1172,11 @@ def public_process_detail(request, token: str):
     summary = calc_process_summary(process_no)
     raw_bal = summary['balance_raw']
     if raw_bal > Decimal('0.01'):
-        bal_state = {'cls': 'pub-bal-debt', 'text': 'Kalan Borç', 'icon': 'fa-exclamation-circle'}
+        bal_state = {'cls': 'pub-bal-debt', 'text': _('Kalan Borç'), 'icon': 'fa-exclamation-circle'}
     elif raw_bal < Decimal('-0.01'):
-        bal_state = {'cls': 'pub-bal-credit', 'text': 'Alacaklı (Fazla Ödeme)', 'icon': 'fa-info-circle'}
+        bal_state = {'cls': 'pub-bal-credit', 'text': _('Alacaklı (Fazla Ödeme)'), 'icon': 'fa-info-circle'}
     else:
-        bal_state = {'cls': 'pub-bal-paid', 'text': 'Tamamen Ödendi', 'icon': 'fa-circle-check'}
+        bal_state = {'cls': 'pub-bal-paid', 'text': _('Tamamen Ödendi'), 'icon': 'fa-circle-check'}
 
     # Mağaza branding
     store_logo = ''
@@ -1198,20 +1201,21 @@ def public_process_detail(request, token: str):
         'process_no': process_no,
         'date': fmt_local(first.date),
         'customer_name': (f"{customer.first_name} {customer.last_name}".strip()
-                          if customer else 'Müşteri'),
+                          if customer else _('Müşteri')),
         'store': store_info,
         'items': items,
         'payments': payments_pub,
         'summary': summary,
         'balance_state': bal_state,
         'is_canceled': is_canceled,
-        'title': f'İşlem Özeti — {process_no}',
+        'title': f'{_("İşlem Özeti")} — {process_no}',
     }
     return render(request, 'management/process/public_detail.html', context)
 
 
 @login_required(login_url="login")
 @role_required("PROCESS_PROCESS_INDEX")
+@in_store_language
 def process_receipt_view(request, process_no: str):
     rows = (_visible_processes(request.user)
             .filter(process_no=process_no, is_deleted=False)
@@ -1235,9 +1239,9 @@ def process_receipt_view(request, process_no: str):
 
     def parts(d):
         out = []
-        if d.get('cash', 0) > 0:        out.append(f"Nakit {_fmt_tl(d['cash'])}")
-        if d.get('credit_card', 0) > 0: out.append(f"Kredi Kartı {_fmt_tl(d['credit_card'])}")
-        if d.get('transfer', 0) > 0:    out.append(f"Havale {_fmt_tl(d['transfer'])}")
+        if d.get('cash', 0) > 0:        out.append(f"{_('Nakit')} {_fmt_tl(d['cash'])}")
+        if d.get('credit_card', 0) > 0: out.append(f"{_('Kredi Kartı')} {_fmt_tl(d['credit_card'])}")
+        if d.get('transfer', 0) > 0:    out.append(f"{_('Havale')} {_fmt_tl(d['transfer'])}")
         return " · ".join(out)
 
     summ = calc_process_summary(process_no)
@@ -1260,7 +1264,7 @@ def process_receipt_view(request, process_no: str):
 
     items = []
     for r in rows:
-        qty_str = f"{r.gram} gr" if r.gram else (f"{r.piece} adet" if r.piece else "")
+        qty_str = f"{r.gram} gr" if r.gram else (f"{r.piece} {_('adet')}" if r.piece else "")
         items.append({
             "name": (r.product.name if r.product else "-"),
             "type": r.get_transaction_type_display(),
@@ -1301,9 +1305,9 @@ def process_receipt_view(request, process_no: str):
         "pay_breakdown_in": pay_breakdown_in,
         "pay_breakdown_out": pay_breakdown_out,
         "badge": summ and {
-            "kind": ("Kalan borcunuz" if summ["balance_eur_raw"] > 0 else "Alacağınız" if summ[
-                                                                                             "balance_eur_raw"] < 0 else "İşlem"),
-            "value": (summ["balance_eur"] + " €" if summ["balance_eur_raw"] != 0 else "Tamamlandı")
+            "kind": (_("Kalan borcunuz") if summ["balance_eur_raw"] > 0 else _("Alacağınız") if summ[
+                                                                                             "balance_eur_raw"] < 0 else _("İşlem")),
+            "value": (summ["balance_eur"] + " €" if summ["balance_eur_raw"] != 0 else _("Tamamlandı"))
         }
     }
     return render(request, "management/process/receipt_thermal.html", ctx)
@@ -1487,7 +1491,7 @@ def _build_xray_item_payload(p, ENTRY_SET):
         piece_val = 0
 
     if piece_val > 0 and gram_val <= Decimal('0'):
-        qty_display = f"{piece_val} adet"
+        qty_display = f"{piece_val} {_('adet')}"
     elif gram_val > Decimal('0') and piece_val == 0:
         qty_display = f"{gram_val:.3f} gr".replace('.', ',')
     elif piece_val > 0 and gram_val > Decimal('0'):
@@ -2062,6 +2066,7 @@ def profit_report_data(request):
 
 @login_required(login_url='login')
 @role_required('PROCESS_PROCESS_INDEX')
+@in_store_language
 def profit_report_pdf(request):
     """Kategori bazlı kârlılık raporunu xhtml2pdf ile PDF olarak indirir (landscape A4)."""
     from io import BytesIO
@@ -2105,17 +2110,17 @@ def profit_report_pdf(request):
     filter_labels = []
     if filters['date_from'] or filters['date_to']:
         filter_labels.append(
-            f"Tarih: {filters['date_from'] or '—'} / {filters['date_to'] or '—'}"
+            f"{_('Tarih:')} {filters['date_from'] or '—'} / {filters['date_to'] or '—'}"
         )
-    pk_map = {'fast': 'Hizli', 'retail': 'Perakende', 'wholesale': 'Toptan'}
+    pk_map = {'fast': _('Hızlı'), 'retail': _('Perakende'), 'wholesale': _('Toptan')}
     if filters['process_kind'] != 'all' and pk_map.get(filters['process_kind']):
-        filter_labels.append(f"Islem Turu: {pk_map[filters['process_kind']]}")
-    prod_map = {'barcoded': 'Barkodlu Urunler', 'gram': 'Gram Altin',
-                'scrap': 'Hurda', 'bracelet': 'Bilezik'}
+        filter_labels.append(f"{_('Islem Turu:')} {pk_map[filters['process_kind']]}")
+    prod_map = {'barcoded': _('Barkodlu Urunler'), 'gram': _('Gram Altin'),
+                'scrap': _('Hurda'), 'bracelet': _('Bilezik')}
     if filters['product_kind'] != 'all' and prod_map.get(filters['product_kind']):
-        filter_labels.append(f"Urun Tipi: {prod_map[filters['product_kind']]}")
+        filter_labels.append(f"{_('Urun Tipi:')} {prod_map[filters['product_kind']]}")
     if filters['mileage']:
-        filter_labels.append(f"Ayar (Milyem): {filters['mileage']}")
+        filter_labels.append(f"{_('Ayar (Milyem):')} {filters['mileage']}")
 
     html_string = render_to_string(
         'management/process/profit_report_pdf.html',

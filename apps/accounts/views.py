@@ -39,6 +39,8 @@ from apps.accounts.access import (
 from apps.roles.models import Roles
 from apps.stores.access import can_view_all_stores, platform_admin_required, scope_to_store
 from apps.settings.send_mail import *
+from django.utils.text import format_lazy
+from django.utils.translation import gettext_lazy as _lazy
 
 
 # --- YARDIMCI SABİTLER VE FONKSİYONLAR ---
@@ -183,10 +185,10 @@ def send_user_verification(request, user_id):
         # --- GÜNCELLENDİ: EmailService Kullanımı ---
         EmailService.send(
             user=user,
-            subject='İYS İletişim Onayı • Doğrulama Kodu',
+            subject=_lazy('İYS İletişim Onayı • Doğrulama Kodu'),
             template_name='management/mail_templates/verify_contact_iys.html',
             context={
-                'subject': 'İYS İletişim Onayı • Doğrulama Kodu',
+                'subject': _lazy('İYS İletişim Onayı • Doğrulama Kodu'),
                 'otp_string': code,
                 'user': user,
                 'verify_url': request.build_absolute_uri('/verify'),
@@ -364,10 +366,10 @@ def login_view(request):
                     # ----------------------------------------------------------------
                     EmailService.send(
                         user=user,
-                        subject='Giriş Kodu',
+                        subject=_lazy('Giriş Kodu'),
                         template_name='management/mail_templates/mail_template_2fa.html',
                         context={
-                            'subject': 'Giriş Kodu',
+                            'subject': _lazy('Giriş Kodu'),
                             'otp_string': otp_string,
                             'user': {'username': user.username}
                         },
@@ -432,7 +434,7 @@ def login_view(request):
                                 for admin in admins:
                                     EmailService.send(
                                         user=admin,
-                                        subject=f"Mağaza Giriş Bildirimi: {user_info.get_full_name()}",
+                                        subject=format_lazy("{}: {}", _lazy("Mağaza Giriş Bildirimi"), user_info.get_full_name()),
                                         template_name='management/mail_templates/store_login_notification.html',
                                         context={
                                             'staff_member': user_info,
@@ -791,7 +793,7 @@ def add_view(request):
 
                 EmailService.send(
                     user=record,
-                    subject="Yeni Kullanıcı Bilgileri",
+                    subject=_lazy("Yeni Kullanıcı Bilgileri"),
                     template_name="management/mail_templates/new_user_mail.html",
                     context={
                         "username": record.username,
@@ -1068,7 +1070,7 @@ def reset_password_view(request):
 
             EmailService.send(
                 user=user,
-                subject="Şifre Sıfırlama Talebi",
+                subject=_lazy("Şifre Sıfırlama Talebi"),
                 template_name='management/mail_templates/forgot_password_template.html',
                 context={
                     "user": user,

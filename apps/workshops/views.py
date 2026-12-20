@@ -14,6 +14,10 @@ from apps.repairs.models import Repairs
 from apps.roles.decorators import role_required
 from apps.settings.send_mail import EmailService
 from apps.workshops.models import *
+from apps.settings.language import in_store_language, store_language
+from django.utils import translation
+from django.utils.text import format_lazy
+from django.utils.translation import gettext_lazy as _lazy
 
 
 @login_required()
@@ -195,9 +199,9 @@ def send_bulk_report_mail(request):
             base_url = request.build_absolute_uri(reverse('workshops:public-report', args=[token]))
             report_url = f"{base_url}?period={period}"
 
-            subject = f"{workshop.company_name} - Bekleyen Ürün Raporu ({period})"
+            period_display = _lazy('Günlük') if period == 'daily' else _lazy('Haftalık') if period == 'weekly' else _lazy('Aylık')
+            subject = format_lazy("{} - {} ({})", workshop.company_name, _lazy("Bekleyen Ürün Raporu"), period)
 
-            period_display = 'Günlük' if period == 'daily' else 'Haftalık' if period == 'weekly' else 'Aylık'
 
             ctx = {
                 'subject': subject,
@@ -227,6 +231,7 @@ def send_bulk_report_mail(request):
 
 def public_workshop_report_view(request, token):
     workshop = get_object_or_404(Workshops, public_token=token, is_deleted=False, is_active=True)
+    translation.activate(store_language(workshop))  # herkese açık rapor: mağaza dili
 
     period = request.GET.get('period', 'all')
 
@@ -237,7 +242,7 @@ def public_workshop_report_view(request, token):
     )
 
     now = timezone.now()
-    date_filter_text = "Tüm Zamanlar"
+    date_filter_text = _("Tüm Zamanlar")
 
     if period == 'daily':
         start_date = now - timedelta(days=1)
