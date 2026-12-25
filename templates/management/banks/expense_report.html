@@ -1,4 +1,5 @@
 {% extends 'management/base.html' %}
+{% load i18n kp_i18n %}
 {% load static %}
 
 {# ============================================================================
@@ -8,37 +9,27 @@
    ============================================================================ #}
 
 {% block header %}
+    <link href="{% static 'management/css/kp-detail.css' %}?v=20261214a" rel="stylesheet" type="text/css"/>
     <style>
-        .rpt-card {
-            border: 1px solid rgba(0, 0, 0, 0.075);
-            box-shadow: 0 4px 14px rgba(0, 0, 0, 0.04);
-        }
-
-        .kpi {
-            background: linear-gradient(135deg, #fafbfc, #f1f5f9);
-            border-radius: 10px;
-            padding: 16px 20px;
-        }
-
-        .kpi-label {
-            color: #64748b;
-            font-weight: 600;
-            font-size: .82rem;
-            text-transform: uppercase;
-            letter-spacing: .03em;
-        }
-
-        .kpi-value {
-            font-size: 1.6rem;
-            font-weight: 800;
-            font-family: ui-monospace, "SF Mono", Menlo, monospace;
-            color: #0f172a;
-        }
-
-        .kpi-sub {
-            color: #94a3b8;
-            font-size: .78rem;
-        }
+        /* TR "İşletme Giderleri" düzeni */
+        .kp-cd .er-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; flex-wrap: wrap; padding: 18px 20px 6px; }
+        .kp-cd .er-title { font-size: 19px; font-weight: 600; color: #101828; margin: 0; }
+        .kp-cd .er-sub { font-size: 12.5px; color: #667085; margin-top: 2px; }
+        .kp-cd .er-btn { display: inline-flex; align-items: center; gap: 8px; height: 36px; padding: 0 14px; border-radius: 8px; background: #f5f6f8; color: #101828; font-weight: 600; font-size: 13px; text-decoration: none; }
+        .kp-cd .er-btn:hover { background: #eceef2; color: #101828; }
+        .kp-cd .er-btn--blue { background: #e8f0fe; color: #2563eb; }
+        .kp-cd .er-btn--blue:hover { background: #dbe7fd; color: #1d4ed8; }
+        .kp-cd .er-note { font-size: 11.5px; color: #667085; padding: 4px 20px 0; display: flex; align-items: center; gap: 6px; }
+        .kp-cd .er-quick { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 14px; }
+        .kp-cd .er-q { height: 34px; padding: 0 14px; border-radius: 8px; border: 0; background: #f5f6f8; color: #101828; font-size: 13px; font-weight: 600; }
+        .kp-cd .er-q:hover { background: #eceef2; }
+        .kp-cd .er-q.active { background: #2563eb; color: #fff; }
+        .kp-cd .er-kpis { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; margin-bottom: 16px; }
+        .kp-cd .er-kpi { background: #fff; border: 1px solid #eef0f4; border-radius: 12px; padding: 16px 18px; min-width: 0; }
+        .kp-cd .er-kpi-label { font-size: 11px; font-weight: 700; letter-spacing: .04em; text-transform: uppercase; color: #475467; margin-bottom: 6px; }
+        .kp-cd .er-kpi-val { font-size: 22px; font-weight: 700; color: #101828; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+        .kp-cd .er-kpi-note { font-size: 11.5px; color: #8a94a6; margin-top: 4px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+        @media (max-width: 991.98px) { .kp-cd .er-kpis { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 
         .cat-bar-row {
             display: grid;
@@ -64,7 +55,8 @@
 
         .cat-bar-amount {
             text-align: right;
-            font-family: ui-monospace, "SF Mono", Menlo, monospace;
+            font-variant-numeric: tabular-nums;
+            white-space: nowrap;
             font-weight: 700;
             color: #0f172a;
         }
@@ -106,26 +98,7 @@
             border-radius: 6px;
         }
 
-        .rpt-table th,
-        .rpt-table td {
-            padding: 10px 12px;
-            border-bottom: 1px dashed #e5e7eb;
-            font-size: .9rem;
-        }
-
-        .rpt-table th {
-            background: #f8fafc;
-            color: #475569;
-            font-weight: 700;
-            font-size: .76rem;
-            text-transform: uppercase;
-        }
-
-        .rpt-table .amount {
-            text-align: right;
-            font-family: ui-monospace, "SF Mono", Menlo, monospace;
-            font-weight: 700;
-        }
+        .rpt-table .amount { text-align: right; font-weight: 700; font-variant-numeric: tabular-nums; white-space: nowrap; }
 
         .empty-state {
             padding: 36px 16px;
@@ -140,8 +113,22 @@
             align-items: end;
         }
 
-        .filter-strip .field {
-            min-width: 160px;
+        .filter-strip .field { flex: 0 1 190px; min-width: 150px; }
+        .filter-strip .form-label { font-size: 12px !important; color: var(--kp-cd-muted); }
+        .filter-strip .btn { min-height: 36px; }
+
+        /* Telefon: ad + tutar üstte, çubuk altta tam genişlik */
+        @media (max-width: 575.98px) {
+            .cat-bar-row {
+                grid-template-columns: minmax(0, 1fr) auto 36px;
+                grid-template-areas: "name amount cnt" "track track track";
+                row-gap: 4px;
+            }
+            .cat-bar-row .cat-bar-name { grid-area: name; }
+            .cat-bar-row .cat-bar-track { grid-area: track; height: 12px; }
+            .cat-bar-row .cat-bar-amount { grid-area: amount; }
+            .cat-bar-row .cat-bar-cnt { grid-area: cnt; }
+            .day-bar-row { grid-template-columns: 88px minmax(0, 1fr) auto; }
         }
     </style>
 {% endblock header %}
@@ -149,57 +136,64 @@
 {% block body %}
     <div class="app-main flex-column flex-row-fluid" id="kt_app_main">
         <div class="d-flex flex-column flex-column-fluid">
-            <div class="container-fluid px-2 px-md-5">
-                <div id="kt_app_toolbar" class="app-toolbar py-3 py-lg-6">
+            <div class="container-fluid px-2 px-md-5 kp-cd">
+                <div class="py-3 py-lg-6">
 
                     {# ───── Üst Bilgi + Filtreler ───── #}
-                    <div class="card rpt-card mb-4">
-                        <div class="card-body p-4 p-md-5">
-                            <div class="d-flex justify-content-between align-items-center flex-wrap mb-4 gap-2">
-                                <div>
-                                    <h1 class="page-heading text-dark fw-bold fs-3 my-0">
-                                        <i class="bi bi-graph-up text-info me-2"></i>
-                                        Gider Raporu
-                                    </h1>
-                                    <div class="text-muted fs-7 fw-semibold">
-                                        Kategori, kasa ve tarih bazlı gider dökümü
-                                    </div>
-                                </div>
-                                <div class="d-flex gap-2">
-                                    <a href="{% url 'bank-management:expense_quick' %}"
-                                       class="btn btn-sm btn-light-primary fw-bold">
-                                        <i class="bi bi-pencil-square me-1"></i> Hızlı Giriş
-                                    </a>
-                                    <a href="{% url 'bank-management:expense_categories' %}"
-                                       class="btn btn-sm btn-light fw-bold">
-                                        <i class="bi bi-tags me-1"></i> Kategoriler
-                                    </a>
+                    <div class="card er-head-card">
+                        <div class="er-head">
+                            <div>
+                                <h1 class="er-title">
+                                    <i class="fa-solid fa-money-bill-trend-up me-2" style="color:#7c3aed;"></i>{% trans "İşletme Giderleri" %}
+                                </h1>
+                                <div class="er-sub">
+                                    {% trans "Elle girilen işletme giderleri — kira, maaş, fatura, masraf" %}
                                 </div>
                             </div>
-
+                            <div class="d-flex gap-2 flex-wrap">
+                                <a href="{% url 'bank-management:expense_quick' %}" class="er-btn er-btn--blue">
+                                    <i class="fa-solid fa-pen-to-square"></i> {% trans "Hızlı Giriş" %}
+                                </a>
+                                <a href="{% url 'bank-management:expense_categories' %}" class="er-btn">
+                                    <i class="fa-solid fa-tags"></i> {% trans "Kategoriler" %}
+                                </a>
+                            </div>
+                        </div>
+                        <div class="er-note">
+                            <i class="fa-solid fa-circle-info" style="color:#7c3aed;"></i>
+                            <span>{% trans "Bu ekran" %} <b>{% trans "elle girilen işletme giderlerini" %}</b> {% trans "gösterir. POS/kart komisyonları buraya" %} <b>{% trans "girmez" %}</b>.</span>
+                        </div>
+                        <div class="card-body pt-3">
+                            <div class="er-quick" id="erQuick">
+                                <button type="button" class="er-q active" data-q="30d">{% trans "Son 30 Gün" %}</button>
+                                <button type="button" class="er-q" data-q="month">{% trans "Bu Ay" %}</button>
+                                <button type="button" class="er-q" data-q="prev">{% trans "Geçen Ay" %}</button>
+                                <button type="button" class="er-q" data-q="year">{% trans "Bu Yıl" %}</button>
+                                <button type="button" class="er-q" data-q="custom">{% trans "Özel Tarih" %}</button>
+                            </div>
                             <div class="filter-strip">
                                 <div class="field">
-                                    <label class="form-label fw-semibold mb-1 fs-7">Başlangıç</label>
+                                    <label class="form-label fw-semibold mb-1 fs-7">{% trans "Başlangıç" %}</label>
                                     <input type="date" id="dateFrom"
                                            class="form-control form-control-sm form-control-solid">
                                 </div>
                                 <div class="field">
-                                    <label class="form-label fw-semibold mb-1 fs-7">Bitiş</label>
+                                    <label class="form-label fw-semibold mb-1 fs-7">{% trans "Bitiş" %}</label>
                                     <input type="date" id="dateTo"
                                            class="form-control form-control-sm form-control-solid">
                                 </div>
                                 <div class="field">
-                                    <label class="form-label fw-semibold mb-1 fs-7">Kategori</label>
+                                    <label class="form-label fw-semibold mb-1 fs-7">{% trans "Kategori" %}</label>
                                     <select id="filterCategory"
                                             class="form-select form-select-sm form-select-solid">
-                                        <option value="">Tüm Kategoriler</option>
+                                        <option value="">{% trans "Tüm Kategoriler" %}</option>
                                     </select>
                                 </div>
                                 <div class="field">
-                                    <label class="form-label fw-semibold mb-1 fs-7">Kasa</label>
+                                    <label class="form-label fw-semibold mb-1 fs-7">{% trans "Kasa" %}</label>
                                     <select id="filterAccount"
                                             class="form-select form-select-sm form-select-solid">
-                                        <option value="">Tüm Kasalar</option>
+                                        <option value="">{% trans "Tüm Kasalar" %}</option>
                                         {% for a in accounts %}
                                             <option value="{{ a.id }}">{{ a.name }} [{{ a.account_type }}]</option>
                                         {% endfor %}
@@ -208,11 +202,11 @@
                                 <div class="field d-flex gap-2">
                                     <button type="button" id="btnApply"
                                             class="btn btn-sm btn-primary fw-bold">
-                                        <i class="bi bi-funnel me-1"></i> Uygula
+                                        <i class="fa-solid fa-filter me-1"></i> {% trans "Uygula" %}
                                     </button>
                                     <button type="button" id="btnReset"
                                             class="btn btn-sm btn-light-secondary fw-bold">
-                                        Sıfırla
+                                        {% trans "Sıfırla" %}
                                     </button>
                                 </div>
                             </div>
@@ -220,79 +214,75 @@
                     </div>
 
                     {# ───── KPI ───── #}
-                    <div class="row g-3 mb-4">
-                        <div class="col-md-4">
-                            <div class="kpi">
-                                <div class="kpi-label">Toplam Gider</div>
-                                <div class="kpi-value" id="kpiTotal">—</div>
-                                <div class="kpi-sub" id="kpiPeriod">—</div>
-                            </div>
+                    <div class="er-kpis">
+                        <div class="er-kpi">
+                            <div class="er-kpi-label">{% trans "Toplam Gider" %}</div>
+                            <div class="er-kpi-val" id="kpiTotal">—</div>
+                            <div class="er-kpi-note" id="kpiPeriod">—</div>
                         </div>
-                        <div class="col-md-4">
-                            <div class="kpi">
-                                <div class="kpi-label">Kayıt Sayısı</div>
-                                <div class="kpi-value" id="kpiCount">—</div>
-                                <div class="kpi-sub">İptal edilenler hariç</div>
-                            </div>
+                        <div class="er-kpi">
+                            <div class="er-kpi-label"><i class="fa-solid fa-receipt" style="color:#0f9d58;"></i> {% trans "Kayıt Sayısı" %}</div>
+                            <div class="er-kpi-val" id="kpiCount">—</div>
+                            <div class="er-kpi-note">{% trans "İptal edilenler hariç" %}</div>
                         </div>
-                        <div class="col-md-4">
-                            <div class="kpi">
-                                <div class="kpi-label">Ortalama / Kayıt</div>
-                                <div class="kpi-value" id="kpiAvg">—</div>
-                                <div class="kpi-sub">TL</div>
-                            </div>
+                        <div class="er-kpi">
+                            <div class="er-kpi-label"><i class="fa-solid fa-calculator" style="color:#2563eb;"></i> {% trans "Ortalama / Kayıt" %}</div>
+                            <div class="er-kpi-val" id="kpiAvg">—</div>
+                            <div class="er-kpi-note">{% trans "Euro" %}</div>
+                        </div>
+                        <div class="er-kpi">
+                            <div class="er-kpi-label">{% trans "En Yüksek Kalem" %}</div>
+                            <div class="er-kpi-val" id="kpiTop" style="font-size:16px;">—</div>
+                            <div class="er-kpi-note" id="kpiTopAmt">—</div>
                         </div>
                     </div>
 
                     {# ───── Kategori Dağılımı ───── #}
-                    <div class="card rpt-card mb-4">
-                        <div class="card-body p-4 p-md-5">
-                            <h3 class="fw-bold fs-5 mb-3">
-                                <i class="bi bi-pie-chart text-warning me-2"></i>
-                                Kategori Dağılımı
-                            </h3>
+                    <div class="card">
+                        <div class="card-header">
+                            <h3 class="card-title"><i class="fa-solid fa-chart-pie text-warning me-2"></i>{% trans "Kategori Dağılımı" %}</h3>
+                        </div>
+                        <div class="card-body">
                             <div id="catBars">
-                                <div class="empty-state">Filtre uygulanınca veriler burada listelenecek.</div>
+                                <div class="empty-state">{% trans "Filtre uygulanınca veriler burada listelenecek." %}</div>
                             </div>
                         </div>
                     </div>
 
                     {# ───── Günlük Trend ───── #}
-                    <div class="card rpt-card mb-4">
-                        <div class="card-body p-4 p-md-5">
-                            <h3 class="fw-bold fs-5 mb-3">
-                                <i class="bi bi-calendar3 text-success me-2"></i>
-                                Günlük Trend
-                            </h3>
+                    <div class="card">
+                        <div class="card-header">
+                            <h3 class="card-title"><i class="fa-solid fa-calendar-days text-success me-2"></i>{% trans "Günlük Trend" %}</h3>
+                        </div>
+                        <div class="card-body">
                             <div id="dayBars">
-                                <div class="empty-state">Filtre uygulanınca veriler burada listelenecek.</div>
+                                <div class="empty-state">{% trans "Filtre uygulanınca veriler burada listelenecek." %}</div>
                             </div>
                         </div>
                     </div>
 
                     {# ───── Detay Tablo ───── #}
-                    <div class="card rpt-card">
-                        <div class="card-body p-4 p-md-5">
-                            <h3 class="fw-bold fs-5 mb-3">
-                                <i class="bi bi-list-ul text-primary me-2"></i>
-                                Detay (Son 500 Kayıt)
-                            </h3>
+                    <div class="card">
+                        <div class="card-header">
+                            <h3 class="card-title"><i class="fa-solid fa-list text-primary me-2"></i>{% trans "Detay (Son 500 Kayıt)" %}</h3>
+                        </div>
+                        <div class="card-body">
                             <div class="table-responsive">
-                                <table class="rpt-table" id="rptTable" style="width:100%;">
+                                <table class="table rpt-table" id="rptTable" style="width:100%;">
                                     <thead>
                                     <tr>
-                                        <th style="width:140px;">Tarih</th>
-                                        <th style="width:170px;">Kategori</th>
-                                        <th>Açıklama</th>
-                                        <th style="width:160px;">Kasa</th>
-                                        <th style="width:140px;" class="text-end">Tutar</th>
-                                        <th style="width:80px;" class="text-center">İptal</th>
+                                        <th style="width:140px;">{% trans "Tarih" %}</th>
+                                        <th style="width:170px;">{% trans "Kategori" %}</th>
+                                        <th>{% trans "Açıklama" %}</th>
+                                        <th style="width:160px;">{% trans "Kasa" %}</th>
+                                        <th style="width:140px;" class="text-end">{% trans "Tutar" %}</th>
+                                        <th style="width:80px;" class="text-center">{% trans "İptal" %}</th>
                                     </tr>
                                     </thead>
                                     <tbody id="rptTbody">
                                     <tr>
                                         <td colspan="6">
-                                            <div class="empty-state">Filtre uygulanınca veriler burada listelenecek.</div>
+                                            <div class="empty-state">{% trans "Filtre uygulanınca veriler burada listelenecek." %}</div>
                                         </td>
                                     </tr>
                                     </tbody>
@@ -329,7 +319,7 @@
             // ── Yardımcılar ──
             function fmtTL(num) {
                 if (!isFinite(Number(num))) return '0,00';
-                return Number(num).toLocaleString('tr-TR', {
+                return Number(num).toLocaleString((window.KP_LANG === 'en' ? 'en-GB' : 'tr-TR'), {
                     minimumFractionDigits: 2,
                     maximumFractionDigits: 2
                 });
@@ -351,7 +341,7 @@
             }
 
             function showError(msg) {
-                if (window.Swal) Swal.fire({icon: 'error', title: 'Hata', text: msg});
+                if (window.Swal) Swal.fire({icon: 'error', title: '{% tjs "Hata" %}', text: msg});
                 else alert(msg);
             }
 
@@ -359,7 +349,7 @@
                 if (window.Swal) {
                     Swal.fire({
                         icon: 'success',
-                        title: 'Başarılı',
+                        title: '{% tjs "Başarılı" %}',
                         text: msg,
                         timer: 1800,
                         showConfirmButton: false
@@ -408,12 +398,12 @@
                     });
                     const data = await resp.json().catch(() => ({}));
                     if (!resp.ok || !data.result) {
-                        showError(data.msg || 'Rapor yüklenemedi.');
+                        showError(data.msg || '{% tjs "Rapor yüklenemedi." %}');
                         return;
                     }
                     renderAll(data);
                 } catch (e) {
-                    showError('Sunucuyla iletişim kurulamadı.');
+                    showError('{% tjs "Sunucuyla iletişim kurulamadı." %}');
                     console.error(e);
                 }
             }
@@ -421,28 +411,39 @@
             function renderAll(data) {
                 renderKpi(data.summary, data.date_from, data.date_to);
                 renderCatBars(data.by_category);
+                renderTopCat(data.by_category);
                 renderDayBars(data.by_day);
                 renderRows(data.rows);
             }
 
             function renderKpi(s, df, dt) {
-                document.getElementById('kpiTotal').textContent = fmtTL(s.total_tl) + ' TL';
+                document.getElementById('kpiTotal').textContent = fmtTL(s.total_tl) + ' €';
                 document.getElementById('kpiCount').textContent = String(s.count || 0);
-                document.getElementById('kpiAvg').textContent = fmtTL(s.avg_tl) + ' TL';
+                document.getElementById('kpiAvg').textContent = fmtTL(s.avg_tl) + ' €';
                 document.getElementById('kpiPeriod').textContent =
                     `${df || ''} → ${dt || ''}`;
+            }
+
+            function renderTopCat(rows) {
+                const elTop = document.getElementById('kpiTop');
+                const elAmt = document.getElementById('kpiTopAmt');
+                if (!rows || rows.length === 0) { elTop.textContent = '—'; elAmt.textContent = '—'; return; }
+                const num = r => Number(r.total_tl) || 0;
+                const top = rows.reduce((a, b) => (num(b) > num(a) ? b : a), rows[0]);
+                elTop.textContent = top.name || '—';
+                elAmt.textContent = fmtTL(num(top)) + ' € · ' + (top.count || 0) + ' {% tjs "kayıt" %}';
             }
 
             function renderCatBars(rows) {
                 const wrap = document.getElementById('catBars');
                 if (!rows || rows.length === 0) {
-                    wrap.innerHTML = '<div class="empty-state">Bu aralıkta kategori verisi yok.</div>';
+                    wrap.innerHTML = '<div class="empty-state">{% tjs "Bu aralıkta kategori verisi yok." %}</div>';
                     return;
                 }
-                const max = Math.max(...rows.map(r => parseFloat(r.total_tl.replace(/\./g, '').replace(',', '.')) || 0));
+                const max = Math.max(...rows.map(r => Number(r.total_tl) || 0));
                 wrap.innerHTML = '';
                 rows.forEach(r => {
-                    const totalNum = parseFloat(r.total_tl.replace(/\./g, '').replace(',', '.')) || 0;
+                    const totalNum = Number(r.total_tl) || 0;
                     const pct = max > 0 ? Math.max(2, Math.round((totalNum / max) * 100)) : 0;
                     const color = r.color_css || '#64748b';
                     const iconHtml = r.icon ? `<i class="bi ${escapeHtml(r.icon)}"></i>` : '';
@@ -456,7 +457,7 @@
                             <div class="cat-bar-fill"
                                  style="width:${pct}%;background:${color}"></div>
                         </div>
-                        <div class="cat-bar-amount">${fmtTL(totalNum)} TL</div>
+                        <div class="cat-bar-amount">${fmtTL(totalNum)} €</div>
                         <div class="cat-bar-cnt">${r.count}</div>
                     `;
                     wrap.appendChild(div);
@@ -466,13 +467,13 @@
             function renderDayBars(rows) {
                 const wrap = document.getElementById('dayBars');
                 if (!rows || rows.length === 0) {
-                    wrap.innerHTML = '<div class="empty-state">Bu aralıkta günlük veri yok.</div>';
+                    wrap.innerHTML = '<div class="empty-state">{% tjs "Bu aralıkta günlük veri yok." %}</div>';
                     return;
                 }
-                const max = Math.max(...rows.map(r => parseFloat(r.total_tl.replace(/\./g, '').replace(',', '.')) || 0));
+                const max = Math.max(...rows.map(r => Number(r.total_tl) || 0));
                 wrap.innerHTML = '';
                 rows.forEach(r => {
-                    const totalNum = parseFloat(r.total_tl.replace(/\./g, '').replace(',', '.')) || 0;
+                    const totalNum = Number(r.total_tl) || 0;
                     const pct = max > 0 ? Math.max(2, Math.round((totalNum / max) * 100)) : 0;
                     const div = document.createElement('div');
                     div.className = 'day-bar-row';
@@ -481,7 +482,7 @@
                         <div class="day-bar-track">
                             <div class="day-bar-fill" style="width:${pct}%"></div>
                         </div>
-                        <div class="cat-bar-amount">${fmtTL(totalNum)} TL</div>
+                        <div class="cat-bar-amount">${fmtTL(totalNum)} €</div>
                     `;
                     wrap.appendChild(div);
                 });
@@ -490,7 +491,7 @@
             function renderRows(rows) {
                 const tbody = document.getElementById('rptTbody');
                 if (!rows || rows.length === 0) {
-                    tbody.innerHTML = '<tr><td colspan="6"><div class="empty-state">Bu kriterlerde gider kaydı bulunamadı.</div></td></tr>';
+                    tbody.innerHTML = '<tr><td colspan="6"><div class="empty-state">{% tjs "Bu kriterlerde gider kaydı bulunamadı." %}</div></td></tr>';
                     return;
                 }
                 tbody.innerHTML = '';
@@ -501,10 +502,10 @@
                         <td>${escapeHtml(r.category)}</td>
                         <td>${escapeHtml(r.description || '—')}</td>
                         <td>${escapeHtml(r.cashbox || '—')}</td>
-                        <td class="amount">${escapeHtml(r.amount_eur)}</td>
+                        <td class="amount">${fmtTL(r.amount_eur)} €</td>
                         <td class="text-center">
                             <button class="btn btn-sm btn-icon btn-light-danger"
-                                    data-id="${r.id}" title="Bu gideri iptal et">
+                                    data-id="${r.id}" title="{% tjs "Bu gideri iptal et" %}">
                                 <i class="bi bi-x-circle"></i>
                             </button>
                         </td>
@@ -519,15 +520,15 @@
                 if (window.Swal) {
                     const r = await Swal.fire({
                         icon: 'warning',
-                        title: 'Gider iptal edilsin mi?',
-                        text: 'Kasa bakiyesi geri yüklenecek; rapora REVERSAL satırı yazılacak.',
+                        title: '{% tjs "Gider iptal edilsin mi?" %}',
+                        text: '{% tjs "Kasa bakiyesi geri yüklenecek; rapora REVERSAL satırı yazılacak." %}',
                         showCancelButton: true,
-                        confirmButtonText: 'Evet, iptal et',
-                        cancelButtonText: 'Vazgeç'
+                        confirmButtonText: '{% tjs "Evet, iptal et" %}',
+                        cancelButtonText: '{% tjs "Vazgeç" %}'
                     });
                     confirmed = !!r.isConfirmed;
                 } else {
-                    confirmed = confirm('Bu gider kaydı iptal edilsin mi? Bakiye geri yüklenecek.');
+                    confirmed = confirm('{% tjs "Bu gider kaydı iptal edilsin mi? Bakiye geri yüklenecek." %}');
                 }
                 if (!confirmed) return;
 
@@ -543,13 +544,13 @@
                     });
                     const data = await resp.json().catch(() => ({}));
                     if (!resp.ok || !data.result) {
-                        showError(data.msg || 'İptal başarısız.');
+                        showError(data.msg || '{% tjs "İptal başarısız." %}');
                         return;
                     }
-                    showSuccess(data.msg || 'Gider iptal edildi.');
+                    showSuccess(data.msg || '{% tjs "Gider iptal edildi." %}');
                     fetchReport();
                 } catch (e) {
-                    showError('Sunucuyla iletişim kurulamadı.');
+                    showError('{% tjs "Sunucuyla iletişim kurulamadı." %}');
                     console.error(e);
                 }
             }
@@ -572,6 +573,30 @@
                 if (!btn) return;
                 reverseEntry(btn.dataset.id);
             });
+
+            // ── Hızlı dönem düğmeleri (TR) ──
+            function setQuickActive(q) {
+                document.querySelectorAll('#erQuick .er-q').forEach(b => b.classList.toggle('active', b.dataset.q === q));
+            }
+            document.getElementById('erQuick').addEventListener('click', (e) => {
+                const b = e.target.closest('.er-q');
+                if (!b) return;
+                const q = b.dataset.q;
+                const now = new Date();
+                setQuickActive(q);
+                if (q === 'custom') { elDateFrom.focus(); return; }
+                let from = new Date(now), to = new Date(now);
+                if (q === '30d') { from.setDate(now.getDate() - 30); }
+                else if (q === 'month') { from = new Date(now.getFullYear(), now.getMonth(), 1); }
+                else if (q === 'prev') { from = new Date(now.getFullYear(), now.getMonth() - 1, 1); to = new Date(now.getFullYear(), now.getMonth(), 0); }
+                else if (q === 'year') { from = new Date(now.getFullYear(), 0, 1); }
+                elDateFrom.value = ymd(from);
+                elDateTo.value = ymd(to);
+                fetchReport();
+            });
+            elDateFrom.addEventListener('change', () => setQuickActive('custom'));
+            elDateTo.addEventListener('change', () => setQuickActive('custom'));
+            document.getElementById('btnReset').addEventListener('click', () => setQuickActive('30d'));
 
             // ── Init ──
             loadCategoryOptions().then(fetchReport);

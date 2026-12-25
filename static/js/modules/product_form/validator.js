@@ -37,22 +37,22 @@
             if (gramValue > 0) {
                 errors.push({
                     field: 'gram',
-                    message: (mt === 'WATCH' ? 'Saat' : 'Pırlanta') +
-                             ' ürünlerinde gram alanı 0 olmalıdır.'
+                    message: (window.kpT || String)(mt === 'WATCH' ? 'Saat ürünlerinde gram alanı 0 olmalıdır.'
+                                                 : 'Pırlanta ürünlerinde gram alanı 0 olmalıdır.')
                 });
             }
             if (pieceValue < 1) {
                 errors.push({
                     field: 'piece_count',
-                    message: 'Adet en az 1 olmalıdır.'
+                    message: (window.kpT || String)('Adet en az 1 olmalıdır.')
                 });
             }
         } else if (mt === 'GOLD' || mt === 'SILVER') {
             if (gramValue <= 0) {
                 errors.push({
                     field: 'gram',
-                    message: (mt === 'SILVER' ? 'Gümüş' : 'Altın') +
-                             ' ürünlerinde gram 0\'dan büyük olmalıdır.'
+                    message: (window.kpT || String)(mt === 'SILVER' ? 'Gümüş ürünlerinde gram 0\'dan büyük olmalıdır.'
+                                                 : 'Altın ürünlerinde gram 0\'dan büyük olmalıdır.')
                 });
             }
         }
@@ -64,7 +64,7 @@
             if (caratValue <= 0) {
                 errors.push({
                     field: 'diamond_carat_weight',
-                    message: 'Pırlanta için karat ağırlığı 0\'dan büyük olmalıdır.'
+                    message: (window.kpT || String)('Pırlanta için karat ağırlığı 0\'dan büyük olmalıdır.')
                 });
             }
         }
@@ -76,7 +76,7 @@
             if (!brandValue) {
                 errors.push({
                     field: 'watch_brand',
-                    message: 'Saat markası boş bırakılamaz.'
+                    message: (window.kpT || String)('Saat markası boş bırakılamaz.')
                 });
             }
         }

@@ -21,6 +21,7 @@
 #   POST /store-transfers/<uuid>/cancel             → transfer_cancel_action
 # ============================================================================
 
+from django.utils.translation import gettext as _
 import json
 import logging
 from decimal import Decimal, InvalidOperation
@@ -33,6 +34,7 @@ from django.shortcuts import render, get_object_or_404
 from django.utils import timezone
 from django.views.decorators.http import require_GET, require_POST
 
+from apps.helpers.errors import error_text
 from apps.roles.decorators import role_required
 from apps.stores.models import Stores
 from apps.banking.models import BankAccount
@@ -61,7 +63,7 @@ def _parse_decimal(value, *, field: str = '') -> Decimal:
     try:
         return Decimal(str(value).replace(',', '.'))
     except (InvalidOperation, ValueError, AttributeError):
-        raise TransferError(f"Geçersiz sayı: {field} = {value!r}")
+        raise TransferError(_('Geçersiz sayı: %(field)s = %(value)s') % {'field': field, 'value': repr(value)})
 
 
 def _serialize_transfer(t: StoreTransfer, *, include_items: bool = False) -> dict:
@@ -158,7 +160,7 @@ def _serialize_item(i: StoreTransferItem) -> dict:
 # ============================================================================
 
 @login_required
-@role_required('STORE_TRANSFERS_INDEX')
+@role_required('STORE_TRANSFERS_TRANSFER_INDEX')
 def transfer_index(request):
     """Transfer yönetim sayfası: Gönderilen + Gelen sekmeleri."""
     user_store = request.user.store
@@ -191,7 +193,7 @@ def transfer_index(request):
 # ============================================================================
 
 @login_required
-@role_required('STORE_TRANSFERS_GET_ALL')
+@role_required('STORE_TRANSFERS_TRANSFER_GET_ALL')
 @require_GET
 def transfer_get_all(request):
     """DataTables için server-side liste.
@@ -249,24 +251,27 @@ def transfer_get_all(request):
 # ============================================================================
 
 @login_required
-@role_required('STORE_TRANSFERS_INDEX')
+@role_required('STORE_TRANSFERS_TRANSFER_DESTINATION_STORES')
 @require_GET
 def transfer_destination_stores(request):
     """Yeni transfer modalında 'hedef şube' dropdown'ı için aktif şubeler.
 
-    Kullanıcının kendi şubesi hariç, gelen-transfer kabul eden tüm aktif
-    şubeleri döner. FAZ 48'de UserStoreAccess izole edilebilir.
+    Kullanıcının kendi şubesi hariç, aynı şirketin gelen-transfer kabul eden
+    aktif şubelerini döner.
     """
     user_store = request.user.store
+    if user_store is None or user_store.company_id is None:
+        return JsonResponse({'result': True, 'stores': []})
     qs = (
         Stores.objects
         .filter(
+            company_id=user_store.company_id,
             is_active=True,
             is_deleted=False,
             is_branch_active=True,
             allows_inbound_transfer=True,
         )
-        .exclude(id=user_store.id if user_store else None)
+        .exclude(id=user_store.id)
         .order_by('-branch_type', 'title')
     )
     data = [
@@ -282,7 +287,7 @@ def transfer_destination_stores(request):
 
 
 @login_required
-@role_required('STORE_TRANSFERS_INDEX')
+@role_required('STORE_TRANSFERS_TRANSFER_SOURCE_ACCOUNTS')
 @require_GET
 def transfer_source_accounts(request):
     """Yeni transfer modalında 'kaynak kasa' dropdown'ı için kaynak şubedeki
@@ -321,7 +326,7 @@ def transfer_source_accounts(request):
 
 
 @login_required
-@role_required('STORE_TRANSFERS_SOURCE_PRODUCTS')
+@role_required('STORE_TRANSFERS_TRANSFER_SOURCE_PRODUCTS')
 @require_GET
 def transfer_source_products(request):
     """Yeni transfer modalında 'kaynak ürün' arama/seçim widget'ı için
@@ -381,7 +386,7 @@ def transfer_source_products(request):
 # ============================================================================
 
 @login_required
-@role_required('TRANSFER_CREATE')
+@role_required('STORE_TRANSFERS_TRANSFER_CREATE_ACTION')
 @require_POST
 def transfer_create_action(request):
     """Yeni DRAFT transfer oluşturur ve isteğe bağlı olarak hemen yola çıkarır.
@@ -412,20 +417,20 @@ def transfer_create_action(request):
     """
     user_store = request.user.store
     if user_store is None:
-        return _err("Aktif şube bulunamadı.")
+        return _err(_("Aktif şube bulunamadı."))
 
     try:
         body = json.loads(request.body.decode('utf-8') or '{}')
     except json.JSONDecodeError:
-        return _err("Geçersiz istek gövdesi (JSON beklenir).")
+        return _err(_("Geçersiz istek gövdesi (JSON beklenir)."))
 
     dest_id = body.get('destination_store_id')
     if not dest_id:
-        return _err("Hedef şube zorunludur.")
+        return _err(_("Hedef şube zorunludur."))
     try:
         dest_store = Stores.objects.get(id=dest_id, is_active=True, is_deleted=False)
     except Stores.DoesNotExist:
-        return _err("Hedef şube bulunamadı.")
+        return _err(_("Hedef şube bulunamadı."))
 
     items = body.get('items') or []
     if not items:
@@ -447,7 +452,7 @@ def transfer_create_action(request):
         )
         if not has_stock_perm:
             return _err(
-                "Stok transferi yetkiniz yok. Yöneticinizle iletişime geçin.",
+                _("Stok transferi yetkiniz yok. Yöneticinizle iletişime geçin."),
                 status=403,
             )
 
@@ -456,7 +461,7 @@ def transfer_create_action(request):
         try:
             expected_date = timezone.datetime.fromisoformat(expected).date()
         except (TypeError, ValueError):
-            return _err("expected_arrival_date geçersiz (YYYY-MM-DD bekleniyor).")
+            return _err(_("expected_arrival_date geçersiz (YYYY-MM-DD bekleniyor)."))
     else:
         expected_date = None
 
@@ -476,10 +481,10 @@ def transfer_create_action(request):
                 StoreTransferService.dispatch_transfer(transfer, dispatched_by=request.user)
             transfer.refresh_from_db()
     except TransferError as exc:
-        return _err(str(exc))
+        return _err(error_text(exc))
     except Exception as exc:
         log.exception("Transfer create hatası")
-        return _err(f"Beklenmeyen hata: {exc}")
+        return _err(f"Beklenmeyen hata: {error_text(exc)}")
 
     return JsonResponse({
         'result': True,
@@ -488,7 +493,7 @@ def transfer_create_action(request):
 
 
 @login_required
-@role_required('STORE_TRANSFERS_INDEX')
+@role_required('STORE_TRANSFERS_TRANSFER_DETAIL')
 @require_GET
 def transfer_detail(request, transfer_id):
     """Transfer detay JSON: kalemler dahil."""
@@ -500,7 +505,7 @@ def transfer_detail(request, transfer_id):
     )
     # Yetki: sadece kaynak veya hedef şube personeli görebilir
     if user_store and transfer.source_store_id != user_store.id and transfer.destination_store_id != user_store.id:
-        return _err("Bu transferi görme yetkiniz yok.", status=403)
+        return _err(_("Bu transferi görme yetkiniz yok."), status=403)
 
     return JsonResponse({
         'result': True,
@@ -509,20 +514,20 @@ def transfer_detail(request, transfer_id):
 
 
 @login_required
-@role_required('TRANSFER_DISPATCH')
+@role_required('STORE_TRANSFERS_TRANSFER_DISPATCH_ACTION')
 @require_POST
 def transfer_dispatch_action(request, transfer_id):
     """DRAFT → IN_TRANSIT geçişi (taslak yola çıkar)."""
     transfer = get_object_or_404(StoreTransfer, id=transfer_id)
     if request.user.store_id != transfer.source_store_id:
-        return _err("Sadece kaynak şube transferi yola çıkarabilir.", status=403)
+        return _err(_("Sadece kaynak şube transferi yola çıkarabilir."), status=403)
     try:
         StoreTransferService.dispatch_transfer(transfer, dispatched_by=request.user)
     except (TransferError, InvalidTransferStateError) as exc:
-        return _err(str(exc))
+        return _err(error_text(exc))
     except Exception as exc:
         log.exception("Transfer dispatch hatası")
-        return _err(f"Beklenmeyen hata: {exc}")
+        return _err(f"Beklenmeyen hata: {error_text(exc)}")
 
     transfer.refresh_from_db()
     return JsonResponse({
@@ -532,7 +537,7 @@ def transfer_dispatch_action(request, transfer_id):
 
 
 @login_required
-@role_required('TRANSFER_ACCEPT')
+@role_required('STORE_TRANSFERS_TRANSFER_ACCEPT_ACTION')
 @require_POST
 def transfer_accept_action(request, transfer_id):
     """IN_TRANSIT → ACCEPTED veya PARTIALLY_ACCEPTED.
@@ -548,7 +553,7 @@ def transfer_accept_action(request, transfer_id):
     """
     transfer = get_object_or_404(StoreTransfer, id=transfer_id)
     if request.user.store_id != transfer.destination_store_id:
-        return _err("Sadece hedef şube transferi kabul edebilir.", status=403)
+        return _err(_("Sadece hedef şube transferi kabul edebilir."), status=403)
 
     try:
         body = json.loads(request.body.decode('utf-8') or '{}')
@@ -563,10 +568,10 @@ def transfer_accept_action(request, transfer_id):
             partial_decisions=body.get('partial_decisions') or None,
         )
     except (TransferError, InvalidTransferStateError) as exc:
-        return _err(str(exc))
+        return _err(error_text(exc))
     except Exception as exc:
         log.exception("Transfer accept hatası")
-        return _err(f"Beklenmeyen hata: {exc}")
+        return _err(f"Beklenmeyen hata: {error_text(exc)}")
 
     transfer.refresh_from_db()
     return JsonResponse({
@@ -576,13 +581,13 @@ def transfer_accept_action(request, transfer_id):
 
 
 @login_required
-@role_required('TRANSFER_REJECT')
+@role_required('STORE_TRANSFERS_TRANSFER_REJECT_ACTION')
 @require_POST
 def transfer_reject_action(request, transfer_id):
     """IN_TRANSIT → REJECTED (tüm transfer reddedilir, kaynağa iade)."""
     transfer = get_object_or_404(StoreTransfer, id=transfer_id)
     if request.user.store_id != transfer.destination_store_id:
-        return _err("Sadece hedef şube transferi reddedebilir.", status=403)
+        return _err(_("Sadece hedef şube transferi reddedebilir."), status=403)
 
     try:
         body = json.loads(request.body.decode('utf-8') or '{}')
@@ -598,10 +603,10 @@ def transfer_reject_action(request, transfer_id):
             transfer, rejected_by=request.user, reason=reason,
         )
     except (TransferError, InvalidTransferStateError) as exc:
-        return _err(str(exc))
+        return _err(error_text(exc))
     except Exception as exc:
         log.exception("Transfer reject hatası")
-        return _err(f"Beklenmeyen hata: {exc}")
+        return _err(f"Beklenmeyen hata: {error_text(exc)}")
 
     transfer.refresh_from_db()
     return JsonResponse({
@@ -611,13 +616,13 @@ def transfer_reject_action(request, transfer_id):
 
 
 @login_required
-@role_required('TRANSFER_CANCEL')
+@role_required('STORE_TRANSFERS_TRANSFER_CANCEL_ACTION')
 @require_POST
 def transfer_cancel_action(request, transfer_id):
     """DRAFT → CANCELLED (sadece henüz yola çıkmamış taslaklar)."""
     transfer = get_object_or_404(StoreTransfer, id=transfer_id)
     if request.user.store_id != transfer.source_store_id:
-        return _err("Sadece kaynak şube taslağı iptal edebilir.", status=403)
+        return _err(_("Sadece kaynak şube taslağı iptal edebilir."), status=403)
 
     try:
         body = json.loads(request.body.decode('utf-8') or '{}')
@@ -629,7 +634,7 @@ def transfer_cancel_action(request, transfer_id):
             transfer, cancelled_by=request.user, reason=body.get('reason') or '',
         )
     except (TransferError, InvalidTransferStateError) as exc:
-        return _err(str(exc))
+        return _err(error_text(exc))
 
     transfer.refresh_from_db()
     return JsonResponse({

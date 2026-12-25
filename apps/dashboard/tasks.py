@@ -15,12 +15,16 @@ from xhtml2pdf import pisa
 from apps.process.models import Process, Payment
 from apps.customers.models import Customers
 from apps.products.models import Products
+from apps.stores.access import price_products
 # --- FAZ 4: StockSnapshot entegrasyonu (Inventories yerine) ---
 from apps.stock_management.models import StockSnapshot
 from apps.definitions.categories.models import Categories
 from apps.accounts.models import Users
 from apps.dashboard.models import GeneratedReports
+from apps.helpers.media_access import with_random_suffix
 from django.core.files.base import ContentFile
+from django.utils import translation
+from apps.settings.language import in_store_language, store_language
 
 font_path = os.path.join(settings.BASE_DIR, "static", "management", "fonts", "DejaVuSansCustom.ttf")
 if os.path.exists(font_path):
@@ -286,7 +290,7 @@ def _build_profit_report_context(store, user, start_date, end_date, period_days,
                 "is_profit_negative": kar_has < 0,
             })
 
-        has_product = Products.objects.filter(name__icontains='Has Altın').first()
+        has_product = price_products(store).filter(name__icontains='Has Altın').first()
         guncel_has_kur = Decimal(str(has_product.buy_price_eur)) if has_product and getattr(has_product, 'buy_price_eur',
                                                                                            None) else Decimal('0')
         anlik_tl_karsiligi = total_profit_hs * guncel_has_kur
@@ -513,9 +517,7 @@ def _build_customer_detail_report_context(store, user, customer, start_date, end
     payable_hs = _dec(customer.payable_hs, '0.001')
     net_balance_hs = receivable_hs - payable_hs  # (+) alacak, (-) borç
 
-    hs_product = Products.objects.filter(
-        name__icontains='Has Altın'
-    ).only('sale_price_eur', 'buy_price_eur').first()
+    hs_product = price_products(store).filter(name__icontains='Has Altın').only('sale_price_eur', 'buy_price_eur').first()
 
     guncel_has_kur = Decimal('0.00')
     if hs_product and hs_product.sale_price_eur:
@@ -1138,6 +1140,7 @@ def generate_report_task(self, report_type, user_id, start_date_str, end_date_st
         store = user.store
         if not store:
             raise ValueError("Kullanıcının mağazası yok")
+        translation.activate(store_language(store))  # rapor PDF'i mağaza dilinde
 
         today_date = _local_today()
         start_date, end_date, period_days = _parse_date_params(start_date_str, end_date_str, period, today_date)
@@ -1192,15 +1195,16 @@ def generate_report_task(self, report_type, user_id, start_date_str, end_date_st
             clean_name = f"KuyumPlus_Rapor_{date_str}.pdf"
 
         pdf_buffer = _render_pdf(template_name, context)
-        rec.file.save(clean_name, ContentFile(pdf_buffer.read()), save=False)
+        rec.file.save(with_random_suffix(clean_name), ContentFile(pdf_buffer.read()), save=False)
         rec.status = 'SUCCESS'
         rec.save()
         return {"status": "SUCCESS", "task_id": task_id}
     except Exception as e:
         rec.status = 'FAILED'
-        rec.error_message = str(e)
+        from apps.helpers.errors import error_text
+        rec.error_message = error_text(e)
         rec.save()
-        return {"status": "FAILED", "error": str(e)}
+        return {"status": "FAILED", "error": rec.error_message}
 
 
 # ============================================================================

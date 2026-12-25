@@ -1,5 +1,6 @@
 {% extends 'management/base.html' %}
-{% load static %}
+{% load i18n kp_i18n %}
+{% load static support_tags %}
 
 {% block header %}
     <style>
@@ -176,27 +177,27 @@
                             </a>
 
                             <div class="d-flex flex-column">
-                                <h3 class="card-title fw-bold text-gray-800 fs-4 mb-0">Destek Detayı</h3>
+                                <h3 class="card-title fw-bold text-gray-800 fs-4 mb-0">{% trans "Destek Detayı" %}</h3>
                                 <div class="d-flex align-items-center mt-1">
-                                    <span class="text-muted fs-7 me-2">Talep No: #{{ support.ticket_no }}</span>
+                                    <span class="text-muted fs-7 me-2">{% trans "Talep No: #" %}{{ support.ticket_no }}</span>
 
                                     {% if statusD == 'RESOLVED' %}
-                                        <span class="badge badge-light-success fw-bold fs-8">Tamamlandı</span>
+                                        <span class="badge badge-light-success fw-bold fs-8">{% trans "Tamamlandı" %}</span>
 
                                     {% elif statusD == 'STOPPED' %}
                                         {% if staff or is_superuser %}
-                                            <span class="badge badge-light-danger fw-bold fs-8">Durduruldu</span>
+                                            <span class="badge badge-light-danger fw-bold fs-8">{% trans "Durduruldu" %}</span>
                                         {% else %}
-                                            <span class="badge badge-light-warning fw-bold fs-8">İşlemde</span>
+                                            <span class="badge badge-light-warning fw-bold fs-8">{% trans "İşlemde" %}</span>
                                         {% endif %}
 
                                     {% else %}
-                                        <span class="badge badge-light-warning fw-bold fs-8">İşlemde</span>
+                                        <span class="badge badge-light-warning fw-bold fs-8">{% trans "İşlemde" %}</span>
                                     {% endif %}
 
                                     {% if staff or is_superuser %}
                                         <span class="ms-3 badge badge-secondary fw-bold text-gray-700"
-                                              data-bs-toggle="tooltip" title="Toplam Harcanan Efor">
+                                              data-bs-toggle="tooltip" title="{% trans "Toplam Harcanan Efor" %}">
                                             <i class="fas fa-clock me-1 text-gray-600"
                                                style="font-size:0.8rem"></i> {{ total_time }}
                                         </span>
@@ -211,30 +212,30 @@
                                 {% if statusD == 'IN_PROGRESS' or statusD == 'ASSIGNED' %}
                                     <button type="button" class="btn btn-sm btn-light-warning fw-bold action-btn"
                                             data-action="stop">
-                                        <i class="fas fa-pause me-1"></i> Durdur
+                                        <i class="fas fa-pause me-1"></i> {% trans "Durdur" %}
                                     </button>
                                 {% elif statusD == 'STOPPED' %}
                                     <button type="button" class="btn btn-sm btn-light-primary fw-bold action-btn"
                                             data-action="resume">
-                                        <i class="fas fa-play me-1"></i> Devam Et
+                                        <i class="fas fa-play me-1"></i> {% trans "Devam Et" %}
                                     </button>
                                 {% endif %}
 
                                 {% if statusD != "RESOLVED" %}
                                     <button type="button" class="btn btn-sm btn-light-danger fw-bold"
                                             data-bs-toggle="modal" data-bs-target="#closeSupportModal">
-                                        <i class="fas fa-times-circle me-1"></i> Kapat
+                                        <i class="fas fa-times-circle me-1"></i> {% trans "Kapat" %}
                                     </button>
                                 {% else %}
                                     <button type="button" class="btn btn-sm btn-light-success fw-bold"
                                             id="btnReactivate">
-                                        <i class="fas fa-sync-alt me-1"></i> Tekrar Aktif Et
+                                        <i class="fas fa-sync-alt me-1"></i> {% trans "Tekrar Aktif Et" %}
                                     </button>
                                 {% endif %}
 
                                 <button type="button" class="btn btn-icon btn-sm btn-light-secondary"
                                         id="btnToggleEffort"
-                                        title="Çalışma Geçmişini Gör">
+                                        title="{% trans "Çalışma Geçmişini Gör" %}">
                                     <i class="fas fa-history"></i>
                                 </button>
 
@@ -245,15 +246,15 @@
                     {% if staff or is_superuser %}
                         <div class="collapse bg-light-secondary border-bottom" id="effortCollapse">
                             <div class="card-body p-4">
-                                <h6 class="fw-bold mb-3 text-gray-700">Çalışma Geçmişi (Efor Takibi)</h6>
+                                <h6 class="fw-bold mb-3 text-gray-700">{% trans "Çalışma Geçmişi (Efor Takibi)" %}</h6>
                                 <div class="table-responsive bg-white rounded shadow-sm p-2">
                                     <table class="table table-sm table-striped gy-2 effort-table mb-0">
                                         <thead>
                                         <tr class="fw-bold text-muted bg-light">
-                                            <th>Başlangıç</th>
-                                            <th>Bitiş</th>
-                                            <th>Durum</th>
-                                            <th class="text-end">Süre (Dk)</th>
+                                            <th>{% trans "Başlangıç" %}</th>
+                                            <th>{% trans "Bitiş" %}</th>
+                                            <th>{% trans "Durum" %}</th>
+                                            <th class="text-end">{% trans "Süre (Dk)" %}</th>
                                         </tr>
                                         </thead>
                                         <tbody>
@@ -264,25 +265,25 @@
                                                     {% if session.end %}
                                                         {{ session.end|date:"d.m.Y H:i:s" }}
                                                     {% else %}
-                                                        <span class="badge badge-light-success">Devam Ediyor...</span>
+                                                        <span class="badge badge-light-success">{% trans "Devam Ediyor..." %}</span>
                                                     {% endif %}
                                                 </td>
                                                 <td>
                                                     {% if session.is_active %}
-                                                        <span class="text-success fw-bold">Aktif</span>
+                                                        <span class="text-success fw-bold">{% trans "Aktif" %}</span>
                                                     {% else %}
-                                                        <span class="text-muted">Tamamlandı</span>
+                                                        <span class="text-muted">{% trans "Tamamlandı" %}</span>
                                                     {% endif %}
                                                 </td>
                                                 <td class="text-end fw-bold">{{ session.duration }}</td>
                                             </tr>
                                         {% empty %}
                                             <tr>
-                                                <td colspan="4" class="text-center text-muted">Henüz kayıt yok.</td>
+                                                <td colspan="4" class="text-center text-muted">{% trans "Henüz kayıt yok." %}</td>
                                             </tr>
                                         {% endfor %}
                                         <tr class="border-top-2 border-gray-300">
-                                            <td colspan="3" class="text-end fw-bolder">TOPLAM SÜRE:</td>
+                                            <td colspan="3" class="text-end fw-bolder">{% trans "TOPLAM SÜRE:" %}</td>
                                             <td class="text-end fw-bolder text-primary">{{ total_time }}</td>
                                         </tr>
                                         </tbody>
@@ -304,7 +305,7 @@
                                         {% if staff or is_superuser %}
                                             <div class="system-notification">
                                                 <div class="system-notification-badge">
-                                                    {{ msg.message|safe }}
+                                                    {{ msg.message|support_log }}
                                                     <span class="opacity-50 ms-1"
                                                           style="font-size:0.7em;">{{ msg.created_at|date:"H:i" }}</span>
                                                 </div>
@@ -314,7 +315,7 @@
                                     {% else %}
                                         <div class="system-notification">
                                             <div class="system-notification-badge">
-                                                {{ msg.message|safe }}
+                                                {{ msg.message|support_log }}
                                                 <span class="opacity-50 ms-1"
                                                       style="font-size:0.7em;">{{ msg.created_at|date:"H:i" }}</span>
                                             </div>
@@ -356,7 +357,7 @@
                                                        class="text-decoration-none small d-flex align-items-center"
                                                        style="color: inherit; opacity: 0.9;">
                                                         <i class="fas fa-paperclip me-2"></i> <span
-                                                            class="text-decoration-underline">Dosya Eki</span>
+                                                            class="text-decoration-underline">{% trans "Dosya Eki" %}</span>
                                                     </a>
                                                 </div>
                                             {% endif %}
@@ -366,15 +367,14 @@
                             {% empty %}
                                 <div class="d-flex flex-column align-items-center justify-content-center h-100 text-muted opacity-50">
                                     <i class="fas fa-comments fa-3x mb-3"></i>
-                                    <p>Henüz mesajlaşma başlamadı.</p>
+                                    <p>{% trans "Henüz mesajlaşma başlamadı." %}</p>
                                 </div>
                             {% endfor %}
 
                             {% if statusD == 'RESOLVED' %}
                                 <div class="system-notification mt-4">
                                     <div class="system-notification-badge bg-light-success text-success border-success">
-                                        <i class="fas fa-check-circle me-1 text-success"></i> <strong>Destek Talebi
-                                        Kapatılmıştır.</strong>
+                                        <i class="fas fa-check-circle me-1 text-success"></i> <strong>{% trans "Destek Talebi Kapatılmıştır." %}</strong>
                                     </div>
                                 </div>
                             {% endif %}
@@ -394,12 +394,12 @@
                                         <input type="file" name="file" id="chatFile" class="d-none">
                                         <button type="button" class="btn btn-circle btn-attach"
                                                 onclick="document.getElementById('chatFile').click()"
-                                                data-bs-toggle="tooltip" title="Dosya Ekle">
+                                                data-bs-toggle="tooltip" title="{% trans "Dosya Ekle" %}">
                                             <i class="fas fa-paperclip fs-4"></i>
                                         </button>
 
                                         <textarea name="message" class="chat-textarea" rows="1"
-                                                  placeholder="Mesajınızı yazın..." required></textarea>
+                                                  placeholder="{% trans "Mesajınızı yazın..." %}" required></textarea>
 
                                         <button type="submit" class="btn btn-circle btn-send" id="btnFixedSend">
                                             <i class="fas fa-paper-plane fs-5"></i>
@@ -419,38 +419,38 @@
         <div class="modal-dialog modal-dialog-centered">
             <div class="modal-content">
                 <div class="modal-header bg-danger">
-                    <h5 class="modal-title text-white"><i class="fas fa-exclamation-triangle me-2"></i> Desteği Kapat
+                    <h5 class="modal-title text-white"><i class="fas fa-exclamation-triangle me-2"></i> {% trans "Desteği Kapat" %}
                     </h5>
                     <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
                 </div>
                 <div class="modal-body p-4">
                     <form id="closeSupportForm">
                         <div class="mb-4">
-                            <label class="form-label required fw-bold text-gray-700">Kapanış Nedeni</label>
+                            <label class="form-label required fw-bold text-gray-700">{% trans "Kapanış Nedeni" %}</label>
                             <select class="form-select form-select-solid" name="reason" data-control="select2"
-                                    data-placeholder="Bir neden seçiniz" data-dropdown-parent="#closeSupportModal"
+                                    data-placeholder="{% trans "Bir neden seçiniz" %}" data-dropdown-parent="#closeSupportModal"
                                     required>
                                 <option></option>
-                                <option value="RESOLVED">Çözüldü (Başarılı)</option>
-                                <option value="SOFTWARE_UPDATE">Yazılım Güncellemesi Yapıldı</option>
-                                <option value="USER_ERROR">Kullanıcı Hatası / Eğitim Verildi</option>
-                                <option value="UNRESOLVABLE">Teknik Olarak İmkansız / Reddedildi</option>
-                                <option value="DUPLICATE">Mükerrer Talep</option>
-                                <option value="OTHER">Diğer</option>
+                                <option value="RESOLVED">{% trans "Çözüldü (Başarılı)" %}</option>
+                                <option value="SOFTWARE_UPDATE">{% trans "Yazılım Güncellemesi Yapıldı" %}</option>
+                                <option value="USER_ERROR">{% trans "Kullanıcı Hatası / Eğitim Verildi" %}</option>
+                                <option value="UNRESOLVABLE">{% trans "Teknik Olarak İmkansız / Reddedildi" %}</option>
+                                <option value="DUPLICATE">{% trans "Mükerrer Talep" %}</option>
+                                <option value="OTHER">{% trans "Diğer" %}</option>
                             </select>
                         </div>
                         <div class="mb-3">
-                            <label class="form-label required fw-bold text-gray-700">Açıklama</label>
+                            <label class="form-label required fw-bold text-gray-700">{% trans "Açıklama" %}</label>
                             <textarea class="form-control form-control-solid" name="description" rows="4"
-                                      placeholder="Kapatma ile ilgili detaylı açıklama yazınız..." required></textarea>
-                            <div class="form-text text-muted">Bu açıklama müşteriye de gösterilecektir.</div>
+                                      placeholder="{% trans "Kapatma ile ilgili detaylı açıklama yazınız..." %}" required></textarea>
+                            <div class="form-text text-muted">{% trans "Bu açıklama müşteriye de gösterilecektir." %}</div>
                         </div>
                     </form>
                 </div>
                 <div class="modal-footer bg-light">
-                    <button type="button" class="btn btn-light" data-bs-dismiss="modal">İptal</button>
+                    <button type="button" class="btn btn-light" data-bs-dismiss="modal">{% trans "İptal" %}</button>
                     <button type="button" class="btn btn-danger" id="confirmCloseSupport"><i
-                            class="fas fa-check me-1"></i> Talebi Sonlandır
+                            class="fas fa-check me-1"></i> {% trans "Talebi Sonlandır" %}
                     </button>
                 </div>
             </div>
@@ -482,7 +482,7 @@
             $('#chatFile').change(function () {
                 var fileName = $(this).val().split('\\').pop();
                 if (fileName) {
-                    $('#fileNameDisplay').html('<i class="fas fa-file-alt me-1"></i> ' + fileName).show();
+                    $('#fileNameDisplay').html('<i class="fas fa-file-alt me-1"></i> ' + $('<span>').text(fileName).html()).show();
                 } else {
                     $('#fileNameDisplay').hide();
                 }
@@ -504,13 +504,13 @@
                     success: function (data) {
                         if (data.result) location.reload();
                         else {
-                            Swal.fire('Hata!', data.error_msg, 'error');
+                            Swal.fire('{% tjs "Hata!" %}', data.error_msg, 'error');
                             btn.prop('disabled', false);
                             icon.attr('class', 'fas fa-paper-plane');
                         }
                     },
                     error: function () {
-                        Swal.fire('Hata!', 'Sunucu hatası', 'error');
+                        Swal.fire('{% tjs "Hata!" %}', '{% tjs "Sunucu hatası" %}', 'error');
                         btn.prop('disabled', false);
                         icon.attr('class', 'fas fa-paper-plane');
                     }
@@ -529,7 +529,7 @@
                     headers: {"X-CSRFToken": "{{ csrf_token }}"},
                     success: function (res) {
                         if (res.result) location.reload();
-                        else Swal.fire('Hata', res.error_msg, 'error');
+                        else Swal.fire('{% tjs "Hata" %}', res.error_msg, 'error');
                     }
                 });
             });
@@ -538,12 +538,12 @@
                 var reqId = $('#fixed_request_id').val() || "{{ support_id }}";
 
                 Swal.fire({
-                    title: 'Tekrar Aktif Et?',
-                    text: "Talep yeniden işleme alınacak ve süre sayacı başlayacak.",
+                    title: '{% tjs "Tekrar Aktif Et?" %}',
+                    text: "{% tjs "Talep yeniden işleme alınacak ve süre sayacı başlayacak." %}",
                     icon: 'question',
                     showCancelButton: true,
-                    confirmButtonText: 'Evet, Aktif Et',
-                    cancelButtonText: 'İptal'
+                    confirmButtonText: '{% tjs "Evet, Aktif Et" %}',
+                    cancelButtonText: '{% tjs "İptal" %}'
                 }).then((res) => {
                     if (res.isConfirmed) {
                         $.ajax({
@@ -553,7 +553,7 @@
                             headers: {"X-CSRFToken": "{{ csrf_token }}"},
                             success: function (r) {
                                 if (r.result) location.reload();
-                                else Swal.fire('Hata', r.error_msg, 'error');
+                                else Swal.fire('{% tjs "Hata" %}', r.error_msg, 'error');
                             }
                         });
                     }
@@ -574,12 +574,12 @@
                 var requestId = $('#fixed_request_id').val();
 
                 Swal.fire({
-                    title: 'Emin misiniz?',
-                    text: "Bu talep kapatılacak ve işlem sonlandırılacak!",
+                    title: '{% tjs "Emin misiniz?" %}',
+                    text: "{% tjs "Bu talep kapatılacak ve işlem sonlandırılacak!" %}",
                     icon: 'warning',
                     showCancelButton: true,
-                    confirmButtonText: 'Evet, Kapat',
-                    cancelButtonText: 'İptal',
+                    confirmButtonText: '{% tjs "Evet, Kapat" %}',
+                    cancelButtonText: '{% tjs "İptal" %}',
                     customClass: {confirmButton: "btn btn-danger", cancelButton: "btn btn-light"}
                 }).then((result) => {
                     if (result.isConfirmed) {
@@ -591,8 +591,8 @@
                                 if (data.result) {
                                     modal.hide();
                                     Swal.fire({
-                                        title: 'Başarılı',
-                                        text: 'Destek talebi kapatıldı.',
+                                        title: '{% tjs "Başarılı" %}',
+                                        text: '{% tjs "Destek talebi kapatıldı." %}',
                                         icon: 'success',
                                         showConfirmButton: false,
                                         timer: 1500
@@ -601,7 +601,7 @@
                                             location.reload();
                                         });
                                 } else {
-                                    Swal.fire('Hata!', data.error_msg, 'error');
+                                    Swal.fire('{% tjs "Hata!" %}', data.error_msg, 'error');
                                 }
                             }
                         });

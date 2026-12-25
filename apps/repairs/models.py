@@ -5,6 +5,7 @@ from apps.customers.models import *
 from apps.products.models import *
 from apps.stores.models import *
 from apps.workshops.models import Workshops
+from django.utils.translation import gettext_lazy as _lazy
 
 
 def _gen_public_token():
@@ -13,19 +14,19 @@ def _gen_public_token():
 
 class Repairs(models.Model):
     LOCATION_CHOICES = [
-        ('store', 'Mağazada Beklemede'),
-        ('workshop', 'Atölyede Tamirde'),
-        ('ready_for_pickup', 'Teslimata Hazır'),
-        ('delivered', 'Müşteriye Teslim Edildi'),
+        ('store', _lazy('Mağazada Beklemede')),
+        ('workshop', _lazy('Atölyede Tamirde')),
+        ('ready_for_pickup', _lazy('Teslimata Hazır')),
+        ('delivered', _lazy('Müşteriye Teslim Edildi')),
     ]
 
     JEWELRY_TYPE_CHOICES = [
-        ('ring', 'Yüzük'),
-        ('necklace', 'Kolye'),
-        ('bracelet', 'Bileklik'),
-        ('earring', 'Küpe'),
-        ('watch', 'Saat'),
-        ('other', 'Diğer'),
+        ('ring', _lazy('Yüzük')),
+        ('necklace', _lazy('Kolye')),
+        ('bracelet', _lazy('Bileklik')),
+        ('earring', _lazy('Küpe')),
+        ('watch', _lazy('Saat')),
+        ('other', _lazy('Diğer')),
     ]
     id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
     tracking_code = models.CharField(max_length=200, null=True, blank=True)

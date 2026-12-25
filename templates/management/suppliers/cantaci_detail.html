@@ -1,125 +1,14 @@
 {% extends "management/base.html" %}
+{% load i18n kp_i18n %}
 {% load static %}
 
 {% block header %}
     <link href="{% static 'management/plugins/custom/datatables/datatables.bundle.css' %}" rel="stylesheet"/>
+    <link href="{% static 'management/css/kp-detail.css' %}?v=20261214a" rel="stylesheet" type="text/css"/>
     <style>
-        /* ─────────────────────────────────────────────────────────────── */
-        /* FAZ 32 — Standart Metronic light theme (customers/detail.html ile */
-        /* hizalı). Önceki dark gradient mimarisi kaldırıldı.              */
-        /* ─────────────────────────────────────────────────────────────── */
-
-        .kpi {
-            display: flex;
-            align-items: center;
-            gap: 12px;
-            padding: 14px 16px;
-            border-radius: 14px;
-            border: 1px solid #e9eef5;
-            background: linear-gradient(180deg, #ffffff 0%, #fafbff 100%);
-            box-shadow: 0 4px 12px rgba(18, 38, 63, 0.05);
-            transition: transform .18s ease, box-shadow .18s ease;
-            height: 74px;
-        }
-
-        .kpi:hover {
-            transform: translateY(-2px);
-            box-shadow: 0 8px 20px rgba(18, 38, 63, 0.08);
-        }
-
-        .kpi__icon {
-            width: 44px;
-            height: 44px;
-            display: flex;
-            align-items: center;
-            justify-content: center;
-            border-radius: 12px;
-            font-size: 18px;
-            flex-shrink: 0;
-        }
-
-        .kpi__body {
-            line-height: 1.15;
-            min-width: 0;
-        }
-
-        .kpi__label {
-            font-size: .82rem;
-            font-weight: 700;
-            letter-spacing: .02em;
-            opacity: .85;
-            margin-bottom: 2px;
-            white-space: nowrap;
-            overflow: hidden;
-            text-overflow: ellipsis;
-        }
-
-        .kpi__value {
-            font-size: 1.25rem;
-            font-weight: 800;
-            letter-spacing: .01em;
-            white-space: nowrap;
-            overflow: hidden;
-            text-overflow: ellipsis;
-        }
-
-        .kpi--red .kpi__icon { background: rgba(220, 53, 69, .12); color: #dc3545; }
-        .kpi--red .kpi__label,
-        .kpi--red .kpi__value { color: #b11e2b; }
-
-        .kpi--green .kpi__icon { background: rgba(40, 167, 69, .12); color: #28a745; }
-        .kpi--green .kpi__label,
-        .kpi--green .kpi__value { color: #1f8d3d; }
-
-        .kpi--blue .kpi__icon { background: rgba(0, 123, 255, .12); color: #007bff; }
-        .kpi--blue .kpi__label { color: #1661c1; }
-        .kpi--blue .kpi__value { color: #1661c1; }
-
-        .kpi--gold .kpi__icon { background: rgba(255, 193, 7, .14); color: #b8860b; }
-        .kpi--gold .kpi__label { color: #8a6d0a; }
-        .kpi--gold .kpi__value { color: #8a6d0a; }
-
-        .kpi--gold.kpi--neg .kpi__icon { background: rgba(220, 53, 69, .12); color: #dc3545; }
-        .kpi--gold.kpi--neg .kpi__label,
-        .kpi--gold.kpi--neg .kpi__value { color: #b11e2b; }
-
-        .kpi--gold.kpi--pos .kpi__icon { background: rgba(40, 167, 69, .12); color: #28a745; }
-        .kpi--gold.kpi--pos .kpi__label,
-        .kpi--gold.kpi--pos .kpi__value { color: #1f8d3d; }
-
-        .person-card {
-            display: inline-flex;
-            align-items: center;
-            gap: 10px;
-            background: #f6f8fb;
-            border: 1px dashed #d8dee8;
-            border-radius: 12px;
-            padding: 8px 14px;
-        }
-
-        .person-card .person-card__avatar {
-            width: 36px;
-            height: 36px;
-            border-radius: 50%;
-            background: rgba(0, 123, 255, .12);
-            color: #1661c1;
-            font-weight: 700;
-            display: inline-flex;
-            align-items: center;
-            justify-content: center;
-        }
-
-        .person-card .person-card__label {
-            font-size: .72rem;
-            text-transform: uppercase;
-            font-weight: 700;
-            color: #6c757d;
-        }
-
-        .person-card .person-card__name {
-            font-weight: 700;
-            color: #1f2a3a;
-        }
+        .kp-cd .cnt-strip { padding: 22px 28px; }
+        .kp-cd .kp-cd__avatar { width: 68px; height: 68px; border-radius: 14px; font-size: 24px; background: #f3edff; color: #7239ea; }
+        .kp-cd .kp-cd__name { font-size: 24px; margin-bottom: 8px; }
     </style>
 {% endblock header %}
 
@@ -127,120 +16,76 @@
     <div class="app-main flex-column flex-row-fluid mt-2" id="kt_app_main">
         <div class="d-flex flex-column flex-column-fluid">
             <div id="kt_app_content" class="app-content flex-column-fluid">
-                <div id="kt_app_content_container" class="app-container container-xxl">
+                <div id="kt_app_content_container" class="app-container container-xxl kp-cd">
 
-                    <!-- HEADER KARTI -->
-                    <div class="card mb-5 mb-xl-10">
-                        <div class="card-body pt-7 pb-5">
-                            <div class="d-flex flex-column flex-md-row justify-content-between align-items-start align-items-md-center gap-4">
-
-                                <!-- Sol: Firma kimliği -->
-                                <div class="d-flex align-items-center">
-                                    <div class="symbol symbol-60px me-4">
-                                        <div class="symbol-label bg-light-info">
-                                            <i class="bi bi-bag-check fs-1 text-info"></i>
-                                        </div>
-                                    </div>
-                                    <div>
-                                        <h1 class="text-gray-900 fw-bold mb-1 fs-2">
-                                            {{ record.company_name }}
-                                            <span class="badge badge-light-info ms-2 fs-8">Çantacı</span>
-                                        </h1>
-                                        <div class="d-flex flex-wrap gap-3 fs-7 text-gray-600">
-                                            <span class="d-flex align-items-center"><i class="bi bi-geo-alt me-1"></i>{{ record.city.name|default:"-" }}</span>
-                                            <span class="d-flex align-items-center"><i class="bi bi-telephone me-1"></i>{{ record.phone|default:"-" }}</span>
-                                            {% if record.is_active %}
-                                                <span class="badge badge-light-success">Aktif</span>
-                                            {% else %}
-                                                <span class="badge badge-light-danger">Pasif</span>
-                                            {% endif %}
-                                        </div>
-                                    </div>
+                    <!-- HEADER -->
+                    <div class="kp-cd__panel">
+                        <div class="kp-cd__hero align-items-center">
+                            <div class="kp-cd__avatar"><i class="fa-solid fa-bag-shopping fs-1" style="color:inherit;"></i></div>
+                            <div class="kp-cd__ident">
+                                <h1 class="kp-cd__name">{{ record.company_name }}</h1>
+                                <div class="kp-cd__chips">
+                                    <span class="kp-cd__chip">{% trans "Çantacı" %}</span>
+                                    {% if record.is_active %}
+                                        <span class="kp-cd__chip kp-cd__chip--ok"><span class="kp-cd__dot"></span>{% trans "Aktif" %}</span>
+                                    {% else %}
+                                        <span class="kp-cd__chip kp-cd__chip--off"><span class="kp-cd__dot"></span>{% trans "Pasif" %}</span>
+                                    {% endif %}
+                                    <span class="kp-cd__meta-item"><i class="fa-solid fa-location-dot"></i>{{ record.city.name|default:"-" }}</span>
+                                    <span class="kp-cd__meta-item"><i class="fa-solid fa-phone"></i>{{ record.phone|default:"-" }}</span>
+                                    {% trans "Belirtilmemiş" as kp_bel %}<span class="kp-cd__meta-item"><i class="fa-solid fa-user-tie"></i>{% trans "Yetkili Kişi:" %} <b>{{ record.person_name|default:kp_bel }} {{ record.person_surname|default_if_none:"" }}</b></span>
                                 </div>
-
-                                <!-- Orta: Yetkili kişi -->
-                                <div class="person-card">
-                                    <div class="person-card__avatar">C</div>
-                                    <div>
-                                        <div class="person-card__label">Yetkili Kişi</div>
-                                        <div class="person-card__name">{{ record.person_name|default:"Belirtilmemiş" }} {{ record.person_surname }}</div>
-                                    </div>
-                                </div>
-
-                                <!-- Sağ: Aksiyonlar -->
-                                <!-- FAZ 32 — "Yeni İşlem" butonu kaldırıldı.            -->
-                                <!-- Çantacı işlemleri Toptan modülünden yürütülmektedir. -->
-                                <div class="d-flex flex-wrap gap-2">
-                                    <a href="{% url 'suppliers:cantaci-export' record.id %}?format=pdf" target="_blank"
-                                       class="btn btn-sm btn-light-danger">
-                                        <i class="bi bi-file-earmark-pdf me-1"></i> PDF
-                                    </a>
-                                    <a href="{% url 'suppliers:cantaci-export' record.id %}?format=excel" target="_blank"
-                                       class="btn btn-sm btn-light-success">
-                                        <i class="bi bi-file-earmark-excel me-1"></i> Excel
-                                    </a>
-                                    <a href="{% url 'suppliers:index' %}" class="btn btn-sm btn-light">
-                                        <i class="bi bi-arrow-return-left me-1"></i> Listeye Dön
-                                    </a>
-                                </div>
-
+                            </div>
+                            <!-- FAZ 32 — "Yeni İşlem" butonu kaldırıldı.            -->
+                            <!-- Çantacı işlemleri Toptan modülünden yürütülmektedir. -->
+                            <div class="kp-cd__hero-acts">
+                                <a href="{% url 'suppliers:cantaci-export' record.id %}?format=pdf" target="_blank"
+                                   class="kp-cd__btn kp-cd__btn--quiet">
+                                    <i class="fa-solid fa-file-pdf text-danger"></i> PDF
+                                </a>
+                                <a href="{% url 'suppliers:cantaci-export' record.id %}?format=excel" target="_blank"
+                                   class="kp-cd__btn kp-cd__btn--quiet">
+                                    <i class="fa-solid fa-file-excel text-success"></i> {% trans "Excel" %}
+                                </a>
+                                <a href="{% url 'suppliers:index' %}" class="kp-cd__btn kp-cd__btn--quiet">
+                                    <i class="fa-solid fa-arrow-left"></i> {% trans "Listeye Dön" %}
+                                </a>
                             </div>
                         </div>
                     </div>
 
-                    <!-- ÖZET KPI KARTLARI -->
-                    <div class="card mb-5 mb-xl-10">
-                        <div class="card-body py-6">
-                            <div class="row g-3">
-
-                                <div class="col-6 col-xl-3">
-                                    <div class="kpi kpi--red">
-                                        <div class="kpi__icon"><i class="bi bi-box-arrow-up"></i></div>
-                                        <div class="kpi__body">
-                                            <div class="kpi__label">Toplam Hurda Verildi</div>
-                                            <div class="kpi__value">{{ toplam_hurda_gram|floatformat:3 }} Gr</div>
-                                            <div class="text-muted fs-9 mt-1">{{ toplam_hurda_has|floatformat:3 }} HAS</div>
-                                        </div>
-                                    </div>
-                                </div>
-
-                                <div class="col-6 col-xl-3">
-                                    <div class="kpi kpi--green">
-                                        <div class="kpi__icon"><i class="bi bi-box-arrow-in-down"></i></div>
-                                        <div class="kpi__body">
-                                            <div class="kpi__label">Toplam Ürün Alındı</div>
-                                            <div class="kpi__value">{{ toplam_urun_gram|floatformat:3 }} Gr</div>
-                                            <div class="text-muted fs-9 mt-1">{{ toplam_urun_has|floatformat:3 }} HAS</div>
-                                        </div>
-                                    </div>
-                                </div>
-
-                                <div class="col-6 col-xl-3">
-                                    <div class="kpi kpi--gold {% if net_bakiye_has > 0 %}kpi--pos{% elif net_bakiye_has < 0 %}kpi--neg{% endif %}">
-                                        <div class="kpi__icon"><i class="bi bi-wallet2"></i></div>
-                                        <div class="kpi__body">
-                                            <div class="kpi__label">Net Bakiye (HAS)</div>
-                                            <div class="kpi__value">{{ net_bakiye_has|floatformat:3 }} HAS</div>
-                                            <div class="text-muted fs-9 mt-1">
-                                                {% if net_bakiye_has > 0 %}Çantacı borçlu
-                                                {% elif net_bakiye_has < 0 %}Biz borçluyuz
-                                                {% else %}Dengede{% endif %}
-                                            </div>
-                                        </div>
-                                    </div>
-                                </div>
-
-                                <div class="col-6 col-xl-3">
-                                    <div class="kpi kpi--blue">
-                                        <div class="kpi__icon"><i class="bi bi-cash-coin"></i></div>
-                                        <div class="kpi__body">
-                                            <div class="kpi__label">Ödeme / Tahsilat (TL)</div>
-                                            <div class="kpi__value">{{ toplam_odeme_tl|floatformat:2 }} ₺</div>
-                                            <div class="text-muted fs-9 mt-1">{{ toplam_islem }} İşlem</div>
-                                        </div>
-                                    </div>
-                                </div>
-
+                    <!-- ÖZET -->
+                    <div class="kp-cd__panel kp-cd__grid cnt-strip">
+                        <div class="kp-cd__bal kp-cd__bal--debt kp-cd__bal--">
+                            <div class="kp-cd__bal-ic"><i class="fa-solid fa-arrow-up-from-bracket"></i></div>
+                            <div class="kp-cd__bal-body">
+                                <div class="kp-cd__bal-label">{% trans "Toplam Hurda Verildi" %}</div>
+                                <div class="kp-cd__bal-val">{{ toplam_hurda_gram|floatformat:3 }} Gr</div>
+                                <div class="kp-cd__bal-note">{{ toplam_hurda_has|floatformat:3 }} {% trans "HAS" %}</div>
+                            </div>
+                        </div>
+                        <div class="kp-cd__bal kp-cd__bal--credit kp-cd__bal--usd">
+                            <div class="kp-cd__bal-ic"><i class="fa-solid fa-arrow-down"></i></div>
+                            <div class="kp-cd__bal-body">
+                                <div class="kp-cd__bal-label">{% trans "Toplam Ürün Alındı" %}</div>
+                                <div class="kp-cd__bal-val">{{ toplam_urun_gram|floatformat:3 }} Gr</div>
+                                <div class="kp-cd__bal-note">{{ toplam_urun_has|floatformat:3 }} {% trans "HAS" %}</div>
+                            </div>
+                        </div>
+                        <div class="kp-cd__bal kp-cd__bal--{% if net_bakiye_has > 0 %}credit{% elif net_bakiye_has < 0 %}debt{% else %}zero{% endif %} kp-cd__bal--gold">
+                            <div class="kp-cd__bal-ic"><i class="fa-solid fa-wallet"></i></div>
+                            <div class="kp-cd__bal-body">
+                                <div class="kp-cd__bal-label">{% trans "Net Bakiye (HAS)" %}</div>
+                                <div class="kp-cd__bal-val">{{ net_bakiye_has|floatformat:3 }} {% trans "HAS" %}</div>
+                                <div class="kp-cd__bal-note">{% if net_bakiye_has > 0 %}{% trans "Çantacı borçlu" %}{% elif net_bakiye_has < 0 %}{% trans "Biz borçluyuz" %}{% else %}Dengede{% endif %}</div>
+                            </div>
+                        </div>
+                        <div class="kp-cd__bal kp-cd__bal--zero kp-cd__bal--eur">
+                            <div class="kp-cd__bal-ic"><i class="fa-solid fa-coins"></i></div>
+                            <div class="kp-cd__bal-body">
+                                <div class="kp-cd__bal-label">{% trans "Ödeme / Tahsilat (Euro)" %}</div>
+                                <div class="kp-cd__bal-val">{{ toplam_odeme_tl|floatformat:2 }} €</div>
+                                <div class="kp-cd__bal-note">{{ toplam_islem }} {% trans "İşlem" %}</div>
                             </div>
                         </div>
                     </div>
@@ -249,15 +94,15 @@
                     <div class="card mb-5 mb-xl-10">
                         <div class="card-header">
                             <div class="card-title">
-                                <h3 class="fw-bold m-0"><i class="bi bi-list-columns-reverse text-primary me-2"></i>İşlem Geçmişi</h3>
+                                <h3 class="fw-bold m-0"><i class="fa-solid fa-list text-primary me-2"></i>{% trans "İşlem Geçmişi" %}</h3>
                             </div>
                             <div class="card-toolbar">
                                 <select id="fCantaciType" class="form-select form-select-sm w-200px">
-                                    <option value="">Tüm İşlemler</option>
-                                    <option value="HURDA_VERILDI">Hurda Verildi</option>
-                                    <option value="URUN_ALINDI">Ürün Alındı</option>
-                                    <option value="ODEME">Ödeme</option>
-                                    <option value="TAHSILAT">Tahsilat</option>
+                                    <option value="">{% trans "Tüm İşlemler" %}</option>
+                                    <option value="HURDA_VERILDI">{% trans "Hurda Verildi" %}</option>
+                                    <option value="URUN_ALINDI">{% trans "Ürün Alındı" %}</option>
+                                    <option value="ODEME">{% trans "Ödeme" %}</option>
+                                    <option value="TAHSILAT">{% trans "Tahsilat" %}</option>
                                 </select>
                             </div>
                         </div>
@@ -266,12 +111,12 @@
                                 <table id="cantaciTable" class="table align-middle table-row-dashed fs-6 gy-4">
                                     <thead>
                                     <tr class="text-start text-gray-500 fw-bold fs-7 text-uppercase gs-0">
-                                        <th>Tarih</th>
-                                        <th>İşlem Tipi</th>
-                                        <th>Açıklama</th>
-                                        <th class="text-end">Gram</th>
-                                        <th class="text-end">HAS Değeri</th>
-                                        <th class="text-end">Tutar (TL)</th>
+                                        <th>{% trans "Tarih" %}</th>
+                                        <th>{% trans "İşlem Tipi" %}</th>
+                                        <th>{% trans "Açıklama" %}</th>
+                                        <th class="text-end">{% trans "Gram" %}</th>
+                                        <th class="text-end">{% trans "HAS Değeri" %}</th>
+                                        <th class="text-end">{% trans "Tutar (Euro)" %}</th>
                                     </tr>
                                     </thead>
                                     <tbody class="text-gray-800 fw-semibold"></tbody>
@@ -331,34 +176,34 @@
                             // tipleri toptan ekranindan yapilan alis/satis
                             // hareketlerini gosterir (cantaci_tx_type alani DB'de NULL).
                             const map = {
-                                'HURDA_VERILDI': ['bi-box-arrow-up', 'danger', 'Hurda Verildi'],
-                                'URUN_ALINDI': ['bi-box-arrow-in-down', 'success', 'Ürün Alındı'],
+                                'HURDA_VERILDI': ['bi-box-arrow-up', 'danger', '{% tjs "Hurda Verildi" %}'],
+                                'URUN_ALINDI': ['bi-box-arrow-in-down', 'success', '{% tjs "Ürün Alındı" %}'],
                                 'ODEME': ['bi-cash', 'warning', 'Ödeme'],
                                 'TAHSILAT': ['bi-cash-coin', 'info', 'Tahsilat'],
-                                'TOPTAN_ENTRY': ['bi-arrow-down-circle', 'primary', 'Toptan Alış'],
-                                'TOPTAN_EXIT': ['bi-arrow-up-circle', 'dark', 'Toptan Satış']
+                                'TOPTAN_ENTRY': ['bi-arrow-down-circle', 'primary', '{% tjs "Toptan Alış" %}'],
+                                'TOPTAN_EXIT': ['bi-arrow-up-circle', 'dark', '{% tjs "Toptan Satış" %}']
                             };
                             const [icon, color, label] = map[d] || ['bi-question', 'secondary', d || '-'];
                             return `<span class="badge badge-light-${color} fw-bold px-2 py-1"><i class="bi ${icon} me-1"></i>${label}</span>`;
                         }
                     },
-                    { data: 'description', defaultContent: '-', render: d => `<span class="text-gray-600 fs-7">${d || '-'}</span>` },
+                    { data: 'description', defaultContent: '-', render: d => `<span class="text-gray-600 fs-7">${kpEscape(d || '-')}</span>` },
                     {
                         data: 'quantity_gram', className: 'text-end',
                         render: d => d > 0 ? `<span class="text-gray-900 fw-bold">${fmt(d, 3)}</span> <small class="text-muted">Gr</small>` : '-'
                     },
                     {
                         data: 'amount_hs', className: 'text-end',
-                        render: d => d > 0 ? `<span class="text-gray-900 fw-bold">${fmt(d, 3)}</span> <small class="text-muted">HAS</small>` : '-'
+                        render: d => d > 0 ? `<span class="text-gray-900 fw-bold">${fmt(d, 3)}</span> <small class="text-muted">{% tjs "HAS" %}</small>` : '-'
                     },
                     {
                         data: 'amount_eur', className: 'text-end',
-                        render: d => d > 0 ? `<span class="text-gray-900 fw-bold">${fmt(d, 2)}</span> <small class="text-muted">₺</small>` : '-'
+                        render: d => d > 0 ? `<span class="text-gray-900 fw-bold">${fmt(d, 2)}</span> <small class="text-muted">€</small>` : '-'
                     }
                 ],
                 language: {
-                    zeroRecords: "Henüz işlem yapılmamış",
-                    processing: "Yükleniyor...",
+                    zeroRecords: "{% tjs "Henüz işlem yapılmamış" %}",
+                    processing: "{% tjs "Yükleniyor..." %}",
                     paginate: { next: ">", previous: "<" }
                 },
                 dom: 'rt<"d-flex justify-content-between mt-3"ip>'

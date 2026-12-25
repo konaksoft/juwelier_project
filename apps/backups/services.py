@@ -23,7 +23,7 @@ Public API:
 import hashlib
 import io
 import json
-import traceback
+import logging
 import zipfile
 from collections import OrderedDict
 
@@ -35,10 +35,12 @@ from django.db.models import Q
 from django.utils import timezone
 
 # --- Modellerin İmport Edilmesi -----------------------------------------------
+from apps.helpers.errors import error_text
 from apps.bracelets.models import Bracelets
 from apps.custody.models import CustomerCustodyLedger
 from apps.customers.models import Customers, CustomerLedger
 from apps.gold_purchases.models import GoldPurchases, ProductCategory, BarcodeTemplate
+from apps.helpers.media_access import with_random_suffix
 from apps.stock_management.models import StockSnapshot, StockLedger
 # Invoice, Pavo modelleri kaldırıldı — invoices ve pavo app Juwelier Plus'ta yok
 from apps.process.models import Process, Payment, ProcessGroup
@@ -78,7 +80,11 @@ except ImportError:
     COUNTS_AVAILABLE = False
 
 # FAZ B — Media packager
+from apps.backups.guard import RestoreGuard
 from apps.backups.media_packager import MediaPackager
+
+
+logger = logging.getLogger(__name__)
 
 
 # ==============================================================================
@@ -419,7 +425,7 @@ class BackupService:
         )
 
         from apps.backups.models import CompanyBackup
-        filename = f"backup_{self.company.id}_{timezone.now().strftime('%Y%m%d_%H%M%S')}.json"
+        filename = with_random_suffix(f"backup_{self.company.id}_{timezone.now().strftime('%Y%m%d_%H%M%S')}.json")
 
         backup = CompanyBackup(
             company=self.company,
@@ -519,7 +525,7 @@ class BackupService:
 
         from apps.backups.models import CompanyBackup
         suffix = 'full' if include_media else 'db'
-        filename = (
+        filename = with_random_suffix(
             f"backup_{self.company.id}_{suffix}_"
             f"{timezone.now().strftime('%Y%m%d_%H%M%S')}.zip"
         )
@@ -560,7 +566,7 @@ class BackupService:
                 header = f.read(4)
             is_zip = header.startswith(b'PK\x03\x04')
         except Exception as e:
-            return False, f"Yedek dosyası okunamadı: {e}"
+            return False, f"Yedek dosyası okunamadı: {error_text(e)}"
 
         if is_zip:
             return self._restore_from_zip(backup, user)
@@ -579,8 +585,9 @@ class BackupService:
                 data = data.decode('utf-8')
 
             with transaction.atomic():
+                guard = self._restore_guard()
                 self._delete_company_data()
-                deserialized_count = self._load_backup_data(data)
+                deserialized_count = self._load_backup_data(data, guard)
 
                 RestoreAuditLog.objects.create(
                     backup=backup,
@@ -589,7 +596,7 @@ class BackupService:
                     restore_notes=(
                         f"[JSON] Tam firma geri yüklemesi tamamlandı. "
                         f"{deserialized_count} kayıt yüklendi. "
-                        f"Yedek tarihi: {backup.created_at.strftime('%d.%m.%Y %H:%M')}."
+                        f"Yedek tarihi: {timezone.localtime(backup.created_at).strftime('%d.%m.%Y %H:%M')}."
                     ),
                 )
 
@@ -598,7 +605,8 @@ class BackupService:
                 f"{deserialized_count} kayıt geri yüklendi."
             )
         except Exception as e:
-            return False, f"Restore Hatası (JSON): {str(e)}\n{traceback.format_exc()}"
+            logger.exception('Yedek geri yüklenemedi (JSON)')
+            return False, f"Restore Hatası (JSON): {error_text(e)}"
 
     # --------------------------------------------------------------------------
     #  Restore — ZIP (FAZ B path)
@@ -621,7 +629,7 @@ class BackupService:
             with backup.backup_file.open('rb') as f:
                 zip_bytes = f.read()
         except Exception as e:
-            return False, f"ZIP okunamadı: {e}"
+            return False, f"ZIP okunamadı: {error_text(e)}"
 
         try:
             zip_buffer = io.BytesIO(zip_bytes)
@@ -752,7 +760,13 @@ class BackupService:
                     combined_json = json.dumps(combined_objects)
 
                 # 3) DB temizle + yükle (atomic)
+                own_media = {rel for rel, _ in MediaPackager(
+                    self.company, Stores.objects.filter(company=self.company)).collect_files()}
+                backup_store_ids = list(
+                    Stores.objects.filter(pk__in=backup_store_ids)
+                    .filter(Q(company=self.company) | Q(company__isnull=True)).values_list('pk', flat=True))
                 with transaction.atomic():
+                    guard = self._restore_guard()
                     self._delete_company_data()
                     # Defansif: yedekteki store_id'lere ait orphan OneToOne kayıtlarını sil
                     if backup_store_ids:
@@ -762,7 +776,7 @@ class BackupService:
                         for _robj in serializers.deserialize('json', _roles_snapshot_json,
                                                              ignorenonexistent=True):
                             _robj.save()
-                    deserialized_count = self._load_backup_data(combined_json)
+                    deserialized_count = self._load_backup_data(combined_json, guard)
 
                 # 4) Media restore (transaction sonrası)
                 media_count = 0
@@ -770,14 +784,14 @@ class BackupService:
                 if media_included:
                     media_root = settings.MEDIA_ROOT
                     media_count = MediaPackager.extract_from_zip(
-                        zf, media_root, base_path='media/'
+                        zf, media_root, base_path='media/', overwrite=own_media,
                     )
 
                 # 5) RestoreAuditLog
                 notes_lines = [
                     f"[ZIP] Tam firma geri yüklemesi tamamlandı.",
                     f"{deserialized_count} kayıt yüklendi.",
-                    f"Yedek tarihi: {backup.created_at.strftime('%d.%m.%Y %H:%M')}.",
+                    f"Yedek tarihi: {timezone.localtime(backup.created_at).strftime('%d.%m.%Y %H:%M')}.",
                     f"Manifest version: {manifest.get('version', '?')}.",
                 ]
                 if media_included:
@@ -805,7 +819,8 @@ class BackupService:
         except zipfile.BadZipFile:
             return False, "Geçersiz ZIP dosyası."
         except Exception as e:
-            return False, f"Restore Hatası (ZIP): {str(e)}\n{traceback.format_exc()}"
+            logger.exception('Yedek geri yüklenemedi (ZIP)')
+            return False, f"Restore Hatası (ZIP): {error_text(e)}"
 
     # --------------------------------------------------------------------------
     #  YARDIMCI: Orphan mağaza kayıtlarını temizle (FAZ 60.3)
@@ -973,14 +988,32 @@ class BackupService:
     # --------------------------------------------------------------------------
     #  YARDIMCI: Yedeği deserialize edip yükle
     # --------------------------------------------------------------------------
-    def _load_backup_data(self, json_data):
+    def _restore_guard(self):
+        """Veriler silinmeden önce çağrılır; firmanın bugünkü mağaza ve kullanıcılarını hatırlar."""
+        models = [
+            Company, Stores, Roles, RoleDetail, BankAccount, StoreConfiguration, StoreLabelSettings, StorePriceCache,
+            Users, ContactConsent, OtpCode, ProductCategory, Suppliers, BarcodeTemplate, Customers, Workshops,
+            Products, Bracelets, GoldPurchases, StockSnapshot, StockLedger, ProcessGroup, Process, Payment,
+            BankTransaction, CustomerLedger, SupplierLedger, CashboxLedger, IncomeExpenseLedger,
+            CustomerCustodyLedger, Repairs,
+        ]
+        if DIAMOND_WATCH_AVAILABLE:
+            models += [DiamondDetail, DiamondStone, WatchDetail]
+        if SCRAPS_AVAILABLE:
+            models.append(Scraps)
+        if COUNTS_AVAILABLE:
+            models += [InventoryCountSession, InventoryCountItem]
+        return RestoreGuard(self.company, models)
+
+    def _load_backup_data(self, json_data, guard):
         """
         Returns:
             int — yüklenen kayıt sayısı.
         """
-        objects = serializers.deserialize(
+        objects = list(serializers.deserialize(
             'json', json_data, ignorenonexistent=True
-        )
+        ))
+        guard.check([obj.object for obj in objects])
         count = 0
         for obj in objects:
             obj.save()

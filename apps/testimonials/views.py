@@ -1,18 +1,23 @@
 # apps/testimonials/views.py
+from django.utils.translation import gettext as _
 from django.contrib.auth.decorators import login_required
 from django.db import transaction
 from django.http import JsonResponse
 from django.shortcuts import render
+from django.utils import timezone
 from django.views.decorators.http import require_http_methods
 from django.db.models import Q
 
 # Önceki adımda oluşturduğumuz model
+from apps.helpers.errors import error_text
 from apps.testimonials.models import Testimonial
 # Rol dekoratörünüz (Eğer henüz bu roller tanımlı değilse bu satırı yorum satırı yapın)
 from apps.roles.decorators import role_required
+from apps.stores.access import platform_admin_required
 
 
 @login_required(login_url='login')
+@platform_admin_required
 # @role_required('TESTIMONIALS_INDEX') # Rol tanımlarını veritabanına eklediyseniz açın
 def index(request):
     return render(request, 'management/testimonials/index.html', {
@@ -21,6 +26,7 @@ def index(request):
 
 
 @login_required(login_url='login')
+@platform_admin_required
 @require_http_methods(["POST"])
 @transaction.atomic
 # @role_required('TESTIMONIALS_ADD')
@@ -42,7 +48,7 @@ def add(request):
         try:
             row = Testimonial.objects.get(id=testimonial_id)
         except Testimonial.DoesNotExist:
-            return JsonResponse({'error': True, 'error_msg': 'Kayıt bulunamadı!'}, status=404)
+            return JsonResponse({'error': True, 'error_msg': _('Kayıt bulunamadı!')}, status=404)
 
         row.full_name = full_name
         row.company_name = company_name
@@ -73,6 +79,7 @@ def add(request):
 
 
 @login_required(login_url='login')
+@platform_admin_required
 # @role_required('TESTIMONIALS_GET_ALL')
 def get_all(request):
     try:
@@ -131,7 +138,7 @@ def get_all(request):
                 'order': r.order,
                 'is_active': r.is_active,
                 'image_url': img_url,
-                'created_at': r.created_at.strftime('%d.%m.%Y %H:%M')
+                'created_at': timezone.localtime(r.created_at).strftime('%d.%m.%Y %H:%M')
             })
 
         return JsonResponse({
@@ -141,10 +148,11 @@ def get_all(request):
             "data": data
         })
     except Exception as e:
-        return JsonResponse({"error": True, "error_msg": str(e)}, status=500)
+        return JsonResponse({"error": True, "error_msg": error_text(e)}, status=500)
 
 
 @login_required(login_url='login')
+@platform_admin_required
 @require_http_methods(["POST"])
 @transaction.atomic
 # @role_required('TESTIMONIALS_DELETE')
@@ -154,10 +162,11 @@ def delete(request):
         Testimonial.objects.filter(id__in=ids).delete()
         return JsonResponse({'result': True})
     except Exception as e:
-        return JsonResponse({'result': False, 'error': True, 'error_msg': str(e)}, status=500)
+        return JsonResponse({'result': False, 'error': True, 'error_msg': error_text(e)}, status=500)
 
 
 @login_required(login_url='login')
+@platform_admin_required
 @require_http_methods(["POST"])
 @transaction.atomic
 # @role_required('TESTIMONIALS_CHANGE_STATUS')
@@ -170,4 +179,4 @@ def change_status(request):
             r.save(update_fields=['is_active'])
         return JsonResponse({'result': True})
     except Exception as e:
-        return JsonResponse({'result': False, 'error': True, 'error_msg': str(e)}, status=500)
+        return JsonResponse({'result': False, 'error': True, 'error_msg': error_text(e)}, status=500)

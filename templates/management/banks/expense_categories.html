@@ -1,4 +1,5 @@
 {% extends 'management/base.html' %}
+{% load i18n kp_i18n %}
 {% load static %}
 
 {# ============================================================================
@@ -9,6 +10,7 @@
    ============================================================================ #}
 
 {% block header %}
+    <link href="{% static 'management/css/kp-detail.css' %}?v=20261214a" rel="stylesheet" type="text/css"/>
     <style>
         .cat-card {
             border: 1px solid rgba(0, 0, 0, 0.075);
@@ -91,7 +93,7 @@
     <div class="app-main flex-column flex-row-fluid" id="kt_app_main">
         <div class="d-flex flex-column flex-column-fluid">
             <div class="container-fluid px-2 px-md-5">
-                <div id="kt_app_toolbar" class="app-toolbar py-3 py-lg-6">
+                <div class="py-3 py-lg-6 kp-cd">
 
                     <div class="card cat-card">
                         <div class="card-body p-4 p-md-5">
@@ -99,21 +101,21 @@
                             <div class="d-flex justify-content-between align-items-center flex-wrap mb-4 gap-2">
                                 <div>
                                     <h1 class="page-heading text-dark fw-bold fs-3 my-0">
-                                        <i class="bi bi-tags text-primary me-2"></i>
-                                        Gider Kategorileri
+                                        <i class="fa-solid fa-tags text-primary me-2"></i>
+                                        {% trans "Gider Kategorileri" %}
                                     </h1>
                                     <div class="text-muted fs-7 fw-semibold">
-                                        Hızlı gider girişinde kullanılacak kategorileri yönetin
+                                        {% trans "Hızlı gider girişinde kullanılacak kategorileri yönetin" %}
                                     </div>
                                 </div>
                                 <div class="d-flex gap-2">
                                     <a href="{% url 'bank-management:expense_quick' %}"
                                        class="btn btn-sm btn-light fw-bold">
-                                        <i class="bi bi-arrow-left me-1"></i> Hızlı Giriş
+                                        <i class="fa-solid fa-arrow-left me-1"></i> {% trans "Hızlı Giriş" %}
                                     </a>
                                     <button type="button" id="btnNewCat"
                                             class="btn btn-sm btn-primary fw-bold">
-                                        <i class="bi bi-plus-lg me-1"></i> Yeni Kategori
+                                        <i class="fa-solid fa-plus me-1"></i> {% trans "Yeni Kategori" %}
                                     </button>
                                 </div>
                             </div>
@@ -121,38 +123,38 @@
                             <div class="d-flex gap-2 mb-3 flex-wrap">
                                 <div class="btn-group btn-group-sm">
                                     <button type="button" class="btn btn-light-dark active" data-filter="ALL">
-                                        Tümü
+                                        {% trans "Tümü" %}
                                     </button>
                                     <button type="button" class="btn btn-light-success" data-filter="ACTIVE">
-                                        Aktif
+                                        {% trans "Aktif" %}
                                     </button>
                                     <button type="button" class="btn btn-light-secondary" data-filter="INACTIVE">
-                                        Pasif
+                                        {% trans "Pasif" %}
                                     </button>
                                 </div>
                                 <div class="ms-auto">
                                     <input type="text" id="catSearch"
                                            class="form-control form-control-sm form-control-solid"
-                                           placeholder="Kategori adı ara..." style="width:220px;">
+                                           placeholder="{% trans "Kategori adı ara..." %}" style="width:220px;">
                                 </div>
                             </div>
 
-                            <div id="catTableWrap">
+                            <div id="catTableWrap" class="table-responsive">
                                 <table class="cat-table" id="catTable">
                                     <thead>
                                     <tr>
-                                        <th style="width:60px;">Sıra</th>
-                                        <th>Kategori</th>
-                                        <th style="width:120px;">Kısa Kod</th>
-                                        <th style="width:100px;">Durum</th>
-                                        <th style="width:160px;" class="text-end">İşlemler</th>
+                                        <th style="width:60px;">{% trans "Sıra" %}</th>
+                                        <th>{% trans "Kategori" %}</th>
+                                        <th style="width:120px;">{% trans "Kısa Kod" %}</th>
+                                        <th style="width:100px;">{% trans "Durum" %}</th>
+                                        <th style="width:160px;" class="text-end">{% trans "İşlemler" %}</th>
                                     </tr>
                                     </thead>
                                     <tbody id="catTbody"></tbody>
                                 </table>
                                 <div class="empty-state" id="catEmpty" style="display:none;">
-                                    <i class="bi bi-inbox fs-2x"></i>
-                                    <div class="mt-2">Henüz kategori eklenmemiş.</div>
+                                    <i class="fa-solid fa-inbox fs-2x"></i>
+                                    <div class="mt-2">{% trans "Henüz kategori eklenmemiş." %}</div>
                                 </div>
                             </div>
 
@@ -169,7 +171,7 @@
         <div class="modal-dialog modal-dialog-centered mw-500px">
             <div class="modal-content">
                 <div class="modal-header py-3">
-                    <h5 class="modal-title fw-bold" id="catModalTitle">Yeni Kategori</h5>
+                    <h5 class="modal-title fw-bold" id="catModalTitle">{% trans "Yeni Kategori" %}</h5>
                     <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
                 </div>
                 <div class="modal-body py-4">
@@ -177,25 +179,25 @@
                     <input type="hidden" id="catIsPreset" value="0">
 
                     <div class="mb-3">
-                        <label class="form-label fw-semibold">Kategori Adı *</label>
+                        <label class="form-label fw-semibold">{% trans "Kategori Adı *" %}</label>
                         <input type="text" id="catName" class="form-control form-control-solid"
-                               placeholder="Örn: Yemek, Kargo" maxlength="100">
+                               placeholder="{% trans "Örn: Yemek, Kargo" %}" maxlength="100">
                         <div class="form-text" id="catNameHint" style="display:none;">
-                            <i class="bi bi-lock-fill preset-lock"></i>
-                            Sistem preseti — adı değiştirilemez.
+                            <i class="fa-solid fa-lock preset-lock"></i>
+                            {% trans "Sistem preseti — adı değiştirilemez." %}
                         </div>
                     </div>
 
                     <div class="row g-3">
                         <div class="col-md-6">
-                            <label class="form-label fw-semibold">Kısa Kod
-                                <span class="text-muted fs-8">(opsiyonel)</span>
+                            <label class="form-label fw-semibold">{% trans "Kısa Kod" %}
+                                <span class="text-muted fs-8">{% trans "(opsiyonel)" %}</span>
                             </label>
                             <input type="text" id="catShortCode" class="form-control form-control-solid"
                                    placeholder="YMK" maxlength="10">
                         </div>
                         <div class="col-md-6">
-                            <label class="form-label fw-semibold">Sıralama</label>
+                            <label class="form-label fw-semibold">{% trans "Sıralama" %}</label>
                             <input type="number" id="catOrder" class="form-control form-control-solid"
                                    placeholder="100" min="0" max="9999">
                         </div>
@@ -203,23 +205,23 @@
 
                     <div class="row g-3 mt-1">
                         <div class="col-md-6">
-                            <label class="form-label fw-semibold">İkon
+                            <label class="form-label fw-semibold">{% trans "İkon" %}
                                 <span class="text-muted fs-8">(Bootstrap Icons)</span>
                             </label>
                             <input type="text" id="catIcon" class="form-control form-control-solid"
                                    placeholder="bi-cup-hot" maxlength="30">
                         </div>
                         <div class="col-md-6">
-                            <label class="form-label fw-semibold">Renk</label>
+                            <label class="form-label fw-semibold">{% trans "Renk" %}</label>
                             <input type="text" id="catColor" class="form-control form-control-solid"
                                    placeholder="#0d47a1" maxlength="20">
                         </div>
                     </div>
                 </div>
                 <div class="modal-footer py-3">
-                    <button type="button" class="btn btn-light btn-sm" data-bs-dismiss="modal">İptal</button>
+                    <button type="button" class="btn btn-light btn-sm" data-bs-dismiss="modal">{% trans "İptal" %}</button>
                     <button type="button" id="btnCatSave" class="btn btn-primary btn-sm fw-bold">
-                        <i class="bi bi-check-lg me-1"></i> Kaydet
+                        <i class="fa-solid fa-check me-1"></i> {% trans "Kaydet" %}
                     </button>
                 </div>
             </div>
@@ -260,7 +262,7 @@
             }
 
             function showError(msg) {
-                if (window.Swal) Swal.fire({icon: 'error', title: 'Hata', text: msg});
+                if (window.Swal) Swal.fire({icon: 'error', title: '{% tjs "Hata" %}', text: msg});
                 else alert(msg);
             }
 
@@ -268,7 +270,7 @@
                 if (window.Swal) {
                     Swal.fire({
                         icon: 'success',
-                        title: 'Başarılı',
+                        title: '{% tjs "Başarılı" %}',
                         text: msg,
                         timer: 1800,
                         showConfirmButton: false
@@ -282,13 +284,13 @@
                     const resp = await fetch(URLS.list, {credentials: 'same-origin'});
                     const data = await resp.json().catch(() => ({}));
                     if (!data.result) {
-                        showError(data.msg || 'Liste yüklenemedi.');
+                        showError(data.msg || '{% tjs "Liste yüklenemedi." %}');
                         return;
                     }
                     _state.rows = data.data || [];
                     render();
                 } catch (e) {
-                    showError('Sunucuyla iletişim kurulamadı.');
+                    showError('{% tjs "Sunucuyla iletişim kurulamadı." %}');
                     console.error(e);
                 }
             }
@@ -299,7 +301,7 @@
                     if (_state.filter === 'INACTIVE' && r.is_active) return false;
                     if (_state.search) {
                         const s = _state.search.toLocaleLowerCase('tr-TR');
-                        const hay = (r.name + ' ' + (r.short_code || '')).toLocaleLowerCase('tr-TR');
+                        const hay = ((r.display_name || r.name) + ' ' + (r.short_code || '')).toLocaleLowerCase('tr-TR');
                         if (!hay.includes(s)) return false;
                     }
                     return true;
@@ -319,7 +321,7 @@
                     const colorFg = r.color_css || '#6b7280';
                     const iconHtml = r.icon ? `<i class="bi ${escapeHtml(r.icon)}"></i>` : '';
                     const presetMark = r.is_system_preset
-                        ? `<i class="bi bi-lock-fill preset-lock" title="Sistem preseti"></i>`
+                        ? `<i class="fa-solid fa-lock preset-lock" title="{% tjs "Sistem preseti" %}"></i>`
                         : '';
 
                     tr.innerHTML = `
@@ -327,7 +329,7 @@
                         <td>
                             <span class="cat-badge"
                                   style="background:${colorBg};color:${colorFg}">
-                                ${iconHtml} ${escapeHtml(r.name)}
+                                ${iconHtml} ${escapeHtml(r.display_name || r.name)}
                             </span>
                             ${presetMark}
                         </td>
@@ -339,8 +341,8 @@
                         </td>
                         <td class="col-actions">
                             <button class="btn btn-icon btn-light-primary" data-act="edit" data-id="${r.id}"
-                                    title="Düzenle">
-                                <i class="bi bi-pencil"></i>
+                                    title="{% tjs "Düzenle" %}">
+                                <i class="fa-solid fa-pen-to-square"></i>
                             </button>
                             <button class="btn btn-icon ${r.is_active ? 'btn-light-warning' : 'btn-light-success'}"
                                     data-act="toggle" data-id="${r.id}"
@@ -348,8 +350,8 @@
                                 <i class="bi ${r.is_active ? 'bi-pause-fill' : 'bi-play-fill'}"></i>
                             </button>
                             <button class="btn btn-icon btn-light-danger" data-act="del" data-id="${r.id}"
-                                    title="Sil" ${r.is_system_preset ? 'disabled' : ''}>
-                                <i class="bi bi-trash"></i>
+                                    title="{% tjs "Sil" %}" ${r.is_system_preset ? 'disabled' : ''}>
+                                <i class="fa-solid fa-trash-can"></i>
                             </button>
                         </td>
                     `;
@@ -373,7 +375,7 @@
                 const colorEl = document.getElementById('catColor');
 
                 if (row) {
-                    title.textContent = 'Kategoriyi Düzenle';
+                    title.textContent = '{% tjs "Kategoriyi Düzenle" %}';
                     idEl.value = row.id;
                     isPresetEl.value = row.is_system_preset ? '1' : '0';
                     nameEl.value = row.name;
@@ -384,7 +386,7 @@
                     iconEl.value = row.icon || '';
                     colorEl.value = row.color_css || '';
                 } else {
-                    title.textContent = 'Yeni Kategori';
+                    title.textContent = '{% tjs "Yeni Kategori" %}';
                     idEl.value = '';
                     isPresetEl.value = '0';
                     nameEl.value = '';
@@ -418,14 +420,14 @@
                     });
                     const data = await resp.json().catch(() => ({}));
                     if (!resp.ok || !data.result) {
-                        showError(data.msg || 'Kayıt başarısız.');
+                        showError(data.msg || '{% tjs "Kayıt başarısız." %}');
                         return;
                     }
-                    showSuccess('Kategori kaydedildi.');
+                    showSuccess('{% tjs "Kategori kaydedildi." %}');
                     bootstrap.Modal.getOrCreateInstance(document.getElementById('catModal')).hide();
                     loadList();
                 } catch (e) {
-                    showError('Sunucuyla iletişim kurulamadı.');
+                    showError('{% tjs "Sunucuyla iletişim kurulamadı." %}');
                     console.error(e);
                 }
             }
@@ -442,12 +444,12 @@
                     });
                     const data = await resp.json().catch(() => ({}));
                     if (!resp.ok || !data.result) {
-                        showError(data.msg || 'İşlem başarısız.');
+                        showError(data.msg || '{% tjs "İşlem başarısız." %}');
                         return;
                     }
                     loadList();
                 } catch (e) {
-                    showError('Sunucuyla iletişim kurulamadı.');
+                    showError('{% tjs "Sunucuyla iletişim kurulamadı." %}');
                 }
             }
 
@@ -455,7 +457,7 @@
                 const row = _state.rows.find(r => r.id === id);
                 if (!row) return;
                 if (row.is_system_preset) {
-                    showError('Sistem preseti silinemez. Pasif yapabilirsiniz.');
+                    showError('{% tjs "Sistem preseti silinemez. Pasif yapabilirsiniz." %}');
                     return;
                 }
                 let confirmed = false;
@@ -463,14 +465,14 @@
                     const r = await Swal.fire({
                         icon: 'warning',
                         title: 'Silinsin mi?',
-                        text: `"${row.name}" kategorisi silinecek.`,
+                        text: `"${row.display_name || row.name}{% tjs '" kategorisi silinecek.' %}`,
                         showCancelButton: true,
-                        confirmButtonText: 'Evet, sil',
-                        cancelButtonText: 'Vazgeç'
+                        confirmButtonText: '{% tjs "Evet, sil" %}',
+                        cancelButtonText: '{% tjs "Vazgeç" %}'
                     });
                     confirmed = !!r.isConfirmed;
                 } else {
-                    confirmed = confirm(`"${row.name}" kategorisi silinsin mi?`);
+                    confirmed = confirm(`"${row.display_name || row.name}{% tjs '" kategorisi silinsin mi?' %}`);
                 }
                 if (!confirmed) return;
 
@@ -485,13 +487,13 @@
                     });
                     const data = await resp.json().catch(() => ({}));
                     if (!resp.ok || !data.result) {
-                        showError(data.msg || 'Silme başarısız.');
+                        showError(data.msg || '{% tjs "Silme başarısız." %}');
                         return;
                     }
-                    showSuccess('Kategori silindi.');
+                    showSuccess('{% tjs "Kategori silindi." %}');
                     loadList();
                 } catch (e) {
-                    showError('Sunucuyla iletişim kurulamadı.');
+                    showError('{% tjs "Sunucuyla iletişim kurulamadı." %}');
                 }
             }
 

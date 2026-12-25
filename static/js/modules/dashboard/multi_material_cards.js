@@ -59,15 +59,15 @@
         // ─── Gümüş ─────────────────────────────────────────
         setText('mm-silver-gram',     numTR(stock.silver_gram, 2) + ' gr');
         setText('mm-silver-value-hg', numTR(stock.silver_value_hg, 3) + ' HG');
-        setText('mm-silver-value-tl', '₺' + numTR(stock.silver_value_tl, 2));
+        setText('mm-silver-value-tl', '€' + numTR(stock.silver_value_tl, 2));
 
         // ─── Pırlanta ──────────────────────────────────────
         setText('mm-diamond-pieces',   (parseInt(stock.diamond_pieces, 10) || 0) + ' adet');
-        setText('mm-diamond-value-tl', '₺' + numTR(stock.diamond_value_tl, 2));
+        setText('mm-diamond-value-tl', '€' + numTR(stock.diamond_value_tl, 2));
 
         // ─── Saat ──────────────────────────────────────────
         setText('mm-watch-pieces',   (parseInt(stock.watch_pieces, 10) || 0) + ' adet');
-        setText('mm-watch-value-tl', '₺' + numTR(stock.watch_value_tl, 2));
+        setText('mm-watch-value-tl', '€' + numTR(stock.watch_value_tl, 2));
 
         // ─── HG Kasa Chip (dinamik görünürlük) ─────────────
         var cashByCur = data.cash_total_by_currency || {};

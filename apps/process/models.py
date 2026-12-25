@@ -10,6 +10,7 @@ from apps.customers.models import Customers
 from apps.products.models import Products
 from apps.stores.models import Stores
 from apps.suppliers.models import Suppliers
+from django.utils.translation import gettext_lazy as _lazy
 
 
 class ProcessGroup(models.Model):
@@ -36,33 +37,33 @@ class ProcessGroup(models.Model):
 
 class Process(models.Model):
     PAYMENT_TYPE_CHOICES = [
-        ('CREDIT_CARD', 'Kredi Kartı'),
-        ('CASH', 'Nakit'),
-        ('TRANSFER', 'Havale'),
-        ('COMMISSION', 'Komisyon'),
+        ('CREDIT_CARD', _lazy('Kredi Kartı')),
+        ('CASH', _lazy('Nakit')),
+        ('TRANSFER', _lazy('Havale')),
+        ('COMMISSION', _lazy('Komisyon')),
     ]
 
     PROCESS_TYPE_CHOICES = [
-        ('RETAIL', 'Perakende'),
-        ('WHOLESALE', 'Toptan'),
+        ('RETAIL', _lazy('Perakende')),
+        ('WHOLESALE', _lazy('Toptan')),
     ]
 
     TRANSACTION_TYPE_CHOICES = [
-        ('STOCK_IN', 'Stok Girişi'),
-        ('ORDER_IN', 'Sipariş'),
-        ('PURCHASE', 'Alış'),
-        ('SALE', 'Satış'),
-        ('RETURN', 'İade'),
-        ('PAYMENT', 'Ödeme'),
+        ('STOCK_IN', _lazy('Stok Girişi')),
+        ('ORDER_IN', _lazy('Sipariş')),
+        ('PURCHASE', _lazy('Alış')),
+        ('SALE', _lazy('Satış')),
+        ('RETURN', _lazy('İade')),
+        ('PAYMENT', _lazy('Ödeme')),
     ]
 
     STATUS_CHOICES = [
-        ('PENDING', 'Beklemede'),
-        ('OPEN_BINDING', 'Açıktan Bağlama'),
-        ('COMPLETED', 'Tamamlandı'),
-        ('IN_PROGRESS', 'Tamamlanmadı'),
-        ('CANCELED', 'İptal Edildi'),
-        ('WAITING_STOCK', 'Bekleyen Stok'),
+        ('PENDING', _lazy('Beklemede')),
+        ('OPEN_BINDING', _lazy('Açıktan Bağlama')),
+        ('COMPLETED', _lazy('Tamamlandı')),
+        ('IN_PROGRESS', _lazy('Tamamlanmadı')),
+        ('CANCELED', _lazy('İptal Edildi')),
+        ('WAITING_STOCK', _lazy('Bekleyen Stok')),
     ]
 
     id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
@@ -72,7 +73,7 @@ class Process(models.Model):
         on_delete=models.SET_NULL,
         null=True, blank=True,
         related_name='process_items',
-        verbose_name="İşlem Grubu",
+        verbose_name=_lazy("İşlem Grubu"),
     )
 
     customer = models.ForeignKey(Customers, on_delete=models.SET_NULL, null=True, blank=True)
@@ -90,13 +91,13 @@ class Process(models.Model):
         on_delete=models.SET_NULL,
         null=True, blank=True,
         related_name='process_items',
-        verbose_name="Banka Hesabı (Kasa)",
-        help_text="Kasa/ödeme sepet kalemleri için. Dolu ise bu satır ürün değil kasa çıkışıdır.",
+        verbose_name=_lazy("Banka Hesabı (Kasa)"),
+        help_text=_lazy("Kasa/ödeme sepet kalemleri için. Dolu ise bu satır ürün değil kasa çıkışıdır."),
     )
     payment_currency = models.CharField(
         max_length=10, null=True, blank=True,
-        verbose_name="Ödeme Para Birimi",
-        help_text="FX kasası için döviz kodu (USD, EUR vb.). Normal kasalarda boş kalır.",
+        verbose_name=_lazy("Ödeme Para Birimi"),
+        help_text=_lazy("FX kasası için döviz kodu (USD, EUR vb.). Normal kasalarda boş kalır."),
     )
 
     store = models.ForeignKey(Stores, on_delete=models.CASCADE, null=True, blank=True)
@@ -111,14 +112,14 @@ class Process(models.Model):
         max_digits=15,
         decimal_places=2,
         default=Decimal('0.00'),
-        verbose_name="Brüt Ticari Kâr (Cebine Giren)"
+        verbose_name=_lazy("Brüt Ticari Kâr (Cebine Giren)")
     )
 
     net_profit = models.DecimalField(
         max_digits=15,
         decimal_places=2,
         default=Decimal('0.00'),
-        verbose_name="Net Kâr (KDV/Vergi Düşülmüş)"
+        verbose_name=_lazy("Net Kâr (KDV/Vergi Düşülmüş)")
     )
 
     # İşlem tamamlandığında mühürlenen maliyet (veri güvenliği için tersten hesaplama yerine)
@@ -128,7 +129,7 @@ class Process(models.Model):
         default=Decimal('0.00'),
         null=True,
         blank=True,
-        verbose_name="Maliyet (TL)"
+        verbose_name=_lazy("Maliyet (TL)")
     )
     cost_amount_hs = models.DecimalField(
         max_digits=12,
@@ -136,7 +137,7 @@ class Process(models.Model):
         default=Decimal('0.000'),
         null=True,
         blank=True,
-        verbose_name="Maliyet (Has)"
+        verbose_name=_lazy("Maliyet (Has)")
     )
     # --- KAR ALANLARI GÜNCELLEMESİ BİTİŞ ---
 
@@ -152,7 +153,7 @@ class Process(models.Model):
 
     labor_amount = models.DecimalField(
         max_digits=12, decimal_places=2, default=Decimal('0.00'),
-        null=True, blank=True, help_text="Özel matrah kapsamında brüt işçilik toplamı (TL)."
+        null=True, blank=True, help_text=_lazy("Özel matrah kapsamında brüt işçilik toplamı (TL).")
     )
 
     # Almanya MwSt (2026-12-09): Satış satırında net tutarın ÜSTÜNE eklenen
@@ -160,7 +161,7 @@ class Process(models.Model):
     vat_amount = models.DecimalField(
         max_digits=12, decimal_places=2, default=Decimal('0.00'),
         null=True, blank=True,
-        help_text="Satışta net tutarın üstüne eklenen KDV (settings.VAT_RATE).",
+        help_text=_lazy("Satışta net tutarın üstüne eklenen KDV (settings.VAT_RATE)."),
     )
 
     # ─────────────────────────────────────────────────────────────────
@@ -206,8 +207,8 @@ class Process(models.Model):
 
     waiting_stock = models.BooleanField(default=False)
 
-    invoice_no = models.CharField(max_length=64, null=True, blank=True, verbose_name="Fatura No")
-    invoice_url = models.CharField(max_length=255, null=True, blank=True, verbose_name="Fatura Linki")
+    invoice_no = models.CharField(max_length=64, null=True, blank=True, verbose_name=_lazy("Fatura No"))
+    invoice_url = models.CharField(max_length=255, null=True, blank=True, verbose_name=_lazy("Fatura Linki"))
 
     is_status = models.CharField(max_length=15, choices=STATUS_CHOICES, default='IN_PROGRESS')
     date = models.DateTimeField(default=timezone.now)
@@ -248,21 +249,21 @@ class Payment(models.Model):
     """
 
     PAYMENT_TYPE_CHOICES = [
-        ('CASH', 'Nakit'),
-        ('CREDIT_CARD', 'Kredi Kartı'),
-        ('TRANSFER', 'Havale / EFT'),
-        ('COMMISSION', 'Komisyon'),
-        ('ADJUSTMENT', 'Bakiye Düzeltme / Açılış'),  # FAZ 19
-        ('EXPENSE', 'Manuel Gider'),                  # Hızlı/Manuel gider girişleri
+        ('CASH', _lazy('Nakit')),
+        ('CREDIT_CARD', _lazy('Kredi Kartı')),
+        ('TRANSFER', _lazy('Havale / EFT')),
+        ('COMMISSION', _lazy('Komisyon')),
+        ('ADJUSTMENT', _lazy('Bakiye Düzeltme / Açılış')),  # FAZ 19
+        ('EXPENSE', _lazy('Manuel Gider')),                  # Hızlı/Manuel gider girişleri
     ]
 
     class ReconciliationStatus(models.TextChoices):
-        NOT_REQUIRED = 'NOT_REQUIRED', 'Mutabakat Gerekmez'
-        PENDING      = 'PENDING',      'Bekliyor'
-        MATCHED      = 'MATCHED',      'Eşleşti'
-        PARTIAL      = 'PARTIAL',      'Kısmi Eşleşme'
-        DISCREPANCY  = 'DISCREPANCY',  'Tutar Uyuşmazlığı'
-        MANUAL       = 'MANUAL',       'Manuel Teyit Edildi'
+        NOT_REQUIRED = 'NOT_REQUIRED', _lazy('Mutabakat Gerekmez')
+        PENDING      = 'PENDING',      _lazy('Bekliyor')
+        MATCHED      = 'MATCHED',      _lazy('Eşleşti')
+        PARTIAL      = 'PARTIAL',      _lazy('Kısmi Eşleşme')
+        DISCREPANCY  = 'DISCREPANCY',  _lazy('Tutar Uyuşmazlığı')
+        MANUAL       = 'MANUAL',       _lazy('Manuel Teyit Edildi')
 
     # --- Birincil Anahtar ---
     id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
@@ -274,7 +275,7 @@ class Payment(models.Model):
         on_delete=models.SET_NULL,
         null=True, blank=True,
         related_name='payments',
-        verbose_name="İşlem Grubu",
+        verbose_name=_lazy("İşlem Grubu"),
     )
 
     # --- Ödeme Bilgileri (Mevcut) ---
@@ -282,8 +283,8 @@ class Payment(models.Model):
     amount = models.DecimalField(max_digits=15, decimal_places=2)
     date = models.DateTimeField(default=timezone.now)
     is_output = models.BooleanField(default=False)
-    installment = models.IntegerField(default=1, verbose_name="Taksit Sayısı", null=True, blank=True)
-    reference = models.CharField(max_length=100, verbose_name="POS Referans/Ref No", null=True, blank=True)
+    installment = models.IntegerField(default=1, verbose_name=_lazy("Taksit Sayısı"), null=True, blank=True)
+    reference = models.CharField(max_length=100, verbose_name=_lazy("POS Referans/Ref No"), null=True, blank=True)
 
     # --- v4: POS Komisyon Alanları ---
     commission_rate_applied = models.DecimalField(
@@ -292,7 +293,7 @@ class Payment(models.Model):
         decimal_places=2,
         null=True,
         blank=True,
-        help_text="Ödeme anında POS komisyon oranı.",
+        help_text=_lazy("Ödeme anında POS komisyon oranı."),
     )
     commission_amount = models.DecimalField(
         "Komisyon Tutarı (TL)",
@@ -300,7 +301,7 @@ class Payment(models.Model):
         decimal_places=2,
         null=True,
         blank=True,
-        help_text="amount * commission_rate / 100",
+        help_text=_lazy("amount * commission_rate / 100"),
     )
     net_amount = models.DecimalField(
         "Net Tutar (Bankaya Gelen)",
@@ -308,13 +309,13 @@ class Payment(models.Model):
         decimal_places=2,
         null=True,
         blank=True,
-        help_text="amount - commission_amount. Mutabakat bu tutara göre yapılır.",
+        help_text=_lazy("amount - commission_amount. Mutabakat bu tutara göre yapılır."),
     )
     maturity_date = models.DateField(
         "Vade Tarihi",
         null=True,
         blank=True,
-        help_text="Tutarın banka hesabına geçeceği tahmini tarih.",
+        help_text=_lazy("Tutarın banka hesabına geçeceği tahmini tarih."),
     )
 
     # --- v3: Banka/POS Hesabı Bağlantısı ---
@@ -324,7 +325,7 @@ class Payment(models.Model):
         null=True,
         blank=True,
         related_name='payments',
-        verbose_name="Banka/POS Hesabı",
+        verbose_name=_lazy("Banka/POS Hesabı"),
         help_text=(
             "CREDIT_CARD ise POS terminali, TRANSFER ise banka hesabı seçilir. "
             "CASH ve COMMISSION için boş kalır."
@@ -354,7 +355,7 @@ class Payment(models.Model):
         null=True,
         blank=True,
         related_name='matched_payments',
-        verbose_name="Eşleşen Banka Hareketi",
+        verbose_name=_lazy("Eşleşen Banka Hareketi"),
         help_text=(
             "ReconciliationService tarafından doldurulur. "
             "Payment (iç kayıt) ile BankTransaction (dış kayıt) arasındaki bağlantı."
@@ -385,8 +386,8 @@ class Payment(models.Model):
         null=True,
         blank=True,
         related_name='reconciled_payments',
-        verbose_name="Mutabakatı Yapan",
-        help_text="Otomatik eşleşmelerde NULL kalır, manuel eşleşmelerde personel kaydedilir.",
+        verbose_name=_lazy("Mutabakatı Yapan"),
+        help_text=_lazy("Otomatik eşleşmelerde NULL kalır, manuel eşleşmelerde personel kaydedilir."),
     )
 
     # --- v5: İptal (Cancellation) Alanları ---
@@ -402,7 +403,7 @@ class Payment(models.Model):
         "İptal Zamanı",
         null=True,
         blank=True,
-        help_text="İptal işleminin gerçekleştiği tarih ve saat.",
+        help_text=_lazy("İptal işleminin gerçekleştiği tarih ve saat."),
     )
 
     # --- v6: Çoklu Para Birimi (Multi-Currency) Alanları ---
@@ -458,7 +459,7 @@ class Payment(models.Model):
         null=True,
         blank=True,
         related_name='performed_payments',
-        verbose_name="İşlemi Yapan Personel",
+        verbose_name=_lazy("İşlemi Yapan Personel"),
         help_text=(
             "Ödemeyi veya transferi gerçekleştiren kullanıcı. "
             "reconciled_by ile karıştırılmamalıdır (o mutabakat içindir)."

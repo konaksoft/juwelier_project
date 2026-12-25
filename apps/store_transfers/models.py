@@ -73,7 +73,7 @@ class StoreTransfer(models.Model):
         unique=True,
         null=True, blank=True,
         db_index=True,
-        help_text='TRF-2026-0001 formatında otomatik üretilir. DRAFT aşamasında NULL kalabilir.',
+        help_text=_('TRF-2026-0001 formatında otomatik üretilir. DRAFT aşamasında NULL kalabilir.'),
     )
 
     # --- Şubeler ---
@@ -140,17 +140,17 @@ class StoreTransfer(models.Model):
     notes_sender = models.TextField(
         _('Gönderen Notları'),
         blank=True, default='',
-        help_text='Gönderen şubenin transfere eklediği açıklama.',
+        help_text=_('Gönderen şubenin transfere eklediği açıklama.'),
     )
     notes_receiver = models.TextField(
         _('Alan Şube Notları / Red Sebebi'),
         blank=True, default='',
-        help_text='Kabul/red sırasında girilen not. REJECTED durumunda ZORUNLUDUR.',
+        help_text=_('Kabul/red sırasında girilen not. REJECTED durumunda ZORUNLUDUR.'),
     )
     notes_admin = models.TextField(
         _('Yönetici Müdahale Notu'),
         blank=True, default='',
-        help_text='Süresi geçmiş transferleri patron manuel REJECTED yaparken zorunlu gerekçe.',
+        help_text=_('Süresi geçmiş transferleri patron manuel REJECTED yaparken zorunlu gerekçe.'),
     )
 
     # --- Zaman Çizelgesi ---
@@ -160,14 +160,14 @@ class StoreTransfer(models.Model):
     expected_arrival_date = models.DateField(
         null=True, blank=True,
         verbose_name=_('Tahmini Varış Tarihi'),
-        help_text='Bu tarihten sonra transfer hâlâ IN_TRANSIT ise sistem uyarı üretir.',
+        help_text=_('Bu tarihten sonra transfer hâlâ IN_TRANSIT ise sistem uyarı üretir.'),
     )
 
     # --- Reversal / İptal Zincirleme ---
     is_reversed = models.BooleanField(
         _('İptal Edildi mi?'),
         default=False,
-        help_text='REJECTED veya manuel reversal sonrası True olur. Append-Only ihlali değildir; denormalize bayrak.',
+        help_text=_('REJECTED veya manuel reversal sonrası True olur. Append-Only ihlali değildir; denormalize bayrak.'),
     )
     parent_transfer = models.ForeignKey(
         'self',
@@ -175,7 +175,7 @@ class StoreTransfer(models.Model):
         null=True, blank=True,
         related_name='child_transfers',
         verbose_name=_('Üst Transfer (Kısmi Kabul Sonrası)'),
-        help_text='Kısmi kabul sonrasında reddedilen kalemler için yeni bir transfer açılırsa, ana transfere bağlanır.',
+        help_text=_('Kısmi kabul sonrasında reddedilen kalemler için yeni bir transfer açılırsa, ana transfere bağlanır.'),
     )
 
     # --- Toplam Özetleri (Denormalize, Cache; Otorite TransferItem) ---
@@ -183,18 +183,18 @@ class StoreTransfer(models.Model):
         _('Toplam Nakit (TL Karşılığı)'),
         max_digits=18, decimal_places=2,
         default=Decimal('0'),
-        help_text='Hızlı liste görünümü için TransferItem toplamı. Otorite TransferItem satırlarıdır.',
+        help_text=_('Hızlı liste görünümü için TransferItem toplamı. Otorite TransferItem satırlarıdır.'),
     )
     total_stock_hs = models.DecimalField(
         _('Toplam Stok (HS)'),
         max_digits=18, decimal_places=3,
         default=Decimal('0'),
-        help_text='Stok kalemlerinin Has-altın karşılığı toplamı (özetleme için).',
+        help_text=_('Stok kalemlerinin Has-altın karşılığı toplamı (özetleme için).'),
     )
     line_count = models.PositiveIntegerField(
         _('Kalem Sayısı'),
         default=0,
-        help_text='StoreTransferItem satır sayısı (cache).',
+        help_text=_('StoreTransferItem satır sayısı (cache).'),
     )
 
     # --- Audit ---
@@ -266,11 +266,11 @@ class StoreTransferItem(models.Model):
         STOCK = 'STOCK', _('Stok (Ürün veya Gram)')
 
     class Currency(models.TextChoices):
-        TRY = 'TRY', 'Türk Lirası'
-        USD = 'USD', 'Amerikan Doları'
-        EUR = 'EUR', 'Euro'
-        GBP = 'GBP', 'İngiliz Sterlini'
-        HS  = 'HS',  'Has Altın (gram)'
+        TRY = 'TRY', _('Türk Lirası')
+        USD = 'USD', _('Amerikan Doları')
+        EUR = 'EUR', _('Euro')
+        GBP = 'GBP', _('İngiliz Sterlini')
+        HS  = 'HS',  _('Has Altın (gram)')
 
     class ItemStatus(models.TextChoices):
         PENDING  = 'PENDING',  _('Beklemede')
@@ -302,25 +302,25 @@ class StoreTransferItem(models.Model):
         max_length=3,
         choices=Currency.choices,
         null=True, blank=True,
-        help_text="item_type='CASH' ise zorunlu; aksi halde NULL.",
+        help_text=_("item_type='CASH' ise zorunlu; aksi halde NULL."),
     )
     amount = models.DecimalField(
         _('Miktar'),
         max_digits=18, decimal_places=2,
         null=True, blank=True,
-        help_text="CASH için tutar (TRY/USD/EUR/GBP/HS). HS için decimal_places=2 yerine TransferItem.amount_hs uygulamalıdır; bu alan genel kullanım içindir.",
+        help_text=_("CASH için tutar (TRY/USD/EUR/GBP/HS). HS için decimal_places=2 yerine TransferItem.amount_hs uygulamalıdır; bu alan genel kullanım içindir."),
     )
     amount_eur_equivalent = models.DecimalField(
         _('TL Karşılığı (gönderim anında)'),
         max_digits=18, decimal_places=2,
         default=Decimal('0'),
-        help_text='Kur dalgalanmasından bağımsız, gönderim anındaki TL karşılığı.',
+        help_text=_('Kur dalgalanmasından bağımsız, gönderim anındaki TL karşılığı.'),
     )
     exchange_rate_at_dispatch = models.DecimalField(
         _('Gönderim Kuru'),
         max_digits=12, decimal_places=4,
         null=True, blank=True,
-        help_text='currency=TRY için NULL; diğer döviz/HS için tarihsel sabit kur.',
+        help_text=_('currency=TRY için NULL; diğer döviz/HS için tarihsel sabit kur.'),
     )
 
     # ── STOCK ALANLARI (item_type='STOCK' ise dolu) ────────────
@@ -330,30 +330,30 @@ class StoreTransferItem(models.Model):
         null=True, blank=True,
         related_name='transfer_items',
         verbose_name=_('Ürün'),
-        help_text="item_type='STOCK' ise zorunlu.",
+        help_text=_("item_type='STOCK' ise zorunlu."),
     )
     quantity_pieces = models.PositiveIntegerField(
         _('Adet'),
         default=0,
-        help_text='Barkodlu/parçalı ürünler için. Gramajlı altında 0.',
+        help_text=_('Barkodlu/parçalı ürünler için. Gramajlı altında 0.'),
     )
     quantity_gram = models.DecimalField(
         _('Gram'),
         max_digits=18, decimal_places=3,
         default=Decimal('0'),
-        help_text='Gramajlı altın/bilezik için. Barkodlu parça ürünlerde 0.',
+        help_text=_('Gramajlı altın/bilezik için. Barkodlu parça ürünlerde 0.'),
     )
     unit_cost_hs = models.DecimalField(
         _('Birim Maliyet (HS)'),
         max_digits=18, decimal_places=4,
         default=Decimal('0'),
-        help_text='Kaynak şubedeki StockSnapshot.weighted_avg_cost_hs değeri kopyalanır. Hedef WAC hesaplamasının girdisi.',
+        help_text=_('Kaynak şubedeki StockSnapshot.weighted_avg_cost_hs değeri kopyalanır. Hedef WAC hesaplamasının girdisi.'),
     )
     unit_cost_eur = models.DecimalField(
         _('Birim Maliyet (TL)'),
         max_digits=18, decimal_places=2,
         default=Decimal('0'),
-        help_text='Kaynak şubedeki WAC TL değeri (tarihsel kopya).',
+        help_text=_('Kaynak şubedeki WAC TL değeri (tarihsel kopya).'),
     )
 
     # ── KAYNAK / HEDEF KASA SEÇİMİ (CASH için) ─────────────────
@@ -366,7 +366,7 @@ class StoreTransferItem(models.Model):
         null=True, blank=True,
         related_name='outbound_transfer_items',
         verbose_name=_('Kaynak Kasa (CASH)'),
-        help_text='CASH item için DRAFT aşamasında zorunlu. Hangi kasadan çıkacak?',
+        help_text=_('CASH item için DRAFT aşamasında zorunlu. Hangi kasadan çıkacak?'),
     )
     destination_bank_account = models.ForeignKey(
         'banking.BankAccount',
@@ -374,7 +374,7 @@ class StoreTransferItem(models.Model):
         null=True, blank=True,
         related_name='inbound_transfer_items',
         verbose_name=_('Hedef Kasa (CASH)'),
-        help_text='Accept anında çözülür. NULL ise alan şubenin currency-eşleşen ilk CASH hesabı kullanılır.',
+        help_text=_('Accept anında çözülür. NULL ise alan şubenin currency-eşleşen ilk CASH hesabı kullanılır.'),
     )
 
     # ── KISMI KABUL ALANLARI ───────────────────────────────────
@@ -389,7 +389,7 @@ class StoreTransferItem(models.Model):
         _('Kabul Edilen Tutar (CASH)'),
         max_digits=18, decimal_places=2,
         null=True, blank=True,
-        help_text='Kısmi kabul senaryosu için. Tam kabulde amount ile eşit, redde 0.',
+        help_text=_('Kısmi kabul senaryosu için. Tam kabulde amount ile eşit, redde 0.'),
     )
     accepted_pieces = models.PositiveIntegerField(
         _('Kabul Edilen Adet (STOCK)'),
@@ -413,7 +413,7 @@ class StoreTransferItem(models.Model):
         null=True, blank=True,
         related_name='transfer_item_sources',
         verbose_name=_('Kaynak Kasa Defteri Satırı'),
-        help_text='IN_TRANSIT yazımındaki TRANSFER_OUT girdisinin FK referansı.',
+        help_text=_('IN_TRANSIT yazımındaki TRANSFER_OUT girdisinin FK referansı.'),
     )
     source_stock_ledger = models.ForeignKey(
         'stock_management.StockLedger',
@@ -428,7 +428,7 @@ class StoreTransferItem(models.Model):
         null=True, blank=True,
         related_name='transfer_item_destinations',
         verbose_name=_('Hedef Kasa Defteri Satırı'),
-        help_text='ACCEPTED yazımındaki TRANSFER_IN girdisinin FK referansı.',
+        help_text=_('ACCEPTED yazımındaki TRANSFER_IN girdisinin FK referansı.'),
     )
     destination_stock_ledger = models.ForeignKey(
         'stock_management.StockLedger',

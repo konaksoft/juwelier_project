@@ -1,3 +1,5 @@
+from django.utils.translation import gettext as _
+import re
 import os
 import random
 import logging
@@ -12,14 +14,15 @@ from django.core import signing
 from django.core.cache import cache
 from django.core.exceptions import ValidationError
 from django.db.models import Max, Q, Sum, OuterRef, Subquery, F
-from django.http import HttpResponse, JsonResponse
-from django.shortcuts import render
+from django.http import Http404, HttpResponse, JsonResponse
+from django.shortcuts import redirect, render
 from django.utils import timezone
 
 from decimal import Decimal
 from django.shortcuts import render
 from django.contrib.auth.decorators import login_required
 from django.http import HttpResponse
+from apps.helpers.errors import error_text
 from apps.process.models import Process, Payment
 from apps.custody.models import CustomerCustodyLedger
 from reportlab.pdfbase import pdfmetrics
@@ -34,8 +37,11 @@ from apps.stock_management.services.price_service import PriceService
 # Eski import: from apps.inventories.models import Inventories, InventoryMovement  # KALDIRILDI
 from apps.process.models import Process, Payment
 from apps.products.models import Products
-from apps.roles.decorators import role_required
+from apps.roles.decorators import MENU_STORE, has_menu, role_required
+from apps.stores.access import can_view_all_stores, price_products, scope_selection_or_404, scope_to_store
 from apps.whatsapp.services import wa_preflight, send_whatsapp_template_guarded
+from apps.settings.language import in_store_language, store_language
+from django.utils import translation
 
 logger = logging.getLogger(__name__)
 
@@ -60,6 +66,34 @@ except Exception:
 
 def generate_process_no():
     return 'P' + ''.join(random.choices('0123456789', k=10))
+
+
+def own_process_no_or_new(process_no, user):
+    """Gelen numara yalnız kullanıcının mağazasındaki açık sepete aitse kullanılır; yoksa yenisi üretilir.
+
+    Numara başka mağazanın işlemine aitse 404. Tamamlanmış işlemin ya da ödeme, cari gibi
+    işlem dışı bir kaydın numarasıyla sepet açılamaz.
+    """
+    if process_no:
+        same_no = Process.objects.filter(process_no=process_no)
+        own = scope_to_store(same_no, user)
+        if own.count() != same_no.count():
+            raise Http404
+        if (own.filter(is_status='IN_PROGRESS', is_deleted=False).exists()
+                and not own.filter(is_status='COMPLETED').exists()):
+            return process_no
+    return generate_process_no()
+
+
+def parse_commission(raw, card_amount):
+    """POS komisyonu: 0 ile kart tutarı arasında olmalı; değilse ValidationError."""
+    try:
+        commission = Decimal(str(raw or '0').strip().replace(',', '.') or '0')
+    except InvalidOperation:
+        commission = Decimal('0')
+    if not commission.is_finite() or commission < 0 or commission > max(card_amount, Decimal('0')):
+        raise ValidationError(_('Komisyon tutarı kart ödemesiyle uyumlu değil.'))
+    return commission
 
 
 def _fmt_tl(val):
@@ -185,7 +219,7 @@ def update_product_stock(product, transaction_type, quantity_pieces, quantity_we
 
         # Fallback: PriceService bos donerse eski Products tablosundan oku
         if hs_rate_eur <= 0:
-            hs_prod = Products.objects.filter(name__icontains='Has Altın').only('sale_price_eur', 'buy_price_eur').first()
+            hs_prod = price_products(store).filter(name__icontains='Has Altın').only('sale_price_eur', 'buy_price_eur').first()
             if hs_prod:
                 if transaction_type == 'ENTRY':
                     hs_rate_eur = Decimal(str(hs_prod.buy_price_eur or 0))
@@ -276,12 +310,10 @@ def update_product_stock(product, transaction_type, quantity_pieces, quantity_we
                 if _deficit is not None:
                     _detail += f"<br>Eksik: {_deficit}{_unit}"
             raise ValidationError(
-                "Yetersiz stok!<br>"
-                f"Ürün adı: {product.name}"
-                f"{_detail}"
+                _('Yetersiz stok!<br>Ürün adı: %(product_name)s%(detail)s') % {'product_name': product.name, 'detail': _detail}
             )
     else:
-        raise ValueError(f"Geçersiz işlem türü: {transaction_type}")
+        raise ValueError(_('Geçersiz işlem türü: %(transaction_type)s') % {'transaction_type': transaction_type})
 
 
 def calc_process_summary(process_no):
@@ -638,9 +670,15 @@ def delete(request):
         from django.db import transaction as _txn
 
         ids = request.POST.getlist('ids[]')
+        selection = scope_selection_or_404(Process.objects.filter(id__in=ids), request.user)
+        if not (can_view_all_stores(request.user) or has_menu(request.user, MENU_STORE)) and selection.exclude(
+                is_status='IN_PROGRESS', employee=request.user).exists():
+            return JsonResponse({'result': False, 'error': True, 'error_msg':
+                                 _('Yalnız kendi tamamlanmamış satışınızı silebilirsiniz.')}, status=403)
         try:
             with _txn.atomic():
-                records = Process.objects.filter(id__in=ids).select_related('product__category', 'store')
+                records = selection.filter(is_deleted=False).select_for_update(of=('self',)).select_related(
+                    'product__category', 'store')
 
                 affected_stores = set()
 
@@ -692,7 +730,7 @@ def delete(request):
                     # --- SupplierLedger pasifleştirme (tedarikçi cari borç sıfırla) ---
                     if record.process_no:
                         SupplierLedger.objects.filter(
-                            process_no=record.process_no, is_active=True
+                            process_no=record.process_no, is_active=True, supplier__store=store
                         ).update(is_active=False)
 
                     # --- Process soft-delete (hard delete YOK) ---
@@ -744,9 +782,62 @@ def delete(request):
             return JsonResponse({'result': True})
 
         except Exception as e:
-            return JsonResponse({'result': False, 'error': True, 'error_msg': str(e)})
+            return JsonResponse({'result': False, 'error': True, 'error_msg': error_text(e)})
 
-    return JsonResponse({'result': False, 'error': True, 'error_msg': 'Geçersiz istek.'})
+    return JsonResponse({'result': False, 'error': True, 'error_msg': _('Geçersiz istek.')})
+
+
+def whatsapp_phone(raw):
+    """wa.me için yalnız rakam döndürür; ülke kodu olmayan numaraya Almanya kodu (49) ekler."""
+    raw = str(raw or '').strip()
+    digits = re.sub(r'\D', '', raw)
+    if raw.startswith('+') or not digits:
+        return digits
+    if digits.startswith('00'):
+        return digits[2:]
+    if digits.startswith('0'):
+        return '49' + digits[1:]
+    # 0'sız yazılmış yerel numara; Alman cep numarası (15x/16x/17x) 11 hane olabilir
+    if len(digits) <= 10 or re.fullmatch(r'1[5-7]\d{9}', digits):
+        return '49' + digits
+    return digits
+
+
+def _visible_processes(user):
+    """Kullanıcının açabileceği işlemler: kendi mağazası; platform yönetimi için tümü."""
+    return scope_to_store(Process.objects.all(), user)
+
+
+@login_required(login_url='login')
+@role_required('ACCOUNTS_EMPLOYEE_DETAIL_VIEW')
+def product_breakdown(request):
+    """Personel detayındaki ürün kırılımı: seçili aralıkta ürün bazında satış ve alış/iade."""
+    rows = _visible_processes(request.user).filter(
+        is_deleted=False, is_status='COMPLETED', product__isnull=False,
+        transaction_type__in=['SALE', 'PURCHASE', 'RETURN'],
+    )
+    employee_id = request.GET.get('employee_id', '')
+    if not employee_id.isdigit():
+        return JsonResponse({'result': True, 'data': []})
+    rows = rows.filter(employee_id=employee_id)
+    for param, lookup in (('date_from', 'date__date__gte'), ('date_to', 'date__date__lte')):
+        try:
+            rows = rows.filter(**{lookup: datetime.strptime(request.GET.get(param, ''), '%d/%m/%Y').date()})
+        except ValueError:
+            pass
+
+    sale = Q(transaction_type='SALE')
+    rows = rows.values('product__name').annotate(
+        sale_qty=Sum('piece', filter=sale), sale_amount=Sum('amount', filter=sale),
+        buy_qty=Sum('piece', filter=~sale), buy_amount=Sum('amount', filter=~sale),
+    ).order_by('product__name')
+    return JsonResponse({'result': True, 'data': [{
+        'product': r['product__name'] or '-',
+        'sale_qty': r['sale_qty'] or 0,
+        'sale_amount': float(r['sale_amount'] or 0),
+        'buy_qty': r['buy_qty'] or 0,
+        'buy_amount': float(r['buy_amount'] or 0),
+    } for r in rows]})
 
 
 @login_required(login_url='login')
@@ -764,7 +855,7 @@ def process_detail_page(request, process_no: str):
         'CANCELED':     ('bg-light-danger text-danger',   'İPTAL'),
     }
 
-    qs = (Process.objects
+    qs = (_visible_processes(request.user)
           .filter(process_no=process_no, is_deleted=False)
           .select_related("product", "product__category", "employee", "customer", "store")
           .order_by("date"))
@@ -803,7 +894,7 @@ def process_detail_page(request, process_no: str):
             "type_label": pm['label'],
             "icon": pm['icon'],
             "color": pm['color'],
-            "date": pay.date.strftime("%d.%m.%Y %H:%M"),
+            "date": fmt_local(pay.date),
             "amount_raw": float(pay.amount),
             "amount": _fmt_tl(pay.amount),
             "is_refund": pay.is_output,
@@ -844,18 +935,11 @@ def process_detail_page(request, process_no: str):
     public_token = make_public_process_token(process_no)
     customer_phone_clean = ''
     if customer and getattr(customer, 'phone', None):
-        digits = ''.join(ch for ch in str(customer.phone) if ch.isdigit())
-        if digits:
-            if digits.startswith('90'):
-                customer_phone_clean = digits
-            elif digits.startswith('0'):
-                customer_phone_clean = '90' + digits[1:]
-            else:
-                customer_phone_clean = '90' + digits
+        customer_phone_clean = whatsapp_phone(customer.phone)
 
     context = {
         "process_no": process_no,
-        "date": first.date.strftime("%d.%m.%Y %H:%M"),
+        "date": fmt_local(first.date),
         "employee_name": f"{first.employee.first_name} {first.employee.last_name}".strip() if first.employee else "—",
         "employee_username": getattr(first.employee, 'username', '') or '',
         "customer": customer,
@@ -979,7 +1063,7 @@ def _build_public_item_payload(p, ENTRY_SET):
     karat_label = ''
     milyem = 0
     jewelry_type = ''
-    name = 'Nakit / Diğer'
+    name = _('Nakit / Diğer')
     barcode = ''
 
     if prod is not None:
@@ -995,7 +1079,7 @@ def _build_public_item_payload(p, ENTRY_SET):
             milyem = 0
         karat_label = _karat_label_from_mileage(milyem)
         jewelry_type = _safe_str(getattr(prod, 'jewelry_type', ''), '')
-        name = _safe_str(getattr(prod, 'name', None), 'Ürün')
+        name = _safe_str(getattr(prod, 'name', None), _('Ürün'))
         barcode = _safe_str(getattr(prod, 'barcode', ''), '')
 
     # Miktar
@@ -1009,11 +1093,11 @@ def _build_public_item_payload(p, ENTRY_SET):
         piece_val = 0
 
     if piece_val > 0 and gram_val <= Decimal('0'):
-        qty_display = f"{piece_val} adet"
+        qty_display = f"{piece_val} {_('adet')}"
     elif gram_val > Decimal('0') and piece_val == 0:
         qty_display = f"{gram_val:.3f}".replace('.', ',') + " gr"
     elif piece_val > 0 and gram_val > Decimal('0'):
-        qty_display = f"{piece_val} adet × {gram_val:.3f}".replace('.', ',') + " gr"
+        qty_display = f"{piece_val} {_('adet')} × {gram_val:.3f}".replace('.', ',') + " gr"
     else:
         qty_display = '—'
 
@@ -1048,7 +1132,7 @@ def public_process_detail(request, token: str):
     if not process_no:
         return render(request, 'management/process/public_detail.html', {
             'invalid_token': True,
-            'title': 'Geçersiz Bağlantı',
+            'title': _('Geçersiz Bağlantı'),
         }, status=404)
 
     _ENTRY_SET = {"PURCHASE", "STOCK_IN", "RETURN", "ORDER_IN"}
@@ -1061,23 +1145,24 @@ def public_process_detail(request, token: str):
     if not qs.exists():
         return render(request, 'management/process/public_detail.html', {
             'invalid_token': True,
-            'title': 'İşlem Bulunamadı',
+            'title': _('İşlem Bulunamadı'),
         }, status=404)
 
     first = qs.first()
     customer = first.customer
     store = first.store
+    translation.activate(store_language(store))  # müşteri özeti: mağaza dili
 
     items = [_build_public_item_payload(p, _ENTRY_SET) for p in qs]
 
     # Ödemeler — sadece müşteri-yönlü görünüm
     pays = Payment.objects.filter(process_no=process_no).order_by('date')
-    _PAY_LABEL = {'CASH': 'Nakit', 'CREDIT_CARD': 'Kredi Kartı', 'TRANSFER': 'Havale / EFT'}
+    _PAY_LABEL = {'CASH': _('Nakit'), 'CREDIT_CARD': _('Kredi Kartı'), 'TRANSFER': _('Havale / EFT')}
     payments_pub = []
     for pay in pays:
         payments_pub.append({
-            'label': _PAY_LABEL.get(pay.payment_type, 'Diğer'),
-            'date': pay.date.strftime('%d.%m.%Y %H:%M'),
+            'label': _PAY_LABEL.get(pay.payment_type, _('Diğer')),
+            'date': fmt_local(pay.date),
             'amount': _fmt_tl(pay.amount),
             'amount_raw': float(pay.amount),
             'is_refund': pay.is_output,
@@ -1087,11 +1172,11 @@ def public_process_detail(request, token: str):
     summary = calc_process_summary(process_no)
     raw_bal = summary['balance_raw']
     if raw_bal > Decimal('0.01'):
-        bal_state = {'cls': 'pub-bal-debt', 'text': 'Kalan Borç', 'icon': 'fa-exclamation-circle'}
+        bal_state = {'cls': 'pub-bal-debt', 'text': _('Kalan Borç'), 'icon': 'fa-exclamation-circle'}
     elif raw_bal < Decimal('-0.01'):
-        bal_state = {'cls': 'pub-bal-credit', 'text': 'Alacaklı (Fazla Ödeme)', 'icon': 'fa-info-circle'}
+        bal_state = {'cls': 'pub-bal-credit', 'text': _('Alacaklı (Fazla Ödeme)'), 'icon': 'fa-info-circle'}
     else:
-        bal_state = {'cls': 'pub-bal-paid', 'text': 'Tamamen Ödendi', 'icon': 'fa-circle-check'}
+        bal_state = {'cls': 'pub-bal-paid', 'text': _('Tamamen Ödendi'), 'icon': 'fa-circle-check'}
 
     # Mağaza branding
     store_logo = ''
@@ -1114,24 +1199,25 @@ def public_process_detail(request, token: str):
     context = {
         'invalid_token': False,
         'process_no': process_no,
-        'date': first.date.strftime('%d.%m.%Y %H:%M'),
+        'date': fmt_local(first.date),
         'customer_name': (f"{customer.first_name} {customer.last_name}".strip()
-                          if customer else 'Müşteri'),
+                          if customer else _('Müşteri')),
         'store': store_info,
         'items': items,
         'payments': payments_pub,
         'summary': summary,
         'balance_state': bal_state,
         'is_canceled': is_canceled,
-        'title': f'İşlem Özeti — {process_no}',
+        'title': f'{_("İşlem Özeti")} — {process_no}',
     }
     return render(request, 'management/process/public_detail.html', context)
 
 
 @login_required(login_url="login")
 @role_required("PROCESS_PROCESS_INDEX")
+@in_store_language
 def process_receipt_view(request, process_no: str):
-    rows = (Process.objects
+    rows = (_visible_processes(request.user)
             .filter(process_no=process_no, is_deleted=False)
             .select_related("product", "employee", "customer", "store")
             .order_by("date"))
@@ -1153,9 +1239,9 @@ def process_receipt_view(request, process_no: str):
 
     def parts(d):
         out = []
-        if d.get('cash', 0) > 0:        out.append(f"Nakit {_fmt_tl(d['cash'])}")
-        if d.get('credit_card', 0) > 0: out.append(f"Kredi Kartı {_fmt_tl(d['credit_card'])}")
-        if d.get('transfer', 0) > 0:    out.append(f"Havale {_fmt_tl(d['transfer'])}")
+        if d.get('cash', 0) > 0:        out.append(f"{_('Nakit')} {_fmt_tl(d['cash'])}")
+        if d.get('credit_card', 0) > 0: out.append(f"{_('Kredi Kartı')} {_fmt_tl(d['credit_card'])}")
+        if d.get('transfer', 0) > 0:    out.append(f"{_('Havale')} {_fmt_tl(d['transfer'])}")
         return " · ".join(out)
 
     summ = calc_process_summary(process_no)
@@ -1178,7 +1264,7 @@ def process_receipt_view(request, process_no: str):
 
     items = []
     for r in rows:
-        qty_str = f"{r.gram} gr" if r.gram else (f"{r.piece} adet" if r.piece else "")
+        qty_str = f"{r.gram} gr" if r.gram else (f"{r.piece} {_('adet')}" if r.piece else "")
         items.append({
             "name": (r.product.name if r.product else "-"),
             "type": r.get_transaction_type_display(),
@@ -1189,7 +1275,7 @@ def process_receipt_view(request, process_no: str):
 
     store = first.store
     store_meta = {
-        "name": getattr(store, "name", None),
+        "name": getattr(store, "title", None),
         "id": getattr(store, "id", None),
         "code": getattr(store, "code", None),
         "phone": getattr(store, "phone", None),
@@ -1219,9 +1305,9 @@ def process_receipt_view(request, process_no: str):
         "pay_breakdown_in": pay_breakdown_in,
         "pay_breakdown_out": pay_breakdown_out,
         "badge": summ and {
-            "kind": ("Kalan borcunuz" if summ["balance_eur_raw"] > 0 else "Alacağınız" if summ[
-                                                                                             "balance_eur_raw"] < 0 else "İşlem"),
-            "value": (summ["balance_eur"] + " TL" if summ["balance_eur_raw"] != 0 else "Tamamlandı")
+            "kind": (_("Kalan borcunuz") if summ["balance_eur_raw"] > 0 else _("Alacağınız") if summ[
+                                                                                             "balance_eur_raw"] < 0 else _("İşlem")),
+            "value": (summ["balance_eur"] + " €" if summ["balance_eur_raw"] != 0 else _("Tamamlandı"))
         }
     }
     return render(request, "management/process/receipt_thermal.html", ctx)
@@ -1229,214 +1315,13 @@ def process_receipt_view(request, process_no: str):
 
 @login_required(login_url='login')
 def process_detail_view(request, process_no):
+    """Eski adres: kanonik işlem detayına yönlendirir.
+
+    Eski sayfa maliyeti canlı stok ortalamasından okuyordu; satılmış barkodlu
+    üründe maliyet 0 çıkıp kârı yanlış gösteriyordu. Tek kâr hesabı
+    `process_detail_page` içindedir.
     """
-    FAZ 3 REFACTORED: Maliyet bilgisi artik StockSnapshot.weighted_avg_cost_hs
-    uzerinden dinamik cekilir. Eski Inventories Subquery kaldirildi.
-    """
-    processes = Process.objects.filter(
-        process_no=process_no,
-        is_deleted=False
-    ).select_related(
-        'customer', 'product', 'product__category', 'employee'
-    ).order_by('date')
-
-    if not processes.exists():
-        return render(request, '404.html', {'message': 'İşlem bulunamadı.'})
-
-    first_proc = processes.first()
-    customer = first_proc.customer
-    customer_name = f"{customer.first_name} {customer.last_name}" if customer else "PEŞİN MÜŞTERİ"
-    process_date = first_proc.date
-
-    total_process_gram = Decimal('0')
-    total_process_amount = Decimal('0')
-    total_process_piece = Decimal('0')
-    items = []
-
-    ENTRY_SET = ['PURCHASE', 'STOCK_IN', 'RETURN', 'ORDER_IN']
-
-    # FAZ 3: Tum snapshot'lari tek sorguda cekip map'e al
-    product_ids = [p.product_id for p in processes if p.product_id]
-    store = first_proc.store
-    snapshot_map = {}
-    if product_ids:
-        for snap in StockSnapshot.objects.filter(product_id__in=product_ids, store=store):
-            snapshot_map[snap.product_id] = snap
-
-    for p in processes:
-        is_entry = p.transaction_type in ENTRY_SET
-
-        if p.product and p.product.category:
-            category_name = p.product.category.name
-        else:
-            category_name = "Kategorisiz"
-
-        if p.employee:
-            employee_name = f"{p.employee.first_name} {p.employee.last_name}".strip() or p.employee.username
-        else:
-            employee_name = "Sistem/Bilinmiyor"
-
-        # FAZ 3: Maliyet artik StockSnapshot'tan (WAC) alinir
-        snap = snapshot_map.get(p.product_id) if p.product_id else None
-        birim_maliyet_hasi = (snap.weighted_avg_cost_hs if snap else Decimal('0.000'))
-
-        satis_hasi_toplam = p.price_hs or Decimal('0.000')
-
-        # FAZ 41/42 — WAC HS/gram birimindedir (StockService SSOT).
-        #
-        # FAZ 42: Barkodlu parça ürün (Process.gram=0, piece=1) fallback'i —
-        # retail_views.py:1102'de parça satışlarda gram sıfırlanıyor; WAC
-        # gram başına saklı olduğundan ürünün fiziksel ağırlığıyla çarp.
-        # Mantık:
-        #   1) Process.gram > 0           → gram_val
-        #   2) Process.gram=0, piece>0,
-        #      Products.gram > 0          → product.gram (barkodlu parça)
-        #   3) gram=0, product.gram=0     → piece_val (WATCH/DIAMOND)
-        _gram_dec = Decimal(str(p.gram or 0))
-        _piece_dec = Decimal(str(p.piece or 0))
-        _product_gram_dec = Decimal('0')
-        if p.product is not None:
-            try:
-                _product_gram_dec = Decimal(str(p.product.gram or 0))
-            except (InvalidOperation, TypeError, ValueError):
-                _product_gram_dec = Decimal('0')
-
-        if _gram_dec > Decimal('0'):
-            qty_val = _gram_dec
-        elif _piece_dec > Decimal('0') and _product_gram_dec > Decimal('0'):
-            qty_val = _product_gram_dec
-        else:
-            qty_val = _piece_dec
-
-        toplam_maliyet_hasi = (birim_maliyet_hasi * qty_val).quantize(Decimal('0.000'), rounding=ROUND_HALF_UP)
-
-        if p.transaction_type not in ENTRY_SET:
-            kar_hasi = satis_hasi_toplam - toplam_maliyet_hasi
-        else:
-            kar_hasi = Decimal('0.000')
-
-        if p.product:
-            product_name = p.product.name
-            is_gram = getattr(p.product, 'is_gram_bullion', False)
-            # FAZ 41 — qty_val (WAC × miktar hesabı için) yukarıda gram>0 →
-            # gram, aksi halde piece olarak ayarlandı; burada override
-            # etmiyoruz. WAC HS/gram olduğundan gram tabanlı çarpım gerekli.
-            # Aşağıdaki `quantity_str` zaten 1015-1019 bloğuyla yeniden
-            # kuruluyor — bu satır artık placeholder.
-            quantity_str = f"{p.gram} gr" if is_gram else f"{p.piece} adet"
-
-            if is_gram or (p.gram and p.gram > 0 and not p.piece):
-                gram_formatli = f"{Decimal(str(p.gram or 0)):.2f}".replace('.', ',')
-                quantity_str = f"{gram_formatli} gr"
-            else:
-                quantity_str = f"{int(p.piece or 0)} adet"
-
-            currency = p.product.currency or "TL"
-            category_name = p.product.category.name if p.product.category else "Kategorisiz"
-
-            # --- FAZ 3: ANLIK (CANLI) FİYAT PriceService'DEN ---
-            try:
-                hs_price_data = PriceService.get_price('GOLD_24K')
-                hs_buy_tl = hs_price_data.get('buy_tl', Decimal('0'))
-                hs_sell_tl = hs_price_data.get('sell_tl', Decimal('0'))
-            except Exception:
-                hs_buy_tl = Decimal(str(getattr(p.product, 'buy_price_eur', 0) or 0))
-                hs_sell_tl = Decimal(str(getattr(p.product, 'sale_price_eur', 0) or 0))
-
-            # Anlik maliyet = WAC_HS * guncel_kur * miktar
-            anlik_maliyet_tl = birim_maliyet_hasi * hs_buy_tl * Decimal(str(qty_val or 0))
-            anlik_satis_tl = (p.product.sale_price_hs or Decimal('0')) * hs_sell_tl * Decimal(str(qty_val or 0))
-
-            if not is_entry:
-                anlik_kar_tl = (p.amount or Decimal('0')) - anlik_maliyet_tl
-            else:
-                anlik_kar_tl = anlik_satis_tl - (p.amount or Decimal('0'))
-
-        else:
-            product_name = "Nakit İşlem"
-            quantity_str = f"{p.amount} TL/Döviz"
-            currency = "TL"
-            category_name = "-"
-            anlik_maliyet_tl = Decimal('0.00')
-            anlik_satis_tl = Decimal('0.00')
-            anlik_kar_tl = Decimal('0.00')
-
-        satis_hasi = p.price_hs or Decimal('0.000')
-        kar_tl = p.gross_profit or Decimal('0.00')
-
-        kur = p.hs_rate_sale_eur if (p.hs_rate_sale_eur and p.hs_rate_sale_eur > 0) else Decimal('1')
-
-        # ── Ürün detay zenginleştirmesi (görsel, takı tipi, barkod, milyem) ──
-        product_image_url = ''
-        product_jewelry_type = ''
-        product_barcode = ''
-        product_milyem_int = 0
-        product_gold_rate_text = ''
-        product_ring_size = ''
-        if p.product:
-            try:
-                if p.product.image:
-                    product_image_url = p.product.image.url
-            except Exception:
-                product_image_url = ''
-            product_jewelry_type = (p.product.jewelry_type or '').strip()
-            product_barcode = (p.product.barcode or '').strip()
-            try:
-                product_milyem_int = int(float(p.product.product_mileage or 0))
-            except (ValueError, TypeError):
-                product_milyem_int = 0
-            # Ayar metni (585 → 14 Ayar vb.)
-            _m = product_milyem_int
-            if _m >= 990:   product_gold_rate_text = '24 Ayar'
-            elif _m >= 900: product_gold_rate_text = '22 Ayar'
-            elif _m >= 720: product_gold_rate_text = '18 Ayar'
-            elif _m >= 580: product_gold_rate_text = '14 Ayar'
-            elif _m >= 410: product_gold_rate_text = '10 Ayar'
-            elif _m >= 320: product_gold_rate_text = '8 Ayar'
-            else:           product_gold_rate_text = f'{_m} M' if _m else ''
-            product_ring_size = (getattr(p.product, 'ring_size', '') or '').strip()
-
-        items.append({
-            'transaction_name': p.get_transaction_type_display(),
-            'is_entry': is_entry,
-            'product_name': product_name,
-            'quantity_str': quantity_str,
-            'mileage': p.product.product_mileage if p.product and p.product.product_mileage else "0.00",
-            'unit_price': p.unit_price or Decimal('0.00'),
-            'currency': currency,
-            'amount': p.amount or Decimal('0.00'),
-            'satis_hasi': satis_hasi,
-            'maliyet_hasi': toplam_maliyet_hasi,
-            'kar_hasi': kar_hasi,
-            'category_name': category_name,
-            'employee_name': employee_name,
-            'anlik_maliyet_tl': anlik_maliyet_tl,
-            'anlik_satis_tl': anlik_satis_tl,
-            'anlik_kar_tl': anlik_kar_tl,
-            # Zenginleştirilmiş ürün meta verisi
-            'product_image_url': product_image_url,
-            'product_jewelry_type': product_jewelry_type,
-            'product_barcode': product_barcode,
-            'product_gold_rate_text': product_gold_rate_text,
-            'product_milyem': product_milyem_int,
-            'product_ring_size': product_ring_size,
-        })
-
-        total_process_gram += p.gram
-        total_process_piece += p.piece
-        total_process_amount += p.amount
-
-    context = {
-        'process_no': process_no,
-        'customer_name': customer_name,
-        'process_date': process_date,
-        'total_gram': total_process_gram,
-        'total_piece': total_process_piece,
-        'total_amount': total_process_amount,
-        'items': items,
-    }
-
-    return render(request, 'management/process/process-detail.html', context)
+    return redirect('process:detail', process_no=process_no)
 
 
 # ══════════════════════════════════════════════════════════════════════════════
@@ -1606,13 +1491,13 @@ def _build_xray_item_payload(p, ENTRY_SET):
         piece_val = 0
 
     if piece_val > 0 and gram_val <= Decimal('0'):
-        qty_display = f"{piece_val} adet"
+        qty_display = f"{piece_val} {_('adet')}"
     elif gram_val > Decimal('0') and piece_val == 0:
         qty_display = f"{gram_val:.3f} gr".replace('.', ',')
     elif piece_val > 0 and gram_val > Decimal('0'):
         qty_display = f"{piece_val} adet × {gram_val:.3f} gr".replace('.', ',')
     else:
-        cur_safe = (getattr(prod, 'currency', None) if prod is not None else None) or 'TL'
+        cur_safe = (getattr(prod, 'currency', None) if prod is not None else None) or '€'
         qty_display = f"{getattr(p, 'amount', 0) or 0} {cur_safe}"
 
     # ─── Tarihsel WAC ───
@@ -1696,12 +1581,12 @@ def _build_xray_item_payload(p, ENTRY_SET):
     except Exception:
         tx_label = getattr(p, 'transaction_type', '') or '—'
 
-    currency_safe = 'TL'
+    currency_safe = '€'
     if prod is not None:
         try:
-            currency_safe = getattr(prod, 'currency', None) or 'TL'
+            currency_safe = getattr(prod, 'currency', None) or '€'
         except Exception:
-            currency_safe = 'TL'
+            currency_safe = '€'
 
     return {
         'transaction_type': getattr(p, 'transaction_type', '') or '',
@@ -1744,14 +1629,14 @@ def process_detail_modal_json(request, process_no):
     GET /process/detail-modal-json/<process_no>/
     """
     try:
-        qs = (Process.objects
+        qs = (_visible_processes(request.user)
               .filter(process_no=process_no, is_deleted=False)
               .select_related('customer', 'product', 'product__category', 'employee', 'store')
               .order_by('date'))
 
         if not qs.exists():
             return JsonResponse(
-                {'result': False, 'error_msg': f'"{process_no}" numaralı işlem bulunamadı.'},
+                {'result': False, 'error_msg': _('"%(process_no)s" numaralı işlem bulunamadı.') % {'process_no': process_no}},
                 status=404
             )
 
@@ -1773,7 +1658,7 @@ def process_detail_modal_json(request, process_no):
                     'employee': None,
                     'qty': {'piece': 0, 'gram': 0.0, 'display': '— (veri okuma hatası)'},
                     'financials': {
-                        'unit_price': 0, 'currency': 'TL', 'sale_price_eur': 0, 'sale_total_hs': 0,
+                        'unit_price': 0, 'currency': '€', 'sale_price_eur': 0, 'sale_total_hs': 0,
                         'historical_wac_hs': None, 'historical_wac_source': 'UNAVAILABLE',
                         'cost_total_hs': None, 'gross_profit_hs': None, 'profit_margin_pct': None,
                         'recorded_profit_tl': 0, 'hs_rate_sale_eur': 0,
@@ -1826,8 +1711,8 @@ def process_detail_modal_json(request, process_no):
         logger.exception(f"process_detail_modal_json failed: process_no={process_no}")
         return JsonResponse({
             'result': False,
-            'error_msg': 'İşlem detayı yüklenirken bir hata oluştu.',
-            'debug': str(e)[:200] if settings.DEBUG else None,
+            'error_msg': _('İşlem detayı yüklenirken bir hata oluştu.'),
+            'debug': error_text(e)[:200] if settings.DEBUG else None,
         }, status=500)
 
 
@@ -1850,7 +1735,7 @@ def fulfill_waiting_stock(request):
     POST JSON: { "process_ids": ["uuid1", "uuid2", ...] }
     """
     if request.method != 'POST':
-        return JsonResponse({'result': False, 'error_msg': 'Geçersiz istek.'}, status=405)
+        return JsonResponse({'result': False, 'error_msg': _('Geçersiz istek.')}, status=405)
 
     import json
     try:
@@ -1860,11 +1745,11 @@ def fulfill_waiting_stock(request):
 
     process_ids = body.get('process_ids', [])
     if not process_ids:
-        return JsonResponse({'result': False, 'error_msg': 'İşlem seçilmedi.'})
+        return JsonResponse({'result': False, 'error_msg': _('İşlem seçilmedi.')})
 
     store = getattr(request.user, 'store', None)
     if not store:
-        return JsonResponse({'result': False, 'error_msg': 'Mağaza bulunamadı.'})
+        return JsonResponse({'result': False, 'error_msg': _('Mağaza bulunamadı.')})
 
     fulfilled = 0
     errors = []
@@ -1962,10 +1847,10 @@ def fulfill_waiting_stock(request):
         except Process.DoesNotExist:
             errors.append(f'{pid}: İşlem bulunamadı veya zaten tamamlanmış.')
         except InsufficientStockError as e:
-            errors.append(f'{pid}: Yetersiz stok — {str(e)[:100]}')
+            errors.append(f'{pid}: Yetersiz stok — {error_text(e)[:100]}')
         except Exception as e:
             logger.exception(f"fulfill_waiting_stock hatası: pid={pid}")
-            errors.append(f'{pid}: {str(e)[:100]}')
+            errors.append(f'{pid}: {error_text(e)[:100]}')
 
     msg = f'{fulfilled} bekleyen stok kalemi tamamlandı.'
     if errors:
@@ -2181,6 +2066,7 @@ def profit_report_data(request):
 
 @login_required(login_url='login')
 @role_required('PROCESS_PROCESS_INDEX')
+@in_store_language
 def profit_report_pdf(request):
     """Kategori bazlı kârlılık raporunu xhtml2pdf ile PDF olarak indirir (landscape A4)."""
     from io import BytesIO
@@ -2218,23 +2104,23 @@ def profit_report_pdf(request):
         or getattr(store, 'name', None)
         or 'Kuyum Plus'
     )
-    report_date = timezone.now().strftime('%d/%m/%Y %H:%M')
+    report_date = timezone.localtime().strftime('%d/%m/%Y %H:%M')
 
     # Filtre etiketleri
     filter_labels = []
     if filters['date_from'] or filters['date_to']:
         filter_labels.append(
-            f"Tarih: {filters['date_from'] or '—'} / {filters['date_to'] or '—'}"
+            f"{_('Tarih:')} {filters['date_from'] or '—'} / {filters['date_to'] or '—'}"
         )
-    pk_map = {'fast': 'Hizli', 'retail': 'Perakende', 'wholesale': 'Toptan'}
+    pk_map = {'fast': _('Hızlı'), 'retail': _('Perakende'), 'wholesale': _('Toptan')}
     if filters['process_kind'] != 'all' and pk_map.get(filters['process_kind']):
-        filter_labels.append(f"Islem Turu: {pk_map[filters['process_kind']]}")
-    prod_map = {'barcoded': 'Barkodlu Urunler', 'gram': 'Gram Altin',
-                'scrap': 'Hurda', 'bracelet': 'Bilezik'}
+        filter_labels.append(f"{_('Islem Turu:')} {pk_map[filters['process_kind']]}")
+    prod_map = {'barcoded': _('Barkodlu Urunler'), 'gram': _('Gram Altin'),
+                'scrap': _('Hurda'), 'bracelet': _('Bilezik')}
     if filters['product_kind'] != 'all' and prod_map.get(filters['product_kind']):
-        filter_labels.append(f"Urun Tipi: {prod_map[filters['product_kind']]}")
+        filter_labels.append(f"{_('Urun Tipi:')} {prod_map[filters['product_kind']]}")
     if filters['mileage']:
-        filter_labels.append(f"Ayar (Milyem): {filters['mileage']}")
+        filter_labels.append(f"{_('Ayar (Milyem):')} {filters['mileage']}")
 
     html_string = render_to_string(
         'management/process/profit_report_pdf.html',

@@ -7,6 +7,7 @@ from apps.definitions.locations.models import *
 from apps.roles.models import *
 from apps.stores.models import *
 from apps.stores.models import Stores
+from django.utils.translation import gettext_lazy as _lazy
 
 
 class Users(AbstractUser):
@@ -25,8 +26,8 @@ class Users(AbstractUser):
     is_active = models.BooleanField(default=True, null=True, blank=True)
     is_deleted = models.BooleanField(default=False, null=True, blank=True)
     is_protected = models.BooleanField(default=False, null=True, blank=True)
-    failed_login_attempts = models.IntegerField(default=0, verbose_name="Hatalı Giriş Sayısı")
-    blocked_until = models.DateTimeField(null=True, blank=True, verbose_name="Engel Bitiş Tarihi")
+    failed_login_attempts = models.IntegerField(default=0, verbose_name=_lazy("Hatalı Giriş Sayısı"))
+    blocked_until = models.DateTimeField(null=True, blank=True, verbose_name=_lazy("Engel Bitiş Tarihi"))
 
     def __str__(self):
         return self.username
@@ -98,49 +99,49 @@ class UserStoreAccess(models.Model):
         'accounts.Users',
         on_delete=models.CASCADE,
         related_name='store_accesses',
-        verbose_name='Kullanıcı',
+        verbose_name=_lazy('Kullanıcı'),
     )
     store = models.ForeignKey(
         Stores,
         on_delete=models.CASCADE,
         related_name='user_accesses',
-        verbose_name='Şube',
+        verbose_name=_lazy('Şube'),
     )
     role = models.ForeignKey(
         Roles,
         on_delete=models.SET_NULL,
         null=True, blank=True,
         related_name='store_accesses',
-        verbose_name='Bu Şubedeki Rol',
-        help_text='Kullanıcının bu özel şubedeki rolü. NULL ise Users.role kullanılır.',
+        verbose_name=_lazy('Bu Şubedeki Rol'),
+        help_text=_lazy('Kullanıcının bu özel şubedeki rolü. NULL ise Users.role kullanılır.'),
     )
 
     is_primary = models.BooleanField(
         default=True,
-        verbose_name='Birincil Şube mi?',
-        help_text='Kullanıcının varsayılan şubesi. Users.store FK ile senkron tutulur. Her kullanıcı için tam olarak 1 satır True olmalıdır.',
+        verbose_name=_lazy('Birincil Şube mi?'),
+        help_text=_lazy('Kullanıcının varsayılan şubesi. Users.store FK ile senkron tutulur. Her kullanıcı için tam olarak 1 satır True olmalıdır.'),
     )
     is_active = models.BooleanField(
         default=True,
-        verbose_name='Erişim Aktif mi?',
-        help_text='Geçici erişim kapatma için. Pasif erişimler get_active_store tarafından kabul edilmez.',
+        verbose_name=_lazy('Erişim Aktif mi?'),
+        help_text=_lazy('Geçici erişim kapatma için. Pasif erişimler get_active_store tarafından kabul edilmez.'),
     )
 
-    granted_at = models.DateTimeField(default=timezone.now, verbose_name='Erişim Verildi')
+    granted_at = models.DateTimeField(default=timezone.now, verbose_name=_lazy('Erişim Verildi'))
     granted_by = models.ForeignKey(
         'accounts.Users',
         on_delete=models.SET_NULL,
         null=True, blank=True,
         related_name='+',
-        verbose_name='Erişimi Veren',
-        help_text='Bu çoklu erişimi atayan üst yönetici (audit için).',
+        verbose_name=_lazy('Erişimi Veren'),
+        help_text=_lazy('Bu çoklu erişimi atayan üst yönetici (audit için).'),
     )
-    notes = models.CharField(max_length=255, blank=True, default='', verbose_name='Not')
+    notes = models.CharField(max_length=255, blank=True, default='', verbose_name=_lazy('Not'))
 
     class Meta:
         db_table = 'UserStoreAccesses'
-        verbose_name = 'Kullanıcı-Şube Erişimi'
-        verbose_name_plural = 'Kullanıcı-Şube Erişimleri'
+        verbose_name = _lazy('Kullanıcı-Şube Erişimi')
+        verbose_name_plural = _lazy('Kullanıcı-Şube Erişimleri')
         unique_together = (('user', 'store'),)
         indexes = [
             models.Index(fields=['user', 'is_active'], name='usa_user_active_idx'),

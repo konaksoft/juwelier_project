@@ -8,6 +8,7 @@ from apps.customers.models import *
 from apps.accounts.models import *
 from apps.stores.models import *
 from apps.products.models import *
+from django.utils.translation import gettext_lazy as _lazy
 
 
 # apps/custody/models.py
@@ -81,11 +82,11 @@ class CustomerCustodyLedger(models.Model):
     # işlem anındaki kur ve TL karşılığı kaydedilir.
     exchange_rate_eur = models.DecimalField(
         max_digits=18, decimal_places=6, default=Decimal('0.000000'),
-        help_text='1 gr Has = X TL (kayıt anındaki, sabit)',
+        help_text=_lazy('1 gr Has = X TL (kayıt anındaki, sabit)'),
     )
     amount_eur = models.DecimalField(
         max_digits=18, decimal_places=2, default=Decimal('0.00'),
-        help_text='İşlem anındaki TL karşılığı (raporlama için)',
+        help_text=_lazy('İşlem anındaki TL karşılığı (raporlama için)'),
     )
 
     # ── Bağlantı ─────────────────────────────────────────────────
@@ -94,12 +95,12 @@ class CustomerCustodyLedger(models.Model):
     parent = models.ForeignKey(
         'self', on_delete=models.CASCADE,
         null=True, blank=True, related_name='child_entries',
-        help_text='REVERSAL/OFFSET/Kısmi OUT için bağlı orijinal emanet kaydı',
+        help_text=_lazy('REVERSAL/OFFSET/Kısmi OUT için bağlı orijinal emanet kaydı'),
     )
     related_ledger = models.ForeignKey(
         'customers.CustomerLedger', on_delete=models.SET_NULL,
         null=True, blank=True, related_name='custody_offsets',
-        help_text='OFFSET satırlarında karşılık CustomerLedger satırı',
+        help_text=_lazy('OFFSET satırlarında karşılık CustomerLedger satırı'),
     )
 
     # ── Geriye Uyum: Toggle pattern ──────────────────────────────
@@ -112,15 +113,15 @@ class CustomerCustodyLedger(models.Model):
     # ── FAZ 22: Soft-delete & denetim ───────────────────────────
     is_active = models.BooleanField(
         default=True,
-        help_text='False ise bakiyeye dahil edilmez (REVERSAL sonrası).',
+        help_text=_lazy('False ise bakiyeye dahil edilmez (REVERSAL sonrası).'),
     )
     is_deleted = models.BooleanField(
         default=False,
-        help_text='Soft-delete: silinmiş kayıt; denetim izi korunur.',
+        help_text=_lazy('Soft-delete: silinmiş kayıt; denetim izi korunur.'),
     )
     reverse_reason = models.CharField(
         max_length=255, blank=True, default='',
-        help_text='REVERSAL kayıtlarında iptal nedeni metni.',
+        help_text=_lazy('REVERSAL kayıtlarında iptal nedeni metni.'),
     )
     cancelled_by = models.ForeignKey(
         Users, on_delete=models.SET_NULL,

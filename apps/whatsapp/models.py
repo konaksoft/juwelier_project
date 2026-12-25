@@ -7,6 +7,7 @@ from django.utils import timezone
 
 from apps.stores.models import Stores
 from apps.accounts.models import Users
+from django.utils.translation import gettext_lazy as _lazy
 
 
 # ------------------------------------------------------------
@@ -24,10 +25,10 @@ def _safe_localdate():
 # Sabitler / Tipler
 # ------------------------------------------------------------
 class MessageType(models.TextChoices):
-    GENERIC = "GENERIC", "Genel"
-    TWO_FA = "2FA", "İki Aşamalı Doğrulama"
-    REPAIR = "REPAIR", "Tamir İşlem Özeti"
-    OP_SUM = "OP_SUM", "Perakende İşlem Özeti"
+    GENERIC = "GENERIC", _lazy("Genel")
+    TWO_FA = "2FA", _lazy("İki Aşamalı Doğrulama")
+    REPAIR = "REPAIR", _lazy("Tamir İşlem Özeti")
+    OP_SUM = "OP_SUM", _lazy("Perakende İşlem Özeti")
 
 
 # ------------------------------------------------------------
@@ -176,8 +177,8 @@ class WhatsAppTemplateCatalog(models.Model):
 
     class Meta:
         db_table = 'WhatsAppTemplateCatalog'
-        verbose_name = "WA Şablon (Katalog)"
-        verbose_name_plural = "WA Şablon Kataloğu"
+        verbose_name = _lazy("WA Şablon (Katalog)")
+        verbose_name_plural = _lazy("WA Şablon Kataloğu")
         ordering = ["name"]
 
     def __str__(self) -> str:
@@ -259,10 +260,10 @@ class WhatsAppChatMessage(models.Model):
 # ------------------------------------------------------------
 class WhatsAppMessageLog(models.Model):
     class Status(models.TextChoices):
-        SENT = "SENT", "Gönderildi"
-        FAILED = "FAILED", "Hata"
-        BLOCKED_QUOTA = "BLOCKED_QUOTA", "Kota Engeli"
-        BLOCKED_POLICY = "BLOCKED_POLICY", "Politika Engeli"
+        SENT = "SENT", _lazy("Gönderildi")
+        FAILED = "FAILED", _lazy("Hata")
+        BLOCKED_QUOTA = "BLOCKED_QUOTA", _lazy("Kota Engeli")
+        BLOCKED_POLICY = "BLOCKED_POLICY", _lazy("Politika Engeli")
 
     store = models.ForeignKey(Stores, on_delete=models.CASCADE, related_name="wa_messages")
     user = models.ForeignKey(Users, null=True, blank=True, on_delete=models.SET_NULL)
@@ -328,8 +329,8 @@ class StoreWhatsAppEndpoint(models.Model):
 
     class Meta:
         db_table = 'StoreWhatsAppEndpoint'
-        verbose_name = "WA Uç Noktası"
-        verbose_name_plural = "WA Uç Noktaları"
+        verbose_name = _lazy("WA Uç Noktası")
+        verbose_name_plural = _lazy("WA Uç Noktaları")
         indexes = [models.Index(fields=["store", "is_active"])]
 
     def __str__(self):
@@ -338,9 +339,9 @@ class StoreWhatsAppEndpoint(models.Model):
 
 class WhatsAppCreditRequest(models.Model):
     class Status(models.TextChoices):
-        PENDING = "PENDING", "Beklemede"
-        APPROVED = "APPROVED", "Onaylandı"
-        REJECTED = "REJECTED", "Reddedildi"
+        PENDING = "PENDING", _lazy("Beklemede")
+        APPROVED = "APPROVED", _lazy("Onaylandı")
+        REJECTED = "REJECTED", _lazy("Reddedildi")
 
     store = models.ForeignKey(Stores, on_delete=models.CASCADE, related_name="wa_credit_requests")
     requester = models.ForeignKey(Users, null=True, blank=True, on_delete=models.SET_NULL,

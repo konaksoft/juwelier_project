@@ -38,11 +38,20 @@ class StoreLanguageMiddleware:
         request_lang = None
         tz_activated = False
 
-        if hasattr(request, 'user') and request.user.is_authenticated:
-            request_lang = self._get_store_language(request.user)
-            if request_lang:
-                translation.activate(request_lang)
-                request.LANGUAGE_CODE = request_lang
+        # Dil sırası: kullanıcının üst çubuktan seçtiği dil (kp_lang çerezi)
+        # > mağaza dili > sistem varsayılanı (settings.LANGUAGE_CODE).
+        from apps.settings.language import SUPPORTED, chosen_language, default_language
+        authed = hasattr(request, 'user') and request.user.is_authenticated
+        request_lang = chosen_language(request)
+        if not request_lang and authed:
+            store_lang = (self._get_store_language(request.user) or '').split('-')[0].lower()
+            request_lang = store_lang if store_lang in SUPPORTED else None
+        if not request_lang:
+            request_lang = default_language()
+        translation.activate(request_lang)
+        request.LANGUAGE_CODE = request_lang
+
+        if authed:
 
             store_tz = self._get_store_timezone(request.user)
             if store_tz:
@@ -61,8 +70,8 @@ class StoreLanguageMiddleware:
 
         # Response aşamasında dili tekrar oku (dil güncelleme isteği sonrası
         # signal cache'i temizlemiş olabilir; yeni dili cookie'ye yaz).
-        if hasattr(request, 'user') and request.user.is_authenticated:
-            cookie_lang = self._get_store_language(request.user)
+        if authed:
+            cookie_lang = request_lang
             if cookie_lang:
                 response['Content-Language'] = cookie_lang
                 response.set_cookie(

@@ -49,6 +49,7 @@ from apps.banking.exchange_rate_service import (
     get_current_has_rate, get_current_fx_rate,
 )
 from apps.customers.services.ledger import LedgerService
+from apps.settings.currency import get_store_primary_currency
 from apps.customers.services.approval import (
     evaluate_self_approval_capability,
 )
@@ -86,13 +87,51 @@ ACCOUNT_TYPE_TO_PAYMENT_TYPE = {
 }
 
 # Para birimi tabanlı kasa uyum kuralı:
-# - TRY tahsilatı → currency='TRY' kasaya
-# - USD/EUR/GBP tahsilatı → ilgili döviz kasasına
-# - HS tahsilatı → TRY kasaya (HS altın için ayrı altın kasası FAZ kapsamı dışı)
-def _expected_cashbox_currency(payment_currency: str) -> str:
+# - Ana para (kodda 'TRY') tahsilatı → mağazanın ana para birimindeki kasaya;
+#   eskiden TRY etiketiyle açılmış kasalar da kabul edilir
+# - USD/EUR/GBP tahsilatı (ana para değilse) → ilgili döviz kasasına
+# - HS tahsilatı → ana para kasasına (ayrı altın kasası kapsam dışı)
+def normalize_payment_currency(payment_currency: str, store) -> str:
+    """Mağazanın ana para birimiyle ödeme 'TRY' koduyla işlenir; kur aranmaz."""
+    code = (payment_currency or 'TRY').upper()
+    return 'TRY' if code == get_store_primary_currency(store) else code
+
+
+def _accepted_cashbox_currencies(payment_currency: str, store) -> tuple:
     if payment_currency in ('USD', 'EUR', 'GBP'):
-        return payment_currency
-    return 'TRY'
+        return (payment_currency,)
+    return tuple(dict.fromkeys((get_store_primary_currency(store), 'TRY')))
+
+
+@dataclass
+class PaymentQuote:
+    amount_base: Decimal        # mağazanın ana para birimindeki karşılık
+    fx_rate: Optional[Decimal]  # ana para ödemesinde None
+    payment_type: str
+    reconciliation_status: str
+    label: str                  # açıklamalarda görünen para birimi
+
+
+def quote_payment(*, amount, currency, store, bank_account) -> PaymentQuote:
+    """Müşteriye para ödemesinde kasayı doğrular ve tutarın ana para karşılığını bulur."""
+    code = normalize_payment_currency(currency, store)
+    if code not in ('TRY', 'USD', 'EUR', 'GBP'):
+        raise InvalidLedgerStateError(f'Desteklenmeyen para birimi: {currency}')
+    if Decimal(amount) <= 0:
+        raise InvalidLedgerStateError('Ödeme tutarı pozitif olmalıdır.')
+    payment_type = CollectionService._validate_cashbox_compatibility(
+        bank_account=bank_account, payment_currency=code, store=store)
+    rate = None
+    if code != 'TRY':
+        rate = get_current_fx_rate(code, store)
+        if not rate or rate <= 0:
+            raise InvalidLedgerStateError(f'{code} kuru servisi yanıt vermedi.')
+    return PaymentQuote(
+        amount_base=_q_tl(Decimal(amount) * (rate or 1)), fx_rate=rate,
+        payment_type=payment_type,
+        reconciliation_status='NOT_REQUIRED' if payment_type == 'CASH' else 'PENDING',
+        label=(bank_account.currency or 'TRY').upper(),
+    )
 
 
 # ════════════════════════════════════════════════════════════════════════════
@@ -158,7 +197,7 @@ class CollectionService:
     # YARDIMCI: Kasa-Ödeme Tip Uyum Kontrolü (FAZ 14 — Adım 6)
     # ────────────────────────────────────────────────────────────────────
     @staticmethod
-    def _validate_cashbox_compatibility(bank_account, payment_currency: str) -> str:
+    def _validate_cashbox_compatibility(bank_account, payment_currency: str, store) -> str:
         """bank_account ile payment_currency uyumunu kontrol eder.
 
         Returns:
@@ -183,13 +222,12 @@ class CollectionService:
             )
 
         # 2) Para birimi uyumu
-        expected_currency = _expected_cashbox_currency(payment_currency)
+        accepted = _accepted_cashbox_currencies(payment_currency, store)
         cashbox_currency = (getattr(bank_account, 'currency', None) or 'TRY').upper()
-        if cashbox_currency != expected_currency:
+        if cashbox_currency not in accepted:
             raise InvalidLedgerStateError(
-                f'Kasa para birimi uyuşmuyor: '
-                f'tahsilat {payment_currency} için {expected_currency} kasası '
-                f'gerekli; seçilen kasa {cashbox_currency}.',
+                f'Kasa para birimi uyuşmuyor: {accepted[0]} kasası gerekli; '
+                f'seçilen kasa {cashbox_currency}.',
             )
 
         return payment_type
@@ -273,6 +311,7 @@ class CollectionService:
             bank_account: banking.BankAccount (ZORUNLU — None geçilemez)
             payment_amount: Müşterinin verdiği tutar (currency cinsinden)
             payment_currency: 'TRY' | 'USD' | 'EUR' | 'GBP' | 'HS'
+                            ('TRY' ve mağazanın ana para birimi aynıdır)
             target_close_hs: Kapatılmak istenen toplam Has (None ise
                             tahsilatın HS karşılığı kapatılır — ek fiş yok)
             adjustment_type: Fark fiş tipi (FX_GAIN | DISCOUNT | WRITEOFF)
@@ -290,9 +329,16 @@ class CollectionService:
         from django.utils import timezone as dj_tz
 
         # ── 0) Kasa-Ödeme Uyum Kontrolü (FAZ 14 — Adım 6) ────────
+        payment_currency = normalize_payment_currency(payment_currency, store)
         payment_type = CollectionService._validate_cashbox_compatibility(
             bank_account=bank_account,
             payment_currency=payment_currency,
+            store=store,
+        )
+        cashbox_currency = (bank_account.currency or 'TRY').upper()
+        # Açıklamalarda 'TRY' kodu yerine kasanın gerçek para birimi yazılır.
+        shown_currency = (
+            cashbox_currency if payment_currency == 'TRY' else payment_currency
         )
 
         # ── 0.5) MÜŞTERİ ROW LOCK (FAZ 16 — P1-01 düzeltmesi) ────
@@ -486,7 +532,8 @@ class CollectionService:
         if is_fx:
             payment_kwargs['currency_amount'] = cashbox_amount_fx
             payment_kwargs['exchange_rate'] = fx_to_tl
-        elif is_hs:
+        elif is_hs and cashbox_currency == 'TRY':
+            # TRY dışı kasalarda currency_amount kasa bakiyesine girer; gram yazılmaz.
             payment_kwargs['currency_amount'] = (
                 _q_hs(cashbox_payment_amount_currency)
             )
@@ -496,19 +543,15 @@ class CollectionService:
 
         # ── 7) CashboxLedger.INCOME (FAZ 14 — Adım 3) ────────────
         # Kasa para birimine göre yazım: döviz kasalarında orijinal döviz
-        # tutarı, TRY kasalarında TL tutarı yazılır. Overpayment dahil
+        # tutarı, ana para kasalarında ana para tutarı yazılır. Overpayment dahil
         # tam tutar yazılır.
         if is_fx:
             cb_amount = cashbox_amount_fx
             cb_currency = payment_currency
             cb_rate = fx_to_tl
-        elif is_hs:
-            cb_amount = cashbox_payment_amount_eur
-            cb_currency = 'TRY'
-            cb_rate = None
         else:
             cb_amount = cashbox_payment_amount_eur
-            cb_currency = 'TRY'
+            cb_currency = cashbox_currency
             cb_rate = None
 
         cashbox_entry = CollectionService._write_cashbox_inflow(
@@ -521,7 +564,7 @@ class CollectionService:
             related_payment=payment,
             process_no=process_no,
             audit=audit,
-            description=f'Cari tahsilat ({payment_currency}) — {customer}',
+            description=f'Cari tahsilat ({shown_currency}) — {customer}',
         )
 
         # ── 8) Tahsilat fişi (CustomerLedger) ─────────────────────
@@ -541,7 +584,7 @@ class CollectionService:
             process_no=process_no,
             related_payment=payment,
             audit=audit,
-            description=f'{collection_type} — {payment_currency} {payment_amount}',
+            description=f'{collection_type} — {shown_currency} {payment_amount}',
         )
 
         # ── 9) Fark fişi (varsa) ──────────────────────────────────

@@ -1,310 +1,356 @@
+{% load i18n kp_i18n %}
 {% load static %}
 <!doctype html>
-<html lang="tr">
+{% get_current_language as KP_LC %}<html lang="{{ KP_LC }}">
 <head>
     <meta charset="utf-8">
-    <title>{{ header.title }} • {{ header.tracking_code }}</title>
+    <title>{{ header.title|kp_num }} • {{ header.tracking_code }}</title>
     <meta name="viewport" content="width=device-width,initial-scale=1">
-    <link href="{% static 'management/plugins/global/plugins.bundle.css' %}" rel="stylesheet">
-    <link href="{% static 'management/css/style.bundle.css' %}" rel="stylesheet">
     <link rel="icon" href="{% static 'theme/img/new_logo/1.png' %}">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
     <style>
         :root {
-            --brand: #1A253A;
-            --accent: #FFCD02;
-            --ink: #E3EAF2;
-            --muted: #99A6B8;
-            --line: #2A3D66;
-            --card: #152036;
-            --ok: #10b981;
-            --warn: #f59e0b
+            --bg: #f3f5f9;
+            --card: #ffffff;
+            --ink: #1a253a;
+            --muted: #64748b;
+            --line: #e6e9f0;
+            --brand: #1a253a;
+            --ok: #16a34a;
+            --warn: #d97706;
         }
+
+        * { box-sizing: border-box; }
 
         body {
             margin: 0;
             color: var(--ink);
-            font-family: system-ui, -apple-system, Segoe UI, Roboto, Helvetica, Arial, sans-serif;
-            background: radial-gradient(circle, #2A3D66 40%, #1A253A 70%, #0F1B2B);
-            min-height: 100dvh
+            font-family: system-ui, -apple-system, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+            background: var(--bg);
+            min-height: 100dvh;
         }
 
         .wrap {
-            max-width: 900px;
+            max-width: 960px;
             margin: 0 auto;
-            padding: 16px
+            padding: 18px 16px 40px;
         }
 
+        /* ── Header ── */
         .topbar {
-            background: var(--brand);
-            border-bottom: 1px solid #0b1424;
-            padding: 10px 16px;
+            background: var(--card);
+            border: 1px solid var(--line);
+            border-radius: 14px;
+            padding: 14px 18px;
             display: flex;
             align-items: center;
             justify-content: space-between;
-            gap: 12px;
-            border-radius: 10px;
-            box-shadow: 0 8px 24px rgba(0, 0, 0, .22), inset 0 0 0 1px rgba(255, 255, 255, .03)
+            gap: 14px;
+            flex-wrap: wrap;
+            box-shadow: 0 2px 10px rgba(16, 24, 40, .04);
         }
 
         .brand {
             display: flex;
             align-items: center;
-            gap: 12px
+            gap: 12px;
+            min-width: 0;
         }
 
-        .brand img {
-            height: 48px
-        }
+        .brand img { height: 40px; width: auto; }
 
         .ttl h3 {
             margin: 0;
-            color: #fff;
-            font-size: 18px;
-            font-weight: 800
+            color: var(--ink);
+            font-size: 17px;
+            font-weight: 800;
+            line-height: 1.2;
         }
 
         .ttl p {
-            margin: 4px 0 0;
+            margin: 3px 0 0;
             color: var(--muted);
-            font-size: 12px
+            font-size: 12.5px;
+        }
+
+        .ttl p b { color: var(--ink); font-weight: 700; }
+
+        .actions {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            flex-wrap: wrap;
         }
 
         .btn {
             display: inline-flex;
             align-items: center;
+            justify-content: center;
             gap: 8px;
-            border: 1px solid var(--accent);
-            color: #0F1B2B;
-            background: var(--accent);
-            padding: 8px 12px;
-            border-radius: 8px;
+            height: 44px;
+            padding: 0 16px;
+            border-radius: 10px;
             text-decoration: none;
-            font-weight: 700
+            font-size: 14px;
+            font-weight: 600;
+            border: 1px solid transparent;
+            cursor: pointer;
+            white-space: nowrap;
+            transition: background-color .15s, border-color .15s, color .15s;
+        }
+
+        .btn i { font-size: 15px; line-height: 1; }
+
+        .btn-print {
+            background: #fff;
+            color: var(--ink);
+            border-color: var(--line);
+        }
+        .btn-print:hover { background: #f1f4f9; }
+
+        /* ── Panels ── */
+        .layout {
+            display: grid;
+            grid-template-columns: 1.6fr 1fr;
+            gap: 14px;
+            margin-top: 14px;
         }
 
         .panel {
             background: var(--card);
             border: 1px solid var(--line);
-            border-radius: 12px;
-            padding: 12px;
-            box-shadow: 0 6px 22px rgba(0, 0, 0, .25);
-            margin-top: 12px
+            border-radius: 14px;
+            padding: 16px 18px;
+            box-shadow: 0 2px 10px rgba(16, 24, 40, .04);
         }
 
-        .grid {
+        .panel-title {
+            font-size: 13px;
+            font-weight: 700;
+            color: var(--muted);
+            text-transform: uppercase;
+            letter-spacing: .04em;
+            margin: 0 0 12px;
+        }
+
+        .info-grid {
             display: grid;
-            grid-template-columns:1fr 1.2fr;
-            gap: 14px
+            grid-template-columns: 1fr 1fr;
+            gap: 12px 18px;
+        }
+
+        .info-item { min-width: 0; }
+        .info-item.full { grid-column: 1 / -1; }
+
+        .k {
+            color: var(--muted);
+            font-size: 12px;
+            margin-bottom: 2px;
+        }
+
+        .v {
+            font-size: 14.5px;
+            font-weight: 600;
+            color: var(--ink);
+            word-break: break-word;
         }
 
         .badge {
             display: inline-flex;
-            gap: 8px;
-            padding: 6px 10px;
+            align-items: center;
+            gap: 6px;
+            padding: 5px 12px;
             border-radius: 999px;
             border: 1px solid;
             font-weight: 700;
-            background: transparent
+            font-size: 13px;
         }
 
-        .ok {
-            border-color: var(--ok);
-            color: var(--ok)
-        }
-
-        .warn {
-            border-color: var(--warn);
-            color: var(--warn)
-        }
-
-        .muted {
-            border-color: #6b7280;
-            color: #9ca3af
-        }
-
-        .kv {
-            margin: 6px 0
-        }
-
-        .k {
-            color: var(--muted);
-            font-size: 12px
-        }
-
-        .v {
-            font-size: 14px
-        }
-
-        table {
-            width: 100%;
-            border-collapse: collapse;
-            border-radius: 10px;
-            overflow: hidden
-        }
-
-        th, td {
-            border-bottom: 1px solid #11203a;
-            padding: 10px 12px;
-            font-size: 13px
-        }
-
-        thead th {
-            background: linear-gradient(180deg, #223152, #1A253A);
-            color: #fff;
-            text-align: left;
-            font-weight: 700
-        }
-
-        .num {
-            text-align: right
-        }
+        .ok { border-color: var(--ok); color: var(--ok); background: rgba(22, 163, 74, .08); }
+        .warn { border-color: var(--warn); color: var(--warn); background: rgba(217, 119, 6, .08); }
+        .muted { border-color: #cbd5e1; color: var(--muted); background: #f8fafc; }
 
         .imgbox img {
-            max-width: 100%;
+            width: 100%;
             border-radius: 10px;
-            border: 1px solid #2a334c
+            border: 1px solid var(--line);
+            display: block;
         }
 
-        @media (max-width: 900px) {
-            .grid {
-                grid-template-columns:1fr
-            }
+        /* ── Timeline ── */
+        .tl-panel { margin-top: 14px; }
+
+        .tl-table { width: 100%; border-collapse: collapse; }
+
+        .tl-table th, .tl-table td {
+            padding: 11px 12px;
+            font-size: 13.5px;
+            border-bottom: 1px solid var(--line);
+            text-align: left;
+            vertical-align: top;
+        }
+
+        .tl-table thead th {
+            background: #f7f9fc;
+            color: var(--muted);
+            font-weight: 700;
+            font-size: 12px;
+            text-transform: uppercase;
+            letter-spacing: .03em;
+        }
+
+        .tl-table tbody tr:last-child td { border-bottom: none; }
+
+        @media (max-width: 760px) {
+            .layout { grid-template-columns: 1fr; }
+            .info-grid { grid-template-columns: 1fr; }
+            .actions { width: 100%; }
+            .actions .btn { flex: 1 1 auto; }
+            .table-scroll { overflow-x: auto; }
         }
 
         @media print {
-            body {
-                background: #fff;
-                color: #000
-            }
-
-            .topbar {
-                display: none
-            }
-
-            .panel {
-                background: #fff;
-                border: 1px solid #e5e7eb;
-                box-shadow: none;
-                color: #111
-            }
-
-            thead th {
-                background: #f3f4f6;
-                color: #111
-            }
+            body { background: #fff; }
+            .actions { display: none; }
+            .panel, .topbar { box-shadow: none; }
         }
     </style>
 </head>
 <body>
 <div class="wrap">
-    <!-- Top -->
+
+    <!-- Header -->
     <div class="topbar">
         <div class="brand">
-            <img src="{% static 'theme/img/new_logo/1.png' %}" alt="Kuyum Plus">
+            <img src="{% static 'theme/img/new_logo/1.png' %}" alt="{% trans "Kuyum Plus" %}">
             <div class="ttl">
-                <h3>{{ header.title }}</h3>
-                <p>Takip Kodu: {{ header.tracking_code }}</p>
+                <h3>{{ header.title|kp_num }}</h3>
+                <p>{% trans "Takip Kodu:" %} <b>{{ header.tracking_code }}</b></p>
             </div>
         </div>
         <div class="actions">
-            <a class="btn" href="javascript:window.print()">🖨️ Yazdır</a>
+            <a class="btn btn-print" href="javascript:window.print()">
+                <i class="fa-solid fa-print"></i> {% trans "Yazdır" %}
+            </a>
         </div>
     </div>
 
-    <div class="panel">
-        <div class="grid">
-            <div>
-                <div class="kv"><span class="k">Müşteri</span>
-                    <div class="v">{{ header.customer_full }}</div>
+    <!-- Bilgi + Görsel -->
+    <div class="layout">
+        <div class="panel">
+            <div class="panel-title">{% trans "Tamir Bilgileri" %}</div>
+            <div class="info-grid">
+                <div class="info-item">
+                    <div class="k">{% trans "Müşteri" %}</div>
+                    <div class="v">{{ header.customer_full|default:"-"|kp_num }}</div>
                 </div>
                 {% if header.customer_phone and header.customer_phone != '-' %}
-                    <div class="kv"><span class="k">Telefon</span>
-                        <div class="v">{{ header.customer_phone }}</div>
+                    <div class="info-item">
+                        <div class="k">{% trans "Telefon" %}</div>
+                        <div class="v">{{ header.customer_phone|kp_num }}</div>
                     </div>
                 {% endif %}
-                <div class="kv"><span class="k">Teslim Alan</span>
-                    <div class="v">{{ header.employee }}</div>
+                <div class="info-item">
+                    <div class="k">{% trans "Teslim Alan" %}</div>
+                    <div class="v">{{ header.employee|default:"-"|kp_num }}</div>
                 </div>
-                <div class="kv"><span class="k">Durum</span>
-                    <div class="v"><span class="badge {{ badge.class }}">{{ badge.value }}</span></div>
+                <div class="info-item">
+                    <div class="k">{% trans "Durum" %}</div>
+                    <div class="v"><span class="badge {{ badge.class|kp_num }}">{{ badge.value|kp_num }}</span></div>
                 </div>
-                <div class="kv"><span class="k">Ürün Türü</span>
-                    <div class="v">{{ repair.product_type|default:"-" }}</div>
+                <div class="info-item">
+                    <div class="k">{% trans "Ürün Türü" %}</div>
+                    <div class="v">{{ repair.product_type|default:"-"|kp_num }}</div>
                 </div>
+                <div class="info-item">
+                    <div class="k">{% trans "Fiyat" %}</div>
+                    <div class="v">{% if repair.price %}{{ repair.price|kp_num }} €{% else %}{% trans "Belirlenmedi" %}{% endif %}</div>
+                </div>
+
                 {% if repair.gram %}
-                    <div class="kv"><span class="k">Gram</span>
-                        <div class="v">{{ repair.gram }} gr</div>
-                    </div>{% endif %}
-                <div class="kv"><span class="k">Fiyat</span>
-                    <div class="v">{{ repair.price }} TL</div>
-                </div>
+                    <div class="info-item">
+                        <div class="k">{% trans "Gram" %}</div>
+                        <div class="v">{{ repair.gram|kp_num }} gr</div>
+                    </div>
+                {% endif %}
+
                 {% if repair.product_description %}
-                    <div class="kv"><span class="k">Açıklama</span>
-                        <div class="v">{{ repair.product_description }}</div>
+                    <div class="info-item full">
+                        <div class="k">{% trans "Açıklama" %}</div>
+                        <div class="v">{{ repair.product_description|kp_num }}</div>
                     </div>
                 {% endif %}
                 {% if workshop_name %}
-                    <div class="kv"><span class="k">Atölye</span>
-                        <div class="v">{{ workshop_name }}</div>
+                    <div class="info-item">
+                        <div class="k">{% trans "Atölye" %}</div>
+                        <div class="v">{{ workshop_name|kp_num }}</div>
                     </div>
                 {% endif %}
-                <div class="kv"><span class="k">Oluşturma</span>
-                    <div class="v">{{ times.received }}</div>
+                <div class="info-item">
+                    <div class="k">{% trans "Oluşturma" %}</div>
+                    <div class="v">{{ times.received|kp_num }}</div>
                 </div>
-                <div class="kv"><span class="k">Son Güncelleme</span>
-                    <div class="v">{{ times.updated }}</div>
+                <div class="info-item">
+                    <div class="k">{% trans "Son Güncelleme" %}</div>
+                    <div class="v">{{ times.updated|kp_num }}</div>
                 </div>
             </div>
-            <div class="imgbox">
-                {% if image_url %}
-                    <img src="{{ image_url }}" alt="Ürün">
-                {% else %}
-                    <img src="{% static 'management/media/svg/files/blank-image.svg' %}" alt="Ürün">
-                {% endif %}
-            </div>
+        </div>
+
+        <div class="panel imgbox">
+            <div class="panel-title">{% trans "Ürün Görseli" %}</div>
+            {% if image_url %}
+                <img src="{{ image_url }}" alt="{% trans "Ürün" %}">
+            {% else %}
+                <img src="{% static 'management/media/svg/files/blank-image.svg' %}" alt="{% trans "Ürün" %}">
+            {% endif %}
         </div>
     </div>
 
-    <!-- Basit durum çizgisi -->
-    <div class="panel">
-        <table>
-            <thead>
-            <tr>
-                <th>Adım</th>
-                <th>Tarih</th>
-                <th>Bilgi</th>
-            </tr>
-            </thead>
-            <tbody>
-            <tr>
-                <td>Mağazada Beklemede</td>
-                <td>{{ times.received }}</td>
-                <td>Ürün teslim alındı.</td>
-            </tr>
-            {% if repair.status in "workshop ready_for_pickup delivered" %}
+    <!-- Tamir Süreci -->
+    <div class="panel tl-panel">
+        <div class="panel-title">{% trans "Tamir Süreci" %}</div>
+        <div class="table-scroll">
+            <table class="tl-table">
+                <thead>
                 <tr>
-                    <td>Atölyede Tamirde</td>
-                    <td>{{ times.workshop|default:"-" }}</td>
-                    <td>İşçilik devam ediyor.</td>
+                    <th>{% trans "Adım" %}</th>
+                    <th>{% trans "Tarih" %}</th>
+                    <th>{% trans "Bilgi" %}</th>
                 </tr>
-            {% endif %}
-            {% if repair.status in "ready_for_pickup delivered" %}
+                </thead>
+                <tbody>
                 <tr>
-                    <td>Teslimata Hazır</td>
-                    <td>{{ times.ready|default:"-" }}</td>
-                    <td>Ürün teslim alınabilir.</td>
+                    <td>{% trans "Mağazada Beklemede" %}</td>
+                    <td>{{ times.received|kp_num }}</td>
+                    <td>{% trans "Ürün teslim alındı." %}</td>
                 </tr>
-            {% endif %}
-            {% if repair.status == "delivered" %}
-                <tr>
-                    <td>Müşteriye Teslim Edildi</td>
-                    <td>{{ times.updated }}</td>
-                    <td>Teslim tamamlandı.</td>
-                </tr>
-            {% endif %}
-            </tbody>
-        </table>
+                {% if repair.status in "workshop ready_for_pickup delivered" %}
+                    <tr>
+                        <td>{% trans "Atölyede Tamirde" %}</td>
+                        <td>{{ times.workshop|default:"-"|kp_num }}</td>
+                        <td>{% trans "İşçilik devam ediyor." %}</td>
+                    </tr>
+                {% endif %}
+                {% if repair.status in "ready_for_pickup delivered" %}
+                    <tr>
+                        <td>{% trans "Teslimata Hazır" %}</td>
+                        <td>{{ times.ready|default:"-"|kp_num }}</td>
+                        <td>{% trans "Ürün teslim alınabilir." %}</td>
+                    </tr>
+                {% endif %}
+                {% if repair.status == "delivered" %}
+                    <tr>
+                        <td>{% trans "Müşteriye Teslim Edildi" %}</td>
+                        <td>{{ times.updated|kp_num }}</td>
+                        <td>{% trans "Teslim tamamlandı." %}</td>
+                    </tr>
+                {% endif %}
+                </tbody>
+            </table>
+        </div>
     </div>
+
 </div>
 </body>
 </html>

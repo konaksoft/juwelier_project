@@ -1,3 +1,4 @@
+from django.utils.translation import gettext as _kpt
 import json
 import random
 import re
@@ -9,16 +10,20 @@ from django.contrib.auth.decorators import login_required
 from django.http import JsonResponse
 from django.shortcuts import render, get_object_or_404
 
+from apps.helpers.errors import error_text
 from apps.accounts.models import *
 from apps.activity_logs.views import write_log
 from apps.customers.models import Customers, CustomerLedger
 from apps.customers.validators import validate_identification_number
+from apps.helpers.attempts import VERIFY_LIMIT, VERIFY_LIMIT_MESSAGE, clear_attempts, try_attempt
 from apps.process.models import Process, Payment
 from apps.roles.decorators import role_required
+from apps.settings.currency import get_store_primary_currency, get_store_primary_currency_symbol
 from apps.settings.models import StoreConfiguration
 from apps.settings.send_mail import *
 from apps.whatsapp.services import wa_preflight, send_whatsapp_template_guarded
 from apps.products.models import Products
+from apps.stores.access import price_products
 from django.db.models import OuterRef, Subquery, Sum, DecimalField, F, Q
 from django.db.models.functions import Coalesce
 from decimal import Decimal, ROUND_HALF_UP
@@ -30,12 +35,14 @@ from apps.stock_management.services.price_service import PriceService
 from django.db.models import Case, When
 from django.db.models.functions import Coalesce
 # --- FAZ 14 UI: Bakiye SSOT (CustomerLedger Subquery) + anlık has kuru ---
-from apps.banking.exchange_rate_service import get_current_has_rate
+from apps.banking.exchange_rate_service import get_current_has_rate, trusted_has_rate
 from apps.banking.models import BankAccount, CashboxLedger
+from apps.customers.services.collection import normalize_payment_currency, quote_payment
 from apps.customers.services.ledger import LedgerService
 from apps.customers.services.audit import extract_audit_context
 from django.core.exceptions import ValidationError
 from django.utils import timezone
+from django.utils.translation import gettext_lazy as _lazy
 
 
 # ════════════════════════════════════════════════════════════════════════════
@@ -283,10 +290,10 @@ def add_customer(request):
         phone = None
         if raw_phone and raw_phone.strip():
             if len(raw_phone) > 30:
-                return JsonResponse({'error': True, 'error_msg': 'Geçersiz telefon numarası. Lütfen ülke koduyla birlikte geçerli bir numara girin.'})
+                return JsonResponse({'error': True, 'error_msg': _kpt('Geçersiz telefon numarası. Lütfen ülke koduyla birlikte geçerli bir numara girin.')})
             phone = normalize_intl_phone(raw_phone)
             if not re.fullmatch(r"\+?\d{7,15}", phone):
-                return JsonResponse({'error': True, 'error_msg': 'Geçersiz telefon numarası. Lütfen ülke koduyla birlikte geçerli bir numara girin.'})
+                return JsonResponse({'error': True, 'error_msg': _kpt('Geçersiz telefon numarası. Lütfen ülke koduyla birlikte geçerli bir numara girin.')})
 
         identification_number = _none_if_blank(request.POST.get('identification_number'))
 
@@ -298,7 +305,7 @@ def add_customer(request):
         if store_config.require_customer_phone and not phone:
             return JsonResponse({
                 'error': True,
-                'error_msg': 'Bu mağazada telefon numarası zorunludur.'
+                'error_msg': _kpt('Bu mağazada telefon numarası zorunludur.')
             })
 
         # Kimlik numarası girildiyse algoritma + format kontrolü:
@@ -325,19 +332,19 @@ def add_customer(request):
             if not identification_number and not (record.identification_number or ''):
                 return JsonResponse({
                     'error': True,
-                    'error_msg': 'Kimlik fotoğrafı yüklendiğinde Kimlik Numarası zorunludur.'
+                    'error_msg': _kpt('Kimlik fotoğrafı yüklendiğinde Kimlik Numarası zorunludur.')
                 })
 
             if front_uploaded and not back_uploaded and not record.identification_back_image:
                 return JsonResponse({
                     'error': True,
-                    'error_msg': 'Kimlik fotoğrafı ekleyecekseniz ön ve arka yüzü birlikte yüklemelisiniz.'
+                    'error_msg': _kpt('Kimlik fotoğrafı ekleyecekseniz ön ve arka yüzü birlikte yüklemelisiniz.')
                 })
 
             if back_uploaded and not front_uploaded and not record.identification_front_image:
                 return JsonResponse({
                     'error': True,
-                    'error_msg': 'Kimlik fotoğrafı ekleyecekseniz ön ve arka yüzü birlikte yüklemelisiniz.'
+                    'error_msg': _kpt('Kimlik fotoğrafı ekleyecekseniz ön ve arka yüzü birlikte yüklemelisiniz.')
                 })
 
         duplicate_exists = False
@@ -354,7 +361,7 @@ def add_customer(request):
         if duplicate_exists:
             return JsonResponse({
                 'error': True,
-                'error_msg': 'Bu mağazada bu telefon numarasıyla kayıtlı bir müşteri zaten var.'
+                'error_msg': _kpt('Bu mağazada bu telefon numarasıyla kayıtlı bir müşteri zaten var.')
             })
 
         if identification_number:
@@ -368,7 +375,7 @@ def add_customer(request):
             if qs_tc.exists():
                 return JsonResponse({
                     'error': True,
-                    'error_msg': 'Bu mağazada bu T.C. Kimlik Numarasıyla kayıtlı bir müşteri zaten var.'
+                    'error_msg': _kpt('Bu mağazada bu T.C. Kimlik Numarasıyla kayıtlı bir müşteri zaten var.')
                 })
 
         record.first_name = request.POST.get('first_name')
@@ -408,7 +415,7 @@ def add_customer(request):
             write_log(request, 'Müşteriler', 'Müşteri Eklendi. ID= ' + str(record.id).upper())
             return JsonResponse({'result': True, 'customer_id': record.id})
         except Exception as e:
-            return JsonResponse({'error': True, 'error_msg': str(e)})
+            return JsonResponse({'error': True, 'error_msg': error_text(e)})
 
     return render(request, 'management/customers/index.html', context)
 
@@ -501,7 +508,7 @@ def get_all(request):
     queryset = (
         Customers.objects
         .filter(is_deleted=False, store=user_store)
-        .select_related('masak_declaration')
+        # DE: masak uygulaması kaldırıldı → 'masak_declaration' ilişkisi yok (select_related 500 veriyordu).
         .annotate(
             balance_hs_db=Coalesce(_balance_hs_subquery(), Decimal('0')),
             # FAZ 33.3 — STORED TL bakiye (Σ signed amount_eur)
@@ -521,10 +528,7 @@ def get_all(request):
     elif filter_type == 'creditors':
         queryset = queryset.filter(balance_hs_db__lt=Decimal('0'))
 
-    if masak_filter == 'filled':
-        queryset = queryset.filter(masak_declaration__isnull=False)
-    elif masak_filter == 'missing':
-        queryset = queryset.filter(masak_declaration__isnull=True)
+    # DE: masak_filter yok sayılır (masak_declaration ilişkisi kaldırıldı).
 
     total = queryset.count()
 
@@ -588,9 +592,7 @@ def get_all(request):
             # Yeni semantik alanlar
             'balance_hs': str(bal_hs),
             'balance_eur': str(bal_tl),
-            'masak_declaration__id': (
-                str(c.masak_declaration.id) if getattr(c, 'masak_declaration', None) else None
-            ),
+            'masak_declaration__id': None,  # DE: masak ilişkisi yok; JSON şekli korunur
         })
 
     return JsonResponse({
@@ -616,8 +618,8 @@ def delete(request):
                 record.save()
             return JsonResponse({'result': True})
         except Exception as e:
-            return JsonResponse({'result': False, 'error': True, 'error_msg': str(e)})
-    return JsonResponse({'result': False, 'error': True, 'error_msg': 'Geçersiz istek.'})
+            return JsonResponse({'result': False, 'error': True, 'error_msg': error_text(e)})
+    return JsonResponse({'result': False, 'error': True, 'error_msg': _kpt('Geçersiz istek.')})
 
 
 @login_required(login_url='login')
@@ -634,8 +636,8 @@ def change_status(request):
                 record.save()
             return JsonResponse({'result': True})
         except Exception as e:
-            return JsonResponse({'result': False, 'error': True, 'error_msg': str(e)})
-    return JsonResponse({'result': False, 'error': True, 'error_msg': 'Geçersiz istek.'})
+            return JsonResponse({'result': False, 'error': True, 'error_msg': error_text(e)})
+    return JsonResponse({'result': False, 'error': True, 'error_msg': _kpt('Geçersiz istek.')})
 
 
 @login_required()
@@ -760,6 +762,8 @@ def customer_detail_view(request, customer_id):
         'has_price': float(has_rate),
         'has_rate': float(has_rate),
         'has_rate_str': str(has_rate),
+        'base_currency': get_store_primary_currency(request.user.store),
+        'base_currency_symbol': get_store_primary_currency_symbol(request.user.store),
     }
     write_log(request, 'Müşteriler', f'Müşteri Detayları Görüntülendi. ID= {customer.id}')
     return render(request, 'management/customers/detail.html', context)
@@ -803,7 +807,7 @@ def send_customer_verification(request, customer_id):
     channel = request.POST.get('channel')  # 'email' | 'phone'
 
     if channel not in ('email', 'phone'):
-        return JsonResponse({'error': True, 'error_msg': 'Geçersiz kanal seçimi.'})
+        return JsonResponse({'error': True, 'error_msg': _kpt('Geçersiz kanal seçimi.')})
 
     # Varsa eski kullanılmamış kodları iptal et (temizlik)
     OtpCode.objects.filter(
@@ -822,12 +826,12 @@ def send_customer_verification(request, customer_id):
     # --- 1. E-POSTA GÖNDERİMİ ---
     if channel == 'email':
         if not c.email:
-            return JsonResponse({'error': True, 'error_msg': 'Müşterinin e-posta adresi kayıtlı değil.'})
+            return JsonResponse({'error': True, 'error_msg': _kpt('Müşterinin e-posta adresi kayıtlı değil.')})
 
         display_name = f"{c.first_name or ''} {c.last_name or ''}".strip() or c.email.split('@')[0]
 
         ctx = {
-            'subject': 'İletişim Onayı • Doğrulama Kodu',
+            'subject': _lazy('İletişim Onayı • Doğrulama Kodu'),
             'otp_string': code,
             'user': {'username': display_name},
             'verify_url': request.build_absolute_uri('#'),
@@ -841,7 +845,7 @@ def send_customer_verification(request, customer_id):
         # --- EmailService Kullanımı (GÜNCELLENDİ) ---
         is_sent = EmailService.send(
             user=c,
-            subject='İletişim Onayı • Doğrulama Kodu',
+            subject=_lazy('İletişim Onayı • Doğrulama Kodu'),
             template_name='management/mail_templates/verify_contact_iys.html',
             context=ctx
         )
@@ -850,13 +854,13 @@ def send_customer_verification(request, customer_id):
             return JsonResponse({'result': True})
         else:
             return JsonResponse(
-                {'error': True, 'error_msg': 'E-posta gönderilemedi (Sistem hatası veya bildirimler kapalı).'})
+                {'error': True, 'error_msg': _kpt('E-posta gönderilemedi (Sistem hatası veya bildirimler kapalı).')})
 
     # --- 2. TELEFON (WHATSAPP) GÖNDERİMİ ---
     # Veritabanındaki ham telefonu al
     to_raw = c.phone or ''
     if not to_raw:
-        return JsonResponse({'error': True, 'error_msg': 'Müşterinin telefon numarası kayıtlı değil.'})
+        return JsonResponse({'error': True, 'error_msg': _kpt('Müşterinin telefon numarası kayıtlı değil.')})
 
     to_normalized = normalize_tr_phone(to_raw)
 
@@ -865,11 +869,11 @@ def send_customer_verification(request, customer_id):
         store = c.store.first()
 
     if not store:
-        return JsonResponse({'error': True, 'error_msg': 'İşlem yapılacak mağaza bulunamadı.'})
+        return JsonResponse({'error': True, 'error_msg': _kpt('İşlem yapılacak mağaza bulunamadı.')})
 
     can_send, reason, lang = wa_preflight(store, "verify_phone_v1", "tr_TR")
     if not can_send:
-        return JsonResponse({'error': True, 'error_msg': f'WhatsApp gönderilemiyor: {reason or "Bilinmeyen hata"}'})
+        return JsonResponse({'error': True, 'error_msg': _kpt('WhatsApp gönderilemiyor: %(reason)s') % {'reason': reason or _kpt("Bilinmeyen hata")}})
 
     ok, err_code = send_whatsapp_template_guarded(
         store=store,
@@ -886,7 +890,7 @@ def send_customer_verification(request, customer_id):
     )
 
     if not ok:
-        return JsonResponse({'error': True, 'error_msg': f'WhatsApp hatası: {err_code}'})
+        return JsonResponse({'error': True, 'error_msg': _kpt('WhatsApp hatası: %(err_code)s') % {'err_code': err_code}})
 
     return JsonResponse({'result': True})
 
@@ -904,7 +908,11 @@ def confirm_customer_verification(request, customer_id):
     now = timezone.now()
 
     if not code:
-        return JsonResponse({'error': True, 'error_msg': 'Lütfen doğrulama kodunu giriniz.'})
+        return JsonResponse({'error': True, 'error_msg': _kpt('Lütfen doğrulama kodunu giriniz.')})
+
+    attempt_key = f'verify_customer_{c.pk}'
+    if not try_attempt(attempt_key, VERIFY_LIMIT):
+        return JsonResponse({'error': True, 'error_msg': VERIFY_LIMIT_MESSAGE})
 
     # OTP Kodunu Veritabanında Ara
     # - Müşteri ID eşleşmeli
@@ -924,7 +932,8 @@ def confirm_customer_verification(request, customer_id):
     ).first()
 
     if not otp_record:
-        return JsonResponse({'error': True, 'error_msg': 'Kod geçersiz veya süresi dolmuş.'})
+        return JsonResponse({'error': True, 'error_msg': _kpt('Kod geçersiz veya süresi dolmuş.')})
+    clear_attempts(attempt_key)
 
     # 1. Kodu kullanıldı olarak işaretle
     otp_record.used = True
@@ -1115,7 +1124,7 @@ def get_customer_detail_json(request):
 
         # --- Kimlik görselleri ---
         # Öncelik: MASAK beyan formundaki görseller, sonra müşterinin kendi alanları.
-        masak_decl = getattr(customer, 'masak_declaration', None)
+        masak_decl = None  # DE: masak uygulaması kaldırıldı → beyan yok (has_masak=False)
 
         front_img_url = None
         back_img_url = None
@@ -1185,9 +1194,9 @@ def get_customer_detail_json(request):
         return JsonResponse({'result': True, 'data': data})
 
     except Customers.DoesNotExist:
-        return JsonResponse({'result': False, 'error_msg': 'Müşteri bulunamadı.'}, status=404)
+        return JsonResponse({'result': False, 'error_msg': _kpt('Müşteri bulunamadı.')}, status=404)
     except Exception as e:
-        return JsonResponse({'result': False, 'error_msg': str(e)}, status=500)
+        return JsonResponse({'result': False, 'error_msg': error_text(e)}, status=500)
 
 
 def generate_process_no():
@@ -1231,7 +1240,7 @@ def _resolve_default_cash_account(store, request):
             )
         except BankAccount.DoesNotExist:
             raise ValidationError(
-                'Seçilen kasa bulunamadı veya bu mağazaya ait değil.',
+                _kpt('Seçilen kasa bulunamadı veya bu mağazaya ait değil.'),
             )
         return account
 
@@ -1248,13 +1257,13 @@ def _resolve_default_cash_account(store, request):
     )
     if cash_account is None:
         raise ValidationError(
-            'Bu mağaza için aktif bir nakit kasa tanımlı değil. '
-            'Önce Banka/Kasa Hesapları ekranından CASH tipinde kasa açılmalı.',
+            _kpt('Bu mağaza için aktif bir nakit kasa tanımlı değil. Önce Banka/Kasa Hesapları ekranından CASH tipinde kasa açılmalı.'),
         )
     return cash_account
 
 
-def _create_payment_with_clean(*, process_no, amount, bank_account, is_output, reference):
+def _create_payment_with_clean(*, process_no, amount, bank_account, is_output, reference,
+                               currency_amount=None, exchange_rate=None):
     """Payment'ı clean() validasyonu tetiklenerek oluşturur.
 
     FAZ 36 — payment_type, bank_account.account_type'tan türetilir.
@@ -1278,6 +1287,8 @@ def _create_payment_with_clean(*, process_no, amount, bank_account, is_output, r
         reference=reference,
         bank_account=bank_account,
         reconciliation_status=recon_status,
+        currency_amount=currency_amount,
+        exchange_rate=exchange_rate,
     )
     payment.clean()  # FAZ 14 Step 5 validasyonu (bank_account zorunluluğu)
     payment.save()
@@ -1297,18 +1308,19 @@ def _write_cashbox_movement(*, payment, bank_account, store, direction, audit, d
     )
     currency = (bank_account.currency or 'TRY').upper()
 
+    amount = payment.currency_amount or payment.amount
     prior_balance = bank_account.get_balance(currency=currency)
-    delta = payment.amount if direction == 'collection' else -payment.amount
+    delta = amount if direction == 'collection' else -amount
     new_balance = (prior_balance + delta).quantize(Decimal('0.01'))
 
     return CashboxLedger.objects.create(
         cashbox=bank_account,
         store=store,
         movement_type=movement_type,
-        amount=payment.amount,
+        amount=amount,
         currency=currency,
         amount_eur_equivalent=payment.amount,
-        exchange_rate=None,
+        exchange_rate=payment.exchange_rate,
         balance_snapshot=new_balance,
         related_payment=payment,
         process_no=payment.process_no,
@@ -1509,7 +1521,7 @@ def _write_customer_ledger_for_unit(
 @transaction.atomic
 def save_debt_collection(request):
     if request.method != 'POST':
-        return JsonResponse({'result': False, 'error_msg': 'Geçersiz istek.'})
+        return JsonResponse({'result': False, 'error_msg': _kpt('Geçersiz istek.')})
 
     try:
         customer_id = request.POST.get('customer_id')
@@ -1519,17 +1531,17 @@ def save_debt_collection(request):
             amount_val = Decimal(request.POST.get('amount', '0').replace(',', '.') or '0')
             rate_val = Decimal(request.POST.get('exchange_rate', '0').replace(',', '.') or '1')
         except:
-            return JsonResponse({'result': False, 'error_msg': 'Lütfen geçerli sayısal değerler giriniz.'})
+            return JsonResponse({'result': False, 'error_msg': _kpt('Lütfen geçerli sayısal değerler giriniz.')})
 
         description = request.POST.get('description', '')
         direction = request.POST.get('direction', 'collection')
         selected_processes_raw = request.POST.get('selected_processes', '').strip()
 
-        if amount_val <= 0:
-            return JsonResponse({'result': False, 'error_msg': 'Tutar 0 dan büyük olmalıdır.'})
+        if not amount_val.is_finite() or amount_val <= 0:
+            return JsonResponse({'result': False, 'error_msg': _kpt('Tutar 0 dan büyük olmalıdır.')})
 
-        if currency_type == 'TL' and rate_val <= 0:
-            return JsonResponse({'result': False, 'error_msg': 'TL işlemi için geçerli bir kur girilmelidir.'})
+        if currency_type == 'TL' and not rate_val > 0:
+            return JsonResponse({'result': False, 'error_msg': _kpt('TL işlemi için geçerli bir kur girilmelidir.')})
 
         # GUVENLIK: store ve is_deleted filtresi zorunlu — baska magazanin
         # musterisine odeme/tahsilat yapilamaz; silinmis musteri de isleme alinmaz.
@@ -1545,7 +1557,7 @@ def save_debt_collection(request):
         except ValidationError as ve:
             return JsonResponse({
                 'result': False,
-                'error_msg': '; '.join(ve.messages) if hasattr(ve, 'messages') else str(ve),
+                'error_msg': '; '.join(ve.messages) if hasattr(ve, 'messages') else error_text(ve),
             })
 
         # ════════════════════════════════════════════════════════════════
@@ -1573,12 +1585,42 @@ def save_debt_collection(request):
 
         amount_eur = Decimal('0')
         amount_hs = Decimal('0')
+        fx_rate = fx_amount = None
+        if currency_type != 'HS' and normalize_payment_currency(currency_type, store) == 'TRY':
+            currency_type = 'TL'
+        currency_label = get_store_primary_currency(store) if currency_type == 'TL' else currency_type
 
-        if currency_type == 'TL':
+        if currency_type in ('USD', 'EUR', 'GBP'):
+            if selected_processes_raw not in ('', '[]') or direction != 'payment_to_customer':
+                return JsonResponse({
+                    'result': False,
+                    'error_msg': _kpt('Döviz yalnız müşteriye ödemede, işlem seçmeden kullanılabilir.')})
+            quote = quote_payment(
+                amount=amount_val, currency=currency_type, store=store, bank_account=bank_account)
+            fx_rate, fx_amount, amount_eur = quote.fx_rate, amount_val, quote.amount_base
+            # Formdaki kur dövizin kurudur; Has karşılığı için Has kuru gerekir.
+            rate_val = LedgerService.get_effective_rate_tl(customer) or Decimal('0')
+            if rate_val <= 0:
+                rate_val = get_current_has_rate(store) or Decimal('0')
+            if rate_val <= 0:
+                return JsonResponse({'result': False, 'error_msg': _kpt('Has kuru alınamadı.')})
+            amount_hs = amount_eur / rate_val
+        elif currency_type not in ('TL', 'HS'):
+            return JsonResponse({'result': False, 'error_msg': _kpt('Geçersiz para birimi.')})
+        elif currency_type == 'TL':
+            if trusted_has_rate(rate_val, store=store, customer=customer) is None:
+                return JsonResponse({
+                    'result': False,
+                    'error_msg': _kpt('Has kuru güncel değil. "Kuru Yenile" ile yenileyip tekrar deneyin.')})
             amount_eur = amount_val
             if rate_val > 0:
                 amount_hs = amount_eur / rate_val
         else:
+            if trusted_has_rate(rate_val, store=store, customer=customer) is None:
+                rate_val = (LedgerService.get_effective_rate_tl(customer)
+                            or get_current_has_rate(store) or Decimal('0'))
+                if rate_val <= 0:
+                    return JsonResponse({'result': False, 'error_msg': _kpt('Has kuru alınamadı.')})
             amount_hs = amount_val
             amount_eur = amount_hs * rate_val
 
@@ -1602,8 +1644,8 @@ def save_debt_collection(request):
         # FAZ 14 Bug 5 fix: per-process LedgerService yazımı için audit
         # context'i bir kez alınır.
         audit = extract_audit_context(request)
-        ref_text = f"{desc_prefix} ({currency_type}) - {description}"
-        ledger_desc = f'{desc_prefix} ({currency_type}) — {description}'
+        ref_text = f"{desc_prefix} ({currency_label}) - {description}"
+        ledger_desc = f'{desc_prefix} ({currency_label}) — {description}'
 
         if selected_process_nos:
             remaining_to_distribute_hs = amount_hs
@@ -1706,11 +1748,7 @@ def save_debt_collection(request):
                 return JsonResponse({
                     'result': False,
                     'error_msg': (
-                        'Seçilen işlemlere tahsilat dağıtılamadı. '
-                        'İşlemlerin tamamı zaten kapanmış olabilir veya '
-                        'işlem yönü (tahsilat/ödeme) bakiye ile uyumsuz. '
-                        'Lütfen müşteri modunu deneyin ya da güncel '
-                        'bakiyeyi kontrol edin.'
+                        _kpt('Seçilen işlemlere tahsilat dağıtılamadı. İşlemlerin tamamı zaten kapanmış olabilir veya işlem yönü (tahsilat/ödeme) bakiye ile uyumsuz. Lütfen müşteri modunu deneyin ya da güncel bakiyeyi kontrol edin.')
                     ),
                 })
 
@@ -1726,20 +1764,14 @@ def save_debt_collection(request):
                 return JsonResponse({
                     'result': False,
                     'error_msg': (
-                        'Müşteri borçlu durumda; "Ödeme Yap (Kasadan ÇIKIŞ)" '
-                        'yönü uygun değildir. Borç tahsilatı için '
-                        '"Tahsilat Yap (Kasaya GİRİŞ)" yönünü seçin. İade '
-                        'işlemi için ürün bazlı PURCHASE/RETURN akışı '
-                        'kullanılmalıdır.'
+                        _kpt('Müşteri borçlu durumda; "Ödeme Yap (Kasadan ÇIKIŞ)" yönü uygun değildir. Borç tahsilatı için "Tahsilat Yap (Kasaya GİRİŞ)" yönünü seçin. İade işlemi için ürün bazlı PURCHASE/RETURN akışı kullanılmalıdır.')
                     ),
                 })
             if direction == 'collection' and current_balance_hs < Decimal('-0.001'):
                 return JsonResponse({
                     'result': False,
                     'error_msg': (
-                        'Müşteri alacaklı durumda; "Tahsilat Yap (Kasaya '
-                        'GİRİŞ)" yönü uygun değildir. Alacağı kapatmak için '
-                        '"Ödeme Yap (Kasadan ÇIKIŞ)" yönünü seçin.'
+                        _kpt('Müşteri alacaklı durumda; "Tahsilat Yap (Kasaya GİRİŞ)" yönü uygun değildir. Alacağı kapatmak için "Ödeme Yap (Kasadan ÇIKIŞ)" yönünü seçin.')
                     ),
                 })
 
@@ -1763,6 +1795,8 @@ def save_debt_collection(request):
                 bank_account=bank_account,
                 is_output=(direction == 'payment_to_customer'),
                 reference=ref_text[:99],
+                currency_amount=fx_amount,
+                exchange_rate=fx_rate,
             )
             # FAZ 14 Bug 4 fix: CashboxLedger.
             _write_cashbox_movement(
@@ -1805,24 +1839,18 @@ def save_debt_collection(request):
         quantity_change = Decimal('0')
 
         if currency_type == 'HS':
-            target_product = Products.objects.filter(
-                name="Has Altın",
-                is_deleted=False
-            ).first()
+            target_product = price_products(store).filter(name="Has Altın").first()
 
             if not target_product:
-                target_product = Products.objects.filter(name__icontains="Has Altın", is_deleted=False).first()
+                target_product = price_products(store).filter(name__icontains="Has Altın").first()
 
             quantity_change = total_paid_hs
 
         elif currency_type == 'TL':
-            target_product = Products.objects.filter(
-                name="TRY - Türk Lirası",
-                is_deleted=False
-            ).first()
+            target_product = price_products(store).filter(name="TRY - Türk Lirası").first()
 
             if not target_product:
-                target_product = Products.objects.filter(name__icontains="TRY", is_deleted=False).first()
+                target_product = price_products(store).filter(name__icontains="TRY").first()
 
             quantity_change = amount_eur
 
@@ -1877,7 +1905,7 @@ def save_debt_collection(request):
                     notes=f"Borç/Alacak İşlemi ({desc_prefix})",
                 )
 
-        return JsonResponse({'result': True, 'msg': 'İşlem, bakiye ve stok başarıyla güncellendi.'})
+        return JsonResponse({'result': True, 'msg': _kpt('İşlem, bakiye ve stok başarıyla güncellendi.')})
 
     except Exception as e:
-        return JsonResponse({'result': False, 'error_msg': f'Hata oluştu: {str(e)}'})
+        return JsonResponse({'result': False, 'error_msg': _kpt('Hata oluştu: %(error_text_e)s') % {'error_text_e': error_text(e)}})

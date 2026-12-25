@@ -1,0 +1,96 @@
+{% load i18n kp_i18n %}
+<script>
+        /* 2026-09-25 — Tamir fişi sayfa içi modalda açılır (yeni sekme yerine).
+         * Fiş sayfası iframe içinde kendi "Tarayıcıdan / Cihazdan Yazdır" düğmelerini de taşır;
+         * modaldaki Yazdır yalnız fişi basar. "Yeni sekme" eski davranışın yedeğidir. */
+        (function () {
+            var current = {id: null, paper: '80'};
+
+            function receiptUrl(id, paper, autoPrint) {
+                return '/repairs/receipt/' + encodeURIComponent(id) + '/?paper=' + paper + (autoPrint ? '&print=1' : '');
+            }
+
+            var LOADING_TEXT = null;
+
+            // iframe.src atamak her seferinde tarayıcı geçmişine kayıt ekler (Geri tuşu
+            // önce iframe'i geri alır). location.replace() geçmişe yazmaz.
+            function navigateFrame(frame, url) {
+                try { frame.contentWindow.location.replace(url); }
+                catch (e) { frame.src = url; }
+            }
+
+            // Oturum düşmüşse giriş sayfası, kayıt yoksa 404 sayfası iframe'e gelir; onu
+            // fiş gibi göstermemek için yol ve fiş kökü (#kpTicketRoot) doğrulanır
+            // (aynı köken → iframe belgesi okunabilir).
+            function isReceiptDoc(frame) {
+                try {
+                    var w = frame.contentWindow;
+                    return !!(w && /^\/repairs\/receipt\//.test(w.location.pathname)
+                              && w.document.getElementById('kpTicketRoot'));
+                } catch (e) { return false; }
+            }
+
+            function load() {
+                var frame = document.getElementById('repairReceiptFrame');
+                var loading = document.getElementById('repairReceiptLoading');
+                if (LOADING_TEXT === null) LOADING_TEXT = loading.textContent;
+                loading.textContent = LOADING_TEXT;
+                loading.hidden = false;
+                frame.hidden = true;
+                frame.onload = function () {
+                    var href = '';
+                    try { href = frame.contentWindow.location.href; } catch (e) { href = ''; }
+                    if (href === 'about:blank') return;
+                    if (isReceiptDoc(frame)) {
+                        loading.hidden = true;
+                        frame.hidden = false;
+                    } else {
+                        frame.hidden = true;
+                        loading.textContent = '{% tjs "Fiş yüklenemedi (oturum sona ermiş ya da kayıt bulunamadı). Sayfayı yenileyip tekrar deneyin." %}';
+                        loading.hidden = false;
+                    }
+                };
+                navigateFrame(frame, receiptUrl(current.id, current.paper, false));
+                document.getElementById('repairReceiptNewTab').setAttribute('href', receiptUrl(current.id, current.paper, true));
+                $('#repairReceiptPaper button').each(function () {
+                    this.setAttribute('aria-pressed', this.getAttribute('data-paper') === current.paper ? 'true' : 'false');
+                });
+            }
+
+            window.openRepairReceipt = function (id) {
+                if (!id) return;
+                var modalEl = document.getElementById('repairReceiptModal');
+                if (!modalEl || !window.bootstrap) { window.open(receiptUrl(id, '80', true), '_blank'); return; }
+                current.id = id;
+                current.paper = '80';
+                load();
+                bootstrap.Modal.getOrCreateInstance(modalEl).show();
+            };
+
+            $(document).on('click', '#repairReceiptPaper button', function () {
+                var p = this.getAttribute('data-paper');
+                if (p === current.paper || !current.id) return;
+                current.paper = p;
+                load();
+            });
+
+            $(document).on('click', '#repairReceiptPrint', function () {
+                var frame = document.getElementById('repairReceiptFrame');
+                try {
+                    if (frame && !frame.hidden && frame.contentWindow) {
+                        frame.contentWindow.focus();
+                        frame.contentWindow.print();
+                    }
+                } catch (e) {
+                    window.open(receiptUrl(current.id, current.paper, true), '_blank');
+                }
+            });
+
+            // Kapanınca iframe boşaltılır: bir sonraki fişte eski içerik görünmez.
+            $('#repairReceiptModal').on('hidden.bs.modal', function () {
+                var frame = document.getElementById('repairReceiptFrame');
+                if (frame) { frame.onload = null; navigateFrame(frame, 'about:blank'); frame.hidden = true; }
+            });
+
+        })();
+    </script>

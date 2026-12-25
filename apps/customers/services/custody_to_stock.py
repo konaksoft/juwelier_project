@@ -199,6 +199,19 @@ class CustodyToStockService:
         # Net etki sıfır olacak şekilde önce çıkış (emanet havuzu),
         # sonra giriş (serbest havuz). Stok sayımı değişmez.
         if custody_in.product:
+            # Hurda havuzunun son kaydı iptal edilince milyemi 0'a iner; emanet
+            # malı havuza geçerken milyemi emanetin kendi has oranı belirler.
+            pool = custody_in.product
+            if pool.is_scrap and is_gram_based and not (pool.product_mileage or 0) > 0:
+                custody_hs = _q_hs(custody_in.amount_hs / custody_in.quantity_gram)
+                if custody_hs > 0:
+                    pool.product_mileage = custody_hs * 1000
+                    pool.buy_price_hs = pool.sale_price_hs = custody_hs
+                    type(pool).objects.filter(pk=pool.pk).update(
+                        product_mileage=pool.product_mileage,
+                        buy_price_hs=custody_hs, sale_price_hs=custody_hs,
+                    )
+
             unit_cost_hs = (
                 custody_in.product.buy_price_hs
                 or (Decimal(str(custody_in.product.product_mileage or '0')) / Decimal('1000'))

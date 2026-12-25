@@ -1,18 +1,30 @@
 {% extends 'management/base.html' %}
+{% load i18n kp_i18n %}
 {% load static %}
+
+{% block header %}
+    <style>
+        /* Uzun yetki kodları kutudan taşmasın */
+        .perm-item .form-check-label {
+            min-width: 0;
+            overflow-wrap: anywhere;
+        }
+    </style>
+{% endblock header %}
 
 {% block body %}
     <div class="app-main flex-column flex-row-fluid" id="kt_app_main">
         <div class="d-flex flex-column flex-column-fluid">
-            <div class="app-toolbar py-3 py-lg-6">
-                <div class="app-container container-xxl d-flex flex-stack">
+            <div class="app-toolbar py-3 py-lg-5">
+                <div class="app-container container-fluid d-flex flex-stack flex-wrap gap-3">
                     <div class="page-title d-flex flex-column justify-content-center me-3">
-                        <h1 class="page-heading d-flex text-gray-900 fw-bold fs-3 flex-column justify-content-center my-0">
-                            {{ pkg.name }} - Düzenle
-                        </h1>
+                        <h1 class="page-heading text-gray-900 fw-bold fs-2 my-0">{{ pkg.name }}</h1>
+                        <span class="text-muted fs-7 mt-1">{% trans "Paket bilgileri, fiyatlandırma, dahil modüller ve paketin verdiği yetkiler" %}</span>
                     </div>
                     <div class="d-flex align-items-center gap-2">
-                        <a href="{% url 'packages:index' %}" class="btn btn-light btn-sm">Geri Dön</a>
+                        <a href="{% url 'packages:index' %}" class="btn btn-light btn-sm">
+                            <i class="fa-solid fa-arrow-left me-1"></i>{% trans "Paketler" %}
+                        </a>
                     </div>
                 </div>
             </div>
@@ -25,29 +37,29 @@
                         <div class="col-12 col-lg-8">
                             <div class="card h-100">
                                 <div class="card-header">
-                                    <h3 class="card-title">Paket Detayları & Fiyatlandırma</h3>
+                                    <h3 class="card-title">{% trans "Paket Detayları & Fiyatlandırma" %}</h3>
                                 </div>
                                 <div class="card-body">
                                     <div class="row g-5">
                                         <div class="col-md-8">
-                                            <label class="required form-label">Paket Adı</label>
+                                            <label class="required form-label">{% trans "Paket Adı" %}</label>
                                             <input type="text" class="form-control" name="name" value="{{ pkg.name }}"
                                                    required>
                                         </div>
                                         <div class="col-md-4">
-                                            <label class="required form-label">Kod (Slug)</label>
+                                            <label class="required form-label">{% trans "Kod (Slug)" %}</label>
                                             <input type="text" class="form-control" name="code" value="{{ pkg.code }}"
                                                    required>
                                         </div>
 
                                         <div class="col-md-4">
-                                            <label class="required form-label">Kur</label>
+                                            <label class="required form-label">{% trans "Kur" %}</label>
                                             <select class="form-select" name="currency">
                                                 <option value="USD" {% if pkg.currency == "USD" %}selected{% endif %}>
                                                     USD
                                                 </option>
                                                 <option value="TRY" {% if pkg.currency == "TRY" %}selected{% endif %}>
-                                                    TRY
+                                                    {% trans "TRY" %}
                                                 </option>
                                                 <option value="EUR" {% if pkg.currency == "EUR" %}selected{% endif %}>
                                                     EUR
@@ -56,12 +68,12 @@
                                         </div>
 
                                         <div class="col-md-4">
-                                            <label class="form-label">Lisans Bedeli (Tek Seferlik)</label>
+                                            <label class="form-label">{% trans "Lisans Bedeli (Tek Seferlik)" %}</label>
                                             <input type="text" class="form-control input-decimal" name="price_license"
                                                    value="{{ pkg.price_license|floatformat:'-2' }}">
                                         </div>
                                         <div class="col-md-4">
-                                            <label class="form-label">Yıllık Bakım Oranı (%)</label>
+                                            <label class="form-label">{% trans "Yıllık Bakım Oranı (%)" %}</label>
                                             <div class="input-group">
                                                 <input type="text" class="form-control input-decimal"
                                                        name="maintenance_percent"
@@ -71,12 +83,12 @@
                                         </div>
 
                                         <div class="col-md-4">
-                                            <label class="form-label">Sıra</label>
+                                            <label class="form-label">{% trans "Sıra" %}</label>
                                             <input type="number" class="form-control" name="order"
                                                    value="{{ pkg.order|default:100 }}">
                                         </div>
                                         <div class="col-md-8">
-                                            <label class="form-label">Rozet (Örn: En Popüler)</label>
+                                            <label class="form-label">{% trans "Rozet (Örn: En Popüler)" %}</label>
                                             <input type="text" class="form-control" name="badge_text"
                                                    value="{{ pkg.badge_text }}">
                                         </div>
@@ -87,13 +99,13 @@
                                                     <input class="form-check-input" type="checkbox" id="active"
                                                            name="is_active"
                                                            {% if pkg.is_active %}checked{% endif %}>
-                                                    <label class="form-check-label fw-bold text-gray-700" for="active">Aktif</label>
+                                                    <label class="form-check-label fw-bold text-gray-700" for="active">{% trans "Aktif" %}</label>
                                                 </div>
                                                 <div class="form-check form-switch form-check-custom form-check-solid">
                                                     <input class="form-check-input" type="checkbox" id="rec"
                                                            name="is_recommended"
                                                            {% if pkg.is_recommended %}checked{% endif %}>
-                                                    <label class="form-check-label fw-bold text-gray-700" for="rec">Önerilen</label>
+                                                    <label class="form-check-label fw-bold text-gray-700" for="rec">{% trans "Önerilen" %}</label>
                                                 </div>
                                             </div>
                                         </div>
@@ -108,15 +120,13 @@
                                 <div class="card-header">
                                     <h3 class="card-title">
                                         <i class="fa-solid fa-cubes me-2 text-primary"></i>
-                                        Dahil Modüller
+                                        {% trans "Dahil Modüller" %}
                                     </h3>
                                 </div>
                                 <div class="card-body">
                                     <p class="text-muted fs-7 mb-4">
-                                        Bu pakete dahil olacak modülleri seçin. Modül seçildiğinde ilgili yetkiler
-                                        otomatik olarak paket yetki matrisine eklenir.
-                                        <span class="badge badge-light-success fs-8 ms-1">Çekirdek</span> modüller
-                                        her pakete dahildir.
+                                        {% trans "Bu pakete dahil olacak modülleri seçin. Modül seçildiğinde ilgili yetkiler otomatik olarak paket yetki matrisine eklenir." %}
+                                        <span class="badge badge-light-success fs-8 ms-1">{% trans "Çekirdek" %}</span> {% trans "modüller her pakete dahildir." %}
                                     </p>
 
                                     {% for m in all_modules %}
@@ -136,14 +146,14 @@
                                                     <i class="{{ m.icon|default:'fa-solid fa-cube' }} me-2 text-primary fs-5"></i>
                                                     <span class="fw-bold text-gray-800">{{ m.name }}</span>
                                                     {% if m.is_core %}
-                                                        <span class="badge badge-light-success ms-2 fs-9">Çekirdek</span>
+                                                        <span class="badge badge-light-success ms-2 fs-9">{% trans "Çekirdek" %}</span>
                                                     {% endif %}
                                                 </div>
                                                 {% if m.description %}
                                                     <small class="text-muted d-block mt-1">{{ m.description|truncatewords:12 }}</small>
                                                 {% endif %}
                                                 <small class="text-gray-500">
-                                                    {{ m.permissions.count }} yetki
+                                                    {{ m.permissions.count }} {% trans "yetki" %}
                                                     {% if m.license_price and m.license_price > 0 %}
                                                         &middot; {{ m.currency_symbol }}{{ m.license_price|floatformat:"-2" }}
                                                     {% endif %}
@@ -153,7 +163,7 @@
                                     {% empty %}
                                         <div class="text-center text-muted py-5">
                                             <i class="fa-solid fa-cube fs-2 mb-3 d-block opacity-50"></i>
-                                            Henüz SaaS modülü tanımlanmamış.
+                                            {% trans "Henüz SaaS modülü tanımlanmamış." %}
                                         </div>
                                     {% endfor %}
 
@@ -171,12 +181,11 @@
                         <div class="col-12 col-lg-12">
                             <div class="card">
                                 <div class="card-header d-flex justify-content-between align-items-center">
-                                    <h3 class="card-title m-0">Yetkiler (Permissions)</h3>
+                                    <h3 class="card-title m-0">{% trans "Yetkiler (Permissions)" %}</h3>
                                     <div class="d-flex gap-2">
                                         <input type="text" id="permSearch" class="form-control form-control-sm"
-                                               placeholder="İzin ara...">
-                                        <button type="button" class="btn btn-sm btn-light" id="btnSelectAll">Tümünü
-                                            Seç
+                                               placeholder="{% trans "İzin ara..." %}">
+                                        <button type="button" class="btn btn-sm btn-light" id="btnSelectAll">{% trans "Tümünü Seç" %}
                                         </button>
                                     </div>
                                 </div>
@@ -190,12 +199,12 @@
                                                     <button type="button"
                                                             class="btn btn-sm btn-light-primary px-2 py-1 fs-8 js-group-select"
                                                             data-group="{{ g.grouper|default:'__none__' }}">
-                                                        Seç
+                                                        {% trans "Seç" %}
                                                     </button>
                                                     <button type="button"
                                                             class="btn btn-sm btn-light-danger px-2 py-1 fs-8 js-group-clear"
                                                             data-group="{{ g.grouper|default:'__none__' }}">
-                                                        Temizle
+                                                        {% trans "Temizle" %}
                                                     </button>
                                                 </div>
                                             </div>
@@ -217,7 +226,7 @@
                                                                    for="perm_{{ p.id }}">
                                                                 {{ p.name }}
                                                                 {% if p.id in module_sourced_perm_ids %}
-                                                                    <span class="badge badge-light-success fs-9 ms-1">Modül</span>
+                                                                    <span class="badge badge-light-success fs-9 ms-1">{% trans "Modül" %}</span>
                                                                 {% endif %}
                                                                 <br>
                                                                 <small class="text-muted fw-normal">{{ p.code }}</small>
@@ -231,7 +240,7 @@
                                 </div>
                                 <div class="card-footer d-flex justify-content-end">
                                     <button type="submit" class="btn btn-primary">
-                                        <i class="fa-solid fa-save"></i> Değişiklikleri Kaydet
+                                        <i class="fa-solid fa-save"></i> {% trans "Değişiklikleri Kaydet" %}
                                     </button>
                                 </div>
                             </div>

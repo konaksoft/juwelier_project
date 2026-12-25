@@ -214,6 +214,7 @@ def cancel_bracelet_purchase(
                 _result = cancel_stock_entry(
                     ref_type=_ref_type,
                     ref_id=_ref_id,
+                    store=proc.store,
                     user=user,
                     # FAZ 53: SL pasifleştirmesi sadece STOK eşleşen iterasyonda
                     # yapılsın; aksi halde 1. iterasyon SL'yi process_no üzerinden

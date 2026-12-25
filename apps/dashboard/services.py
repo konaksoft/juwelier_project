@@ -31,6 +31,9 @@ from django.db.models import (
 from django.db.models.functions import Coalesce
 from django.utils import timezone
 
+from apps.settings.currency import get_store_primary_currency
+from django.utils.translation import gettext as _kpt
+
 logger = logging.getLogger('dashboard.reports')
 
 ZERO = Decimal('0')
@@ -646,12 +649,7 @@ def get_store_assets_summary(store):
             pos_bank_accounts.append(entry)
 
     # FAZ 20.x: Birincil para birimi StoreConfiguration'dan dinamik okunur.
-    try:
-        from apps.settings.models import StoreConfiguration  # lazy
-        _cfg_summary = StoreConfiguration.objects.filter(store=store).first()
-        _summary_primary_cur = (getattr(_cfg_summary, 'primary_currency', None) or 'TRY').upper()
-    except Exception:
-        _summary_primary_cur = 'TRY'
+    _summary_primary_cur = get_store_primary_currency(store)
 
     for row in account_rows:
         _push({
@@ -780,6 +778,7 @@ def get_store_assets_summary(store):
     return {
         'cash_accounts': cash_accounts,
         'pos_bank_accounts': pos_bank_accounts,
+        'primary_currency': _summary_primary_cur,
         'cash_total_by_currency': {k: float(v) for k, v in cash_total_by_currency.items()},
         'stock_summary': {
             # Mevcut alanlar (backwards compatible)
@@ -1066,7 +1065,7 @@ def _compute_karat_breakdown_with_has(store):
             continue
         wac = float(has / gram) if gram and gram != ZERO4 else 0.0
         row = {
-            'tip': label,
+            'tip': _kpt(label),
             'gram': float(gram),
             'has': float(has),
             'pieces': pcs,
@@ -1123,7 +1122,8 @@ def get_tab1_assets_data(store):
     UI sözleşmesi (templates/management/dashboard/index.html → tab-assets):
         net_summary       : 3 hero kart için NET HAS hesabı
         kasa              : Para birimine göre nakit toplamları
-        banka_pos_toplam_try : Banka/POS hesaplarının TRY bakiyesi
+        primary_currency  : Mağazanın ana para birimi
+        banka_pos_toplam_try : Banka/POS hesaplarının ana para birimindeki bakiyesi
         stok_kirilimlari  : Karat/tip bazlı detay tablo satırları
         tedarikci_borclari: Accordion için tedarikçi bazlı NET HS borç listesi
 
@@ -1231,12 +1231,7 @@ def get_tab1_assets_data(store):
     ).values('id', 'account_type', 'currency')
 
     # FAZ 20.x: Birincil para birimi StoreConfiguration'dan dinamik okunur.
-    try:
-        from apps.settings.models import StoreConfiguration  # lazy
-        _cfg = StoreConfiguration.objects.filter(store=store).first()
-        _primary_cur = (getattr(_cfg, 'primary_currency', None) or 'TRY').upper()
-    except Exception:
-        _primary_cur = 'TRY'
+    _primary_cur = get_store_primary_currency(store)
 
     kasa = {}
     banka_pos_toplam_try = 0.0
@@ -1295,6 +1290,7 @@ def get_tab1_assets_data(store):
             'emanet_gram':        round(emanet_gram_f, 4),
             'emanet_pieces':      emanet_pieces_i,
         },
+        'primary_currency': _primary_cur,
         'kasa': {k: round(v, 2) for k, v in kasa.items()},
         'banka_pos_toplam_try': round(banka_pos_toplam_try, 2),
         'stok_kirilimlari': rows,

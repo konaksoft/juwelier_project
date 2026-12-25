@@ -6,13 +6,15 @@ from django.http import JsonResponse
 from django.shortcuts import render, get_object_or_404
 from django.utils import timezone
 
-from apps.accounts.views import reset_password_confirm_view
+from apps.helpers.errors import error_text
+from apps.accounts.views import platform_admin_required, reset_password_confirm_view
 from apps.definitions.sms_profiles.models import *
 from apps.activity_logs.views import write_log
 
 
 
 @login_required()
+@platform_admin_required
 def sms_profiles_view(request):
     context = {
         'title': 'SMSler',
@@ -22,6 +24,7 @@ def sms_profiles_view(request):
 
 
 @login_required()
+@platform_admin_required
 def add_sms_profile(request):
     context = {
         'title': 'SMS Profili Ekle',
@@ -33,7 +36,7 @@ def add_sms_profile(request):
             record.name = request.POST.get('name')
             record.api_url = request.POST.get('api_url')
             record.username = request.POST.get('username')
-            record.password = request.POST.get('password')
+            record.password = request.POST.get('password') or record.password  # boşsa eskisi kalır
             record.sms_header = request.POST.get('sms_header')
             record.sms_provider = request.POST.get('sms_provider')
             record.description = request.POST.get('description')
@@ -52,11 +55,12 @@ def add_sms_profile(request):
             write_log(request, 'SMS Profilleri', 'SMS Profili Eklendi. ID= ' + str(record.id).upper())
             return JsonResponse({'result': True})
         except Exception as e:
-            return JsonResponse({'error': True, 'error_msg': str(e)})
+            return JsonResponse({'error': True, 'error_msg': error_text(e)})
     return render(request, 'management/definitions/sms_profiles/index.html', context)
 
 
 @login_required(login_url='login')
+@platform_admin_required
 def delete(request):
     if request.method == 'POST':
         ids = request.POST.getlist('ids[]')
@@ -67,11 +71,12 @@ def delete(request):
                 record.save()
             return JsonResponse({'result': True})
         except Exception as e:
-            return JsonResponse({'result': False, 'error': True, 'error_msg': str(e)})
+            return JsonResponse({'result': False, 'error': True, 'error_msg': error_text(e)})
     return JsonResponse({'result': False, 'error': True, 'error_msg': 'Geçersiz istek.'})
 
 
 @login_required(login_url='login')
+@platform_admin_required
 def change_status(request):
     if request.method == 'POST':
         ids = request.POST.getlist('ids[]')
@@ -82,12 +87,13 @@ def change_status(request):
                 record.save()
             return JsonResponse({'result': True})
         except Exception as e:
-            return JsonResponse({'result': False, 'error': True, 'error_msg': str(e)})
+            return JsonResponse({'result': False, 'error': True, 'error_msg': error_text(e)})
     return JsonResponse({'result': False, 'error': True, 'error_msg': 'Geçersiz istek.'})
 
 
 
 @login_required(login_url='login')
+@platform_admin_required
 def get_all(request):
     draw = int(request.GET['draw'])
     length = int(request.GET['length'])
@@ -102,7 +108,7 @@ def get_all(request):
     if order == 'desc':
         order_column = '-' + order_column
 
-    queryset = SmsProfiles.objects.filter(is_deleted=False).values('id', 'name', 'username', 'password', 'api_url',
+    queryset = SmsProfiles.objects.filter(is_deleted=False).values('id', 'name', 'username', 'api_url',
                                                                    'sms_header', 'sms_provider','description', 'is_active')
 
     total = queryset.count()

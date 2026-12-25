@@ -1,13 +1,16 @@
 from django.contrib.auth.decorators import login_required
 from django.http import JsonResponse
 from django.shortcuts import render, get_object_or_404
+from django.utils import timezone
 from django.views.decorators.http import require_http_methods
 
+from apps.helpers.errors import error_text
 from apps.crm.proposals.models import *
 from apps.helpers.numbers import parse_decimal_locale
 from apps.orders.models import *
 from apps.crm.packages.models import *
 from apps.roles.decorators import role_required
+from apps.stores.access import platform_admin_required
 
 
 # ----------------- yardımcılar -----------------
@@ -33,6 +36,7 @@ def create_proposal_log(proposal, user, action, description=""):
 
 
 @login_required(login_url='login')
+@platform_admin_required
 def index(request):
     """Teklifler listesi sayfası"""
     return render(request, 'management/crm/proposals/index.html', {
@@ -44,6 +48,7 @@ def index(request):
 # Mevcut get_all fonksiyonunu bu şekilde güncelleyin:
 
 @login_required(login_url='login')
+@platform_admin_required
 @require_http_methods(["GET"])
 def get_all(request):
     """DataTable için JSON listesi döndürür (Sekmeli Yapı Destekli)"""
@@ -123,7 +128,7 @@ def get_all(request):
                 'status': p.get_status_display(),
                 'status_code': p.status,
                 'grand_total': f"{p.grand_total:,.2f} {p.currency}",
-                'created_at': p.created_at.strftime('%d.%m.%Y %H:%M'),
+                'created_at': timezone.localtime(p.created_at).strftime('%d.%m.%Y %H:%M'),
             })
 
         return JsonResponse({
@@ -133,10 +138,11 @@ def get_all(request):
             "data": data
         })
     except Exception as e:
-        return JsonResponse({"error": True, "error_msg": str(e)}, status=500)
+        return JsonResponse({"error": True, "error_msg": error_text(e)}, status=500)
 
 
 @login_required(login_url='login')
+@platform_admin_required
 @transaction.atomic
 def add(request):
     """Teklif Ekleme ve Güncelleme İşlemi"""
@@ -151,11 +157,11 @@ def add(request):
             date = request.POST.get('date')
             valid_until = request.POST.get('valid_until')
             status = request.POST.get('status', 'draft')
-            currency = request.POST.get('currency', 'USD')
+            currency = request.POST.get('currency', 'EUR')
             notes = request.POST.get('notes')
 
             discount_amount = parse_decimal_locale(request.POST.get('discount_amount'), default="0")
-            tax_rate = parse_decimal_locale(request.POST.get('tax_rate'), default="20")
+            tax_rate = parse_decimal_locale(request.POST.get('tax_rate'), default="19")
 
             defaults = {
                 'lead_id': lead_id if lead_id else None,
@@ -226,7 +232,7 @@ def add(request):
             return JsonResponse({'result': True, 'id': proposal.id})
 
         except Exception as e:
-            return JsonResponse({'result': False, 'error': True, 'error_msg': str(e)}, status=500)
+            return JsonResponse({'result': False, 'error': True, 'error_msg': error_text(e)}, status=500)
 
     # GET İsteği
     lead_id = request.GET.get('lead_id')
@@ -260,6 +266,7 @@ def add(request):
 
 
 @login_required(login_url='login')
+@platform_admin_required
 @require_http_methods(["POST"])
 @transaction.atomic
 def delete(request):
@@ -283,10 +290,11 @@ def delete(request):
         Proposals.objects.filter(id__in=ids, status='draft').update(is_deleted=True, is_active=False)
         return JsonResponse({'result': True})
     except Exception as e:
-        return JsonResponse({'result': False, 'error': True, 'error_msg': str(e)}, status=500)
+        return JsonResponse({'result': False, 'error': True, 'error_msg': error_text(e)}, status=500)
 
 
 @login_required(login_url='login')
+@platform_admin_required
 @require_http_methods(["POST"])
 def update_status(request):
     """
@@ -347,10 +355,11 @@ def update_status(request):
             response_data['store'] = store_info
         return JsonResponse(response_data)
     except Exception as e:
-        return JsonResponse({'result': False, 'error': True, 'error_msg': str(e)})
+        return JsonResponse({'result': False, 'error': True, 'error_msg': error_text(e)})
 
 
 @login_required(login_url='login')
+@platform_admin_required
 @transaction.atomic
 def change_status(request):
     """Aktif/Pasif durumunu değiştir (Liste butonu için)"""
@@ -362,10 +371,11 @@ def change_status(request):
             r.save(update_fields=['is_active'])
         return JsonResponse({'result': True})
     except Exception as e:
-        return JsonResponse({'result': False, 'error': True, 'error_msg': str(e)}, status=500)
+        return JsonResponse({'result': False, 'error': True, 'error_msg': error_text(e)}, status=500)
 
 
 @login_required(login_url='login')
+@platform_admin_required
 def detail(request, pk):
     """Teklif Önizleme / Detay Sayfası"""
     proposal = get_object_or_404(Proposals, pk=pk)
@@ -375,6 +385,7 @@ def detail(request, pk):
 
 
 @login_required(login_url='login')
+@platform_admin_required
 def get_package_info(request):
     """AJAX: Paket fiyatını getir"""
     pkg_id = request.GET.get('id')
@@ -387,10 +398,11 @@ def get_package_info(request):
             'maintenance': str(pkg.maintenance_percent)
         })
     except Exception as e:
-        return JsonResponse({'result': False, 'error_msg': str(e)})
+        return JsonResponse({'result': False, 'error_msg': error_text(e)})
 
 
 @login_required(login_url='login')
+@platform_admin_required
 def get_device_info(request):
     """AJAX: Cihaz fiyatını getir"""
     dev_id = request.GET.get('id')
@@ -403,10 +415,11 @@ def get_device_info(request):
             'currency': dev.currency
         })
     except Exception as e:
-        return JsonResponse({'result': False, 'error_msg': str(e)})
+        return JsonResponse({'result': False, 'error_msg': error_text(e)})
 
 
 @login_required(login_url='login')
+@platform_admin_required
 def package_details(request, pk):
     """
     Belirli bir teklif için Modül Bazlı Paket Karşılaştırma ve Detay Tablosu (Sözleşme Eki).
@@ -427,6 +440,7 @@ def package_details(request, pk):
 
 
 @login_required(login_url='login')
+@platform_admin_required
 def history(request, pk):
     """Teklifin tarihçesini gösteren sayfa"""
     proposal = get_object_or_404(Proposals, pk=pk)

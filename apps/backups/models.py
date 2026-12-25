@@ -7,6 +7,7 @@ from django.conf import settings
 from django.utils import timezone
 from apps.stores.models import Company
 import os, uuid
+from django.utils.translation import gettext_lazy as _lazy
 
 
 class CompanyBackup(models.Model):
@@ -18,20 +19,20 @@ class CompanyBackup(models.Model):
     created_by_user = models.CharField(max_length=150, blank=True, null=True)  # Yedek alan kişi
     note = models.TextField(blank=True, null=True)
     STATUS_CHOICES = [
-        ('PENDING', 'Hazırlanıyor'),
-        ('COMPLETED', 'Tamamlandı'),
-        ('FAILED', 'Hata'),
+        ('PENDING', _lazy('Hazırlanıyor')),
+        ('COMPLETED', _lazy('Tamamlandı')),
+        ('FAILED', _lazy('Hata')),
     ]
     status = models.CharField(max_length=20, choices=STATUS_CHOICES, default='COMPLETED')
 
     class Meta:
         db_table = 'CompanyBackup'
         ordering = ['-created_at']
-        verbose_name = "Firma Yedeği"
-        verbose_name_plural = "Firma Yedekleri"
+        verbose_name = _lazy("Firma Yedeği")
+        verbose_name_plural = _lazy("Firma Yedekleri")
 
     def __str__(self):
-        return f"{self.company.title} - {self.created_at.strftime('%d.%m.%Y %H:%M')}"
+        return f"{self.company.title} - {timezone.localtime(self.created_at).strftime('%d.%m.%Y %H:%M')}"
 
     def save(self, *args, **kwargs):
         # Dosya boyutu hesaplama
@@ -64,8 +65,8 @@ class RestoreAuditLog(models.Model):
     """
 
     RESTORE_TYPES = [
-        ('FULL', 'Tam Firma Geri Yüklemesi'),
-        ('SMART', 'Akıllı Geri Yükleme (Merge)'),
+        ('FULL', _lazy('Tam Firma Geri Yüklemesi')),
+        ('SMART', _lazy('Akıllı Geri Yükleme (Merge)')),
     ]
 
     id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
@@ -73,13 +74,13 @@ class RestoreAuditLog(models.Model):
         CompanyBackup,
         on_delete=models.PROTECT,
         related_name='restore_logs',
-        help_text='Bu kaydın geri yüklendiği yedek dosyası.'
+        help_text=_lazy('Bu kaydın geri yüklendiği yedek dosyası.')
     )
     restore_type = models.CharField(
         max_length=10,
         choices=RESTORE_TYPES,
         db_index=True,
-        help_text='FULL = wipe & load, SMART = merge / upsert.'
+        help_text=_lazy('FULL = wipe & load, SMART = merge / upsert.')
     )
 
     # --- Hangi kayıt etkilendi (Generic FK) ---
@@ -89,12 +90,12 @@ class RestoreAuditLog(models.Model):
         ContentType,
         on_delete=models.SET_NULL,
         null=True, blank=True,
-        help_text='Smart restore: hangi modele ait kayıt yüklendi.'
+        help_text=_lazy('Smart restore: hangi modele ait kayıt yüklendi.')
     )
     object_id = models.UUIDField(
         null=True, blank=True,
         db_index=True,
-        help_text='Smart restore: ilgili kaydın UUID\'si.'
+        help_text=_lazy('Smart restore: ilgili kaydın UUID\'si.')
     )
     target = GenericForeignKey('content_type', 'object_id')
 
@@ -105,17 +106,17 @@ class RestoreAuditLog(models.Model):
         max_length=128,
         blank=True, null=True,
         db_index=True,
-        help_text='Smart restore çift yazım koruması için belirleyici anahtar.'
+        help_text=_lazy('Smart restore çift yazım koruması için belirleyici anahtar.')
     )
 
     # --- Audit (yedekteki orijinal alanlar dondurulmuş kopya) ---
     original_created_at = models.DateTimeField(
         null=True, blank=True,
-        help_text='Yedekteki orijinal created_at — denetim için dondurulmuş.'
+        help_text=_lazy('Yedekteki orijinal created_at — denetim için dondurulmuş.')
     )
     original_created_by = models.CharField(
         max_length=150, blank=True, null=True,
-        help_text='Yedekteki orijinal created_by — denetim için dondurulmuş.'
+        help_text=_lazy('Yedekteki orijinal created_by — denetim için dondurulmuş.')
     )
 
     # --- Restore Meta ---
@@ -125,11 +126,11 @@ class RestoreAuditLog(models.Model):
         on_delete=models.SET_NULL,
         null=True, blank=True,
         related_name='restore_actions',
-        help_text='Geri yüklemeyi tetikleyen kullanıcı.'
+        help_text=_lazy('Geri yüklemeyi tetikleyen kullanıcı.')
     )
     restore_notes = models.TextField(
         blank=True, null=True,
-        help_text='Restore sonrası özet notlar (kayıt sayısı, atlanan vs.).'
+        help_text=_lazy('Restore sonrası özet notlar (kayıt sayısı, atlanan vs.).')
     )
 
     # --- Smart Restore Şüpheli Eşleşmeler (Strateji 1 — Konservatif) ---
@@ -137,14 +138,14 @@ class RestoreAuditLog(models.Model):
     # kayıtlar var. Kullanıcı manuel inceleme listesinde bunları görür.
     similarity_warnings = models.JSONField(
         default=dict, blank=True,
-        help_text='Şüpheli eşleşmeler için potential_matches listesi.'
+        help_text=_lazy('Şüpheli eşleşmeler için potential_matches listesi.')
     )
 
     class Meta:
         db_table = 'RestoreAuditLog'
         ordering = ['-restored_at']
-        verbose_name = 'Geri Yükleme Audit Kaydı'
-        verbose_name_plural = 'Geri Yükleme Audit Kayıtları'
+        verbose_name = _lazy('Geri Yükleme Audit Kaydı')
+        verbose_name_plural = _lazy('Geri Yükleme Audit Kayıtları')
         indexes = [
             models.Index(fields=['content_type', 'object_id'], name='ral_target_idx'),
             models.Index(fields=['backup', 'restore_type'], name='ral_backup_type_idx'),
@@ -189,13 +190,13 @@ class ChunkedUploadSession(models.Model):
     """
 
     STATUS_CHOICES = [
-        ('PENDING', 'Bekliyor'),
-        ('UPLOADING', 'Yükleniyor'),
-        ('READY', 'Tamamlandı (Restore Bekliyor)'),
-        ('COMPLETED', 'Restore Edildi'),
-        ('ABORTED', 'İptal Edildi'),
-        ('FAILED', 'Hata'),
-        ('EXPIRED', 'Süresi Doldu'),
+        ('PENDING', _lazy('Bekliyor')),
+        ('UPLOADING', _lazy('Yükleniyor')),
+        ('READY', _lazy('Tamamlandı (Restore Bekliyor)')),
+        ('COMPLETED', _lazy('Restore Edildi')),
+        ('ABORTED', _lazy('İptal Edildi')),
+        ('FAILED', _lazy('Hata')),
+        ('EXPIRED', _lazy('Süresi Doldu')),
     ]
 
     DEFAULT_TTL_HOURS = 24
@@ -206,40 +207,40 @@ class ChunkedUploadSession(models.Model):
         on_delete=models.SET_NULL,
         null=True, blank=True,
         related_name='chunked_uploads',
-        help_text='Yüklemeyi başlatan kullanıcı.'
+        help_text=_lazy('Yüklemeyi başlatan kullanıcı.')
     )
     store_id = models.UUIDField(
         db_index=True,
-        help_text='Hedef mağaza UUID — restore bu mağazaya yapılacak.'
+        help_text=_lazy('Hedef mağaza UUID — restore bu mağazaya yapılacak.')
     )
     backup_id = models.UUIDField(
         blank=True, null=True, db_index=True,
-        help_text='Opsiyonel: paketin geldiği yedek (audit referans).'
+        help_text=_lazy('Opsiyonel: paketin geldiği yedek (audit referans).')
     )
     filename = models.CharField(
         max_length=255,
-        help_text='Yüklenen dosyanın orijinal adı.'
+        help_text=_lazy('Yüklenen dosyanın orijinal adı.')
     )
     total_size = models.BigIntegerField(
-        help_text='Toplam dosya boyutu (byte).'
+        help_text=_lazy('Toplam dosya boyutu (byte).')
     )
     total_chunks = models.IntegerField(
-        help_text='Beklenen toplam parça sayısı.'
+        help_text=_lazy('Beklenen toplam parça sayısı.')
     )
     chunk_size = models.IntegerField(
-        help_text='Sabit parça boyutu (byte) — son parça hariç.'
+        help_text=_lazy('Sabit parça boyutu (byte) — son parça hariç.')
     )
     received_chunks = models.IntegerField(
         default=0,
-        help_text='Şu ana kadar başarıyla alınan parça sayısı.'
+        help_text=_lazy('Şu ana kadar başarıyla alınan parça sayısı.')
     )
     received_bytes = models.BigIntegerField(
         default=0,
-        help_text='Şu ana kadar yazılan byte sayısı.'
+        help_text=_lazy('Şu ana kadar yazılan byte sayısı.')
     )
     temp_file_path = models.CharField(
         max_length=500,
-        help_text='Sunucuda parçaların append edildiği dosya yolu.'
+        help_text=_lazy('Sunucuda parçaların append edildiği dosya yolu.')
     )
     status = models.CharField(
         max_length=20,
@@ -249,20 +250,20 @@ class ChunkedUploadSession(models.Model):
     )
     error_message = models.TextField(
         blank=True, null=True,
-        help_text='FAILED ise hata detayı.'
+        help_text=_lazy('FAILED ise hata detayı.')
     )
     created_at = models.DateTimeField(auto_now_add=True, db_index=True)
     updated_at = models.DateTimeField(auto_now=True)
     expires_at = models.DateTimeField(
         db_index=True,
-        help_text='Bu zamandan sonra cleanup task tarafından silinir.'
+        help_text=_lazy('Bu zamandan sonra cleanup task tarafından silinir.')
     )
 
     class Meta:
         db_table = 'ChunkedUploadSession'
         ordering = ['-created_at']
-        verbose_name = 'Parçalı Yükleme Oturumu'
-        verbose_name_plural = 'Parçalı Yükleme Oturumları'
+        verbose_name = _lazy('Parçalı Yükleme Oturumu')
+        verbose_name_plural = _lazy('Parçalı Yükleme Oturumları')
         indexes = [
             models.Index(fields=['user', 'status'], name='cus_user_status_idx'),
             models.Index(fields=['status', 'expires_at'], name='cus_status_expiry_idx'),

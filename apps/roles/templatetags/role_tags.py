@@ -91,7 +91,7 @@ def _role_perm_codes(user) -> Set[str]:
     else:
         codes = set(
             RoleDetail.objects.filter(
-                role_id=role_id, status=True
+                role_id=role_id, role__is_active=True, role__is_deleted=False, status=True
             ).values_list("permission__code", flat=True).distinct()
         )
 
@@ -135,3 +135,12 @@ def menu_allowed(user, perm_code: str) -> bool:
     # 4. Mağaza personeli + işlevsel kod → sadece efektif havuz
     store_perms = _package_perm_codes(user)
     return perm_code in store_perms
+
+@register.filter
+def can_manage_demos(user) -> bool:
+    """Demo Mağazalar menüsü: yalnız platform yönetimi (demo_mode.can_manage_demo_stores)."""
+    from apps.stores.demo_mode import can_manage_demo_stores
+    try:
+        return can_manage_demo_stores(user)
+    except Exception:
+        return False

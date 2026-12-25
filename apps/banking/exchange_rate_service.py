@@ -21,6 +21,27 @@ from decimal import Decimal
 from typing import Optional
 
 
+RATE_TOLERANCE = Decimal('0.05')
+
+
+def trusted_has_rate(posted, *, store, customer=None) -> Optional[Decimal]:
+    """Ekrandan gelen has kuru, sunucunun bildiği kurlara yakınsa aynen; değilse None.
+
+    Bilinen kurlar: anlık alış, anlık satış ve (varsa) müşterinin açık bakiyesinin kuru.
+    Hiç kur okunamıyorsa karşılaştırma yapılamaz; gelen değer kullanılır.
+    """
+    from apps.stores.services import compute_store_has_tl
+    known = [get_current_has_rate(store), *compute_store_has_tl(store)]
+    if customer is not None:
+        known.append(customer.effective_rate_tl)
+    known = [Decimal(rate) for rate in known if rate and rate > 0]
+    if not posted.is_finite() or posted <= 0:
+        return None
+    if known and not (min(known) * (1 - RATE_TOLERANCE) <= posted <= max(known) * (1 + RATE_TOLERANCE)):
+        return None
+    return posted
+
+
 def get_current_has_rate(store=None) -> Optional[Decimal]:
     """1 gr Has Altın'ın güncel TL ALIŞ kuru.
 

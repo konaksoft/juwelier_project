@@ -1,4 +1,5 @@
 {% extends 'management/base.html' %}
+{% load i18n kp_i18n %}
 {% load static %}
 
 <!-- ═══════════════════════════════════════════════════════════════════════════ -->
@@ -9,7 +10,12 @@
 
 {% block header %}
     <style>
-        .pool-page-wrap { padding: 1rem 2rem 2rem; max-width: 1600px; margin: 0 auto; }
+        .pool-page-wrap { padding: 1rem 2rem 2rem; max-width: 1600px; margin: 0 auto; width: 100%; min-width: 0; }
+        @media (max-width: 575px) {
+            .pool-page-wrap { padding: .75rem .75rem 1.5rem; }
+            .pool-hero-title .pool-meta { flex-wrap: wrap; }
+            .pool-advanced-filters > div { min-width: 0; }
+        }
         .pool-breadcrumb { font-size: 0.85rem; color: #7e8299; margin-bottom: 0.75rem; }
         .pool-breadcrumb a { color: #5e6278; text-decoration: none; }
         .pool-breadcrumb a:hover { color: #009ef7; text-decoration: underline; }
@@ -49,18 +55,19 @@
         .pool-metric .unit { font-size: 0.8rem; color: #a1a5b7; font-weight: 500; margin-left: 0.25rem; }
         .pool-metric .sub { font-size: 0.7rem; color: #a1a5b7; margin-top: 0.25rem; }
 
+        /* Filtre çubuğu — KOMPAKT (problem 2.2) */
         .pool-filters {
-            background: #fff; border: 1px solid #e4e6ef; border-radius: 0.75rem;
-            padding: 1rem 1.25rem; margin-bottom: 1rem;
+            background: #fff; border: 1px solid #e4e6ef; border-radius: 0.65rem;
+            padding: 0.6rem 0.85rem; margin-bottom: 0.75rem;
         }
         .pool-quick-filters {
-            display: flex; flex-wrap: wrap; gap: 0.4rem; margin-bottom: 0.85rem;
-            padding-bottom: 0.85rem; border-bottom: 1px dashed #e4e6ef;
+            display: flex; flex-wrap: wrap; gap: 0.3rem; margin-bottom: 0.55rem;
+            padding-bottom: 0.55rem; border-bottom: 1px dashed #e4e6ef;
         }
         .pool-quick-filters .qf-btn {
             border: 1px solid #e4e6ef; background: #fff; color: #5e6278;
-            padding: 0.35rem 0.85rem; border-radius: 1.25rem; font-size: 0.78rem;
-            cursor: pointer; transition: all .15s;
+            padding: 0.22rem 0.6rem; border-radius: 1.25rem; font-size: 0.72rem;
+            line-height: 1.3; cursor: pointer; transition: all .15s;
         }
         .pool-quick-filters .qf-btn:hover { background: #f5f5f5; }
         .pool-quick-filters .qf-btn.active {
@@ -70,22 +77,24 @@
         .pool-advanced-filters {
             display: grid;
             grid-template-columns: 1fr 1fr 1.4fr 1.6fr auto auto;
-            gap: 0.6rem; align-items: end;
+            gap: 0.5rem; align-items: end;
         }
         @media (max-width: 991px) { .pool-advanced-filters { grid-template-columns: 1fr 1fr; } }
         .pool-advanced-filters label {
-            font-size: 0.7rem; color: #7e8299; text-transform: uppercase;
-            letter-spacing: 0.04em; font-weight: 600; display: block; margin-bottom: 0.25rem;
+            font-size: 0.66rem; color: #7e8299; text-transform: uppercase;
+            letter-spacing: 0.04em; font-weight: 600; display: block; margin-bottom: 0.15rem;
         }
         .pool-advanced-filters .form-control,
-        .pool-advanced-filters .form-select { height: 2.5rem; font-size: 0.85rem; }
+        .pool-advanced-filters .form-select { height: 2.2rem; font-size: 0.82rem; }
+        .pool-advanced-filters .btn { padding: 0.4rem 0.85rem; font-size: 0.82rem; }
 
         .filter-active-banner {
             background: #fff8e1; border: 1px solid #f1c40f; border-radius: 0.5rem;
-            padding: 0.65rem 1rem; margin-bottom: 1rem;
+            padding: 0.4rem 0.85rem; margin-bottom: 0.75rem;
             display: flex; align-items: center; justify-content: space-between;
-            font-size: 0.82rem;
+            gap: 0.75rem; font-size: 0.78rem;
         }
+        .filter-active-banner .btn { padding: 0.25rem 0.6rem; font-size: 0.74rem; }
 
         .pool-ledger-card {
             background: #fff; border: 1px solid #e4e6ef; border-radius: 0.75rem;
@@ -238,11 +247,11 @@
 <div class="pool-page-wrap">
 
     <div class="pool-breadcrumb">
-        <a href="{% url 'bracelets:index' %}">Bilezik</a>
+        <a href="{% url 'bracelets:index' %}">{% trans "Bilezik" %}</a>
         <span class="sep">›</span>
         <a href="{{ back_url }}">{{ back_label }}</a>
         <span class="sep">›</span>
-        <span class="text-gray-700">{{ pool_name }} Havuzu</span>
+        <span class="text-gray-700">{{ pool_name }} {% trans "Havuzu" %}</span>
     </div>
 
     <div class="pool-hero">
@@ -250,26 +259,26 @@
             <h1>
                 {{ pool_name }}
                 <span class="text-muted fw-normal" style="font-size:1rem;margin-left:0.5rem;">
-                    Havuzu
+                    {% trans "Havuzu" %}
                 </span>
             </h1>
             <div class="pool-meta">
                 {% if is_active %}
-                    <span class="badge badge-light-success">Aktif</span>
+                    <span class="badge badge-light-success">{% trans "Aktif" %}</span>
                 {% else %}
-                    <span class="badge badge-light-danger">Pasif</span>
+                    <span class="badge badge-light-danger">{% trans "Pasif" %}</span>
                 {% endif %}
                 <span class="badge badge-light-warning">
-                    <i class="fa-solid fa-link me-1"></i>BİLEZİK
+                    <i class="fa-solid fa-link me-1"></i>{% trans "BİLEZİK" %}
                 </span>
-                <span class="badge badge-light">{{ pool_milyem }} milyem</span>
+                <span class="badge badge-light">{{ pool_milyem }} {% trans "milyem" %}</span>
 
                 {% if active_purchase_count > 0 %}
                 <button type="button" id="btn_bulk_cancel"
                         class="btn btn-sm btn-light-danger ms-2"
-                        title="Bu havuzdaki tüm aktif {{ active_purchase_count }} alış kaydını tek seferde iptal eder. Audit trail korunur (REVERSAL satırları yazılır).">
+                        title="{% trans "Bu havuzdaki tüm aktif" %} {{ active_purchase_count }} {% trans "alış (PURCHASE) kaydını tek seferde iptal eder. Bu sayı FİLTREDEN BAĞIMSIZDIR; Dönüşüm ve sistem hareketleri dahil değildir. Audit trail korunur (REVERSAL satırları yazılır)." %}">
                     <i class="fa-solid fa-broom me-1"></i>
-                    Tüm Aktif İşlemleri İptal Et
+                    {% trans "Tüm Aktif İşlemleri İptal Et" %}
                     <span class="badge badge-circle badge-danger ms-1" style="font-size:0.7rem;">{{ active_purchase_count }}</span>
                 </button>
                 {% endif %}
@@ -278,30 +287,34 @@
 
         <div class="pool-metric-grid">
             <div class="pool-metric">
-                <div class="label"><i class="fa-solid fa-weight-scale"></i>Güncel Gram</div>
+                <div class="label"><i class="fa-solid fa-weight-scale"></i>{% trans "Güncel Gram" %}</div>
                 <div class="value" id="metric_gram">{{ current_gram }}<span class="unit">gr</span></div>
-                <div class="sub">Anlık envanter</div>
+                <div class="sub">{% trans "Anlık envanter" %}</div>
             </div>
             <div class="pool-metric metric-wac">
                 <div class="label">
-                    <i class="fa-solid fa-tag"></i>WAC (Hs/gr)
-                    <span title="Ağırlıklı Ortalama Maliyet — tüm aktif girişlerin gram-ağırlıklı ortalaması."
+                    <i class="fa-solid fa-tag"></i>{% trans "Birim Maliyet (Hs/gr)" %}
+                    <span title="{% trans "Ağırlıklı Ortalama Maliyet — tüm aktif girişlerin gram-ağırlıklı ortalaması." %}"
                           style="cursor:help;color:#a1a5b7;">
                         <i class="fa-solid fa-circle-info" style="font-size:0.7rem;"></i>
                     </span>
                 </div>
                 <div class="value" id="metric_wac">{{ wac_hs }}</div>
-                <div class="sub">Birim Has cinsinden</div>
+                <div class="sub">{% trans "Birim Has cinsinden" %}</div>
             </div>
             <div class="pool-metric metric-value">
-                <div class="label"><i class="fa-solid fa-coins"></i>Toplam Değer</div>
+                <div class="label"><i class="fa-solid fa-coins"></i>{% trans "Toplam Değer" %}</div>
                 <div class="value" id="metric_total_value">{{ total_value_hs }}<span class="unit">Hs</span></div>
-                <div class="sub">Gram × WAC</div>
+                <div class="sub">{% trans "Gram × Birim Maliyet" %}</div>
             </div>
             <div class="pool-metric metric-count">
-                <div class="label"><i class="fa-solid fa-list"></i>İşlem Sayısı</div>
+                <div class="label"><i class="fa-solid fa-list"></i>{% trans "İşlem Sayısı" %}</div>
                 <div class="value">{{ ledger_count }}</div>
-                <div class="sub">Son: {{ last_activity_date }}</div>
+                <div class="sub">
+                    {% trans "Aktif alış:" %} <b>{{ active_purchase_count }}</b> ·
+                    Filtrede: <b id="metric_filtered_count">—</b>
+                </div>
+                <div class="sub" style="margin-top:2px;">{% trans "Son:" %} {{ last_activity_date }}</div>
             </div>
         </div>
     </div>
@@ -310,85 +323,126 @@
     {% if pool_is_empty %}
     <div class="pool-empty-state" id="pool_empty_state">
         <div class="empty-icon"><i class="fa-solid fa-box-open"></i></div>
-        <h6>Bu havuz şu an boş</h6>
-        <p>Havuzda aktif stok bulunmuyor. Son işlem tarihi: <b>{{ last_activity_date }}</b></p>
+        <h6>{% trans "Bu havuz şu an boş" %}</h6>
+        <p>{% trans "Havuzda aktif stok bulunmuyor. Son işlem tarihi:" %} <b>{{ last_activity_date }}</b></p>
         <small>
             <i class="fa-solid fa-shield-halved me-1 text-success"></i>
-            Audit trail dokunulmaz: tüm geçmiş kayıtlar saklanmaktadır.
-            Geçmişi görmek için yukarıdaki <b>"Tüketilmişi Göster"</b> butonunu açın
-            veya <b>"Tüm Geçmişi Göster"</b> ile tarih filtresini genişletin.
+            {% trans "Audit trail dokunulmaz: tüm geçmiş kayıtlar saklanmaktadır. Geçmişi görmek için yukarıdaki" %} <b>{% trans '"Tüketilmişi Göster"' %}</b> {% trans "butonunu açın veya" %} <b>{% trans '"Tüm Geçmişi Göster"' %}</b> {% trans "ile tarih filtresini genişletin." %}
         </small>
     </div>
     {% endif %}
 
+    <style>
+        /* Filtre kartı — Türkiye düzeni: tüm kontroller 42px, düğmeler hizalı, telefonda alt alta */
+        .pool-filters .pool-quick-filters { display: flex; flex-wrap: wrap; align-items: center; gap: .4rem; }
+        .pool-filters .pool-quick-filters .qf-btn { height: 32px; display: inline-flex; align-items: center; }
+        .pool-filters .pool-advanced-filters {
+            display: grid; gap: .75rem; align-items: end;
+            grid-template-columns: minmax(0,1fr) minmax(0,1fr) minmax(0,1.3fr) minmax(0,1.6fr) auto auto;
+        }
+        .pool-filters .pool-advanced-filters > div { min-width: 0; }
+        .pool-filters .pool-advanced-filters .form-control,
+        .pool-filters .pool-advanced-filters .form-select,
+        .pool-filters .pool-advanced-filters .btn {
+            height: 42px; min-height: 42px; line-height: 1.5;
+            padding-top: 0; padding-bottom: 0; font-size: .85rem;
+        }
+        .pool-filters .pool-advanced-filters .form-control,
+        .pool-filters .pool-advanced-filters .form-select { padding-left: .9rem; }
+        .pool-filters .pool-advanced-filters .form-select {
+            padding-right: 2.25rem; text-overflow: ellipsis; white-space: nowrap; overflow: hidden;
+        }
+        .pool-filters .pool-advanced-filters .btn {
+            display: inline-flex; align-items: center; justify-content: center; padding-left: 1.1rem; padding-right: 1.1rem;
+        }
+        .pool-filters .pool-advanced-filters label:empty,
+        .pool-filters .pool-advanced-filters label { min-height: 1rem; }
+        .pool-filters .filter-active-banner { margin: .9rem 0 0; display: flex; flex-wrap: wrap; align-items: center; gap: .5rem .75rem; line-height: 1.6; }
+        .pool-filters .filter-active-banner > div { flex: 1 1 260px; min-width: 0; }
+        @media (max-width: 1199px) {
+            .pool-filters .pool-advanced-filters { grid-template-columns: repeat(2, minmax(0,1fr)); }
+            .pool-filters .pool-advanced-filters > div:nth-last-child(-n+2) label { display: none; }
+        }
+        @media (max-width: 575px) {
+            .pool-filters .pool-advanced-filters { grid-template-columns: minmax(0,1fr) minmax(0,1fr); gap: .6rem; }
+            .pool-filters .pool-advanced-filters > div:nth-child(-n+4) { grid-column: 1 / -1; }
+            .pool-filters .pool-advanced-filters .btn { width: 100%; }
+            .pool-filters .pool-quick-filters .pd-qf-label { flex-basis: 100%; }
+            .pool-filters .pool-quick-filters span[style*="flex:1"] { display: none; }
+            .pool-filters .filter-active-banner .btn { margin-left: auto; }
+        }
+        /* Telefonda başlık rozetleri ve "Tüm Aktif İşlemleri İptal Et" sayfayı taşırmasın */
+        .pool-hero-title .pool-meta { min-width: 0; max-width: 100%; }
+        @media (max-width: 575px) { .pool-hero-title .pool-meta .btn { white-space: normal; margin-left: 0 !important; } }
+    </style>
     <div class="pool-filters">
         <div class="pool-quick-filters">
             <span style="font-size:0.72rem;color:#7e8299;text-transform:uppercase;letter-spacing:0.04em;
                          font-weight:600;align-self:center;margin-right:0.5rem;">
-                Hızlı Filtreler:
+                {% trans "Hızlı Filtreler:" %}
             </span>
-            <button type="button" class="qf-btn" data-qf="all">Tümü</button>
+            <button type="button" class="qf-btn" data-qf="all">{% trans "Tümü" %}</button>
             <button type="button" class="qf-btn" data-qf="in">
-                <i class="fa-solid fa-arrow-down me-1"></i>Sadece Girişler
+                <i class="fa-solid fa-arrow-down me-1"></i>{% trans "Sadece Girişler" %}
             </button>
             <button type="button" class="qf-btn" data-qf="out">
-                <i class="fa-solid fa-arrow-up me-1"></i>Sadece Çıkışlar
+                <i class="fa-solid fa-arrow-up me-1"></i>{% trans "Sadece Çıkışlar" %}
             </button>
             <!-- UX FAZ A2 — Varsayılan: iptaller gizli. Buton etkin olduğunda iptaller görünür. -->
             <button type="button" class="qf-btn" data-qf="hide_cancel"
-                    title="Varsayılan olarak iptal edilen işlemler gizlidir; tümünü görmek için tıklayın.">
-                <i class="fa-solid fa-eye me-1"></i>İptal Edilenleri Göster
+                    title="{% trans "Varsayılan olarak iptal edilen işlemler gizlidir; tümünü görmek için tıklayın." %}">
+                <i class="fa-solid fa-eye me-1"></i>{% trans "İptal Edilenleri Göster" %}
             </button>
             <!-- FAZ 22 — Active Stock Origin View — Tüketilmiş kayıt toggle'ı -->
             <button type="button" class="qf-btn" data-qf="show_consumed"
-                    title="Varsayılan olarak içeride hiç gramı kalmamış (tüketilmiş) işlemler gizlidir. Buton etkin olduğunda tüm geçmiş satırları görünür.">
-                <i class="fa-solid fa-clock-rotate-left me-1"></i>Tüketilmişi Göster
+                    title="{% trans "Varsayılan olarak içeride hiç gramı kalmamış (tüketilmiş) işlemler gizlidir. Buton etkin olduğunda tüm geçmiş satırları görünür." %}">
+                <i class="fa-solid fa-clock-rotate-left me-1"></i>{% trans "Tüketilmişi Göster" %}
             </button>
             <button type="button" class="qf-btn" data-qf="show_all_history">
-                <i class="fa-solid fa-clock-rotate-left me-1"></i>Tüm Geçmişi Göster
+                <i class="fa-solid fa-clock-rotate-left me-1"></i>{% trans "Tüm Geçmişi Göster" %}
             </button>
             <span style="flex:1"></span>
             <button type="button" class="qf-btn" data-qf="reset">
-                <i class="fa-solid fa-rotate-left me-1"></i>Sıfırla
+                <i class="fa-solid fa-rotate-left me-1"></i>{% trans "Sıfırla" %}
             </button>
         </div>
 
         <div class="pool-advanced-filters">
             <div>
-                <label for="f_date_from">Başlangıç</label>
+                <label for="f_date_from">{% trans "Başlangıç" %}</label>
                 <input type="date" id="f_date_from" class="form-control"
                        value="{{ default_date_from }}"
                        data-default="{{ default_date_from }}"/>
             </div>
             <div>
-                <label for="f_date_to">Bitiş</label>
+                <label for="f_date_to">{% trans "Bitiş" %}</label>
                 <input type="date" id="f_date_to" class="form-control"
                        value="{{ default_date_to }}"
                        data-default="{{ default_date_to }}"/>
             </div>
             <div>
-                <label for="f_supplier">Tedarikçi</label>
+                <label for="f_supplier">{% trans "Tedarikçi" %}</label>
                 <select id="f_supplier" class="form-select">
-                    <option value="">Tümü</option>
+                    <option value="">{% trans "Tüm tedarikçiler" %}</option>
                     {% for s in suppliers %}
                         <option value="{{ s.id }}">{{ s.company_name }}</option>
                     {% endfor %}
                 </select>
             </div>
             <div>
-                <label for="f_search">Ara</label>
+                <label for="f_search">{% trans "Ara" %}</label>
                 <input type="text" id="f_search" class="form-control"
-                       placeholder="Tedarikçi adı, referans no veya açıklama..."/>
+                       placeholder="{% trans "Tedarikçi adı, referans no veya açıklama..." %}"/>
             </div>
             <div>
                 <label>&nbsp;</label>
                 <button type="button" id="btn_apply_filters" class="btn btn-primary">
-                    <i class="fa-solid fa-filter me-1"></i>Filtrele
+                    <i class="fa-solid fa-filter me-1"></i>{% trans "Filtrele" %}
                 </button>
             </div>
             <div>
                 <label>&nbsp;</label>
-                <button type="button" id="btn_clear_filters" class="btn btn-light">Temizle</button>
+                <button type="button" id="btn_clear_filters" class="btn btn-light">{% trans "Temizle" %}</button>
             </div>
         </div>
 
@@ -398,7 +452,7 @@
                 <span id="filter_banner_text"></span>
             </div>
             <button type="button" class="btn btn-sm btn-light" id="btn_remove_filter">
-                Filtreyi Kaldır
+                {% trans "Filtreyi Kaldır" %}
             </button>
         </div>
     </div>
@@ -406,26 +460,26 @@
     <div class="pool-ledger-card">
         <h5 class="mb-3" style="font-size:0.95rem;color:#181c32;">
             <i class="fa-solid fa-clock-rotate-left me-1 text-muted"></i>
-            İşlem Geçmişi (Append-Only StockLedger)
+            {% trans "İşlem Geçmişi (değiştirilemez kayıt)" %}
         </h5>
         <div class="table-responsive">
             <table id="pool_ledger_table" class="table align-middle table-row-dashed gy-3">
                 <thead>
                 <tr>
                     <th style="width:30px;"></th>
-                    <th title="İşlemin gerçekleşme tarihi">Tarih</th>
-                    <th title="StockLedger reason kodu">İşlem Tipi</th>
-                    <th title="Tedarikçi, müşteri veya kaynak etiketi">Tedarikçi / Kaynak</th>
-                    <th class="text-end" title="Bu işlemdeki gram (giriş +, çıkış -)">Gram (±)</th>
-                    <th class="text-end" title="O işlemin birim Has maliyeti">Birim (Hs/gr)</th>
-                    <th class="text-end" title="O işlemin toplam Has değeri">Tutar (Hs)</th>
-                    <th class="text-end" title="O işlem sonrası havuzun gram bakiyesi">
-                        Bakiye (gr)
+                    <th title="{% trans "İşlemin gerçekleşme tarihi" %}">{% trans "Tarih" %}</th>
+                    <th title="{% trans "Hareketin sistemdeki kayıt tipi" %}">{% trans "İşlem Tipi" %}</th>
+                    <th title="{% trans "Tedarikçi, müşteri veya kaynak etiketi" %}">{% trans "Tedarikçi / Kaynak" %}</th>
+                    <th class="text-end" title="{% trans "Bu işlemdeki gram (giriş +, çıkış -)" %}">{% trans "Gram (±)" %}</th>
+                    <th class="text-end" title="{% trans "O işlemin birim Has maliyeti" %}">{% trans "Birim (Hs/gr)" %}</th>
+                    <th class="text-end" title="{% trans "O işlemin toplam Has değeri" %}">{% trans "Tutar (Hs)" %}</th>
+                    <th class="text-end" title="{% trans "O işlem sonrası havuzun gram bakiyesi" %}">
+                        {% trans "Bakiye (gr)" %}
                         <i class="fa-solid fa-circle-info" style="font-size:0.7rem;color:#a1a5b7;"></i>
                     </th>
-                    <th title="Sistem referans numarası (son 6 hane)">Ref. No</th>
-                    <th>Durum</th>
-                    <th class="text-center">İşlem</th>
+                    <th title="{% trans "Sistem referans numarası (son 6 hane)" %}">{% trans "Ref. No" %}</th>
+                    <th>{% trans "Durum" %}</th>
+                    <th class="text-center">{% trans "İşlem" %}</th>
                 </tr>
                 </thead>
                 <tbody></tbody>
@@ -442,19 +496,19 @@
         <div class="modal-content">
             <div class="modal-header">
                 <h5 class="modal-title" id="processDetailModalLabel">
-                    <i class="fa-solid fa-file-invoice me-2"></i>İşlem Detayı
+                    <i class="fa-solid fa-file-invoice me-2"></i>{% trans "İşlem Detayı" %}
                 </h5>
-                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Kapat"></button>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="{% trans "Kapat" %}"></button>
             </div>
             <div class="modal-body" id="processDetailModalBody">
                 <div class="pdm-empty">
                     <i class="fa-solid fa-spinner fa-spin" style="font-size:1.6rem;"></i>
-                    <div class="mt-2">İşlem detayı yükleniyor...</div>
+                    <div class="mt-2">{% trans "İşlem detayı yükleniyor..." %}</div>
                 </div>
             </div>
             <div class="modal-footer">
                 <button type="button" class="btn btn-light" data-bs-dismiss="modal">
-                    <i class="fa-solid fa-xmark me-1"></i>Kapat
+                    <i class="fa-solid fa-xmark me-1"></i>{% trans "Kapat" %}
                 </button>
             </div>
         </div>
@@ -479,7 +533,7 @@
     const ACTIVE_PURCHASE_COUNT = parseInt("{{ active_purchase_count }}", 10) || 0;
 
     function fmt3(v) {
-        return Number(v || 0).toLocaleString('tr-TR', {
+        return Number(v || 0).toLocaleString((window.KP_LANG === 'en' ? 'en-GB' : 'tr-TR'), {
             minimumFractionDigits: 3, maximumFractionDigits: 3
         });
     }
@@ -528,15 +582,15 @@
     function buildFilterBannerText() {
         const parts = [];
         if (currentFilters.date_from || currentFilters.date_to) {
-            parts.push('Tarih: ' + (currentFilters.date_from || '...') + ' → ' + (currentFilters.date_to || '...'));
+            parts.push('{% tjs "Tarih:" %} ' + (currentFilters.date_from || '...') + ' → ' + (currentFilters.date_to || '...'));
         }
         if (currentFilters.supplier_id) {
             const txt = $('#f_supplier option:selected').text();
-            parts.push('Tedarikçi: ' + txt);
+            parts.push('{% tjs "Tedarikçi:" %} ' + txt);
         }
-        if (currentFilters.direction === 'IN') parts.push('Sadece Girişler');
-        if (currentFilters.direction === 'OUT') parts.push('Sadece Çıkışlar');
-        if (!currentFilters.hide_cancelled) parts.push('İptal Edilenler Görünür');
+        if (currentFilters.direction === 'IN') parts.push('{% tjs "Sadece Girişler" %}');
+        if (currentFilters.direction === 'OUT') parts.push('{% tjs "Sadece Çıkışlar" %}');
+        if (!currentFilters.hide_cancelled) parts.push('{% tjs "İptal Edilenler Görünür" %}');
         if (currentFilters.search) parts.push('Arama: "' + currentFilters.search + '"');
         return parts.join(' · ');
     }
@@ -548,9 +602,11 @@
             banner.style.display = 'none';
             return;
         }
+        // Kapsam netleştirme (problem 2.1): filtreli/toplam/aktif-alış birlikte.
         document.getElementById('filter_banner_text').innerHTML =
-            '<b>Filtre aktif:</b> ' + escapeHtml(txt) +
-            ' &nbsp;·&nbsp; ' + visibleCount + ' / ' + totalCount + ' işlem';
+            '<b>{% tjs "Filtre aktif:" %}</b> ' + escapeHtml(txt) +
+            ' &nbsp;·&nbsp; Filtrede <b>' + visibleCount + '</b> / Havuzda <b>' + totalCount + '</b> {% tjs "işlem" %}' +
+            ' &nbsp;·&nbsp; <b>' + ACTIVE_PURCHASE_COUNT + '</b> {% tjs "aktif alış" %}';
         banner.style.display = 'flex';
     }
 
@@ -579,7 +635,10 @@
                     });
                 },
                 dataSrc: function (json) {
-                    updateFilterBanner(json.recordsFiltered || 0, json.recordsTotal || 0);
+                    const filtered = json.recordsFiltered || 0;
+                    updateFilterBanner(filtered, json.recordsTotal || 0);
+                    const mfc = document.getElementById('metric_filtered_count');
+                    if (mfc) mfc.textContent = filtered;
                     return json.data || [];
                 }
             },
@@ -588,7 +647,7 @@
                     data: null, orderable: false, className: 'text-center',
                     render: function (_d, _t, row) {
                         if (row.can_cancel) {
-                            return '<button type="button" class="btn btn-sm btn-icon btn-light row-expand" title="İptal akışını başlat">' +
+                            return '<button type="button" class="btn btn-sm btn-icon btn-light row-expand" title="{% tjs "İptal akışını başlat" %}">' +
                                    '<i class="fa-solid fa-chevron-down"></i></button>';
                         }
                         return '';
@@ -603,13 +662,13 @@
                 {
                     data: 'type_label',
                     render: function (d, _t, row) {
-                        const cls = 'badge badge-light-' + (row.type_color || 'secondary');
+                        const cls = '{% tjs "badge badge-light-" %}' + (row.type_color || 'secondary');
                         const arrow = row.direction === 'IN'
                             ? '<i class="fa-solid fa-arrow-down me-1"></i>'
                             : '<i class="fa-solid fa-arrow-up me-1"></i>';
                         if (row.is_cancellation) {
                             return '<span class="badge badge-light-danger" style="text-decoration:line-through;">' +
-                                   '<i class="fa-solid fa-rotate-left me-1"></i>İPTAL</span>';
+                                   '<i class="fa-solid fa-rotate-left me-1"></i>{% tjs "İPTAL" %}</span>';
                         }
                         return '<span class="' + cls + '">' + arrow + escapeHtml(d) + '</span>';
                     }
@@ -624,16 +683,20 @@
                         else if (row.source_kind === 'initial') icon = 'fa-flag';
                         else if (row.source_kind === 'adjustment') icon = 'fa-pen';
                         else if (row.source_kind === 'conversion') icon = 'fa-shuffle';
-                        // FAZ 19 / Bulgu B — İşçilik milyem badge
+                        // FAZ 19 / Bulgu B — İşçilik milyem badge (soft, okunaklı)
                         let iscilikBadge = '';
                         if (row.iscilik_milyem) {
                             iscilikBadge = ' <span class="badge badge-light-warning ms-1" ' +
-                                'title="İşçilik milyemi (raporlama amaçlı; WAC\'a dahil değildir)">' +
+                                'style="font-size:0.68rem;" ' +
+                                'title="{% tjs "İşçilik milyemi (raporlama amaçlı; birim maliyete dahil değildir)" %}">' +
                                 '<i class="fa-solid fa-screwdriver-wrench me-1"></i>' +
-                                'İşç: ' + escapeHtml(row.iscilik_milyem) + '</span>';
+                                '{% tjs "İşçilik:" %} ' + escapeHtml(row.iscilik_milyem) + '</span>';
                         }
-                        return '<i class="fa-solid ' + icon + ' me-1 text-muted"></i>' +
-                               escapeHtml(d) + iscilikBadge;
+                        // İki satırlı düzen (problem 2.3): üst = ikon + ad (koyu, ellipsis+title).
+                        const nameHtml = '<span class="fw-semibold text-gray-800 d-inline-block text-truncate align-middle" ' +
+                            'style="max-width:190px;" title="' + escapeHtml(d) + '">' + escapeHtml(d) + '</span>';
+                        return '<div><i class="fa-solid ' + icon + ' me-1 text-muted"></i>' +
+                               nameHtml + iscilikBadge + '</div>';
                     }
                 },
                 {
@@ -676,26 +739,26 @@
                 {
                     data: null,
                     render: function (_d, _t, row) {
-                        if (row.is_cancellation) return '<span class="badge badge-light-warning">REVERSAL</span>';
-                        if (row.is_cancelled) return '<span class="badge badge-light-danger">İptal Edildi</span>';
+                        if (row.is_cancellation) return '<span class="badge badge-light-warning">{% tjs "REVERSAL" %}</span>';
+                        if (row.is_cancelled) return '<span class="badge badge-light-danger">{% tjs "İptal Edildi" %}</span>';
                         // FAZ 22 — FIFO durumu
                         if (row.is_consumed) {
-                            return '<span class="badge-consumed" title="Bu girişin gramı havuzdan tamamen tüketildi (FIFO).">' +
-                                   '<i class="fa-solid fa-circle-minus me-1"></i>Tüketildi</span>';
+                            return '<span class="badge-consumed" title="{% tjs "Bu girişin gramı havuzdan tamamen tüketildi (FIFO)." %}">' +
+                                   '<i class="fa-solid fa-circle-minus me-1"></i>{% tjs "Tüketildi" %}</span>';
                         }
                         if (row.is_partial && row.remaining_gram) {
-                            return '<span class="badge-partial" title="Bu girişin bir kısmı havuzda hâlâ duruyor.">' +
-                                   '<i class="fa-solid fa-hourglass-half me-1"></i>Kalan: ' + escapeHtml(row.remaining_gram) + ' gr</span>';
+                            return '<span class="badge-partial" title="{% tjs "Bu girişin bir kısmı havuzda hâlâ duruyor." %}">' +
+                                   '<i class="fa-solid fa-hourglass-half me-1"></i>{% tjs "Kalan:" %} ' + escapeHtml(row.remaining_gram) + ' gr</span>';
                         }
-                        return '<span class="badge badge-light-success">Aktif</span>';
+                        return '<span class="badge badge-light-success">{% tjs "Aktif" %}</span>';
                     }
                 },
                 {
                     data: null, orderable: false, className: 'text-center',
                     render: function (_d, _t, row) {
                         if (!row.can_cancel) return '<span class="text-muted">-</span>';
-                        return '<button type="button" class="btn btn-sm btn-light-warning row-expand" title="Bu işlemi iptal et">' +
-                               '<i class="fa-solid fa-trash-can"></i> İptal</button>';
+                        return '<button type="button" class="btn btn-sm btn-light-warning row-expand" title="{% tjs "Bu işlemi iptal et" %}">' +
+                               '<i class="fa-solid fa-trash-can"></i> {% tjs "İptal" %}</button>';
                     }
                 },
             ],
@@ -736,30 +799,30 @@
 
     function buildCancelAccordion(data) {
         const newGram = (Number((window._currentTotalGram || 0)) -
-            Number(data.gram_abs.replace(/\./g, '').replace(',', '.') || 0));
+            Number(data.gram_abs.replace(window.KP_THOUS_RE || /\./g, '').replace(',', '.') || 0));
         const newGramFormatted = fmt3(Math.max(0, newGram));
 
         return '' +
             '<div class="cancel-accordion">' +
-            '  <h6><i class="fa-solid fa-triangle-exclamation me-1 text-warning"></i>İPTAL AKIŞI BAŞLADI</h6>' +
+            '  <h6><i class="fa-solid fa-triangle-exclamation me-1 text-warning"></i>{% tjs "İPTAL AKIŞI BAŞLADI" %}</h6>' +
             '  <div class="cancel-summary-row">' +
-            '    <div class="item"><span class="lbl">İptal Edilecek</span><span class="val">' + escapeHtml(data.source_name) + '</span></div>' +
+            '    <div class="item"><span class="lbl">{% tjs "İptal Edilecek" %}</span><span class="val">' + escapeHtml(data.source_name) + '</span></div>' +
             '    <div class="item"><span class="lbl">Gramaj</span><span class="val gram-positive">' + escapeHtml(data.gram_signed) + ' gr</span></div>' +
-            '    <div class="item"><span class="lbl">Birim Maliyet</span><span class="val">' + escapeHtml(data.unit_hs) + ' Hs/gr</span></div>' +
-            '    <div class="item"><span class="lbl">Tutar</span><span class="val">' + escapeHtml(data.total_hs) + ' Hs</span></div>' +
-            '    <div class="item"><span class="lbl">Tarih</span><span class="val">' + escapeHtml(data.date_short) + '</span></div>' +
+            '    <div class="item"><span class="lbl">{% tjs "Birim Maliyet" %}</span><span class="val">' + escapeHtml(data.unit_hs) + ' Hs/gr</span></div>' +
+            '    <div class="item"><span class="lbl">{% tjs "Tutar" %}</span><span class="val">' + escapeHtml(data.total_hs) + ' Hs</span></div>' +
+            '    <div class="item"><span class="lbl">{% tjs "Tarih" %}</span><span class="val">' + escapeHtml(data.date_short) + '</span></div>' +
             '  </div>' +
             '  <div class="cancel-warning-line">' +
             '    <i class="fa-solid fa-circle-info me-1"></i>' +
-            '    <b>Bu işlem geri alınamaz.</b> ' +
-            (data.source_kind === 'supplier' ? 'Tedarikçi cari bakiyesi sıfırlanır.' : 'Sadece havuzdaki gram bakiyesi düşer.') +
+            '    <b>{% tjs "Bu işlem geri alınamaz." %}</b> ' +
+            (data.source_kind === 'supplier' ? '{% tjs "Tedarikçi cari bakiyesi sıfırlanır." %}' : '{% tjs "Sadece havuzdaki gram bakiyesi düşer." %}') +
             '  </div>' +
             '  <div class="cancel-actions">' +
             '    <button type="button" class="btn btn-light cancel-dismiss-btn">' +
-            '      <i class="fa-solid fa-xmark me-1"></i>İptalden Vazgeç' +
+            '      <i class="fa-solid fa-xmark me-1"></i>{% tjs "İptalden Vazgeç" %}' +
             '    </button>' +
             '    <button type="button" class="btn btn-warning cancel-confirm-btn locked" disabled>' +
-            '      <span class="confirm-text"><i class="fa-solid fa-clock me-1"></i>3 saniye bekleyin...</span>' +
+            '      <span class="confirm-text"><i class="fa-solid fa-clock me-1"></i>{% tjs "3 saniye bekleyin..." %}</span>' +
             '    </button>' +
             '  </div>' +
             '</div>';
@@ -777,9 +840,9 @@
             if (secondsLeft <= 0) {
                 clearInterval(tick);
                 $confirm.prop('disabled', false).removeClass('locked');
-                $confirmText.html('<i class="fa-solid fa-trash-can me-1"></i>Evet, Bu İşlemi İptal Et');
+                $confirmText.html('<i class="fa-solid fa-trash-can me-1"></i>{% tjs "Evet, Bu İşlemi İptal Et" %}');
             } else {
-                $confirmText.html('<i class="fa-solid fa-clock me-1"></i>' + secondsLeft + ' saniye bekleyin...');
+                $confirmText.html('<i class="fa-solid fa-clock me-1"></i>' + secondsLeft + ' {% tjs "saniye bekleyin..." %}');
             }
         }, 1000);
 
@@ -792,7 +855,7 @@
         $confirm.on('click', function () {
             if ($(this).hasClass('locked')) return;
             $(this).prop('disabled', true);
-            $confirmText.html('<i class="fa-solid fa-spinner fa-spin me-1"></i>İptal ediliyor...');
+            $confirmText.html('<i class="fa-solid fa-spinner fa-spin me-1"></i>{% tjs "İptal ediliyor..." %}');
             performCancellation(data, row);
         });
     }
@@ -805,23 +868,23 @@
             'csrfmiddlewaretoken': CSRF_TOKEN,
         }, function (resp) {
             if (resp.result) {
-                showToast('İşlem iptal edildi. Havuz bakiyesi güncellendi.', 'success');
+                showToast('{% tjs "İşlem iptal edildi. Havuz bakiyesi güncellendi." %}', 'success');
                 row.child.hide();
                 refreshHeroMetrics();
             } else if (resp.error === 'MULTI_SOURCE_POOL') {
-                showToast('Havuz Kilitli: ' + (resp.error_msg || ''), 'error');
+                showToast('{% tjs "Havuz Kilitli:" %} ' + (resp.error_msg || ''), 'error');
             } else {
-                showToast('Hata: ' + (resp.error_msg || 'Beklenmeyen hata'), 'error');
+                showToast('{% tjs "Hata:" %} ' + (resp.error_msg || '{% tjs "Beklenmeyen hata" %}'), 'error');
             }
         }).fail(function () {
-            showToast('Bağlantı hatası. Lütfen tekrar deneyin.', 'error');
+            showToast('{% tjs "Bağlantı hatası. Lütfen tekrar deneyin." %}', 'error');
         });
     }
 
     // ─── Toplu İptal ───────────────────────────────────────────
     function startBulkCancelFlow() {
         if (ACTIVE_PURCHASE_COUNT <= 0) {
-            showToast('Bu havuzda iptal edilebilecek aktif işlem yok.', 'error');
+            showToast('{% tjs "Bu havuzda iptal edilebilecek aktif işlem yok." %}', 'error');
             return;
         }
 
@@ -835,47 +898,47 @@
             '<i class="fa-solid fa-triangle-exclamation me-1 text-warning"></i>YIKICI EYLEM' +
             '</div>' +
             '<div class="fw-bold" style="font-size:1rem;color:#181c32;margin-bottom:0.5rem;">' +
-            escapeHtml(POOL_NAME) + ' Havuzu — Toplu İptal' +
+            escapeHtml(POOL_NAME) + ' {% tjs "Havuzu — Toplu İptal" %}' +
             '</div>' +
             '<div style="font-size:0.85rem;color:#5e6278;">' +
-            '<b>' + ACTIVE_PURCHASE_COUNT + '</b> aktif alış kaydı iptal edilecek. ' +
-            'Havuz gramı sıfırlanacak, tedarikçi carileri pasifleştirilecek.' +
+            '<b>' + ACTIVE_PURCHASE_COUNT + '</b> {% tjs "aktif alış kaydı iptal edilecek." %} ' +
+            '{% tjs "Havuz gramı sıfırlanacak, tedarikçi carileri pasifleştirilecek." %}' +
             '</div>' +
             '</div>' +
             '<div style="background:#f8f9fa;border-radius:0.5rem;padding:0.85rem;font-size:0.82rem;color:#5e6278;margin-bottom:1rem;">' +
             '<div style="margin-bottom:0.35rem;"><i class="fa-solid fa-shield-halved me-1 text-success"></i>' +
-            '<b>Audit trail KORUNUR.</b> Hiçbir kayıt silinmez — her birine REVERSAL satırı yazılır.</div>' +
+            '<b>{% tjs "Audit trail KORUNUR." %}</b> {% tjs "Hiçbir kayıt silinmez — her birine REVERSAL satırı yazılır." %}</div>' +
             '<div><i class="fa-solid fa-eye-slash me-1 text-info"></i>' +
             'İptal edilen kayıtlar varsayılan tarih filtresiyle (son 30 gün) ekrandan otomatik gizlenir; ' +
-            '"Tüm Geçmişi Göster" ile yeniden görüntülenir.</div>' +
+            '{% tjs '"Tüm Geçmişi Göster" ile yeniden görüntülenir.' %}</div>' +
             '</div>' +
             '<div style="font-size:0.82rem;color:#181c32;">' +
-            '<div class="mb-2">Devam etmek için aşağıya <b style="color:#d6336c;">İPTAL ET</b> yazın:</div>' +
+            '<div class="mb-2">{% tjs "Devam etmek için aşağıya" %} <b style="color:#d6336c;">{% tjs "İPTAL ET" %}</b> {% tjs "yazın:" %}</div>' +
             '<input type="text" id="bulk_cancel_confirm_input" class="form-control" ' +
-            'placeholder="İPTAL ET" autocomplete="off" ' +
+            'placeholder="{% tjs "İPTAL ET" %}" autocomplete="off" ' +
             'style="text-transform:uppercase;letter-spacing:0.08em;text-align:center;font-weight:600;"/>' +
             '</div>' +
             '<div style="margin-top:0.85rem;font-size:0.72rem;color:#a1a5b7;">' +
-            'Mevcut: ' + escapeHtml(currentGramText) + ' · WAC: ' + escapeHtml(wacText) + ' Hs/gr' +
+            '{% tjs "Mevcut:" %} ' + escapeHtml(currentGramText) + ' {% tjs "· Birim Maliyet:" %} ' + escapeHtml(wacText) + ' Hs/gr' +
             '</div>' +
             '</div>';
 
         Swal.fire({
-            title: 'Toplu İptal Onayı',
+            title: '{% tjs "Toplu İptal Onayı" %}',
             html: summaryHtml,
             icon: 'warning',
             width: 620,
             showCancelButton: true,
-            cancelButtonText: 'Vazgeç',
-            confirmButtonText: 'Tüm İşlemleri İptal Et',
+            cancelButtonText: '{% tjs "Vazgeç" %}',
+            confirmButtonText: '{% tjs "Tüm İşlemleri İptal Et" %}',
             confirmButtonColor: '#d6336c',
             focusCancel: true,
             reverseButtons: true,
             preConfirm: function () {
                 const val = (document.getElementById('bulk_cancel_confirm_input').value || '')
                     .trim().toUpperCase();
-                if (val !== 'İPTAL ET' && val !== 'IPTAL ET') {
-                    Swal.showValidationMessage('Onaylamak için "İPTAL ET" yazmanız gerekiyor.');
+                if (val !== 'İPTAL ET' && val !== 'IPTAL ET' && val !== '{% tjs "İPTAL ET" %}') {
+                    Swal.showValidationMessage('{% tjs 'Onaylamak için "İPTAL ET" yazmanız gerekiyor.' %}');
                     return false;
                 }
                 return true;
@@ -887,11 +950,11 @@
 
     function executeBulkCancel() {
         Swal.fire({
-            title: 'İptal Ediliyor...',
+            title: '{% tjs "İptal Ediliyor..." %}',
             html: '<div style="text-align:center;padding:1rem;">' +
                   '<i class="fa-solid fa-spinner fa-spin" style="font-size:2rem;color:#009ef7;"></i>' +
                   '<div style="margin-top:0.85rem;color:#5e6278;font-size:0.85rem;">' +
-                  ACTIVE_PURCHASE_COUNT + ' kayıt işleniyor — lütfen bekleyin.' +
+                  ACTIVE_PURCHASE_COUNT + ' {% tjs "kayıt işleniyor — lütfen bekleyin." %}' +
                   '</div></div>',
             allowOutsideClick: false, allowEscapeKey: false, showConfirmButton: false,
         });
@@ -902,29 +965,29 @@
             Swal.close();
             if (resp.result) {
                 const msg =
-                    '<b>' + (resp.cancelled_count || 0) + '</b> kayıt iptal edildi · ' +
-                    'Havuzdan düşen gram: <b>' + fmt3(resp.total_cancelled_gram || 0) + ' gr</b>' +
+                    '<b>' + (resp.cancelled_count || 0) + '</b> {% tjs "kayıt iptal edildi ·" %} ' +
+                    '{% tjs "Havuzdan düşen gram:" %} <b>' + fmt3(resp.total_cancelled_gram || 0) + ' gr</b>' +
                     (resp.failed_count > 0
-                        ? '<br/><span style="color:#d6336c;">' + resp.failed_count + ' kayıt iptal edilemedi.</span>'
+                        ? '<br/><span style="color:#d6336c;">' + resp.failed_count + ' {% tjs "kayıt iptal edilemedi." %}</span>'
                         : '') +
                     (resp.pool_archived
-                        ? '<br/><i class="fa-solid fa-box-archive me-1"></i>Havuz arşivlendi.'
+                        ? '<br/><i class="fa-solid fa-box-archive me-1"></i>{% tjs "Havuz arşivlendi." %}'
                         : '');
                 Swal.fire({
-                    title: 'Tamamlandı', html: msg, icon: 'success',
-                    confirmButtonText: 'Tamam', timer: 4000, timerProgressBar: true,
+                    title: '{% tjs "Tamamlandı" %}', html: msg, icon: 'success',
+                    confirmButtonText: '{% tjs "Tamam" %}', timer: 4000, timerProgressBar: true,
                 }).then(() => { window.location.reload(); });
             } else {
-                Swal.fire('Hata', resp.error_msg || 'Bilinmeyen hata.', 'error');
+                Swal.fire('{% tjs "Hata" %}', resp.error_msg || '{% tjs "Bilinmeyen hata." %}', 'error');
             }
         }).fail(function (xhr) {
             Swal.close();
-            let msg = 'Bağlantı hatası.';
+            let msg = '{% tjs "Bağlantı hatası." %}';
             try {
                 const j = JSON.parse(xhr.responseText || '{}');
                 if (j && j.error_msg) msg = j.error_msg;
             } catch (e) {}
-            Swal.fire('Hata', msg, 'error');
+            Swal.fire('{% tjs "Hata" %}', msg, 'error');
         });
     }
 
@@ -976,7 +1039,7 @@
         $body.html(
             '<div class="pdm-empty">' +
             '<i class="fa-solid fa-spinner fa-spin" style="font-size:1.6rem;color:#009ef7;"></i>' +
-            '<div class="mt-2">İşlem detayı yükleniyor...</div>' +
+            '<div class="mt-2">{% tjs "İşlem detayı yükleniyor..." %}</div>' +
             '</div>'
         );
         $modal.modal('show');
@@ -987,7 +1050,7 @@
                     $body.html(
                         '<div class="pdm-empty text-danger">' +
                         '<i class="fa-solid fa-circle-exclamation" style="font-size:1.6rem;"></i>' +
-                        '<div class="mt-2">' + escapeHtml(resp.error_msg || 'İşlem detayı alınamadı.') + '</div>' +
+                        '<div class="mt-2">' + escapeHtml(resp.error_msg || '{% tjs "İşlem detayı alınamadı." %}') + '</div>' +
                         '</div>'
                     );
                     return;
@@ -995,7 +1058,7 @@
                 $body.html(buildProcessDetailHtml(resp));
             })
             .fail(function (xhr) {
-                let msg = 'Bağlantı hatası.';
+                let msg = '{% tjs "Bağlantı hatası." %}';
                 try {
                     const j = JSON.parse(xhr.responseText || '{}');
                     if (j && j.error_msg) msg = j.error_msg;
@@ -1020,7 +1083,7 @@
                 '#' + escapeHtml(resp.process_no) + '</span>';
         if (resp.has_reversal) {
             html += '<span class="badge badge-light-danger">' +
-                    '<i class="fa-solid fa-rotate-left me-1"></i>Bu işlem iptal edildi</span>';
+                    '<i class="fa-solid fa-rotate-left me-1"></i>{% tjs "Bu işlem iptal edildi" %}</span>';
         }
         html += '<span class="text-muted" style="font-size:0.78rem;margin-left:auto;">' +
                 '<i class="fa-solid fa-warehouse me-1"></i>' + escapeHtml(resp.pool_name || '') + '</span>';
@@ -1028,66 +1091,66 @@
 
         if (proc) {
             html += '<div class="pdm-section-title">' +
-                    '<i class="fa-solid fa-receipt me-1"></i>İşlem Bilgisi</div>';
+                    '<i class="fa-solid fa-receipt me-1"></i>{% tjs "İşlem Bilgisi" %}</div>';
             const txTypeLabel = (
-                proc.transaction_type === 'PURCHASE' ? 'Alış' :
-                proc.transaction_type === 'SALE' ? 'Satış' : escapeHtml(proc.transaction_type || '-')
+                proc.transaction_type === 'PURCHASE' ? '{% tjs "Alış" %}' :
+                proc.transaction_type === 'SALE' ? '{% tjs "Satış" %}' : escapeHtml(proc.transaction_type || '-')
             );
             const sourceIcon = (
                 proc.source_kind === 'supplier' ? 'fa-building' :
                 proc.source_kind === 'customer' ? 'fa-user' : 'fa-box-open'
             );
             html += '<div class="pdm-info-grid">';
-            html += '  <div class="pdm-info-item"><div class="lbl">Tarih</div>' +
+            html += '  <div class="pdm-info-item"><div class="lbl">{% tjs "Tarih" %}</div>' +
                     '<div class="val"><i class="fa-solid fa-calendar me-1 text-muted"></i>' +
                     escapeHtml(proc.date) + '</div></div>';
-            html += '  <div class="pdm-info-item"><div class="lbl">İşlem Türü</div>' +
+            html += '  <div class="pdm-info-item"><div class="lbl">{% tjs "İşlem Türü" %}</div>' +
                     '<div class="val">' + txTypeLabel + '</div></div>';
-            html += '  <div class="pdm-info-item"><div class="lbl">Kaynak</div>' +
+            html += '  <div class="pdm-info-item"><div class="lbl">{% tjs "Kaynak" %}</div>' +
                     '<div class="val"><i class="fa-solid ' + sourceIcon + ' me-1 text-muted"></i>' +
                     escapeHtml(proc.source_name) + '</div></div>';
-            html += '  <div class="pdm-info-item"><div class="lbl">Kullanıcı</div>' +
+            html += '  <div class="pdm-info-item"><div class="lbl">{% tjs "Kullanıcı" %}</div>' +
                     '<div class="val">' + escapeHtml(proc.created_by || '-') + '</div></div>';
-            html += '  <div class="pdm-info-item"><div class="lbl">Gram</div>' +
+            html += '  <div class="pdm-info-item"><div class="lbl">{% tjs "Gram" %}</div>' +
                     '<div class="val">' + escapeHtml(proc.gram) + ' gr</div></div>';
-            html += '  <div class="pdm-info-item"><div class="lbl">Milyem</div>' +
+            html += '  <div class="pdm-info-item"><div class="lbl">{% tjs "Milyem" %}</div>' +
                     '<div class="val">' + escapeHtml(String(proc.milyem || 0)) + '</div></div>';
             if (proc.iscilik_milyem) {
-                html += '  <div class="pdm-info-item"><div class="lbl">İşçilik Milyemi</div>' +
+                html += '  <div class="pdm-info-item"><div class="lbl">{% tjs "İşçilik Milyemi" %}</div>' +
                         '<div class="val"><i class="fa-solid fa-screwdriver-wrench me-1 text-warning"></i>' +
                         escapeHtml(proc.iscilik_milyem) + '</div></div>';
             }
-            html += '  <div class="pdm-info-item"><div class="lbl">Durum</div>' +
+            html += '  <div class="pdm-info-item"><div class="lbl">{% tjs "Durum" %}</div>' +
                     '<div class="val">' + escapeHtml(proc.is_status) +
-                    (proc.is_deleted ? ' <span class="badge badge-light-danger ms-1">Silinmiş</span>' : '') +
+                    (proc.is_deleted ? ' <span class="badge badge-light-danger ms-1">{% tjs "Silinmiş" %}</span>' : '') +
                     '</div></div>';
             html += '</div>';
         } else {
             html += '<div class="alert alert-warning" style="font-size:0.85rem;">' +
                     '<i class="fa-solid fa-circle-info me-1"></i>' +
-                    'Bu kayıt için Process bilgisi bulunmadı (legacy/tedarikçisiz işlem). ' +
-                    'StockLedger satırları aşağıda listelenmektedir.</div>';
+                    '{% tjs "Bu kayıt için Process bilgisi bulunmadı (legacy/tedarikçisiz işlem)." %} ' +
+                    '{% tjs "Hareket kayıtları aşağıda listelenmektedir." %}</div>';
         }
 
         html += '<div class="pdm-section-title mt-3">' +
-                '<i class="fa-solid fa-list-check me-1"></i>Stok Hareketleri (' + rows.length + ')</div>';
+                '<i class="fa-solid fa-list-check me-1"></i>{% tjs "Stok Hareketleri (" %}' + rows.length + ')</div>';
         if (rows.length === 0) {
-            html += '<div class="pdm-empty">Bu işleme bağlı stok hareketi yok.</div>';
+            html += '<div class="pdm-empty">{% tjs "Bu işleme bağlı stok hareketi yok." %}</div>';
         } else {
             html += '<div class="table-responsive">';
             html += '<table class="pdm-ledger-table">';
             html += '<thead><tr>' +
-                    '<th>Tarih</th><th>Tür</th><th>Yön</th>' +
-                    '<th class="text-end">Gram</th>' +
-                    '<th class="text-end">Birim (Hs/gr)</th>' +
-                    '<th class="text-end">Tutar (Hs)</th>' +
-                    '<th>Açıklama</th>' +
+                    '<th>{% tjs "Tarih" %}</th><th>{% tjs "Tür" %}</th><th>{% tjs "Yön" %}</th>' +
+                    '<th class="text-end">{% tjs "Gram" %}</th>' +
+                    '<th class="text-end">{% tjs "Birim (Hs/gr)" %}</th>' +
+                    '<th class="text-end">{% tjs "Tutar (Hs)" %}</th>' +
+                    '<th>{% tjs "Açıklama" %}</th>' +
                     '</tr></thead><tbody>';
             rows.forEach(function (r) {
                 const rowCls = r.is_reversal ? 'pdm-ledger-row-reversal' : '';
                 const dirIcon = r.direction === 'IN' ?
-                    '<i class="fa-solid fa-arrow-down text-success"></i> Giriş' :
-                    '<i class="fa-solid fa-arrow-up text-danger"></i> Çıkış';
+                    '<i class="fa-solid fa-arrow-down text-success"></i> {% tjs "Giriş" %}' :
+                    '<i class="fa-solid fa-arrow-up text-danger"></i> {% tjs "Çıkış" %}';
                 const labelHtml = r.is_reversal ?
                     '<span class="badge badge-light-warning">' +
                     '<i class="fa-solid fa-rotate-left me-1"></i>' + escapeHtml(r.reason_label) + '</span>' :
@@ -1107,16 +1170,16 @@
 
         html += '<div class="alert alert-info mt-3" style="font-size:0.8rem;">' +
                 '<i class="fa-solid fa-shield-halved me-1"></i>' +
-                '<b>Append-Only Audit Trail:</b> Yukarıdaki kayıtlar değiştirilemez. ' +
-                'Bir işlem iptal edildiğinde orijinal satır dokunulmaz; sisteme ayrı bir REVERSAL ' +
-                'satırı eklenir.</div>';
+                '<b>{% tjs "Append-Only Audit Trail:" %}</b> {% tjs "Yukarıdaki kayıtlar değiştirilemez." %} ' +
+                '{% tjs "Bir işlem iptal edildiğinde orijinal satır dokunulmaz; sisteme ayrı bir REVERSAL" %} ' +
+                '{% tjs "satırı eklenir." %}</div>';
 
         return html;
     }
 
     $(document).ready(function () {
         const headerGramRaw = ($('#metric_gram').text() || '').trim().replace(/\s+gr.*$/, '')
-            .replace(/\./g, '').replace(',', '.');
+            .replace(window.KP_THOUS_RE || /\./g, '').replace(',', '.');
         window._currentTotalGram = parseFloat(headerGramRaw) || 0;
 
         initLedgerTable();

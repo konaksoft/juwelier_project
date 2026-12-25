@@ -1,8 +1,8 @@
-from django.shortcuts import render
+from django.shortcuts import redirect, render
 from django.contrib.auth.decorators import login_required
 from django.http import HttpResponseForbidden
 from apps.process.models import Process
-from apps.products.models import Products
+from apps.stores.access import price_products
 from apps.customers.models import Customers
 from apps.settings.models import StoreConfiguration  # Bu importu eklediğinizden emin olun
 from apps.roles.decorators import role_required
@@ -26,7 +26,7 @@ def _get_common_context(request):
     # Has Altın Fiyatlarını Getir
     # NOT: Fiyatlar 'Has Altın 24 Ayar' adli kayda yazilir. Stale 'Has Altın'
     # kaydini degil, taze kaydi okumaliyiz.
-    has_product = Products.objects.filter(name='Has Altın 24 Ayar').first()
+    has_product = price_products(store).filter(name='Has Altın 24 Ayar').first()
     buy_hs_tl = has_product.buy_price_eur if has_product else 0
     sale_hs_tl = has_product.sale_price_eur if has_product else 0
 
@@ -61,11 +61,8 @@ def _get_common_context(request):
 @login_required
 @role_required('TRANSACTIONS_BOARD_FAST_INDEX_VIEW')
 def fast_index_view(request):
-    context, error = _get_common_context(request)
-    if error: return HttpResponseForbidden(error)
-
-    context['title'] = 'Hızlı İşlem'
-    return render(request, 'management/transactions_board/fast_index.html', context)
+    # Hızlı işlem ekranı bu sürümde yok; eski bağlantılar perakende ekranına gider.
+    return redirect('transactions-board:retail-index')
 
 
 @login_required

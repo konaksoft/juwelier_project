@@ -3,6 +3,7 @@ from apps.accounts.models import Users
 from django.db import models
 
 from apps.definitions.currencies.models import Currencies
+from django.utils.translation import gettext_lazy as _lazy
 
 
 class Rates(models.Model):
@@ -12,10 +13,10 @@ class Rates(models.Model):
                                      null=True)
     currency_two = models.ForeignKey(Currencies, related_name='currency_two', on_delete=models.CASCADE, blank=True,
                                      null=True)
-    buy_price = models.DecimalField(max_digits=10, decimal_places=4, verbose_name="Alış")
-    sale_price = models.DecimalField(max_digits=10, decimal_places=4, verbose_name="Satış")
+    buy_price = models.DecimalField(max_digits=10, decimal_places=4, verbose_name=_lazy("Alış"))
+    sale_price = models.DecimalField(max_digits=10, decimal_places=4, verbose_name=_lazy("Satış"))
     modified_on = models.DateTimeField(blank=True, null=True)
-    market_time = models.DateTimeField(max_length=20, verbose_name="Piyasa Tarihi", blank=True, null=True)
+    market_time = models.DateTimeField(max_length=20, verbose_name=_lazy("Piyasa Tarihi"), blank=True, null=True)
 
     is_active = models.BooleanField(default=True)
     is_deleted = models.BooleanField(default=False)

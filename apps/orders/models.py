@@ -12,6 +12,7 @@ from apps.crm.packages.models import Packages
 # Proposal ve Device modellerini lazy reference (string) ile kullanıyoruz
 from apps.crm.proposals.models import Proposals
 from apps.crm.devices.models import Device
+from django.utils.translation import gettext_lazy as _lazy
 
 
 class MoneyCurrency(models.TextChoices):
@@ -42,23 +43,23 @@ def generate_unique_order_no(prefix: str) -> str:
 
 class Order(models.Model):
     class Type(models.TextChoices):
-        WA_CREDIT = 'WA_CREDIT', 'WhatsApp Kontör'
-        PACKAGE = 'PACKAGE', 'Paket Satın Alma'
-        PROPOSAL = 'PROPOSAL', 'Teklif Onayı'
+        WA_CREDIT = 'WA_CREDIT', _lazy('WhatsApp Kontör')
+        PACKAGE = 'PACKAGE', _lazy('Paket Satın Alma')
+        PROPOSAL = 'PROPOSAL', _lazy('Teklif Onayı')
 
     class Status(models.TextChoices):
-        DRAFT = 'DRAFT', 'Taslak'
-        PENDING = 'PENDING', 'Beklemede'
-        APPROVED = 'APPROVED', 'Onaylandı'
-        REJECTED = 'REJECTED', 'Reddedildi'
-        CANCELED = 'CANCELED', 'İptal'
-        FULFILLED = 'FULFILLED', 'Tamamlandı'
+        DRAFT = 'DRAFT', _lazy('Taslak')
+        PENDING = 'PENDING', _lazy('Beklemede')
+        APPROVED = 'APPROVED', _lazy('Onaylandı')
+        REJECTED = 'REJECTED', _lazy('Reddedildi')
+        CANCELED = 'CANCELED', _lazy('İptal')
+        FULFILLED = 'FULFILLED', _lazy('Tamamlandı')
 
     class PaymentStatus(models.TextChoices):
-        UNPAID = 'UNPAID', 'Ödenmedi'
-        PARTIAL = 'PARTIAL', 'Kısmi'
-        PAID = 'PAID', 'Ödendi'
-        REFUNDED = 'REFUNDED', 'İade Edildi'
+        UNPAID = 'UNPAID', _lazy('Ödenmedi')
+        PARTIAL = 'PARTIAL', _lazy('Kısmi')
+        PAID = 'PAID', _lazy('Ödendi')
+        REFUNDED = 'REFUNDED', _lazy('İade Edildi')
 
     id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
     order_no = models.CharField(max_length=40, unique=True, db_index=True)

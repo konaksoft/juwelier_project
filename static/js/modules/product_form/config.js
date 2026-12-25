@@ -85,8 +85,8 @@
             required: ['gram', 'product_mileage'],
             mileage_options: null,  // Altında serbest giriş / mevcut davranış
             labels: {
-                product_mileage: 'Milyem / Ayar',
-                gram: 'Gram'
+                product_mileage: (window.kpT || String)('Milyem / Ayar'),
+                gram: (window.kpT || String)('Gram')
             }
         },
 
@@ -96,14 +96,14 @@
             required: ['gram', 'product_mileage'],
             // Gümüş milyem dropdown opsiyonları
             mileage_options: [
-                { value: '999', label: '999 Ayar (Has Gümüş)' },
-                { value: '925', label: '925 Ayar (Sterling)' },
-                { value: '835', label: '835 Ayar' },
-                { value: '800', label: '800 Ayar' }
+                { value: '999', label: (window.kpT || String)('999 Ayar (Has Gümüş)') },
+                { value: '925', label: (window.kpT || String)('925 Ayar (Sterling)') },
+                { value: '835', label: (window.kpT || String)('835 Ayar') },
+                { value: '800', label: (window.kpT || String)('800 Ayar') }
             ],
             labels: {
-                product_mileage: 'Gümüş Ayarı',
-                gram: 'Gümüş Gramı'
+                product_mileage: (window.kpT || String)('Gümüş Ayarı'),
+                gram: (window.kpT || String)('Gümüş Gramı')
             }
         },
 
@@ -113,7 +113,7 @@
             required: ['piece_count', 'watch_brand'],
             mileage_options: null,
             labels: {
-                piece_count: 'Adet'
+                piece_count: (window.kpT || String)('Adet')
             }
         },
 
@@ -123,8 +123,8 @@
             required: ['piece_count', 'diamond_carat_weight'],
             mileage_options: null,
             labels: {
-                piece_count: 'Adet',
-                diamond_carat_weight: 'Karat Ağırlığı'
+                piece_count: (window.kpT || String)('Adet'),
+                diamond_carat_weight: (window.kpT || String)('Karat Ağırlığı')
             }
         }
     };

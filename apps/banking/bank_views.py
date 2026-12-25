@@ -14,6 +14,7 @@
 #   5. bank_management_export    — PDF / Excel export
 # ============================================================================
 
+from django.utils.translation import gettext as _
 import io
 import json
 import logging
@@ -30,7 +31,9 @@ from django.http import HttpResponse, JsonResponse
 from django.shortcuts import get_object_or_404, render
 from django.template.loader import render_to_string
 from django.utils import timezone
+from django.utils.html import escape
 
+from apps.helpers.spreadsheets import csv_text, plain_cells
 from apps.banking.models import BankAccount
 from apps.banking.services import (
     FX_SENTINEL_MAP,
@@ -43,6 +46,7 @@ log = logging.getLogger(__name__)
 
 # Mevcut view'lardan save/delete'i yeniden-export (bank_urls.py'den erişim için)
 from apps.banking.views import save_bank_account, delete_bank_account  # noqa: F401
+from apps.settings.language import in_store_language, store_language
 
 
 # ──────────────────────────────────────────────────────
@@ -219,7 +223,7 @@ def _multicurrency_amount_expr(primary_cur='TRY'):
     )
 
 
-def get_bank_balance_qs(store):
+def get_bank_balance_qs(store, since=None):
     """
     BankAccount queryset'ine bakiye annotate'leri ekler.
 
@@ -232,6 +236,8 @@ def get_bank_balance_qs(store):
             TRY kasaları için mevcut net_amount → amount mantığı korunur.
     FAZ 18: is_approved=False olan Payment kayıtları bakiyeye dahil edilmez.
 
+    since verilirse yalnız o gün ve sonrasının hareketleri toplanır.
+
     Kullanim:
         qs = get_bank_balance_qs(store)
         for acc in qs:
@@ -242,6 +248,7 @@ def get_bank_balance_qs(store):
     # FAZ 20.x: Birincil para birimi StoreConfiguration'dan okunur.
     _primary_cur = _get_store_primary_currency(store, default='TRY')
     _amt = _multicurrency_amount_expr(primary_cur=_primary_cur)
+    _period = Q(payments__date__date__gte=since) if since else Q()
 
     return BankAccount.objects.filter(
         store=store, is_deleted=False,
@@ -250,6 +257,7 @@ def get_bank_balance_qs(store):
             Sum(
                 Case(
                     When(
+                        _period,
                         payments__is_output=False,
                         payments__is_cancelled=False,
                         payments__is_approved=True,  # FAZ 18
@@ -265,6 +273,7 @@ def get_bank_balance_qs(store):
             Sum(
                 Case(
                     When(
+                        _period,
                         payments__is_output=True,
                         payments__is_cancelled=False,
                         payments__is_approved=True,  # FAZ 18
@@ -291,19 +300,20 @@ def get_account_summary(account):
     Return dict:
         total_in        — Brut gelen toplam (kasanın para birimi cinsinden)
         total_out       — Brut giden toplam (kasanın para birimi cinsinden)
-        total_in_net    — Net gelen toplam (komisyon dusulmus, sadece TRY kasaları)
-        total_out_net   — Net giden toplam (sadece TRY kasaları)
+        total_in_net    — Net gelen toplam (komisyon dusulmus, sadece birincil para kasaları)
+        total_out_net   — Net giden toplam (sadece birincil para kasaları)
         total_commission— Toplam komisyon tutari (TL cinsinden)
         balance         — Brut bakiye (total_in - total_out)
         balance_net     — Net bakiye  (total_in_net - total_out_net)
-        is_foreign      — bool: Kasanın para birimi TRY değilse True
+        is_foreign      — bool: Kasanın para birimi mağazanın birincil parası değilse True
         pending_count   — int: Onay bekleyen ödeme sayısı (FAZ 18)
     """
     # FAZ 15+18: İptal edilmiş ve onaylanmamış ödemeleri kapsam dışında tut
     base_qs = Payment.objects.filter(bank_account=account, is_cancelled=False, is_approved=True)
 
     acct_currency = getattr(account, 'currency', 'TRY') or 'TRY'
-    is_foreign = (acct_currency != 'TRY')
+    # Listeyle (get_bank_balance_qs) aynı ölçü: mağazanın birincil parası döviz sayılmaz.
+    is_foreign = acct_currency != _get_store_primary_currency(account.store, default='TRY')
 
     if is_foreign:
         # FAZ 17: Döviz kasaları — currency_amount üzerinden toplam
@@ -341,7 +351,7 @@ def get_account_summary(account):
             ),
         )
     else:
-        # TRY kasaları — mevcut mantık (net_amount → amount)
+        # Birincil para birimi kasaları (net_amount → amount)
         agg = base_qs.aggregate(
             total_in=Coalesce(
                 Sum('amount', filter=Q(is_output=False)),
@@ -853,6 +863,7 @@ def bank_management_payments(request, account_id):
 # ──────────────────────────────────────────────────────
 
 @login_required(login_url='login')
+@in_store_language
 def bank_management_export(request, account_id):
     """
     Banka hesabi islem dokumunu PDF veya Excel olarak indirir.
@@ -1098,7 +1109,7 @@ def _export_xlsx(context, rows, account):
 
     # Response
     buffer = io.BytesIO()
-    wb.save(buffer)
+    plain_cells(wb).save(buffer)
     buffer.seek(0)
 
     account_name = account.name.replace(' ', '_')
@@ -1128,12 +1139,12 @@ def _export_csv(context, rows, account):
     for row in rows:
         writer.writerow([
             row['date'],
-            row['process_no'],
+            csv_text(row['process_no']),
             row['payment_type_display'],
             row['amount'],
             row['net_amount'],
             row['direction'],
-            row['customer_name'],
+            csv_text(row['customer_name']),
         ])
 
     return response
@@ -1195,7 +1206,7 @@ def bank_transfer_view(request):
     if from_currency != to_currency:
         return JsonResponse({
             'result': False,
-            'msg': f'Farklı para birimleri arasında transfere izin verilmiyor ({from_currency} ➔ {to_currency}).'
+            'msg': _('Farklı para birimleri arasında transfere izin verilmiyor (%(from_currency)s ➔ %(to_currency)s).') % {'from_currency': from_currency, 'to_currency': to_currency}
         })
 
     # process_no veritabanında max_length=15 karakter.
@@ -1272,7 +1283,7 @@ def bank_transfer_detail(request, payment_id):
 
     payment = Payment.objects.select_related(
         'bank_account', 'performed_by',
-    ).filter(id=payment_id).first()
+    ).filter(id=payment_id, bank_account__store=store).first()
 
     if not payment:
         return JsonResponse({'result': False, 'msg': 'Odeme kaydi bulunamadi.'})
@@ -1285,6 +1296,7 @@ def bank_transfer_detail(request, payment_id):
         process_no=payment.process_no,
         is_output=not payment.is_output,
         is_cancelled=False,
+        bank_account__store=store,
     ).first()
 
     # Gondereni ve aliciyi belirle
@@ -1383,7 +1395,7 @@ def daily_close_view(request):
     if existing:
         return JsonResponse({
             'result': False,
-            'msg': f'{close_date.strftime("%d.%m.%Y")} tarihi icin bu kasada zaten kapanıs yapilmis.',
+            'msg': _('%(lose_date_strftime_d_m_Y)s tarihi icin bu kasada zaten kapanıs yapilmis.') % {'lose_date_strftime_d_m_Y': close_date.strftime("%d.%m.%Y")},
         })
 
     DailyCashClose.objects.create(
@@ -1399,7 +1411,7 @@ def daily_close_view(request):
 
     return JsonResponse({
         'result': True,
-        'msg': f'Gun sonu kapanisi kaydedildi. Fark: {difference:.2f} TL',
+        'msg': f'Gun sonu kapanisi kaydedildi. Fark: {difference:.2f} €',
         'data': {
             'date': close_date.strftime('%d.%m.%Y'),
             'system_balance': str(system_balance),
@@ -1461,11 +1473,11 @@ def adjustment_payment(request):
         currency    — Döviz cinsi (FX kasaları için: USD, EUR vb. TRY kasaları için opsiyonel)
     """
     if request.method != 'POST':
-        return JsonResponse({'result': False, 'msg': 'Geçersiz istek.'}, status=405)
+        return JsonResponse({'result': False, 'msg': _('Geçersiz istek.')}, status=405)
 
     store = _get_store(request)
     if not store:
-        return JsonResponse({'result': False, 'msg': 'Mağaza bulunamadı.'})
+        return JsonResponse({'result': False, 'msg': _('Mağaza bulunamadı.')})
 
     account_id = request.POST.get('account_id', '').strip()
     amount_str = request.POST.get('amount', '').strip()
@@ -1480,7 +1492,7 @@ def adjustment_payment(request):
     try:
         amount = Decimal(amount_str.replace(',', '.'))
     except Exception:
-        return JsonResponse({'result': False, 'msg': 'Geçersiz tutar formatı.'})
+        return JsonResponse({'result': False, 'msg': _('Geçersiz tutar formatı.')})
 
     if amount == 0:
         return JsonResponse({'result': False, 'msg': 'Tutar 0 olamaz.'})
@@ -1489,7 +1501,7 @@ def adjustment_payment(request):
         id=account_id, store=store, is_deleted=False,
     ).first()
     if not account:
-        return JsonResponse({'result': False, 'msg': 'Hesap bulunamadı.'})
+        return JsonResponse({'result': False, 'msg': _('Hesap bulunamadı.')})
 
     # Pozitif = GİRİŞ (kasaya para koyma / açılış sermayesi)
     # Negatif = ÇIKIŞ (kasadan para çekme / düzeltme)
@@ -1533,7 +1545,7 @@ def adjustment_payment(request):
 
     return JsonResponse({
         'result': True,
-        'msg': f'{abs_amount:.2f} {account.currency} {direction} başarıyla kaydedildi.',
+        'msg': _('%(abs_amount)s %(account_currency)s %(direction)s başarıyla kaydedildi.') % {'abs_amount': format(abs_amount, '.2f'), 'account_currency': account.currency, 'direction': direction},
     })
 
 
@@ -1582,11 +1594,11 @@ def manual_expense(request):
                                                              (+ expense_category FK opsiyonel)
     """
     if request.method != 'POST':
-        return JsonResponse({'result': False, 'msg': 'Geçersiz istek.'}, status=405)
+        return JsonResponse({'result': False, 'msg': _('Geçersiz istek.')}, status=405)
 
     store = _get_store(request)
     if not store:
-        return JsonResponse({'result': False, 'msg': 'Mağaza bulunamadı.'})
+        return JsonResponse({'result': False, 'msg': _('Mağaza bulunamadı.')})
 
     account_id = request.POST.get('account_id', '').strip()
     amount_str = request.POST.get('amount', '').strip()
@@ -1599,21 +1611,21 @@ def manual_expense(request):
     if not amount_str:
         return JsonResponse({'result': False, 'msg': 'Tutar girilmelidir.'})
     if not description:
-        return JsonResponse({'result': False, 'msg': 'Gider açıklaması zorunludur.'})
+        return JsonResponse({'result': False, 'msg': _('Gider açıklaması zorunludur.')})
 
     try:
         amount = Decimal(amount_str.replace(',', '.'))
     except (InvalidOperation, ValueError):
-        return JsonResponse({'result': False, 'msg': 'Geçersiz tutar formatı.'})
+        return JsonResponse({'result': False, 'msg': _('Geçersiz tutar formatı.')})
 
     if amount <= 0:
-        return JsonResponse({'result': False, 'msg': 'Gider tutarı pozitif olmalıdır.'})
+        return JsonResponse({'result': False, 'msg': _('Gider tutarı pozitif olmalıdır.')})
 
     account = BankAccount.objects.filter(
         id=account_id, store=store, is_deleted=False, is_active=True,
     ).first()
     if not account:
-        return JsonResponse({'result': False, 'msg': 'Hesap bulunamadı veya aktif değil.'})
+        return JsonResponse({'result': False, 'msg': _('Hesap bulunamadı veya aktif değil.')})
 
     # FAZ 61: Opsiyonel kategori doğrulaması (geriye uyumlu — eski çağrılar bypass eder).
     expense_category = None
@@ -1625,7 +1637,7 @@ def manual_expense(request):
         if not expense_category:
             return JsonResponse({
                 'result': False,
-                'msg': 'Seçilen gider kategorisi bulunamadı veya aktif değil.',
+                'msg': _('Seçilen gider kategorisi bulunamadı veya aktif değil.'),
             })
 
     acct_currency = getattr(account, 'currency', 'TRY') or 'TRY'
@@ -1754,22 +1766,22 @@ def quick_create_account(request):
         { result: true, id: "<uuid>", name: "...", account_type: "...", currency: "..." }
     """
     if request.method != 'POST':
-        return JsonResponse({'result': False, 'msg': 'Geçersiz istek.'}, status=405)
+        return JsonResponse({'result': False, 'msg': _('Geçersiz istek.')}, status=405)
 
     store = _get_store(request)
     if not store:
-        return JsonResponse({'result': False, 'msg': 'Mağaza bulunamadı.'})
+        return JsonResponse({'result': False, 'msg': _('Mağaza bulunamadı.')})
 
     name = (request.POST.get('name') or '').strip()
     account_type = (request.POST.get('account_type') or '').strip().upper()
     currency = (request.POST.get('currency') or 'TRY').strip().upper()
 
     if not name:
-        return JsonResponse({'result': False, 'msg': 'Hesap adı zorunludur.'})
+        return JsonResponse({'result': False, 'msg': _('Hesap adı zorunludur.')})
 
     valid_types = {c[0] for c in BankAccount.AccountType.choices}
     if account_type not in valid_types:
-        return JsonResponse({'result': False, 'msg': f'Geçersiz hesap tipi: {account_type}'})
+        return JsonResponse({'result': False, 'msg': _('Geçersiz hesap tipi: %(account_type)s') % {'account_type': account_type}})
 
     acc = BankAccount.objects.create(
         store=store,
@@ -1790,7 +1802,7 @@ def quick_create_account(request):
         'name': acc.name,
         'account_type': acc.account_type,
         'currency': acc.currency,
-        'msg': f'"{name}" hesabı oluşturuldu.',
+        'msg': _('"%(name)s" hesabı oluşturuldu.') % {'name': name},
     })
 
 
@@ -1873,7 +1885,7 @@ def pending_payments_list(request):
         for pay in g['payments']:
             direction_icon = '↓' if not pay['is_output'] else '↑'
             detail_parts.append(
-                f"{direction_icon} {pay['amount']:.2f} {pay['currency']} ({pay['bank_name']})"
+                f"{direction_icon} {pay['amount']:.2f} {pay['currency']} ({escape(pay['bank_name'])})"
             )
         detail_html = '<br>'.join(detail_parts)
 
@@ -1907,15 +1919,15 @@ def approve_payment(request):
     POST: { process_no: str }
     """
     if request.method != 'POST':
-        return JsonResponse({'result': False, 'msg': 'Geçersiz istek.'}, status=405)
+        return JsonResponse({'result': False, 'msg': _('Geçersiz istek.')}, status=405)
 
     store = _get_store(request)
     if not store:
-        return JsonResponse({'result': False, 'msg': 'Mağaza bulunamadı.'})
+        return JsonResponse({'result': False, 'msg': _('Mağaza bulunamadı.')})
 
     process_no = request.POST.get('process_no', '').strip()
     if not process_no:
-        return JsonResponse({'result': False, 'msg': 'İşlem numarası gerekli.'})
+        return JsonResponse({'result': False, 'msg': _('İşlem numarası gerekli.')})
 
     # FAZ 20: transaction.atomic dekoratör ile — select_for_update güvenle çalışır
     payments = Payment.objects.select_for_update().filter(
@@ -1927,7 +1939,7 @@ def approve_payment(request):
 
     count = payments.count()
     if count == 0:
-        return JsonResponse({'result': False, 'msg': 'Bu işlem numarasında bekleyen ödeme bulunamadı.'})
+        return JsonResponse({'result': False, 'msg': _('Bu işlem numarasında bekleyen ödeme bulunamadı.')})
 
     payments.update(is_approved=True)
 
@@ -1937,7 +1949,7 @@ def approve_payment(request):
     )
     return JsonResponse({
         'result': True,
-        'msg': f'{count} adet ödeme kaydı onaylandı (İşlem No: {process_no}).',
+        'msg': _('%(count)s adet ödeme kaydı onaylandı (İşlem No: %(process_no)s).') % {'count': count, 'process_no': process_no},
     })
 
 
@@ -1951,15 +1963,15 @@ def reject_payment(request):
     POST: { process_no: str }
     """
     if request.method != 'POST':
-        return JsonResponse({'result': False, 'msg': 'Geçersiz istek.'}, status=405)
+        return JsonResponse({'result': False, 'msg': _('Geçersiz istek.')}, status=405)
 
     store = _get_store(request)
     if not store:
-        return JsonResponse({'result': False, 'msg': 'Mağaza bulunamadı.'})
+        return JsonResponse({'result': False, 'msg': _('Mağaza bulunamadı.')})
 
     process_no = request.POST.get('process_no', '').strip()
     if not process_no:
-        return JsonResponse({'result': False, 'msg': 'İşlem numarası gerekli.'})
+        return JsonResponse({'result': False, 'msg': _('İşlem numarası gerekli.')})
 
     # FAZ 20: transaction.atomic dekoratör ile — select_for_update güvenle çalışır
     payments = Payment.objects.select_for_update().filter(
@@ -1971,7 +1983,7 @@ def reject_payment(request):
 
     count = payments.count()
     if count == 0:
-        return JsonResponse({'result': False, 'msg': 'Bu işlem numarasında bekleyen ödeme bulunamadı.'})
+        return JsonResponse({'result': False, 'msg': _('Bu işlem numarasında bekleyen ödeme bulunamadı.')})
 
     payments.update(is_cancelled=True, cancelled_at=timezone.now())
 
@@ -1981,5 +1993,5 @@ def reject_payment(request):
     )
     return JsonResponse({
         'result': True,
-        'msg': f'{count} adet ödeme kaydı reddedildi (İşlem No: {process_no}).',
+        'msg': _('%(count)s adet ödeme kaydı reddedildi (İşlem No: %(process_no)s).') % {'count': count, 'process_no': process_no},
     })

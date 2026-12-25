@@ -24,6 +24,7 @@ from decimal import Decimal
 from django.db import models
 from django.db.models import CheckConstraint, Q, UniqueConstraint
 from django.utils import timezone
+from django.utils.translation import gettext_lazy as _lazy
 
 
 # ============================================================================
@@ -58,31 +59,31 @@ class StockSnapshot(models.Model):
         'products.Products',
         on_delete=models.PROTECT,
         related_name='stock_snapshots',
-        verbose_name='Urun',
-        help_text='Stok takibi yapilan urun'
+        verbose_name=_lazy('Urun'),
+        help_text=_lazy('Stok takibi yapilan urun')
     )
 
     store = models.ForeignKey(
         'stores.Stores',
         on_delete=models.CASCADE,
         related_name='stock_snapshots',
-        verbose_name='Magaza',
-        help_text='Stogun tutuldugu magaza'
+        verbose_name=_lazy('Magaza'),
+        help_text=_lazy('Stogun tutuldugu magaza')
     )
 
     # --- Anlik stok miktarlari ---
     stock_pieces = models.IntegerField(
         default=0,
-        verbose_name='Stok (Adet)',
-        help_text='Mevcut adet stok. Barkodlu urunler icin.'
+        verbose_name=_lazy('Stok (Adet)'),
+        help_text=_lazy('Mevcut adet stok. Barkodlu urunler icin.')
     )
 
     stock_gram = models.DecimalField(
         max_digits=14,
         decimal_places=4,
         default=Decimal('0.0000'),
-        verbose_name='Stok (Gram)',
-        help_text='Mevcut gram stok. Hurda, bilezik, kulce icin.'
+        verbose_name=_lazy('Stok (Gram)'),
+        help_text=_lazy('Mevcut gram stok. Hurda, bilezik, kulce icin.')
     )
 
     # --- FAZ 48.1: Emanet Havuzu (Mağaza stoğundan ayrı) ---
@@ -96,7 +97,7 @@ class StockSnapshot(models.Model):
         max_digits=14,
         decimal_places=4,
         default=Decimal('0.0000'),
-        verbose_name='Emanet Stok (Gram)',
+        verbose_name=_lazy('Emanet Stok (Gram)'),
         help_text=(
             'Müşteri emaneti gram stok. Mağaza satılabilir stoğunun PARÇASI DEĞİLDİR. '
             'Sadece Emanet Yönetimi ekranında görünür.'
@@ -105,7 +106,7 @@ class StockSnapshot(models.Model):
 
     custody_pieces = models.IntegerField(
         default=0,
-        verbose_name='Emanet Stok (Adet)',
+        verbose_name=_lazy('Emanet Stok (Adet)'),
         help_text=(
             'Müşteri emaneti adet stok. Mağaza satılabilir stoğunun PARÇASI DEĞİLDİR. '
             'Sadece Emanet Yönetimi ekranında görünür.'
@@ -117,38 +118,38 @@ class StockSnapshot(models.Model):
         max_digits=12,
         decimal_places=4,
         default=Decimal('0.0000'),
-        verbose_name='WAC Has',
-        help_text='Agirlikli ortalama alis maliyeti (Has Altin cinsinden)'
+        verbose_name=_lazy('WAC Has'),
+        help_text=_lazy('Agirlikli ortalama alis maliyeti (Has Altin cinsinden)')
     )
 
     weighted_avg_cost_eur = models.DecimalField(
         max_digits=15,
         decimal_places=2,
         default=Decimal('0.00'),
-        verbose_name='WAC TL',
-        help_text='Agirlikli ortalama alis maliyeti (TL cinsinden)'
+        verbose_name=_lazy('WAC TL'),
+        help_text=_lazy('Agirlikli ortalama alis maliyeti (TL cinsinden)')
     )
 
     # --- Gelen stok (henuz kesinlestirilmemis/bekleyen) ---
     incoming_stock_pieces = models.IntegerField(
         default=0,
-        verbose_name='Bekleyen Stok (Adet)',
-        help_text='Siparis verilmis ama henuz teslim alinmamis adet'
+        verbose_name=_lazy('Bekleyen Stok (Adet)'),
+        help_text=_lazy('Siparis verilmis ama henuz teslim alinmamis adet')
     )
 
     incoming_stock_gram = models.DecimalField(
         max_digits=14,
         decimal_places=4,
         default=Decimal('0.0000'),
-        verbose_name='Bekleyen Stok (Gram)',
-        help_text='Siparis verilmis ama henuz teslim alinmamis gram'
+        verbose_name=_lazy('Bekleyen Stok (Gram)'),
+        help_text=_lazy('Siparis verilmis ama henuz teslim alinmamis gram')
     )
 
     # --- Magaza ozel fiyatlandirma (opsiyonel override) ---
     use_custom_pricing = models.BooleanField(
         default=False,
-        verbose_name='Ozel Fiyat Kullan',
-        help_text='True ise bu magaza icin asagidaki ozel fiyatlar kullanilir'
+        verbose_name=_lazy('Ozel Fiyat Kullan'),
+        help_text=_lazy('True ise bu magaza icin asagidaki ozel fiyatlar kullanilir')
     )
 
     custom_buy_price_hs = models.DecimalField(
@@ -157,8 +158,8 @@ class StockSnapshot(models.Model):
         default=Decimal('0.0000'),
         null=True,
         blank=True,
-        verbose_name='Ozel Alis Has',
-        help_text='Magaza ozel alis fiyati (Has cinsinden)'
+        verbose_name=_lazy('Ozel Alis Has'),
+        help_text=_lazy('Magaza ozel alis fiyati (Has cinsinden)')
     )
 
     custom_sale_price_hs = models.DecimalField(
@@ -167,8 +168,8 @@ class StockSnapshot(models.Model):
         default=Decimal('0.0000'),
         null=True,
         blank=True,
-        verbose_name='Ozel Satis Has',
-        help_text='Magaza ozel satis fiyati (Has cinsinden)'
+        verbose_name=_lazy('Ozel Satis Has'),
+        help_text=_lazy('Magaza ozel satis fiyati (Has cinsinden)')
     )
 
     custom_fixed_labor = models.DecimalField(
@@ -177,25 +178,25 @@ class StockSnapshot(models.Model):
         default=Decimal('0.00'),
         null=True,
         blank=True,
-        verbose_name='Ozel Sabit Iscilik',
-        help_text='Magaza ozel sabit iscilik tutari'
+        verbose_name=_lazy('Ozel Sabit Iscilik'),
+        help_text=_lazy('Magaza ozel sabit iscilik tutari')
     )
 
     # --- Zaman damgalari ---
     updated_on = models.DateTimeField(
         auto_now=True,
-        verbose_name='Son Guncelleme'
+        verbose_name=_lazy('Son Guncelleme')
     )
 
     created_on = models.DateTimeField(
         auto_now_add=True,
-        verbose_name='Olusturma Tarihi'
+        verbose_name=_lazy('Olusturma Tarihi')
     )
 
     class Meta:
         db_table = 'StockSnapshot'
-        verbose_name = 'Stok Snapshot'
-        verbose_name_plural = 'Stok Snapshot Kayitlari'
+        verbose_name = _lazy('Stok Snapshot')
+        verbose_name_plural = _lazy('Stok Snapshot Kayitlari')
         ordering = ['-updated_on']
 
         constraints = [
@@ -296,39 +297,39 @@ class StockLedger(models.Model):
     """
 
     class Direction(models.TextChoices):
-        IN = 'IN', 'Giris'
-        OUT = 'OUT', 'Cikis'
+        IN = 'IN', _lazy('Giris')
+        OUT = 'OUT', _lazy('Cikis')
 
     class Reason(models.TextChoices):
-        PURCHASE = 'PURCHASE', 'Tedarikci Alisi'
-        SALE = 'SALE', 'Satis'
-        RETURN_IN = 'RETURN_IN', 'Satis Iadesi (Giris)'
-        RETURN_OUT = 'RETURN_OUT', 'Alis Iadesi (Cikis)'
-        CONVERSION_OUT = 'CONV_OUT', 'Donusum Cikisi (Kaynak)'
-        CONVERSION_IN = 'CONV_IN', 'Donusum Girisi (Hedef)'
-        TRANSFER_OUT = 'XFER_OUT', 'Transfer Cikis'
-        TRANSFER_IN = 'XFER_IN', 'Transfer Giris'
-        ADJUSTMENT_PLUS = 'ADJ_PLUS', 'Duzeltme Giris (Fazla)'
-        ADJUSTMENT_MINUS = 'ADJ_MINUS', 'Duzeltme Cikis (Eksik)'
-        INITIAL = 'INITIAL', 'Acilis Sayimi'
-        SCRAP_MELT = 'SCRAP_MELT', 'Eritme / Isleme Fire'
-        REPAIR_IN = 'REPAIR_IN', 'Tamir Giris'
-        REPAIR_OUT = 'REPAIR_OUT', 'Tamir Cikis'
-        CUSTODY_IN = 'CUSTODY_IN', 'Emanet Alındı (Giriş)'
-        CUSTODY_OUT = 'CUSTODY_OUT', 'Emanet Teslim (Çıkış)'
+        PURCHASE = 'PURCHASE', _lazy('Tedarikci Alisi')
+        SALE = 'SALE', _lazy('Satis')
+        RETURN_IN = 'RETURN_IN', _lazy('Satis Iadesi (Giris)')
+        RETURN_OUT = 'RETURN_OUT', _lazy('Alis Iadesi (Cikis)')
+        CONVERSION_OUT = 'CONV_OUT', _lazy('Donusum Cikisi (Kaynak)')
+        CONVERSION_IN = 'CONV_IN', _lazy('Donusum Girisi (Hedef)')
+        TRANSFER_OUT = 'XFER_OUT', _lazy('Transfer Cikis')
+        TRANSFER_IN = 'XFER_IN', _lazy('Transfer Giris')
+        ADJUSTMENT_PLUS = 'ADJ_PLUS', _lazy('Duzeltme Giris (Fazla)')
+        ADJUSTMENT_MINUS = 'ADJ_MINUS', _lazy('Duzeltme Cikis (Eksik)')
+        INITIAL = 'INITIAL', _lazy('Acilis Sayimi')
+        SCRAP_MELT = 'SCRAP_MELT', _lazy('Eritme / Isleme Fire')
+        REPAIR_IN = 'REPAIR_IN', _lazy('Tamir Giris')
+        REPAIR_OUT = 'REPAIR_OUT', _lazy('Tamir Cikis')
+        CUSTODY_IN = 'CUSTODY_IN', _lazy('Emanet Alındı (Giriş)')
+        CUSTODY_OUT = 'CUSTODY_OUT', _lazy('Emanet Teslim (Çıkış)')
         # FAZ 24 — GEREKSİNİM-2: Emanetten serbest stoğa transfer.
         # Stok sayısı değişmez; reason "emanet havuzu"ndan "serbest havuz"a
         # geçişi denetim olarak işaretler. Müşterinin cari hesabına
         # eşdeğer Has borcu yazılır (CustomerLedger).
-        CUSTODY_TO_STOCK = 'CUSTODY_2_STK', 'Emanet → Serbest Stok'
+        CUSTODY_TO_STOCK = 'CUSTODY_2_STK', _lazy('Emanet → Serbest Stok')
         # FAZ 49 — Müşteri ürün/hurda ile borcunu öder (PAYMENT_IN) veya
         # mağaza müşteriye ürün vererek alacağı kapatır (PAYMENT_OUT).
         # SALE/PURCHASE'tan AYRI tutulur ki ciro/satış raporlarını şişirmesin.
         # Stok efekti: PAYMENT_IN → stock_gram artar (WAC güncellenir,
         # PURCHASE gibi); PAYMENT_OUT → stock_gram azalır (SALE gibi
         # değil — fiyatlandırma müşteri ile karşılıklı kararlaştırılır).
-        PAYMENT_IN = 'PAYMENT_IN', 'Ürün ile Tahsilat (Müşteriden Alındı)'
-        PAYMENT_OUT = 'PAYMENT_OUT', 'Ürün ile Ödeme (Müşteriye Verildi)'
+        PAYMENT_IN = 'PAYMENT_IN', _lazy('Ürün ile Tahsilat (Müşteriden Alındı)')
+        PAYMENT_OUT = 'PAYMENT_OUT', _lazy('Ürün ile Ödeme (Müşteriye Verildi)')
 
     id = models.UUIDField(
         primary_key=True,
@@ -340,45 +341,45 @@ class StockLedger(models.Model):
         'products.Products',
         on_delete=models.PROTECT,
         related_name='ledger_entries',
-        verbose_name='Urun',
-        help_text='Hareketin ait oldugu urun. PROTECT: urun silinirse hata verir.'
+        verbose_name=_lazy('Urun'),
+        help_text=_lazy('Hareketin ait oldugu urun. PROTECT: urun silinirse hata verir.')
     )
 
     store = models.ForeignKey(
         'stores.Stores',
         on_delete=models.CASCADE,
         related_name='ledger_entries',
-        verbose_name='Magaza'
+        verbose_name=_lazy('Magaza')
     )
 
     # --- Hareket yonu ve sebebi ---
     direction = models.CharField(
         max_length=3,
         choices=Direction.choices,
-        verbose_name='Yon',
-        help_text='IN = stok artisi, OUT = stok azalisi'
+        verbose_name=_lazy('Yon'),
+        help_text=_lazy('IN = stok artisi, OUT = stok azalisi')
     )
 
     reason = models.CharField(
         max_length=20,
         choices=Reason.choices,
-        verbose_name='Sebep',
-        help_text='Hareketin neden yapildigini belirten kod'
+        verbose_name=_lazy('Sebep'),
+        help_text=_lazy('Hareketin neden yapildigini belirten kod')
     )
 
     # --- Miktarlar (her zaman POZITIF girilir, yon direction ile belirlenir) ---
     quantity_pieces = models.PositiveIntegerField(
         default=0,
-        verbose_name='Miktar (Adet)',
-        help_text='Hareket miktari adet. Barkodlu urunler icin.'
+        verbose_name=_lazy('Miktar (Adet)'),
+        help_text=_lazy('Hareket miktari adet. Barkodlu urunler icin.')
     )
 
     quantity_gram = models.DecimalField(
         max_digits=14,
         decimal_places=4,
         default=Decimal('0.0000'),
-        verbose_name='Miktar (Gram)',
-        help_text='Hareket miktari gram. Hurda, bilezik, kulce icin.'
+        verbose_name=_lazy('Miktar (Gram)'),
+        help_text=_lazy('Hareket miktari gram. Hurda, bilezik, kulce icin.')
     )
 
     # --- Islem anindaki fiyat bilgisi (degismez tarihsel kayit) ---
@@ -386,31 +387,31 @@ class StockLedger(models.Model):
         max_digits=12,
         decimal_places=4,
         default=Decimal('0.0000'),
-        verbose_name='Birim Maliyet (Has)',
-        help_text='Islem anindaki birim Has maliyeti. Cikislarda WAC muhurlenir.'
+        verbose_name=_lazy('Birim Maliyet (Has)'),
+        help_text=_lazy('Islem anindaki birim Has maliyeti. Cikislarda WAC muhurlenir.')
     )
 
     unit_cost_eur = models.DecimalField(
         max_digits=15,
         decimal_places=2,
         default=Decimal('0.00'),
-        verbose_name='Birim Maliyet (TL)',
-        help_text='Islem anindaki birim TL maliyeti.'
+        verbose_name=_lazy('Birim Maliyet (TL)'),
+        help_text=_lazy('Islem anindaki birim TL maliyeti.')
     )
 
     hs_rate_eur = models.DecimalField(
         max_digits=14,
         decimal_places=4,
         default=Decimal('0.0000'),
-        verbose_name='Has/TL Kuru',
-        help_text='Islem anindaki Has Altin TL kuru (tarihsel referans).'
+        verbose_name=_lazy('Has/TL Kuru'),
+        help_text=_lazy('Islem anindaki Has Altin TL kuru (tarihsel referans).')
     )
 
     # --- Referans sistemi: Hangi isleme ait? ---
     ref_type = models.CharField(
         max_length=30,
         db_index=True,
-        verbose_name='Referans Tipi',
+        verbose_name=_lazy('Referans Tipi'),
         help_text=(
             "Ust islem turu: 'process', 'conversion', 'invoice', "
             "'transfer', 'count', 'adjustment', 'initial', 'legacy'"
@@ -420,8 +421,8 @@ class StockLedger(models.Model):
     ref_id = models.CharField(
         max_length=64,
         db_index=True,
-        verbose_name='Referans ID',
-        help_text='Ilgili kaydin UUID veya process_no degeri'
+        verbose_name=_lazy('Referans ID'),
+        help_text=_lazy('Ilgili kaydin UUID veya process_no degeri')
     )
 
     # --- Donusum cifti baglantisi ---
@@ -431,7 +432,7 @@ class StockLedger(models.Model):
         blank=True,
         on_delete=models.SET_NULL,
         related_name='paired_with',
-        verbose_name='Eslestirilmis Kayit',
+        verbose_name=_lazy('Eslestirilmis Kayit'),
         help_text=(
             'Donusum islemlerinde kaynak (OUT) ve hedef (IN) satirlarini '
             'birbirine baglar. Tek bir donusum isleminin iki tarafini izlemek icindir.'
@@ -442,8 +443,8 @@ class StockLedger(models.Model):
     notes = models.TextField(
         blank=True,
         default='',
-        verbose_name='Aciklama',
-        help_text='Hareket hakkinda serbest metin aciklama'
+        verbose_name=_lazy('Aciklama'),
+        help_text=_lazy('Hareket hakkinda serbest metin aciklama')
     )
 
     created_by = models.ForeignKey(
@@ -452,18 +453,18 @@ class StockLedger(models.Model):
         null=True,
         blank=True,
         related_name='stock_ledger_entries',
-        verbose_name='Islemi Yapan'
+        verbose_name=_lazy('Islemi Yapan')
     )
 
     created_on = models.DateTimeField(
         auto_now_add=True,
-        verbose_name='Islem Tarihi'
+        verbose_name=_lazy('Islem Tarihi')
     )
 
     class Meta:
         db_table = 'StockLedger'
-        verbose_name = 'Stok Hareket Logu'
-        verbose_name_plural = 'Stok Hareket Loglari'
+        verbose_name = _lazy('Stok Hareket Logu')
+        verbose_name_plural = _lazy('Stok Hareket Loglari')
         ordering = ['-created_on']
 
         constraints = [
@@ -573,10 +574,10 @@ class PriceProvider(models.Model):
     """
 
     class ProviderStatus(models.TextChoices):
-        ACTIVE = 'ACTIVE', 'Aktif'
-        INACTIVE = 'INACTIVE', 'Pasif'
-        ERROR = 'ERROR', 'Hata'
-        MAINTENANCE = 'MAINTENANCE', 'Bakim'
+        ACTIVE = 'ACTIVE', _lazy('Aktif')
+        INACTIVE = 'INACTIVE', _lazy('Pasif')
+        ERROR = 'ERROR', _lazy('Hata')
+        MAINTENANCE = 'MAINTENANCE', _lazy('Bakim')
 
     id = models.UUIDField(
         primary_key=True,
@@ -588,21 +589,21 @@ class PriceProvider(models.Model):
     name = models.CharField(
         max_length=100,
         unique=True,
-        verbose_name='Saglayici Adi',
-        help_text='Benzersiz saglayici adi. Ornek: harem_altin, grand_bazaar, cbrt'
+        verbose_name=_lazy('Saglayici Adi'),
+        help_text=_lazy('Benzersiz saglayici adi. Ornek: harem_altin, grand_bazaar, cbrt')
     )
 
     display_name = models.CharField(
         max_length=200,
-        verbose_name='Gorunen Ad',
-        help_text='Kullaniciya gosterilecek isim. Ornek: Harem Altin API'
+        verbose_name=_lazy('Gorunen Ad'),
+        help_text=_lazy('Kullaniciya gosterilecek isim. Ornek: Harem Altin API')
     )
 
     provider_type = models.CharField(
         max_length=50,
         default='api',
-        verbose_name='Saglayici Tipi',
-        help_text="'api' (REST API), 'websocket' (WS), 'scraper' (HTML parse), 'manual' (elle giris)"
+        verbose_name=_lazy('Saglayici Tipi'),
+        help_text=_lazy("'api' (REST API), 'websocket' (WS), 'scraper' (HTML parse), 'manual' (elle giris)")
     )
 
     # --- API baglanti bilgileri ---
@@ -610,15 +611,15 @@ class PriceProvider(models.Model):
         max_length=500,
         blank=True,
         default='',
-        verbose_name='API Base URL',
-        help_text='API temel adresi. Ornek: https://api.haremaltin.com/v1'
+        verbose_name=_lazy('API Base URL'),
+        help_text=_lazy('API temel adresi. Ornek: https://api.haremaltin.com/v1')
     )
 
     api_key_setting = models.CharField(
         max_length=100,
         blank=True,
         default='',
-        verbose_name='API Key Settings Adi',
+        verbose_name=_lazy('API Key Settings Adi'),
         help_text=(
             'Django settings dosyasindaki API key degisken adi. '
             'Ornek: HAREMALTIN_API_KEY (settings.HAREMALTIN_API_KEY olarak cekilir)'
@@ -629,21 +630,21 @@ class PriceProvider(models.Model):
         max_length=100,
         blank=True,
         default='',
-        verbose_name='API Secret Settings Adi',
-        help_text='Django settings dosyasindaki API secret degisken adi.'
+        verbose_name=_lazy('API Secret Settings Adi'),
+        help_text=_lazy('Django settings dosyasindaki API secret degisken adi.')
     )
 
     extra_headers = models.JSONField(
         default=dict,
         blank=True,
-        verbose_name='Ek HTTP Baslik Bilgileri',
-        help_text='JSON formatinda ek basliklar. Ornek: {"x-rapidapi-host": "..."}'
+        verbose_name=_lazy('Ek HTTP Baslik Bilgileri'),
+        help_text=_lazy('JSON formatinda ek basliklar. Ornek: {"x-rapidapi-host": "..."}')
     )
 
     extra_config = models.JSONField(
         default=dict,
         blank=True,
-        verbose_name='Ek Konfigurasyon',
+        verbose_name=_lazy('Ek Konfigurasyon'),
         help_text=(
             'Saglayiciya ozel ek ayarlar. Ornek: '
             '{"timeout": 10, "retry_count": 3, "rate_limit_per_min": 30}'
@@ -653,26 +654,26 @@ class PriceProvider(models.Model):
     # --- Isleyis ayarlari ---
     priority = models.PositiveSmallIntegerField(
         default=1,
-        verbose_name='Oncelik',
-        help_text='Dusuk numara = yuksek oncelik. Failover sirasini belirler. 1 en yuksek.'
+        verbose_name=_lazy('Oncelik'),
+        help_text=_lazy('Dusuk numara = yuksek oncelik. Failover sirasini belirler. 1 en yuksek.')
     )
 
     poll_interval_seconds = models.PositiveIntegerField(
         default=60,
-        verbose_name='Sorgulama Araligi (sn)',
-        help_text='Bu API kac saniyede bir sorgulanacak'
+        verbose_name=_lazy('Sorgulama Araligi (sn)'),
+        help_text=_lazy('Bu API kac saniyede bir sorgulanacak')
     )
 
     cache_ttl_seconds = models.PositiveIntegerField(
         default=30,
-        verbose_name='Cache Suresi (sn)',
-        help_text='Redis cache te bu API nin fiyatlari kac saniye gecerli kalacak'
+        verbose_name=_lazy('Cache Suresi (sn)'),
+        help_text=_lazy('Redis cache te bu API nin fiyatlari kac saniye gecerli kalacak')
     )
 
     timeout_seconds = models.PositiveIntegerField(
         default=10,
-        verbose_name='Timeout (sn)',
-        help_text='API cagrisinin maksimum bekleme suresi'
+        verbose_name=_lazy('Timeout (sn)'),
+        help_text=_lazy('API cagrisinin maksimum bekleme suresi')
     )
 
     # --- Durum takibi ---
@@ -680,61 +681,61 @@ class PriceProvider(models.Model):
         max_length=20,
         choices=ProviderStatus.choices,
         default=ProviderStatus.ACTIVE,
-        verbose_name='Durum'
+        verbose_name=_lazy('Durum')
     )
 
     last_success_at = models.DateTimeField(
         null=True,
         blank=True,
-        verbose_name='Son Basarili Cagri',
-        help_text='Bu API den en son ne zaman basarili fiyat alindi'
+        verbose_name=_lazy('Son Basarili Cagri'),
+        help_text=_lazy('Bu API den en son ne zaman basarili fiyat alindi')
     )
 
     last_error_at = models.DateTimeField(
         null=True,
         blank=True,
-        verbose_name='Son Hata Zamani'
+        verbose_name=_lazy('Son Hata Zamani')
     )
 
     last_error_message = models.TextField(
         blank=True,
         default='',
-        verbose_name='Son Hata Mesaji'
+        verbose_name=_lazy('Son Hata Mesaji')
     )
 
     consecutive_errors = models.PositiveIntegerField(
         default=0,
-        verbose_name='Ardisik Hata Sayisi',
-        help_text='Ust uste kac kere hata alindi. Basarili cekim sifirlar.'
+        verbose_name=_lazy('Ardisik Hata Sayisi'),
+        help_text=_lazy('Ust uste kac kere hata alindi. Basarili cekim sifirlar.')
     )
 
     max_consecutive_errors = models.PositiveIntegerField(
         default=5,
-        verbose_name='Maks Ardisik Hata',
-        help_text='Bu sayiya ulasilirsa saglayici otomatik ERROR durumuna gecer'
+        verbose_name=_lazy('Maks Ardisik Hata'),
+        help_text=_lazy('Bu sayiya ulasilirsa saglayici otomatik ERROR durumuna gecer')
     )
 
     is_active = models.BooleanField(
         default=True,
-        verbose_name='Aktif Mi',
-        help_text='False ise bu saglayicidan fiyat cekilmez'
+        verbose_name=_lazy('Aktif Mi'),
+        help_text=_lazy('False ise bu saglayicidan fiyat cekilmez')
     )
 
     # --- Zaman damgalari ---
     created_on = models.DateTimeField(
         auto_now_add=True,
-        verbose_name='Olusturma Tarihi'
+        verbose_name=_lazy('Olusturma Tarihi')
     )
 
     updated_on = models.DateTimeField(
         auto_now=True,
-        verbose_name='Son Guncelleme'
+        verbose_name=_lazy('Son Guncelleme')
     )
 
     class Meta:
         db_table = 'PriceProvider'
-        verbose_name = 'Fiyat Saglayici'
-        verbose_name_plural = 'Fiyat Saglayicilar'
+        verbose_name = _lazy('Fiyat Saglayici')
+        verbose_name_plural = _lazy('Fiyat Saglayicilar')
         ordering = ['priority', 'name']
 
         indexes = [
@@ -796,26 +797,26 @@ class PriceQuote(models.Model):
     """
 
     class MetalType(models.TextChoices):
-        GOLD_24K = 'GOLD_24K', 'Has Altin (24 Ayar)'
-        GOLD_22K = 'GOLD_22K', '22 Ayar Altin'
-        GOLD_18K = 'GOLD_18K', '18 Ayar Altin'
-        GOLD_14K = 'GOLD_14K', '14 Ayar Altin'
-        GOLD_8K = 'GOLD_8K', '8 Ayar Altin'
-        SILVER = 'SILVER', 'Gumus (Generic)'
+        GOLD_24K = 'GOLD_24K', _lazy('Has Altin (24 Ayar)')
+        GOLD_22K = 'GOLD_22K', _lazy('22 Ayar Altin')
+        GOLD_18K = 'GOLD_18K', _lazy('18 Ayar Altin')
+        GOLD_14K = 'GOLD_14K', _lazy('14 Ayar Altin')
+        GOLD_8K = 'GOLD_8K', _lazy('8 Ayar Altin')
+        SILVER = 'SILVER', _lazy('Gumus (Generic)')
         # FAZ A: Çoklu Maden entegrasyonu - Has Gümüş ayar kırılımı
-        SILVER_999 = 'SILVER_999', 'Has Gumus (999 Ayar)'
-        SILVER_925 = 'SILVER_925', '925 Ayar Gumus (Sterling)'
-        PLATINUM = 'PLATINUM', 'Platin'
-        PALLADIUM = 'PALLADIUM', 'Paladyum'
-        USD = 'USD', 'Amerikan Dolari'
-        EUR = 'EUR', 'Euro'
-        GBP = 'GBP', 'Ingiliz Sterlini'
+        SILVER_999 = 'SILVER_999', _lazy('Has Gumus (999 Ayar)')
+        SILVER_925 = 'SILVER_925', _lazy('925 Ayar Gumus (Sterling)')
+        PLATINUM = 'PLATINUM', _lazy('Platin')
+        PALLADIUM = 'PALLADIUM', _lazy('Paladyum')
+        USD = 'USD', _lazy('Amerikan Dolari')
+        EUR = 'EUR', _lazy('Euro')
+        GBP = 'GBP', _lazy('Ingiliz Sterlini')
 
     class QuoteType(models.TextChoices):
-        SPOT = 'SPOT', 'Anlik / Spot'
-        DAILY_OPEN = 'DAILY_OPEN', 'Gunluk Acilis'
-        DAILY_CLOSE = 'DAILY_CLOSE', 'Gunluk Kapanis'
-        MANUAL = 'MANUAL', 'Manuel Giris'
+        SPOT = 'SPOT', _lazy('Anlik / Spot')
+        DAILY_OPEN = 'DAILY_OPEN', _lazy('Gunluk Acilis')
+        DAILY_CLOSE = 'DAILY_CLOSE', _lazy('Gunluk Kapanis')
+        MANUAL = 'MANUAL', _lazy('Manuel Giris')
 
     id = models.BigAutoField(primary_key=True)
 
@@ -823,19 +824,19 @@ class PriceQuote(models.Model):
         PriceProvider,
         on_delete=models.CASCADE,
         related_name='quotes',
-        verbose_name='Fiyat Saglayici'
+        verbose_name=_lazy('Fiyat Saglayici')
     )
 
     # --- Fiyat kimligi ---
     metal_type = models.CharField(
         max_length=20,
         choices=MetalType.choices,
-        verbose_name='Metal / Doviz Tipi'
+        verbose_name=_lazy('Metal / Doviz Tipi')
     )
 
     currency_code = models.CharField(
         max_length=20,
-        verbose_name='Para Birimi Kodu',
+        verbose_name=_lazy('Para Birimi Kodu'),
         help_text=(
             'API den gelen orijinal kod. '
             'Ornek: ALTIN, ALTINTRY, USDTRY, HAS_ALTIN, 22_AYAR'
@@ -846,38 +847,38 @@ class PriceQuote(models.Model):
         max_length=20,
         choices=QuoteType.choices,
         default=QuoteType.SPOT,
-        verbose_name='Fiyat Tipi'
+        verbose_name=_lazy('Fiyat Tipi')
     )
 
     # --- Fiyat degerleri ---
     buy_price_eur = models.DecimalField(
         max_digits=15,
         decimal_places=4,
-        verbose_name='Alis (TL)',
-        help_text='Alis fiyati TL cinsinden'
+        verbose_name=_lazy('Alis (TL)'),
+        help_text=_lazy('Alis fiyati TL cinsinden')
     )
 
     sell_price_eur = models.DecimalField(
         max_digits=15,
         decimal_places=4,
-        verbose_name='Satis (TL)',
-        help_text='Satis fiyati TL cinsinden'
+        verbose_name=_lazy('Satis (TL)'),
+        help_text=_lazy('Satis fiyati TL cinsinden')
     )
 
     buy_price_hs = models.DecimalField(
         max_digits=12,
         decimal_places=6,
         default=Decimal('0.000000'),
-        verbose_name='Alis (Has)',
-        help_text='Alis fiyati Has cinsinden (Has Altin bazinda normalize edilmis)'
+        verbose_name=_lazy('Alis (Has)'),
+        help_text=_lazy('Alis fiyati Has cinsinden (Has Altin bazinda normalize edilmis)')
     )
 
     sell_price_hs = models.DecimalField(
         max_digits=12,
         decimal_places=6,
         default=Decimal('0.000000'),
-        verbose_name='Satis (Has)',
-        help_text='Satis fiyati Has cinsinden (Has Altin bazinda normalize edilmis)'
+        verbose_name=_lazy('Satis (Has)'),
+        help_text=_lazy('Satis fiyati Has cinsinden (Has Altin bazinda normalize edilmis)')
     )
 
     # --- Spread ve degisim ---
@@ -885,41 +886,41 @@ class PriceQuote(models.Model):
         max_digits=12,
         decimal_places=4,
         default=Decimal('0.0000'),
-        verbose_name='Spread (TL)',
-        help_text='Alis-satis farki TL cinsinden (sell - buy)'
+        verbose_name=_lazy('Spread (TL)'),
+        help_text=_lazy('Alis-satis farki TL cinsinden (sell - buy)')
     )
 
     change_rate = models.DecimalField(
         max_digits=8,
         decimal_places=4,
         default=Decimal('0.0000'),
-        verbose_name='Degisim Orani (%)',
-        help_text='API den gelen yuzde degisim'
+        verbose_name=_lazy('Degisim Orani (%)'),
+        help_text=_lazy('API den gelen yuzde degisim')
     )
 
     # --- API ham veri ---
     raw_data = models.JSONField(
         null=True,
         blank=True,
-        verbose_name='Ham API Verisi',
-        help_text='API cevabinin orjinal hali (debug ve audit icin)'
+        verbose_name=_lazy('Ham API Verisi'),
+        help_text=_lazy('API cevabinin orjinal hali (debug ve audit icin)')
     )
 
     # --- Zaman damgasi ---
     quoted_at = models.DateTimeField(
-        verbose_name='Fiyat Zamani',
-        help_text='Fiyatin gecerli oldugu an (API den gelen veya alinma zamani)'
+        verbose_name=_lazy('Fiyat Zamani'),
+        help_text=_lazy('Fiyatin gecerli oldugu an (API den gelen veya alinma zamani)')
     )
 
     created_on = models.DateTimeField(
         auto_now_add=True,
-        verbose_name='Kayit Zamani'
+        verbose_name=_lazy('Kayit Zamani')
     )
 
     class Meta:
         db_table = 'PriceQuote'
-        verbose_name = 'Fiyat Kaydi'
-        verbose_name_plural = 'Fiyat Kayitlari'
+        verbose_name = _lazy('Fiyat Kaydi')
+        verbose_name_plural = _lazy('Fiyat Kayitlari')
         ordering = ['-quoted_at']
 
         indexes = [
@@ -984,49 +985,49 @@ class PriceProviderMapping(models.Model):
         PriceProvider,
         on_delete=models.CASCADE,
         related_name='mappings',
-        verbose_name='Saglayici'
+        verbose_name=_lazy('Saglayici')
     )
 
     # API den gelen orijinal kod
     source_code = models.CharField(
         max_length=50,
-        verbose_name='Kaynak Kodu',
-        help_text='API den gelen ham kod. Ornek: ALTIN, ALTINTRY, XAU/TRY, HAS_GOLD'
+        verbose_name=_lazy('Kaynak Kodu'),
+        help_text=_lazy('API den gelen ham kod. Ornek: ALTIN, ALTINTRY, XAU/TRY, HAS_GOLD')
     )
 
     # Bizim standart sistemimize eslestirme
     target_metal_type = models.CharField(
         max_length=20,
         choices=PriceQuote.MetalType.choices,
-        verbose_name='Hedef Metal Tipi',
-        help_text='Sistemdeki standart metal/doviz kodu'
+        verbose_name=_lazy('Hedef Metal Tipi'),
+        help_text=_lazy('Sistemdeki standart metal/doviz kodu')
     )
 
     # Bu eslestirme aktif mi?
     is_active = models.BooleanField(
         default=True,
-        verbose_name='Aktif'
+        verbose_name=_lazy('Aktif')
     )
 
     # API den gelen veriden alis/satis fiyatini cekmek icin alan adlari
     buy_field_name = models.CharField(
         max_length=50,
         default='buy',
-        verbose_name='Alis Fiyati Alan Adi',
-        help_text='API JSON cevabindaki alis fiyati alan adi. Ornek: buy, alis, buyPrice'
+        verbose_name=_lazy('Alis Fiyati Alan Adi'),
+        help_text=_lazy('API JSON cevabindaki alis fiyati alan adi. Ornek: buy, alis, buyPrice')
     )
 
     sell_field_name = models.CharField(
         max_length=50,
         default='sell',
-        verbose_name='Satis Fiyati Alan Adi',
-        help_text='API JSON cevabindaki satis fiyati alan adi. Ornek: sell, satis, sellPrice'
+        verbose_name=_lazy('Satis Fiyati Alan Adi'),
+        help_text=_lazy('API JSON cevabindaki satis fiyati alan adi. Ornek: sell, satis, sellPrice')
     )
 
     class Meta:
         db_table = 'PriceProviderMapping'
-        verbose_name = 'Fiyat Eslestirme'
-        verbose_name_plural = 'Fiyat Eslestirmeleri'
+        verbose_name = _lazy('Fiyat Eslestirme')
+        verbose_name_plural = _lazy('Fiyat Eslestirmeleri')
         ordering = ['provider', 'source_code']
 
         constraints = [

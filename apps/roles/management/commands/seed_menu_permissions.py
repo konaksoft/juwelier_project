@@ -13,7 +13,7 @@ Kullanım:
 
 import uuid
 
-from django.core.management.base import BaseCommand
+from django.core.management.base import BaseCommand, no_translations
 
 from apps.roles.models import Permission
 from apps.stores.views import GROUP_LABELS, GROUP_MENU_CODES
@@ -55,6 +55,7 @@ class Command(BaseCommand):
         "Mevcut kayıtlara dokunmaz (idempotent)."
     )
 
+    @no_translations  # izin adları DB'ye Türkçe yazılır
     def handle(self, *args, **options):
         menu_perms = _build_menu_permission_list()
 

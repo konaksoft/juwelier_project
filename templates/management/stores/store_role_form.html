@@ -2,6 +2,7 @@
 <!-- FAZ 4-5: Mağaza Bazlı Rol Oluşturma / Düzenleme — Restriction Model (Grup Bazlı) -->
 <!-- Kuyumcu bireysel yetki kodlarını görmez; yalnızca özellik gruplarını açıp kapatır. -->
 {% extends 'management/base.html' %}
+{% load i18n kp_i18n %}
 {% load static %}
 
 {% block header %}
@@ -82,20 +83,20 @@
                                 <span class="bullet bg-gray-500 w-5px h-2px"></span>
                             </li>
                             <li class="breadcrumb-item text-muted">
-                                <a href="{% url 'stores:store-roles-list' %}" class="text-muted text-hover-primary">Roller</a>
+                                <a href="{% url 'stores:store-roles-list' %}" class="text-muted text-hover-primary">{% trans "Roller" %}</a>
                             </li>
                             <li class="breadcrumb-item">
                                 <span class="bullet bg-gray-500 w-5px h-2px"></span>
                             </li>
                             <li class="breadcrumb-item text-muted">
-                                {% if form_action == 'update' %}Düzenle{% else %}Yeni Oluştur{% endif %}
+                                {% if form_action == 'update' %}{% trans "Düzenle" %}{% else %}{% trans "Yeni Oluştur" %}{% endif %}
                             </li>
                         </ul>
                     </div>
                     <div class="d-flex align-items-center gap-2">
                         <a href="{% url 'stores:store-roles-list' %}" class="btn btn-light">
-                            <i class="ki-duotone ki-arrow-left fs-3"><span class="path1"></span><span class="path2"></span></i>
-                            Geri Dön
+                            <i class="fa-solid fa-arrow-left fs-3"></i>
+                            {% trans "Geri Dön" %}
                         </a>
                     </div>
                 </div>
@@ -110,17 +111,11 @@
                         {% for message in messages %}
                             <div class="alert alert-dismissible alert-{{ message.tags }} d-flex align-items-center p-5 mb-5">
                                 {% if message.tags == 'success' %}
-                                    <i class="ki-duotone ki-shield-tick fs-2hx text-success me-4">
-                                        <span class="path1"></span><span class="path2"></span>
-                                    </i>
+                                    <i class="fa-solid fa-shield-halved fs-2hx text-success me-4"></i>
                                 {% elif message.tags == 'error' %}
-                                    <i class="ki-duotone ki-cross-circle fs-2hx text-danger me-4">
-                                        <span class="path1"></span><span class="path2"></span>
-                                    </i>
+                                    <i class="fa-solid fa-circle-xmark fs-2hx text-danger me-4"></i>
                                 {% else %}
-                                    <i class="ki-duotone ki-information-5 fs-2hx text-warning me-4">
-                                        <span class="path1"></span><span class="path2"></span><span class="path3"></span>
-                                    </i>
+                                    <i class="fa-solid fa-circle-info fs-2hx text-warning me-4"></i>
                                 {% endif %}
                                 <div class="d-flex flex-column">
                                     <span>{{ message }}</span>
@@ -138,29 +133,27 @@
                             <div class="col-12 col-xl-4">
                                 <div class="card mb-5">
                                     <div class="card-header">
-                                        <h3 class="card-title">Rol Bilgileri</h3>
+                                        <h3 class="card-title">{% trans "Rol Bilgileri" %}</h3>
                                     </div>
                                     <div class="card-body">
                                         <div class="mb-5">
-                                            <label class="form-label required">Rol Adı</label>
+                                            <label class="form-label required">{% trans "Rol Adı" %}</label>
                                             <input type="text" name="name" class="form-control"
                                                    maxlength="100" required
-                                                   placeholder="Örn: Satış Personeli"
+                                                   placeholder="{% trans "Örn: Satış Personeli" %}"
                                                    value="{% if record %}{{ record.name }}{% endif %}">
                                         </div>
                                         <div class="mb-5">
-                                            <label class="form-label">Açıklama</label>
+                                            <label class="form-label">{% trans "Açıklama" %}</label>
                                             <textarea name="description" class="form-control"
                                                       rows="3"
-                                                      placeholder="Rolün kısa açıklaması...">{% if record %}{{ record.description|default_if_none:'' }}{% endif %}</textarea>
+                                                      placeholder="{% trans "Rolün kısa açıklaması..." %}">{% if record %}{{ record.description|default_if_none:'' }}{% endif %}</textarea>
                                         </div>
 
                                         <div class="d-grid">
                                             <button type="submit" class="btn btn-primary" id="btnSave">
-                                                <i class="ki-duotone ki-save-2 fs-2 me-1">
-                                                    <span class="path1"></span><span class="path2"></span>
-                                                </i>
-                                                {% if form_action == 'update' %}Güncelle{% else %}Oluştur{% endif %}
+                                                <i class="fa-solid fa-floppy-disk fs-2 me-1"></i>
+                                                {% if form_action == 'update' %}{% trans "Güncelle" %}{% else %}{% trans "Oluştur" %}{% endif %}
                                             </button>
                                         </div>
                                     </div>
@@ -170,16 +163,16 @@
                                 {% if form_action == 'update' and role_users %}
                                     <div class="card">
                                         <div class="card-header">
-                                            <h3 class="card-title">Bu Role Atanmış Kullanıcılar</h3>
+                                            <h3 class="card-title">{% trans "Bu Role Atanmış Kullanıcılar" %}</h3>
                                         </div>
                                         <div class="card-body p-0">
                                             <div class="table-responsive" style="max-height: 300px; overflow: auto;">
                                                 <table class="table table-sm table-striped align-middle mb-0">
                                                     <thead>
                                                     <tr>
-                                                        <th class="ps-4">Ad Soyad</th>
-                                                        <th>E-posta</th>
-                                                        <th class="text-center">Durum</th>
+                                                        <th class="ps-4">{% trans "Ad Soyad" %}</th>
+                                                        <th>{% trans "E-posta" %}</th>
+                                                        <th class="text-center">{% trans "Durum" %}</th>
                                                     </tr>
                                                     </thead>
                                                     <tbody>
@@ -194,9 +187,9 @@
                                                             <td>{{ u.email }}</td>
                                                             <td class="text-center">
                                                                 {% if u.is_active %}
-                                                                    <span class="badge badge-light-success">Aktif</span>
+                                                                    <span class="badge badge-light-success">{% trans "Aktif" %}</span>
                                                                 {% else %}
-                                                                    <span class="badge badge-light-danger">Pasif</span>
+                                                                    <span class="badge badge-light-danger">{% trans "Pasif" %}</span>
                                                                 {% endif %}
                                                             </td>
                                                         </tr>
@@ -214,17 +207,17 @@
                                 <div class="card">
                                     <div class="card-header d-flex justify-content-between align-items-center">
                                         <h3 class="card-title mb-0">
-                                            Özellikler
+                                            {% trans "Özellikler" %}
                                             <span class="badge badge-light-primary ms-2 active-counter" id="activeCounter">
                                                 0 / {{ feature_groups|length }}
                                             </span>
                                         </h3>
                                         <div class="d-flex gap-2">
                                             <button class="btn btn-sm btn-light-primary" type="button" id="btnSelectAll">
-                                                Tümünü Aç
+                                                {% trans "Tümünü Aç" %}
                                             </button>
                                             <button class="btn btn-sm btn-light-danger" type="button" id="btnClearAll">
-                                                Tümünü Kapat
+                                                {% trans "Tümünü Kapat" %}
                                             </button>
                                         </div>
                                     </div>
@@ -232,14 +225,11 @@
                                     <div class="card-body">
                                         <!-- Bilgilendirme kutusu -->
                                         <div class="alert alert-dismissible bg-light-info border border-info d-flex flex-column flex-sm-row p-5 mb-5">
-                                            <i class="ki-duotone ki-shield-tick fs-2hx text-info me-4 mb-5 mb-sm-0">
-                                                <span class="path1"></span><span class="path2"></span>
-                                            </i>
+                                            <i class="fa-solid fa-shield-halved fs-2hx text-info me-4 mb-5 mb-sm-0"></i>
                                             <div class="d-flex flex-column pe-0 pe-sm-10">
-                                                <h5 class="mb-1">Özellik Yönetimi</h5>
+                                                <h5 class="mb-1">{% trans "Özellik Yönetimi" %}</h5>
                                                 <span>
-                                                    Personelin erişebileceği özellikleri açıp kapatın.
-                                                    Açık olan modüllere ait <strong>tüm yetkiler</strong> otomatik olarak atanır.
+                                                    {% trans "Personelin erişebileceği özellikleri açıp kapatın. Açık olan modüllere ait" %} <strong>{% trans "tüm yetkiler" %}</strong> {% trans "otomatik olarak atanır." %}
                                                 </span>
                                             </div>
                                             <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
@@ -268,41 +258,35 @@
                                                                 </div>
                                                             </div>
                                                             <h6 class="fw-bold text-gray-800 mb-1">{{ fg.label }}</h6>
-                                                            <span class="text-muted fs-8">{{ fg.perm_count }} yetki içerir</span>
+                                                            <span class="text-muted fs-8">{{ fg.perm_count }} {% trans "yetki içerir" %}</span>
                                                         </label>
                                                     </div>
                                                 {% endfor %}
                                             </div>
                                         {% else %}
                                             <div class="text-center py-10">
-                                                <i class="ki-duotone ki-lock fs-3x text-muted mb-3">
-                                                    <span class="path1"></span><span class="path2"></span><span class="path3"></span>
-                                                </i>
+                                                <i class="fa-solid fa-lock fs-3x text-muted mb-3"></i>
                                                 <div class="text-muted fw-bold">
-                                                    Mağazanızın yetki havuzunda atanabilecek özellik bulunamadı.
+                                                    {% trans "Mağazanızın yetki havuzunda atanabilecek özellik bulunamadı." %}
                                                 </div>
                                                 <div class="text-muted fs-7 mt-2">
-                                                    Paket veya modül seçiminizi kontrol ediniz.
+                                                    {% trans "Paket veya modül seçiminizi kontrol ediniz." %}
                                                 </div>
                                             </div>
                                         {% endif %}
                                     </div>
 
                                     {% if feature_groups %}
-                                        <div class="card-footer d-flex justify-content-between align-items-center">
+                                        <div class="card-footer d-flex flex-wrap gap-3 justify-content-between align-items-center">
                                             <span class="text-muted fs-7">
-                                                <i class="ki-duotone ki-information-5 fs-5 text-gray-500 me-1">
-                                                    <span class="path1"></span><span class="path2"></span><span class="path3"></span>
-                                                </i>
-                                                Açık modüllere ait tüm yetkiler personele otomatik atanır.
+                                                <i class="fa-solid fa-circle-info fs-5 text-gray-500 me-1"></i>
+                                                {% trans "Açık modüllere ait tüm yetkiler personele otomatik atanır." %}
                                             </span>
                                             <div class="d-flex gap-2">
-                                                <a href="{% url 'stores:store-roles-list' %}" class="btn btn-light">Vazgeç</a>
+                                                <a href="{% url 'stores:store-roles-list' %}" class="btn btn-light">{% trans "Vazgeç" %}</a>
                                                 <button type="submit" class="btn btn-success">
-                                                    <i class="ki-duotone ki-save-2 fs-4 me-1">
-                                                        <span class="path1"></span><span class="path2"></span>
-                                                    </i>
-                                                    {% if form_action == 'update' %}Değişiklikleri Kaydet{% else %}Rolü Oluştur{% endif %}
+                                                    <i class="fa-solid fa-floppy-disk fs-4 me-1"></i>
+                                                    {% if form_action == 'update' %}{% trans "Değişiklikleri Kaydet" %}{% else %}{% trans "Rolü Oluştur" %}{% endif %}
                                                 </button>
                                             </div>
                                         </div>

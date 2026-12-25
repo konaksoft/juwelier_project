@@ -5,38 +5,39 @@ from django.utils import timezone
 from django.db.models import Q
 from apps.accounts.models import Users
 from apps.stores.models import Stores
+from django.utils.translation import gettext_lazy as _lazy
 
 
 class Lead(models.Model):
     CHANNELS = (
-        ('field', 'Saha'),
+        ('field', _lazy('Saha')),
         ('instagram', 'instagram'),
         ('facebook', 'facebook'),
         ('tiktok', 'tiktok'),
         ('whatsapp', 'whatsapp'),
         ('website', 'website'),
         ('referral', 'referans'),
-        ('fast_track', 'Hızlı Kayıt (Demo)'),
-        ('other', 'diğer'),
+        ('fast_track', _lazy('Hızlı Kayıt (Demo)')),
+        ('other', _lazy('diğer')),
     )
     STATUSES = (
-        ('new', 'Yeni'),
-        ('contacted', 'İletişime Geçildi'),
-        ('qualified', 'Randevu Alındı'),
-        ('proposal', 'Teklif'),
-        ('negotiation', 'Görüşme Aşamasında'),
-        ('won', 'Kazanıldı'),
-        ('lost', 'Kaybedildi'),
-        ('spam', 'Spam'),
-        ('dnc', 'İletişime Geçilmeyecek'),
+        ('new', _lazy('Yeni')),
+        ('contacted', _lazy('İletişime Geçildi')),
+        ('qualified', _lazy('Randevu Alındı')),
+        ('proposal', _lazy('Teklif')),
+        ('negotiation', _lazy('Görüşme Aşamasında')),
+        ('won', _lazy('Kazanıldı')),
+        ('lost', _lazy('Kaybedildi')),
+        ('spam', _lazy('Spam')),
+        ('dnc', _lazy('İletişime Geçilmeyecek')),
     )
 
     CATEGORY_CHOICES = (
-        ('store', 'Kuyumcu Mağazası'),
-        ('workshop', 'Kuyumcu Atölyesi'),
-        ('diamond', 'Pırlantacı'),
-        ('silver', 'Gümüşçü'),
-        ('other', 'Diğer'),
+        ('store', _lazy('Kuyumcu Mağazası')),
+        ('workshop', _lazy('Kuyumcu Atölyesi')),
+        ('diamond', _lazy('Pırlantacı')),
+        ('silver', _lazy('Gümüşçü')),
+        ('other', _lazy('Diğer')),
     )
 
     id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
@@ -44,11 +45,11 @@ class Lead(models.Model):
     created_by = models.ForeignKey(Users, on_delete=models.SET_NULL, null=True, related_name='leads_created')
     # assigned_to alanını siliyoruz, yerine bunu ekliyoruz:
     assigned_users = models.ManyToManyField(Users, related_name='assigned_leads', blank=True,
-                                            verbose_name="Atanan Kullanıcılar")
+                                            verbose_name=_lazy("Atanan Kullanıcılar"))
 
     full_name = models.CharField(max_length=150, blank=True, null=True)
     # YENİ ALAN:
-    business_name = models.CharField(max_length=150, blank=True, null=True, verbose_name="Mağaza/Firma Adı")
+    business_name = models.CharField(max_length=150, blank=True, null=True, verbose_name=_lazy("Mağaza/Firma Adı"))
 
     phone = models.CharField(max_length=32, blank=True, null=True)
     email = models.CharField(max_length=150, blank=True, null=True)
@@ -163,15 +164,15 @@ class LeadNote(models.Model):
 
 class LeadStateHistory(models.Model):
     STATES = (
-        ('new', 'Yeni'),
-        ('contacted', 'İletişime Geçildi'),
-        ('qualified', 'Uygun Bulundu'),
-        ('proposal', 'Teklif'),
-        ('negotiation', 'Görüşme Aşamasında'),
-        ('won', 'Kazanıldı'),
-        ('lost', 'Kaybedildi'),
-        ('spam', 'Spam'),
-        ('dnc', 'İletişime Geçilmeyecek'),
+        ('new', _lazy('Yeni')),
+        ('contacted', _lazy('İletişime Geçildi')),
+        ('qualified', _lazy('Uygun Bulundu')),
+        ('proposal', _lazy('Teklif')),
+        ('negotiation', _lazy('Görüşme Aşamasında')),
+        ('won', _lazy('Kazanıldı')),
+        ('lost', _lazy('Kaybedildi')),
+        ('spam', _lazy('Spam')),
+        ('dnc', _lazy('İletişime Geçilmeyecek')),
     )
 
     id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
@@ -188,23 +189,23 @@ class LeadStateHistory(models.Model):
 
 class LeadActivity(models.Model):
     ACTIVITY_TYPES = (
-        ('call', 'Telefon Görüşmesi'),
-        ('meeting', 'Yüzyüze/Ziyaret'),
-        ('presentation', 'Sunum'),
-        ('demo', 'Demo Gösterimi'),
-        ('whatsapp', 'WhatsApp/Mesaj'),
-        ('email', 'E-Posta'),
+        ('call', _lazy('Telefon Görüşmesi')),
+        ('meeting', _lazy('Yüzyüze/Ziyaret')),
+        ('presentation', _lazy('Sunum')),
+        ('demo', _lazy('Demo Gösterimi')),
+        ('whatsapp', _lazy('WhatsApp/Mesaj')),
+        ('email', _lazy('E-Posta')),
     )
 
     OUTCOMES = (
-        ('positive', 'Olumlu / İlgilendi'),
-        ('negative', 'Olumsuz / İlgilenmedi'),
-        ('offer_requested', 'Teklif İstedi'),
-        ('offer_decision_pending', 'Teklif Kararı Bekleniyor'),
-        ('demo_requested', 'Demo İstedi'),
-        ('decision_pending', 'Karar Bekleniyor'),
-        ('reached_voicemail', 'Ulaşılamadı'),
-        ('scheduled', 'İleri Tarihe Randevu'),
+        ('positive', _lazy('Olumlu / İlgilendi')),
+        ('negative', _lazy('Olumsuz / İlgilenmedi')),
+        ('offer_requested', _lazy('Teklif İstedi')),
+        ('offer_decision_pending', _lazy('Teklif Kararı Bekleniyor')),
+        ('demo_requested', _lazy('Demo İstedi')),
+        ('decision_pending', _lazy('Karar Bekleniyor')),
+        ('reached_voicemail', _lazy('Ulaşılamadı')),
+        ('scheduled', _lazy('İleri Tarihe Randevu')),
     )
 
     id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
@@ -212,12 +213,12 @@ class LeadActivity(models.Model):
     created_by = models.ForeignKey(Users, on_delete=models.SET_NULL, null=True)
 
     activity_type = models.CharField(max_length=20, choices=ACTIVITY_TYPES, default='call')
-    outcome = models.CharField(max_length=30, choices=OUTCOMES, blank=True, null=True, verbose_name="Sonuç")
+    outcome = models.CharField(max_length=30, choices=OUTCOMES, blank=True, null=True, verbose_name=_lazy("Sonuç"))
 
-    summary = models.TextField(verbose_name="Görüşme Notları / Talepler")
+    summary = models.TextField(verbose_name=_lazy("Görüşme Notları / Talepler"))
 
-    activity_date = models.DateTimeField(default=timezone.now, verbose_name="Gerçekleşme Zamanı")
-    next_action_date = models.DateTimeField(blank=True, null=True, verbose_name="Sonraki Hatırlatma")
+    activity_date = models.DateTimeField(default=timezone.now, verbose_name=_lazy("Gerçekleşme Zamanı"))
+    next_action_date = models.DateTimeField(blank=True, null=True, verbose_name=_lazy("Sonraki Hatırlatma"))
 
     class Meta:
         db_table = 'CRM_LeadActivities'
@@ -226,50 +227,50 @@ class LeadActivity(models.Model):
 
 class PackageApplication(models.Model):
     APPLICATION_STATUSES = (
-        ('pending', 'Beklemede'),
-        ('contacted', 'İletişime Geçildi'),
-        ('proposal_created', 'Teklif Oluşturuldu'),
-        ('rejected', 'Reddedildi'),
+        ('pending', _lazy('Beklemede')),
+        ('contacted', _lazy('İletişime Geçildi')),
+        ('proposal_created', _lazy('Teklif Oluşturuldu')),
+        ('rejected', _lazy('Reddedildi')),
     )
 
     id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
     application_no = models.CharField(max_length=30, unique=True, editable=False, null=True, blank=True)
 
-    first_name = models.CharField(max_length=80, verbose_name="Ad")
-    last_name = models.CharField(max_length=80, verbose_name="Soyad")
-    phone = models.CharField(max_length=32, verbose_name="Telefon")
-    email = models.CharField(max_length=150, blank=True, null=True, verbose_name="E-Posta")
-    business_name = models.CharField(max_length=200, verbose_name="Firma / Mağaza Adı")
-    city = models.CharField(max_length=64, blank=True, null=True, verbose_name="İl")
+    first_name = models.CharField(max_length=80, verbose_name=_lazy("Ad"))
+    last_name = models.CharField(max_length=80, verbose_name=_lazy("Soyad"))
+    phone = models.CharField(max_length=32, verbose_name=_lazy("Telefon"))
+    email = models.CharField(max_length=150, blank=True, null=True, verbose_name=_lazy("E-Posta"))
+    business_name = models.CharField(max_length=200, verbose_name=_lazy("Firma / Mağaza Adı"))
+    city = models.CharField(max_length=64, blank=True, null=True, verbose_name=_lazy("İl"))
 
     selected_modules = models.ManyToManyField(
         'packages.SaaSModule', blank=True,
         related_name='applications',
-        verbose_name="Seçilen Modüller"
+        verbose_name=_lazy("Seçilen Modüller")
     )
 
     monthly_total = models.DecimalField(
         max_digits=12, decimal_places=2, default=Decimal('0.00'),
-        verbose_name="Hesaplanan Aylık Toplam (₺)"
+        verbose_name=_lazy("Hesaplanan Aylık Toplam (₺)")
     )
     yearly_total = models.DecimalField(
         max_digits=12, decimal_places=2, default=Decimal('0.00'),
-        verbose_name="Hesaplanan Yıllık Toplam (₺)"
+        verbose_name=_lazy("Hesaplanan Yıllık Toplam (₺)")
     )
 
     status = models.CharField(max_length=20, choices=APPLICATION_STATUSES, default='pending')
 
     lead = models.ForeignKey(Lead, on_delete=models.SET_NULL, null=True, blank=True,
                              related_name='package_applications',
-                             verbose_name="Bağlı Lead Kaydı")
+                             verbose_name=_lazy("Bağlı Lead Kaydı"))
     proposal = models.ForeignKey('proposals.Proposals', on_delete=models.SET_NULL,
                                  null=True, blank=True,
                                  related_name='source_applications',
-                                 verbose_name="Oluşturulan Teklif")
+                                 verbose_name=_lazy("Oluşturulan Teklif"))
 
-    utm_source = models.CharField(max_length=100, blank=True, null=True, verbose_name="UTM Kaynak",
-                                  help_text="Hangi kanaldan geldi? Örn: whatsapp, instagram, google")
-    notes = models.TextField(blank=True, null=True, verbose_name="Notlar / Ek Bilgi")
+    utm_source = models.CharField(max_length=100, blank=True, null=True, verbose_name=_lazy("UTM Kaynak"),
+                                  help_text=_lazy("Hangi kanaldan geldi? Örn: whatsapp, instagram, google"))
+    notes = models.TextField(blank=True, null=True, verbose_name=_lazy("Notlar / Ek Bilgi"))
 
     created_on = models.DateTimeField(default=timezone.now)
     updated_on = models.DateTimeField(auto_now=True)

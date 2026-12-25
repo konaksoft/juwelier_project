@@ -1,4 +1,5 @@
 {% extends 'management/base.html' %}
+{% load i18n kp_i18n %}
 {% load static %}
 
 {% block header %}{% endblock header %}
@@ -13,13 +14,48 @@
         margin-bottom: 1.5rem;
         box-shadow: 0 4px 20px rgba(15,23,42,.18);
     }
+    .pd-customer-name {
+        font-size: 1.55rem;
+        font-weight: 800;
+        color: #fff;
+        line-height: 1.1;
+        letter-spacing: .2px;
+    }
+    .pd-customer-name .empty {
+        color: rgba(255,255,255,.55);
+        font-weight: 600;
+        font-style: italic;
+        font-size: 1.2rem;
+    }
     .pd-process-no {
         font-family: 'Courier New', monospace;
-        font-size: 1.9rem;
-        font-weight: 800;
-        letter-spacing: 2px;
-        color: #fff;
+        font-size: .9rem;
+        font-weight: 700;
+        letter-spacing: 1.2px;
+        color: rgba(255,255,255,.75);
         line-height: 1;
+        display: inline-flex;
+        align-items: center;
+        gap: .35rem;
+    }
+    .pd-process-no .pd-pno-lbl {
+        font-family: inherit;
+        font-size: .65rem;
+        font-weight: 700;
+        text-transform: uppercase;
+        letter-spacing: .8px;
+        color: rgba(255,255,255,.45);
+        padding: .12rem .45rem;
+        border: 1px dashed rgba(255,255,255,.25);
+        border-radius: 4px;
+    }
+    .pd-kpi.kpi-emphasis::before {
+        content: '';
+        position: absolute;
+        inset: 0;
+        background: linear-gradient(135deg, rgba(239,68,68,.05) 0%, rgba(239,68,68,0) 60%);
+        pointer-events: none;
+        border-radius: 14px;
     }
     .pd-hero-sub {
         font-size: .78rem;
@@ -167,10 +203,64 @@
         padding: 1rem 1.25rem;
     }
 
+    /* ─── WhatsApp paylaşım modalı (.kp-form-modal, WhatsApp varyantı) ───
+       Yalnız görünüm; id'ler ve onclick fonksiyonları aynen korunur.
+       Yeşil #15803d: beyaz metinle AA kontrast (marka #25D366 beyazla ~1.9:1). */
+    #ppShareModal.kp-form-modal {
+        --kp-fm-btn-bg: #15803d;
+        --kp-fm-btn-hover: #166534;
+        --kp-fm-btn-text: #fff;
+        --kp-fm-focus: rgba(22, 163, 74, .22);
+    }
+    #ppShareModal .kp-fm-icon {
+        background: var(--kp-success-subtle);
+        border-color: transparent;
+        color: var(--kp-success-ink);
+        font-size: 20px;
+    }
+    #ppShareModal .pp-share-no { color: var(--kp-text-primary); font-weight: 600; font-variant-numeric: tabular-nums; }
+    #ppShareModal .kp-fm-notice { background: var(--kp-bg-muted); color: var(--kp-text-secondary); }
+    #ppShareModal .kp-fm-notice > i { color: var(--kp-success-ink); }
+    #ppShareModal .kp-fm-notice strong { color: var(--kp-text-primary); }
+    #ppShareModal .kp-fm-section + .kp-fm-section { margin-top: 16px; }
+    #ppShareModal .kp-fm-notice { margin-bottom: 16px; }
+    #ppShareModal textarea.form-control { min-height: 76px; }
+    /* Alt çubuk tek satır: Bootstrap .modal-footer flex-wrap:wrap yapıyordu,
+       "WhatsApp'ta Aç" alt satıra düşüp ekranın dışında kalıyordu. */
+    #ppShareModal .modal-footer { flex-wrap: nowrap; }
+    #ppShareModal .modal-footer .kp-fm-btn-primary,
+    #ppShareModal .modal-footer .kp-fm-btn-ghost { white-space: nowrap; }
+    #ppShareModal .pp-share-link,
+    #ppShareModal .pp-share-link:focus {
+        font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+        font-size: 12.5px;
+        color: var(--kp-text-secondary);
+        background: var(--kp-bg-page);
+        text-overflow: ellipsis;
+    }
+    #ppShareModal .pp-share-copy {
+        display: inline-flex;
+        align-items: center;
+        gap: 6px;
+        min-height: 42px;
+        padding: 0 14px;
+        font-size: 13px;
+        font-weight: 600;
+        color: var(--kp-brand-ink);
+        background: var(--kp-bg-surface);
+        border: 1px solid var(--kp-border-strong);
+        border-left: 0;
+        border-radius: 0 var(--kp-radius-md) var(--kp-radius-md) 0;
+        cursor: pointer;
+    }
+    #ppShareModal .pp-share-copy:hover { background: var(--kp-brand-subtle); }
+    #ppShareModal .pp-share-copy.is-copied { color: var(--kp-success-ink); background: var(--kp-success-subtle); }
+    #ppShareModal .input-group > .form-control:not(:last-child) { border-top-right-radius: 0; border-bottom-right-radius: 0; }
+
     /* ─── Print ────────────────────────────────────────────────── */
     @media print {
         .pd-hero { background: #1e293b !important; color: #fff !important; -webkit-print-color-adjust: exact; print-color-adjust: exact; border-radius: 0; }
-        .pd-hero .pd-process-no { color: #fff !important; }
+        .pd-hero .pd-process-no, .pd-hero .pd-customer-name { color: #fff !important; }
         .pd-no-print { display: none !important; }
         .pd-kpi, .pd-item-card { box-shadow: none; border: 1px solid #ccc; break-inside: avoid; }
         .pd-kpi::after { display: none; }
@@ -188,22 +278,25 @@
         <div class="d-flex align-items-start justify-content-between flex-wrap gap-3">
             {# Sol: process_no + durum #}
             <div>
-                <div class="pd-hero-sub">İşlem Detayı</div>
-                <div class="d-flex align-items-center gap-3 flex-wrap">
-                    <span class="pd-process-no">{{ process_no }}</span>
+                <div class="pd-hero-sub">{% trans "İşlem Detayı ·" %} {{ process_type_label }}</div>
+                <div class="d-flex align-items-center gap-2 flex-wrap mb-2">
+                    <span class="pd-customer-name">
+                        {% if customer %}
+                            <i class="fa-solid fa-user me-1 opacity-75"></i>{{ customer.first_name }} {{ customer.last_name }}
+                        {% else %}
+                            <span class="empty"><i class="fa-solid fa-user-slash me-1"></i>{% trans "Misafir Müşteri" %}</span>
+                        {% endif %}
+                    </span>
                     <span class="badge {{ status_cls }} fs-7 fw-bold px-3 py-2">{{ status_text }}</span>
-                    <span class="badge bg-light-primary text-primary fs-8 fw-semibold px-2 py-1">{{ process_type_label }}</span>
                     {% if is_canceled %}
-                        <span class="badge bg-light-danger text-danger fs-8 px-2 py-1"><i class="fa-solid fa-ban me-1"></i>İptal Edildi</span>
+                        <span class="badge bg-light-danger text-danger fs-8 px-2 py-1"><i class="fa-solid fa-ban me-1"></i>{% trans "İptal Edildi" %}</span>
                     {% endif %}
                 </div>
-                <div class="d-flex flex-wrap gap-2 mt-3">
+                <div class="d-flex flex-wrap gap-2 align-items-center">
+                    <span class="pd-process-no" title="{% trans "Teknik referans" %}">
+                        <span class="pd-pno-lbl">{% trans "İşlem No" %}</span>{{ process_no }}
+                    </span>
                     <span class="pd-meta-chip"><i class="fa-solid fa-calendar-day"></i> {{ date }}</span>
-                    {% if customer %}
-                        <span class="pd-meta-chip"><i class="fa-solid fa-user"></i> {{ customer.first_name }} {{ customer.last_name }}</span>
-                    {% else %}
-                        <span class="pd-meta-chip"><i class="fa-solid fa-user-slash"></i> Misafir Müşteri</span>
-                    {% endif %}
                     <span class="pd-meta-chip"><i class="fa-solid fa-user-tie"></i> {{ employee_name }}</span>
                     <span class="pd-meta-chip"><i class="fa-solid fa-store"></i> {{ store_name }}</span>
                 </div>
@@ -214,19 +307,19 @@
                         class="btn btn-sm fw-semibold"
                         style="background:#25D366;color:#fff;"
                         onclick="ppShareWhatsApp()"
-                        title="Müşteriye WhatsApp ile gönder">
-                    <i class="fa-brands fa-whatsapp me-1"></i> WhatsApp Gönder
+                        title="{% trans "Müşteriye WhatsApp ile gönder" %}">
+                    <i class="fa-brands fa-whatsapp me-1"></i> {% trans "WhatsApp Gönder" %}
                 </button>
                 {% if customer %}
                     <a href="{% url 'customers:cari-detail-page' customer.id %}" class="btn btn-sm btn-light-primary fw-semibold">
-                        <i class="fa-solid fa-user me-1"></i> Müşteri Cari
+                        <i class="fa-solid fa-user me-1"></i> {% trans "Müşteri Cari" %}
                     </a>
                 {% endif %}
                 <a href="javascript:history.back()" class="btn btn-sm btn-light fw-semibold">
-                    <i class="fa-solid fa-arrow-left me-1"></i> Geri Dön
+                    <i class="fa-solid fa-arrow-left me-1"></i> {% trans "Geri Dön" %}
                 </a>
                 <button onclick="window.print()" class="btn btn-sm btn-light-warning fw-semibold">
-                    <i class="fa-solid fa-print me-1"></i> Yazdır
+                    <i class="fa-solid fa-print me-1"></i> {% trans "Yazdır" %}
                 </button>
             </div>
         </div>
@@ -237,8 +330,7 @@
         <div class="alert alert-warning d-flex align-items-center gap-3 py-3 mb-4 pd-no-print">
             <i class="fa-solid fa-triangle-exclamation fs-4"></i>
             <div>
-                <strong>Eski Kayıt:</strong> Bu işlemdeki bir veya daha fazla kalem, maliyet (WAC) verisi sisteme
-                kaydedilmeden önce oluşturulmuş. Kârlılık hesabı eksik olabilir.
+                <strong>{% trans "Eski Kayıt:" %}</strong> {% trans "Bu işlemdeki bir veya daha fazla kalem, maliyet (WAC) verisi sisteme kaydedilmeden önce oluşturulmuş. Kârlılık hesabı eksik olabilir." %}
             </div>
         </div>
     {% endif %}
@@ -248,39 +340,21 @@
         {# Net İşlem #}
         <div class="col-6 col-xl-3">
             <div class="pd-kpi kpi-blue">
-                <div class="pd-kpi-label"><i class="fa-solid fa-receipt me-1"></i> Net İşlem</div>
-                <div class="pd-kpi-value">{{ summary.net_total }} ₺</div>
+                <div class="pd-kpi-label"><i class="fa-solid fa-receipt me-1"></i> {% trans "Net İşlem" %}</div>
+                <div class="pd-kpi-value">{{ summary.net_total }} €</div>
                 <div class="pd-kpi-sub">
-                    <span class="text-success me-2"><i class="fa-solid fa-arrow-up-right"></i> {{ summary.total_sales }} ₺</span>
-                    <span class="text-danger"><i class="fa-solid fa-arrow-down-left"></i> {{ summary.total_purchases }} ₺</span>
+                    <span class="text-success me-2"><i class="fa-solid fa-arrow-trend-up"></i> {{ summary.total_sales }} €</span>
+                    <span class="text-danger"><i class="fa-solid fa-arrow-trend-down"></i> {{ summary.total_purchases }} €</span>
                 </div>
-                <div class="pd-kpi-sub mt-1 text-warning fw-semibold">Has: {{ summary.net_hs }} Gr</div>
-            </div>
-        </div>
-        {# Tahsilat #}
-        <div class="col-6 col-xl-3">
-            <div class="pd-kpi kpi-green">
-                <div class="pd-kpi-label"><i class="fa-solid fa-hand-holding-dollar me-1"></i> Tahsilat</div>
-                <div class="pd-kpi-value text-success">{{ summary.paid_total }} ₺</div>
-                <div class="pd-kpi-sub">
-                    {% if summary.paid_in and summary.paid_in != "0,00" %}
-                        <span class="text-success me-2"><i class="fa-solid fa-plus"></i> {{ summary.paid_in }}</span>
-                    {% endif %}
-                    {% if summary.paid_out and summary.paid_out != "0,00" %}
-                        <span class="text-danger"><i class="fa-solid fa-minus"></i> {{ summary.paid_out }}</span>
-                    {% endif %}
-                    {% if not payments %}
-                        <span class="text-muted fst-italic">Cari (ödeme yok)</span>
-                    {% endif %}
-                </div>
+                <div class="pd-kpi-sub mt-1 text-warning fw-semibold">{% trans "Has:" %} {{ summary.net_hs }} Gr</div>
             </div>
         </div>
         {# Kalan Bakiye #}
         <div class="col-6 col-xl-3">
-            <div class="pd-kpi {% if summary.balance_raw > 0 %}kpi-red{% elif summary.balance_raw < 0 %}kpi-amber{% else %}kpi-green{% endif %}">
-                <div class="pd-kpi-label"><i class="fa-solid fa-scale-balanced me-1"></i> Kalan Bakiye</div>
+            <div class="pd-kpi kpi-emphasis {% if summary.balance_raw > 0 %}kpi-red{% elif summary.balance_raw < 0 %}kpi-amber{% else %}kpi-green{% endif %}">
+                <div class="pd-kpi-label"><i class="fa-solid fa-scale-balanced me-1"></i> {% trans "Kalan Bakiye" %}</div>
                 <div class="pd-kpi-value {% if summary.balance_raw > 0 %}text-danger{% elif summary.balance_raw < 0 %}text-warning{% else %}text-success{% endif %}">
-                    {{ summary.balance }} ₺
+                    {{ summary.balance }} €
                 </div>
                 <div class="pd-kpi-sub">
                     <span class="badge {{ balance_state.cls }} fs-9 fw-semibold">
@@ -292,18 +366,36 @@
                 </div>
             </div>
         </div>
+        {# Tahsilat #}
+        <div class="col-6 col-xl-3">
+            <div class="pd-kpi kpi-green">
+                <div class="pd-kpi-label"><i class="fa-solid fa-hand-holding-dollar me-1"></i> {% trans "Tahsilat" %}</div>
+                <div class="pd-kpi-value text-success">{{ summary.paid_total }} €</div>
+                <div class="pd-kpi-sub">
+                    {% if summary.paid_in and summary.paid_in != "0,00" %}
+                        <span class="text-success me-2"><i class="fa-solid fa-plus"></i> {{ summary.paid_in }}</span>
+                    {% endif %}
+                    {% if summary.paid_out and summary.paid_out != "0,00" %}
+                        <span class="text-danger"><i class="fa-solid fa-minus"></i> {{ summary.paid_out }}</span>
+                    {% endif %}
+                    {% if not payments %}
+                        <span class="text-muted fst-italic">{% trans "Cari (ödeme yok)" %}</span>
+                    {% endif %}
+                </div>
+            </div>
+        </div>
         {# Toplam Kâr #}
         <div class="col-6 col-xl-3">
             <div class="pd-kpi kpi-slate">
-                <div class="pd-kpi-label"><i class="fa-solid fa-chart-line me-1"></i> Net Kâr (HS)</div>
+                <div class="pd-kpi-label"><i class="fa-solid fa-chart-line me-1"></i> {% trans "Net Kâr (HS)" %}</div>
                 {% if total_profit_hs %}
                     <div class="pd-kpi-value {{ profit_cls }}">
                         {% if total_profit_hs_raw >= 0 %}+{% endif %}{{ total_profit_hs }}
                     </div>
-                    <div class="pd-kpi-sub">Tarihsel WAC bazlı</div>
+                    <div class="pd-kpi-sub">{% trans "Tarihsel WAC bazlı" %}</div>
                 {% else %}
-                    <div class="pd-kpi-value text-muted" style="font-size:1rem;">Hesaplanamadı</div>
-                    <div class="pd-kpi-sub">Maliyet verisi eksik</div>
+                    <div class="pd-kpi-value text-muted" style="font-size:1rem;">{% trans "Hesaplanamadı" %}</div>
+                    <div class="pd-kpi-sub">{% trans "Maliyet verisi eksik" %}</div>
                 {% endif %}
             </div>
         </div>
@@ -313,8 +405,8 @@
     <div class="card shadow-sm border-0 mb-5">
         <div class="card-header border-0 bg-white pt-5 pb-4">
             <h4 class="card-title fw-bold mb-0">
-                <i class="fa-solid fa-gem text-primary me-2"></i>İşlem Kalemleri
-                <span class="badge badge-light-primary ms-2 fs-8">{{ items|length }} kalem</span>
+                <i class="fa-solid fa-gem text-primary me-2"></i>{% trans "İşlem Kalemleri" %}
+                <span class="badge badge-light-primary ms-2 fs-8">{{ items|length }} {% trans "kalem" %}</span>
             </h4>
         </div>
         <div class="card-body pt-0">
@@ -329,7 +421,7 @@
                             {% if item.product and item.product.image_url %}
                                 <img src="{{ item.product.image_url }}"
                                      class="pd-item-img"
-                                     onerror="this.onerror=null;this.src='{% static "management/media/svg/files/placeholder.svg" %}';"
+                                     onerror="this.onerror=null;this.src='{% static "management/media/svg/files/blank-image.svg" %}';"
                                      alt="{{ item.product.name }}">
                             {% else %}
                                 <div class="pd-item-img-placeholder">
@@ -350,7 +442,7 @@
                                     {% endif %}
                                     {# Ürün adı #}
                                     <span class="fw-bold fs-5 text-gray-900">
-                                        {% if item.product %}{{ item.product.name }}{% else %}Nakit / Diğer{% endif %}
+                                        {% if item.product %}{{ item.product.name }}{% else %}{% trans "Nakit / Diğer" %}{% endif %}
                                     </span>
                                     {# Kategori #}
                                     {% if item.product and item.product.category %}
@@ -384,7 +476,7 @@
                             {# Personel (sağ üst) #}
                             {% if item.employee %}
                                 <div class="text-end d-none d-md-block">
-                                    <div class="text-muted fs-9 mb-1">Personel</div>
+                                    <div class="text-muted fs-9 mb-1">{% trans "Personel" %}</div>
                                     <div class="fw-semibold text-gray-700 fs-8">{{ item.employee.full_name }}</div>
                                     {% if item.employee.username %}
                                         <div class="text-muted fs-9">@{{ item.employee.username }}</div>
@@ -399,20 +491,20 @@
                                 {# Sol: Finansal özet #}
                                 <div class="col-md-7">
                                     <div class="pd-section-lbl">
-                                        <i class="fa-solid fa-coins text-warning"></i> Finansal Özet
+                                        <i class="fa-solid fa-coins text-warning"></i> {% trans "Finansal Özet" %}
                                     </div>
                                     <div class="bg-light rounded-3 p-3">
                                         <div class="pd-fin-row">
                                             <span class="pd-fin-label">
-                                                {% if item.is_entry %}Alış{% else %}Satış{% endif %} Tutarı (TL)
+                                                {% if item.is_entry %}{% trans "Alış" %}{% else %}{% trans "Satış" %}{% endif %} {% trans "Tutarı (€)" %}
                                             </span>
                                             <span class="pd-fin-value">
-                                                {{ item.financials.sale_price_eur|floatformat:2 }} ₺
+                                                {{ item.financials.sale_price_eur|floatformat:2 }} €
                                             </span>
                                         </div>
                                         <div class="pd-fin-row">
                                             <span class="pd-fin-label">
-                                                {% if item.is_entry %}Alış{% else %}Satış{% endif %} Hası (Toplam)
+                                                {% if item.is_entry %}{% trans "Alış" %}{% else %}{% trans "Satış" %}{% endif %} {% trans "Hası (Toplam)" %}
                                             </span>
                                             <span class="pd-fin-value">
                                                 {{ item.financials.sale_total_hs|floatformat:4 }} HS
@@ -421,55 +513,55 @@
                                         {# WAC #}
                                         <div class="pd-fin-row">
                                             <span class="pd-fin-label">
-                                                Birim Maliyet (WAC)
+                                                {% trans "Birim Maliyet (WAC)" %}
                                                 {% if item.financials.historical_wac_source == 'LEDGER' %}
-                                                    <span class="badge bg-light-success text-success fs-9 ms-1" title="StockLedger SSOT">✓ Mühürlü</span>
+                                                    <span class="badge bg-light-success text-success fs-9 ms-1" title="StockLedger SSOT">{% trans "✓ Mühürlü" %}</span>
                                                 {% elif item.financials.historical_wac_source == 'PROCESS_COST' %}
-                                                    <span class="badge bg-light-warning text-warning fs-9 ms-1" title="Türetilmiş">⚠ Türetilmiş</span>
+                                                    <span class="badge bg-light-warning text-warning fs-9 ms-1" title="{% trans "Türetilmiş" %}">{% trans "⚠ Türetilmiş" %}</span>
                                                 {% else %}
-                                                    <span class="badge bg-light-danger text-danger fs-9 ms-1">— Yok</span>
+                                                    <span class="badge bg-light-danger text-danger fs-9 ms-1">{% trans "— Yok" %}</span>
                                                 {% endif %}
                                                 {% if item.data_quality.wac_anomaly %}
-                                                    <span class="badge bg-light-danger text-danger fs-9 ms-1">⚠ Anomali</span>
+                                                    <span class="badge bg-light-danger text-danger fs-9 ms-1">{% trans "⚠ Anomali" %}</span>
                                                 {% endif %}
                                             </span>
                                             <span class="pd-fin-value {% if not item.data_quality.has_wac %}muted-val{% endif %}">
                                                 {% if item.financials.historical_wac_hs %}
                                                     {{ item.financials.historical_wac_hs|floatformat:4 }} HS
                                                 {% else %}
-                                                    Veri yok
+                                                    {% trans "Veri yok" %}
                                                 {% endif %}
                                             </span>
                                         </div>
                                         <div class="pd-fin-row">
-                                            <span class="pd-fin-label">Toplam Maliyet (HS)</span>
+                                            <span class="pd-fin-label">{% trans "Toplam Maliyet (HS)" %}</span>
                                             <span class="pd-fin-value {% if not item.data_quality.has_wac %}muted-val{% endif %}">
                                                 {% if item.financials.cost_total_hs %}
                                                     {{ item.financials.cost_total_hs|floatformat:4 }} HS
                                                 {% else %}
-                                                    Veri yok
+                                                    {% trans "Veri yok" %}
                                                 {% endif %}
                                             </span>
                                         </div>
                                         {# Kâr / Giriş notu #}
                                         {% if item.is_entry %}
                                             <div class="pd-fin-row">
-                                                <span class="pd-fin-label">Kâr Durumu</span>
-                                                <span class="pd-fin-value muted-val">Giriş işlemi</span>
+                                                <span class="pd-fin-label">{% trans "Kâr Durumu" %}</span>
+                                                <span class="pd-fin-value muted-val">{% trans "Giriş işlemi" %}</span>
                                             </div>
                                         {% else %}
                                             <div class="pd-fin-row">
-                                                <span class="pd-fin-label">Brüt Kâr (HS)</span>
+                                                <span class="pd-fin-label">{% trans "Brüt Kâr (HS)" %}</span>
                                                 <span class="pd-fin-value {% if item.financials.gross_profit_hs != None %}{% if item.financials.gross_profit_hs >= 0 %}profit-pos{% else %}profit-neg{% endif %}{% else %}muted-val{% endif %}">
                                                     {% if item.financials.gross_profit_hs != None %}
                                                         {% if item.financials.gross_profit_hs >= 0 %}+{% endif %}{{ item.financials.gross_profit_hs|floatformat:4 }} HS
                                                     {% else %}
-                                                        Hesaplanamadı
+                                                        {% trans "Hesaplanamadı" %}
                                                     {% endif %}
                                                 </span>
                                             </div>
                                             <div class="pd-fin-row">
-                                                <span class="pd-fin-label">Kâr Marjı</span>
+                                                <span class="pd-fin-label">{% trans "Kâr Marjı" %}</span>
                                                 <span class="pd-fin-value {% if item.financials.profit_margin_pct != None %}{% if item.financials.profit_margin_pct >= 0 %}profit-pos{% else %}profit-neg{% endif %}{% else %}muted-val{% endif %}">
                                                     {% if item.financials.profit_margin_pct != None %}
                                                         %{{ item.financials.profit_margin_pct|floatformat:2 }}
@@ -488,7 +580,7 @@
                                     {% if item.employee %}
                                         <div>
                                             <div class="pd-section-lbl d-md-none">
-                                                <i class="fa-solid fa-user-tie text-info"></i> Personel
+                                                <i class="fa-solid fa-user-tie text-info"></i> {% trans "Personel" %}
                                             </div>
                                             <div class="bg-light rounded-3 p-3 d-flex align-items-center gap-3">
                                                 <div class="symbol symbol-40px">
@@ -510,7 +602,7 @@
                                     {% if not item.is_entry and item.financials.gross_profit_hs != None %}
                                         <div class="rounded-3 p-3 {% if item.financials.gross_profit_hs >= 0 %}bg-light-success border border-success border-dashed{% else %}bg-light-danger border border-danger border-dashed{% endif %}">
                                             <div class="text-muted fs-9 fw-bold text-uppercase mb-1">
-                                                {% if item.financials.gross_profit_hs >= 0 %}Net Kâr{% else %}Net Zarar{% endif %}
+                                                {% if item.financials.gross_profit_hs >= 0 %}{% trans "Net Kâr" %}{% else %}{% trans "Net Zarar" %}{% endif %}
                                             </div>
                                             <div class="fs-2 fw-bolder {% if item.financials.gross_profit_hs >= 0 %}text-success{% else %}text-danger{% endif %}">
                                                 {% if item.financials.gross_profit_hs >= 0 %}+{% endif %}{{ item.financials.gross_profit_hs|floatformat:4 }}
@@ -524,7 +616,7 @@
                                         </div>
                                     {% elif item.is_entry and item.financials.sale_total_hs %}
                                         <div class="rounded-3 p-3 bg-light-primary border border-primary border-dashed">
-                                            <div class="text-muted fs-9 fw-bold text-uppercase mb-1">Alış Hası</div>
+                                            <div class="text-muted fs-9 fw-bold text-uppercase mb-1">{% trans "Alış Hası" %}</div>
                                             <div class="fs-2 fw-bolder text-primary">
                                                 {{ item.financials.sale_total_hs|floatformat:4 }}
                                                 <span class="fs-7 fw-semibold opacity-75">HS</span>
@@ -539,7 +631,7 @@
             {% else %}
                 <div class="text-center text-muted py-10">
                     <i class="fa-solid fa-inbox fs-2x d-block mb-3 opacity-50"></i>
-                    Bu işleme bağlı kalem bulunamadı.
+                    {% trans "Bu işleme bağlı kalem bulunamadı." %}
                 </div>
             {% endif %}
         </div>
@@ -549,12 +641,12 @@
     <div class="card shadow-sm border-0 mb-5">
         <div class="card-header border-0 bg-white pt-5 pb-4">
             <h4 class="card-title fw-bold mb-0">
-                <i class="fa-solid fa-wallet text-success me-2"></i>Ödeme Hareketleri
+                <i class="fa-solid fa-wallet text-success me-2"></i>{% trans "Ödeme Hareketleri" %}
                 {% if payments %}
-                    <span class="badge badge-light-success ms-2 fs-8">{{ payments|length }} hareket</span>
+                    <span class="badge badge-light-success ms-2 fs-8">{{ payments|length }} {% trans "hareket" %}</span>
                 {% endif %}
                 {% if has_partial_payment %}
-                    <span class="badge badge-light-warning ms-2 fs-8"><i class="fa-solid fa-layer-group me-1"></i>Parçalı Ödeme</span>
+                    <span class="badge badge-light-warning ms-2 fs-8"><i class="fa-solid fa-layer-group me-1"></i>{% trans "Parçalı Ödeme" %}</span>
                 {% endif %}
             </h4>
         </div>
@@ -564,10 +656,10 @@
                     <table class="table table-row-dashed table-row-gray-200 align-middle gs-0 gy-4 mb-0">
                         <thead>
                             <tr class="border-0">
-                                <th class="p-0 min-w-200px">Ödeme Yöntemi</th>
-                                <th class="p-0 min-w-140px">Tarih</th>
-                                <th class="p-0 min-w-100px">Tür</th>
-                                <th class="p-0 min-w-120px text-end pe-3">Tutar</th>
+                                <th class="p-0 min-w-200px">{% trans "Ödeme Yöntemi" %}</th>
+                                <th class="p-0 min-w-140px">{% trans "Tarih" %}</th>
+                                <th class="p-0 min-w-100px">{% trans "Tür" %}</th>
+                                <th class="p-0 min-w-120px text-end pe-3">{% trans "Tutar" %}</th>
                             </tr>
                         </thead>
                         <tbody>
@@ -580,7 +672,7 @@
                                             </div>
                                             <span class="fw-semibold text-gray-800">{{ pay.type_label }}</span>
                                             {% if pay.installment %}
-                                                <span class="badge badge-light-info fs-9">{{ pay.installment }} Taksit</span>
+                                                <span class="badge badge-light-info fs-9">{{ pay.installment }} {% trans "Taksit" %}</span>
                                             {% endif %}
                                         </div>
                                     </td>
@@ -588,17 +680,17 @@
                                     <td>
                                         {% if pay.is_refund %}
                                             <span class="badge badge-light-danger fs-8">
-                                                <i class="fa-solid fa-arrow-up me-1"></i>İade / Çıkış
+                                                <i class="fa-solid fa-arrow-up me-1"></i>{% trans "İade / Çıkış" %}
                                             </span>
                                         {% else %}
                                             <span class="badge badge-light-success fs-8">
-                                                <i class="fa-solid fa-arrow-down me-1"></i>Tahsilat
+                                                <i class="fa-solid fa-arrow-down me-1"></i>{% trans "Tahsilat" %}
                                             </span>
                                         {% endif %}
                                     </td>
                                     <td class="text-end pe-3">
                                         <span class="fw-bold fs-6 {% if pay.is_refund %}text-danger{% else %}text-success{% endif %}">
-                                            {% if pay.is_refund %}−{% else %}+{% endif %}{{ pay.amount }} ₺
+                                            {% if pay.is_refund %}−{% else %}+{% endif %}{{ pay.amount }} €
                                         </span>
                                     </td>
                                 </tr>
@@ -609,8 +701,8 @@
             {% else %}
                 <div class="text-center text-muted py-8">
                     <i class="fa-solid fa-file-invoice-dollar fs-2x d-block mb-3 opacity-50"></i>
-                    <div class="fw-semibold">Ödeme kaydı bulunamadı</div>
-                    <div class="fs-8">Bu işlem tamamen veresiye/cari olabilir.</div>
+                    <div class="fw-semibold">{% trans "Ödeme kaydı bulunamadı" %}</div>
+                    <div class="fs-8">{% trans "Bu işlem tamamen veresiye/cari olabilir." %}</div>
                 </div>
             {% endif %}
         </div>
@@ -620,21 +712,21 @@
     {% if custody_info %}
         <div class="pd-custody-banner mb-5">
             <div class="d-flex align-items-center gap-3">
-                <i class="fa-solid fa-safe fs-2 text-warning"></i>
+                <i class="fa-solid fa-vault fs-2 text-warning"></i>
                 <div>
-                    <div class="fw-bold text-gray-800 fs-6">Emanet Bilgisi</div>
+                    <div class="fw-bold text-gray-800 fs-6">{% trans "Emanet Bilgisi" %}</div>
                     <div class="d-flex flex-wrap gap-4 mt-1">
                         <div>
-                            <span class="text-muted fs-8">Tür:</span>
+                            <span class="text-muted fs-8">{% trans "Tür:" %}</span>
                             <span class="fw-semibold ms-1">{{ custody_info.type }}</span>
                         </div>
                         <div>
-                            <span class="text-muted fs-8">Tutar:</span>
+                            <span class="text-muted fs-8">{% trans "Tutar:" %}</span>
                             <span class="fw-bold text-warning ms-1">{{ custody_info.amount_hs }} HS</span>
                         </div>
                         {% if custody_info.desc %}
                             <div>
-                                <span class="text-muted fs-8">Açıklama:</span>
+                                <span class="text-muted fs-8">{% trans "Açıklama:" %}</span>
                                 <span class="fw-semibold ms-1">{{ custody_info.desc }}</span>
                             </div>
                         {% endif %}
@@ -647,7 +739,7 @@
     {# ═══ FOOTER ══════════════════════════════════════════════════════ #}
     <div class="text-center text-muted fs-9 py-4 pd-no-print">
         <i class="fa-solid fa-circle-info me-1"></i>
-        Bu belge bilgilendirme amaçlıdır. Resmi fatura yerine geçmez.
+        {% trans "Bu belge bilgilendirme amaçlıdır. Resmi fatura yerine geçmez." %}
         <span class="separator separator-vertical mx-3 h-10px"></span>
         KuyumPlus Otomasyon &copy; 2025
     </div>
@@ -657,54 +749,62 @@
 </div>
 
 {# ═══ WhatsApp Paylaşım Modalı ════════════════════════════════════ #}
-<div class="modal fade pd-no-print" id="ppShareModal" tabindex="-1" aria-hidden="true">
-    <div class="modal-dialog modal-dialog-centered">
+<div class="modal fade pd-no-print kp-form-modal" id="ppShareModal" tabindex="-1"
+     aria-hidden="true" aria-labelledby="ppShareTitle">
+    <div class="modal-dialog modal-dialog-centered modal-dialog-scrollable">
         <div class="modal-content">
-            <div class="modal-header" style="background:#25D366;color:#fff;">
-                <h5 class="modal-title fw-bold">
-                    <i class="fa-brands fa-whatsapp me-2"></i> WhatsApp ile Müşteriye Gönder
-                </h5>
-                <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
+            <div class="modal-header">
+                <div class="kp-fm-icon"><i class="fa-brands fa-whatsapp"></i></div>
+                <div class="kp-fm-heading">
+                    <h5 class="modal-title" id="ppShareTitle">{% trans "WhatsApp ile Müşteriye Gönder" %}</h5>
+                    <p class="kp-fm-subtitle">
+                        <span class="pp-share-no">{{ process_no }}</span>{% if customer %} · {{ customer.first_name }} {{ customer.last_name }}{% endif %}
+                    </p>
+                </div>
+                <button type="button" class="kp-fm-close" data-bs-dismiss="modal" aria-label="{% trans "Kapat" %}">
+                    <i class="fa-solid fa-xmark"></i>
+                </button>
             </div>
             <div class="modal-body">
-                <div class="alert alert-light-info py-2 px-3 mb-3">
-                    <i class="fa-solid fa-circle-info me-1"></i>
-                    Müşteri bu linke tıkladığında <strong>oturum açmadan</strong> işlem özetini görebilir.
-                    Maliyet, kâr ve personel bilgileri müşteriye gösterilmez.
+                <div class="kp-fm-notice">
+                    <i class="fa-solid fa-shield-halved"></i>
+                    <span>{% trans "Müşteri bağlantıyı" %} <strong>{% trans "oturum açmadan" %}</strong> {% trans "görüntüler. Maliyet, kâr ve personel bilgileri gösterilmez." %}</span>
                 </div>
 
-                <div class="mb-3">
-                    <label class="form-label fw-semibold fs-7">Müşteri Telefonu</label>
-                    <input type="tel" class="form-control" id="ppPhoneInput"
-                           value="{{ customer_phone_clean }}"
-                           placeholder="905551234567 (uluslararası format)"
-                           inputmode="tel">
-                    <div class="form-text">Boş bırakırsan WhatsApp uygulaması alıcı seçtirecek.</div>
+                <div class="kp-fm-section">
+                    <label class="form-label" for="ppPhoneInput">{% trans "Müşteri telefonu" %} <span class="kp-fm-opt">{% trans "(isteğe bağlı)" %}</span></label>
+                    <div class="input-group">
+                        <span class="input-group-text"><i class="fa-solid fa-phone"></i></span>
+                        <input type="tel" class="form-control" id="ppPhoneInput"
+                               value="{{ customer_phone_clean }}"
+                               placeholder="4915212345678"
+                               inputmode="tel" autocomplete="off">
+                    </div>
+                    <p class="kp-fm-help">{% trans "Boş bırakırsanız alıcıyı WhatsApp'ta seçersiniz." %}</p>
                 </div>
 
-                <div class="mb-3">
-                    <label class="form-label fw-semibold fs-7">Mesaj</label>
-                    <textarea class="form-control" id="ppMsgInput" rows="4">Sayın {% if customer %}{{ customer.first_name }}{% else %}Müşterimiz{% endif %},
+                <div class="kp-fm-section">
+                    <label class="form-label" for="ppMsgInput">{% trans "Mesaj" %} <span class="kp-fm-opt">{% trans "(bağlantı sona otomatik eklenir)" %}</span></label>
+                    <textarea class="form-control" id="ppMsgInput" rows="3">Sayın {% if customer %}{{ customer.first_name }}{% else %}Müşterimiz{% endif %},
 {{ process_no }} numaralı işleminizin özetine aşağıdaki bağlantıdan ulaşabilirsiniz:</textarea>
                 </div>
 
-                <div class="mb-2">
-                    <label class="form-label fw-semibold fs-7">Paylaşım Linki</label>
+                <div class="kp-fm-section">
+                    <label class="form-label" for="ppLinkInput">{% trans "Paylaşım bağlantısı" %}</label>
                     <div class="input-group">
-                        <input type="text" class="form-control fs-8" id="ppLinkInput" readonly
-                               style="font-family:monospace;">
-                        <button type="button" class="btn btn-light-primary" onclick="ppCopyLink()">
-                            <i class="fa-solid fa-copy"></i>
+                        <input type="text" class="form-control pp-share-link" id="ppLinkInput" readonly
+                               aria-label="{% trans "Paylaşım bağlantısı" %}">
+                        <button type="button" class="pp-share-copy" onclick="ppCopyLink()">
+                            <i class="fa-solid fa-copy"></i><span>{% trans "Kopyala" %}</span>
                         </button>
                     </div>
-                    <div class="form-text" id="ppCopyHint">Linki kopyala veya doğrudan WhatsApp'tan gönder.</div>
+                    <p class="kp-fm-help" id="ppCopyHint">{% trans "Bağlantıyı kopyalayabilir veya doğrudan WhatsApp'ta açabilirsiniz." %}</p>
                 </div>
             </div>
             <div class="modal-footer">
-                <button type="button" class="btn btn-light" data-bs-dismiss="modal">İptal</button>
-                <button type="button" class="btn fw-semibold" style="background:#25D366;color:#fff;"
-                        onclick="ppOpenWhatsApp()">
-                    <i class="fa-brands fa-whatsapp me-1"></i> WhatsApp'ta Aç
+                <button type="button" class="kp-fm-btn-ghost" data-bs-dismiss="modal">{% trans "İptal" %}</button>
+                <button type="button" class="kp-fm-btn-primary" onclick="ppOpenWhatsApp()">
+                    <i class="fa-brands fa-whatsapp"></i> {% trans "WhatsApp'ta Aç" %}
                 </button>
             </div>
         </div>
@@ -720,7 +820,7 @@
         var dec = parseInt(el.getAttribute('data-tr-dec') || '2', 10);
         var n = parseFloat(raw);
         if (isNaN(n)) return;
-        el.textContent = n.toLocaleString('tr-TR', {minimumFractionDigits: dec, maximumFractionDigits: dec});
+        el.textContent = n.toLocaleString((window.KP_LANG === 'en' ? 'en-GB' : 'tr-TR'), {minimumFractionDigits: dec, maximumFractionDigits: dec});
     });
 })();
 
@@ -736,10 +836,12 @@
     };
 
     function cleanPhone(raw) {
-        var d = (raw || '').replace(/\D/g, '');
-        if (!d) return '';
-        if (d.length === 10 && d[0] !== '0') return '90' + d;        // 5551234567
-        if (d.length === 11 && d.startsWith('0')) return '90' + d.substring(1); // 0555...
+        raw = (raw || '').trim();
+        var d = raw.replace(/\D/g, '');
+        if (!d || raw[0] === '+') return d;
+        if (d.startsWith('00')) return d.substring(2);               // 0049152...
+        if (d[0] === '0') return '49' + d.substring(1);              // 0152...
+        if (d.length <= 10 || /^1[5-7]\d{9}$/.test(d)) return '49' + d; // 152...
         return d; // already includes country code
     }
 
@@ -764,9 +866,9 @@
         try {
             navigator.clipboard.writeText($input.value).then(function () {
                 if ($hint) {
-                    $hint.innerHTML = '<i class="fa-solid fa-check text-success me-1"></i>Link kopyalandı!';
+                    $hint.innerHTML = '<i class="fa-solid fa-check text-success me-1"></i>{% tjs "Link kopyalandı!" %}';
                     setTimeout(function () {
-                        $hint.textContent = 'Linki kopyala veya doğrudan WhatsApp\'tan gönder.';
+                        $hint.textContent = '{% tjs "Linki kopyala veya doğrudan WhatsApp'tan gönder." %}';
                     }, 2500);
                 }
             });

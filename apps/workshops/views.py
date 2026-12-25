@@ -1,16 +1,23 @@
+from django.utils.translation import gettext as _
 from datetime import timedelta
 
 from django.contrib.auth.decorators import login_required
-from django.http import JsonResponse
+from django.http import Http404, JsonResponse
 from django.shortcuts import get_object_or_404
 from django.shortcuts import render
 from django.urls import reverse
 from django.utils import timezone
+from django.views.decorators.http import require_POST
 
+from apps.helpers.errors import error_text
 from apps.repairs.models import Repairs
 from apps.roles.decorators import role_required
 from apps.settings.send_mail import EmailService
 from apps.workshops.models import *
+from apps.settings.language import in_store_language, store_language
+from django.utils import translation
+from django.utils.text import format_lazy
+from django.utils.translation import gettext_lazy as _lazy
 
 
 @login_required()
@@ -24,11 +31,12 @@ def workshops_view(request):
 
 @login_required
 @role_required('WORKSHOPS_ADD_WORKSHOP')
+@require_POST
 def add_workshop(request):
     workshop_id = request.POST.get('workshop_id')
 
     if workshop_id:
-        record = get_object_or_404(Workshops, id=workshop_id)
+        record = get_object_or_404(Workshops, id=workshop_id, store=request.user.store)
         record.company_name = request.POST.get("company_name")
         record.person_name = request.POST.get("person_name")
         record.person_surname = request.POST.get("person_surname")
@@ -48,7 +56,7 @@ def add_workshop(request):
         record.save()
         return JsonResponse({'result': True, 'workshop_id': record.id})
     except Exception as e:
-        return JsonResponse({'result': False, 'error': e})
+        return JsonResponse({'result': False, 'error': error_text(e)})
 
 
 @login_required(login_url='login')
@@ -58,13 +66,18 @@ def delete(request):
         ids = request.POST.getlist('ids[]')
         try:
             records = Workshops.objects.filter(id__in=ids)
+            # Seçimde başka mağazanın kaydı varsa hiçbir kayıt değiştirilmez
+            if records.exclude(store=request.user.store).exists():
+                raise Http404
             for record in records:
                 record.is_deleted = True
                 record.save()
             return JsonResponse({'result': True})
+        except Http404:
+            raise
         except Exception as e:
-            return JsonResponse({'result': False, 'error': True, 'error_msg': str(e)})
-    return JsonResponse({'result': False, 'error': True, 'error_msg': 'Geçersiz istek.'})
+            return JsonResponse({'result': False, 'error': True, 'error_msg': error_text(e)})
+    return JsonResponse({'result': False, 'error': True, 'error_msg': _('Geçersiz istek.')})
 
 
 @login_required(login_url='login')
@@ -74,13 +87,18 @@ def change_status(request):
         ids = request.POST.getlist('ids[]')
         try:
             records = Workshops.objects.filter(id__in=ids)
+            # Seçimde başka mağazanın kaydı varsa hiçbir kayıt değiştirilmez
+            if records.exclude(store=request.user.store).exists():
+                raise Http404
             for record in records:
                 record.is_active = not record.is_active
                 record.save()
             return JsonResponse({'result': True})
+        except Http404:
+            raise
         except Exception as e:
-            return JsonResponse({'result': False, 'error': True, 'error_msg': str(e)})
-    return JsonResponse({'result': False, 'error': True, 'error_msg': 'Geçersiz istek.'})
+            return JsonResponse({'result': False, 'error': True, 'error_msg': error_text(e)})
+    return JsonResponse({'result': False, 'error': True, 'error_msg': _('Geçersiz istek.')})
 
 
 @login_required(login_url='login')
@@ -134,7 +152,7 @@ def get_all(request):
 @login_required()
 @role_required('WORKSHOPS_WORKSHOP_DETAIL')
 def workshop_detail(request, record_id):
-    workshop = get_object_or_404(Workshops, id=record_id)
+    workshop = get_object_or_404(Workshops, id=record_id, store=request.user.store)
 
     context = {
         'title': 'Atolyeler',
@@ -156,11 +174,11 @@ def ensure_workshop_token(workshop):
 @login_required(login_url='login')
 def send_bulk_report_mail(request):
     if request.method != 'POST':
-        return JsonResponse({'result': False, 'error_msg': 'Geçersiz İstek'})
+        return JsonResponse({'result': False, 'error_msg': _('Geçersiz İstek')})
 
     period = request.POST.get('period')  # daily, weekly, monthly
     if not period:
-        return JsonResponse({'result': False, 'error_msg': 'Periyot seçilmedi'})
+        return JsonResponse({'result': False, 'error_msg': _('Periyot seçilmedi')})
 
     store = request.user.store
 
@@ -181,9 +199,9 @@ def send_bulk_report_mail(request):
             base_url = request.build_absolute_uri(reverse('workshops:public-report', args=[token]))
             report_url = f"{base_url}?period={period}"
 
-            subject = f"{workshop.company_name} - Bekleyen Ürün Raporu ({period})"
+            period_display = _lazy('Günlük') if period == 'daily' else _lazy('Haftalık') if period == 'weekly' else _lazy('Aylık')
+            subject = format_lazy("{} - {} ({})", workshop.company_name, _lazy("Bekleyen Ürün Raporu"), period)
 
-            period_display = 'Günlük' if period == 'daily' else 'Haftalık' if period == 'weekly' else 'Aylık'
 
             ctx = {
                 'subject': subject,
@@ -205,14 +223,15 @@ def send_bulk_report_mail(request):
                 sent_count += 1
             # -----------------------------------------
 
-        return JsonResponse({'result': True, 'message': f'{sent_count} atölyeye rapor maili gönderildi.'})
+        return JsonResponse({'result': True, 'message': _('%(sent_count)s atölyeye rapor maili gönderildi.') % {'sent_count': sent_count}})
 
     except Exception as e:
-        return JsonResponse({'result': False, 'error_msg': str(e)})
+        return JsonResponse({'result': False, 'error_msg': error_text(e)})
 
 
 def public_workshop_report_view(request, token):
     workshop = get_object_or_404(Workshops, public_token=token, is_deleted=False, is_active=True)
+    translation.activate(store_language(workshop))  # herkese açık rapor: mağaza dili
 
     period = request.GET.get('period', 'all')
 
@@ -223,7 +242,7 @@ def public_workshop_report_view(request, token):
     )
 
     now = timezone.now()
-    date_filter_text = "Tüm Zamanlar"
+    date_filter_text = _("Tüm Zamanlar")
 
     if period == 'daily':
         start_date = now - timedelta(days=1)

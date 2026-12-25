@@ -6,6 +6,7 @@ from apps.stores.models import *
 from django.utils import timezone
 
 from apps.workshops.models import Workshops
+from django.utils.translation import gettext_lazy as _lazy
 
 
 class InventoryCountSession(models.Model):
@@ -17,11 +18,11 @@ class InventoryCountSession(models.Model):
     # başlatılabilir. Geriye uyum için default='ALL' — eski sessionlar
     # aynı davranışı korur.
     class ScopeType(models.TextChoices):
-        ALL           = 'ALL',           'Tüm Mağaza'
-        CATEGORY      = 'CATEGORY',      'Kategori'
-        MATERIAL      = 'MATERIAL',      'Materyal Tipi'
-        BRAND         = 'BRAND',         'Marka'
-        JEWELRY_TYPE  = 'JEWELRY_TYPE',  'Mücevher Tipi'
+        ALL           = 'ALL',           _lazy('Tüm Mağaza')
+        CATEGORY      = 'CATEGORY',      _lazy('Kategori')
+        MATERIAL      = 'MATERIAL',      _lazy('Materyal Tipi')
+        BRAND         = 'BRAND',         _lazy('Marka')
+        JEWELRY_TYPE  = 'JEWELRY_TYPE',  _lazy('Mücevher Tipi')
 
     id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
     store = models.ForeignKey(Stores, on_delete=models.CASCADE, null=True, blank=True)
@@ -36,7 +37,7 @@ class InventoryCountSession(models.Model):
         choices=ScopeType.choices,
         default=ScopeType.ALL,
         db_index=True,
-        verbose_name="Sayım Kapsam Tipi",
+        verbose_name=_lazy("Sayım Kapsam Tipi"),
         help_text=(
             "Oturumun hangi alt küme için başlatıldığını belirtir. "
             "ALL: Tüm mağaza (varsayılan, geriye uyum). "
@@ -55,7 +56,7 @@ class InventoryCountSession(models.Model):
     scope_filter = models.JSONField(
         default=dict,
         blank=True,
-        verbose_name="Kapsam Filtre Parametreleri",
+        verbose_name=_lazy("Kapsam Filtre Parametreleri"),
         help_text=(
             "Kapsam tipine göre uygulanacak filtre değerleri (ID listeleri veya "
             "string listeleri). ALL için {} — boş. JSON şemasını backend yorumlar."
@@ -67,7 +68,7 @@ class InventoryCountSession(models.Model):
         max_length=255,
         blank=True,
         default='',
-        verbose_name="Kapsam Etiketi",
+        verbose_name=_lazy("Kapsam Etiketi"),
         help_text=(
             "Raporlarda ve UI'da gösterilecek okunur metin. "
             "Örn: '14 Ayar Yüzükler', 'Rolex Koleksiyonu'. "

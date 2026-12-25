@@ -49,7 +49,6 @@ INSTALLED_APPS = [
     "apps.definitions.categories",
     "apps.transactions_board",
     "apps.definitions.locations",
-    "apps.masak",
     "apps.definitions.sms_profiles",
     "apps.definitions.email_profiles",
     "apps.definitions.brands",
@@ -69,12 +68,10 @@ INSTALLED_APPS = [
     "apps.bracelets",
     "django_celery_beat",
     "apps.crm.leads",
-    "apps.invoices",
     "rest_framework",
     "rest_framework.authtoken",
     "apps.testimonials",
     "apps.orders",
-    "apps.pavo",
     "apps.crm.proposals",
     "apps.crm.devices",
     "apps.backups",
@@ -83,6 +80,7 @@ INSTALLED_APPS = [
     "apps.chambers",
     "apps.banking",
     "apps.stock_management.apps.StockManagementConfig",
+    "apps.store_transfers.apps.StoreTransfersConfig",
 ]
 
 REST_FRAMEWORK = {
@@ -101,6 +99,7 @@ MIDDLEWARE = [
     "django.middleware.common.CommonMiddleware",
     "django.middleware.csrf.CsrfViewMiddleware",
     "django.contrib.auth.middleware.AuthenticationMiddleware",
+    "apps.accounts.middleware.AccountAccessMiddleware",
     "django.contrib.messages.middleware.MessageMiddleware",
     "django.middleware.clickjacking.XFrameOptionsMiddleware",
 ]
@@ -119,7 +118,6 @@ TEMPLATES = [
                 "django.contrib.auth.context_processors.auth",
                 "django.contrib.messages.context_processors.messages",
                 "apps.roles.context_processors.get_user_permissions",
-                "apps.pavo.context_processors.pavo_terminal",
                 "apps.supports.context_processors.support_notifications",
             ]
         },
@@ -212,6 +210,7 @@ APP_DOMAIN = "http://testserver"
 
 # ─── Meta / WhatsApp — sahte değerler ────────────────────────────────────────
 META_VERIFY_TOKEN = "test-dummy-meta-verify-token"
+META_APP_SECRET = ""
 META_PHONE_NUMBER_ID = "test-dummy-phone-id"
 META_ACCESS_TOKEN = "test-dummy-access-token"
 META_WABA_ID = "test-dummy-waba-id"

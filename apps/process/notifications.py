@@ -11,6 +11,8 @@ from apps.whatsapp.services import wa_preflight, send_whatsapp_template_guarded
 
 # --- MERKEZİ E-POSTA SERVİSİ ---
 from apps.settings.send_mail import EmailService
+from django.utils.text import format_lazy
+from django.utils.translation import gettext_lazy as _lazy
 
 log = logging.getLogger(__name__)
 
@@ -54,7 +56,7 @@ def get_safe_local_now_str(fmt="%d.%m.%Y %H:%M"):
 
 
 def send_customer_operation_mail(*, customer, store, process_no, items, payments, custody, totals, direction_text,
-                                 date_str, subject_suffix="İşlem Özeti", summary=None, detail_url=None):
+                                 date_str, subject_suffix=None, summary=None, detail_url=None):
     """
     Müşteriye işlem bildirim maili gönderir.
     Merkezi EmailService kullanır.
@@ -69,7 +71,7 @@ def send_customer_operation_mail(*, customer, store, process_no, items, payments
         log.warning(f"Mail gönderimi engellendi: {customer.email} onaylı değil.")
         return
 
-    subject = f"{subject_suffix} – {process_no}"
+    subject = format_lazy("{} – {}", subject_suffix or _lazy("İşlem Özeti"), process_no)
 
     # Context hazırlığı
     ctx = {
@@ -83,7 +85,7 @@ def send_customer_operation_mail(*, customer, store, process_no, items, payments
         "totals": totals,
         "summary": summary or {},
         "detail_url": detail_url,
-        "message_intro": "Kuyum Plus üzerinde işlem(ler)iniz tamamlandı.",
+        "message_intro": _lazy("Kuyum Plus üzerinde işlem(ler)iniz tamamlandı."),
         "date_str": date_str,
         "payment_text": direction_text
     }
@@ -198,7 +200,7 @@ def trigger_transaction_notifications(
             "has_debt": _has_debt,
         },
         "detail_url": detail_url,
-        "subject_suffix": "İşlem Özeti"
+        "subject_suffix": _lazy("İşlem Özeti")
     }
 
     # ---------------------------------------------------------

@@ -1,50 +1,12 @@
 {% extends 'management/base.html' %}
+{% load i18n kp_i18n %}
 {% load static %}
 {% block header %}
+    <link href="{% static 'management/css/kp-detail.css' %}?v=20261214a" rel="stylesheet" type="text/css"/>
     <style>
-        .balance-card {
-            display: flex;
-            justify-content: space-between;
-            align-items: center;
-            background: #ffffff;
-            padding: 20px;
-            border-radius: 15px;
-            box-shadow: 0px 4px 10px rgba(0, 0, 0, 0.1);
-            transition: transform 0.3s ease-in-out;
-        }
-
-        .balance-card:hover {
-            transform: scale(1.02);
-        }
-
-        .balance-box {
-            text-align: center;
-            padding: 15px;
-            border-radius: 10px;
-            width: 30%;
-            font-size: 1.4rem;
-            font-weight: bold;
-        }
-
-        .receivable {
-            background-color: rgba(40, 167, 69, 0.1);
-            color: #28a745;
-            border: 2px solid #28a745;
-        }
-
-        .payable {
-            background-color: rgba(220, 53, 69, 0.1);
-            color: #dc3545;
-            border: 2px solid #dc3545;
-        }
-
-        .balance {
-            background-color: rgba(0, 123, 255, 0.1);
-            color: #007bff;
-            border: 2px solid #007bff;
-        }
-
-
+        .kp-cd .kp-cd__avatar { width: 64px; height: 64px; border-radius: 14px; font-size: 24px; background: #eef4ff; color: #2563eb; }
+        .kp-cd .kp-cd__name { font-size: 24px; margin-bottom: 6px; }
+        .kp-cd .card > .card-header h2 { font-size: 17px; font-weight: 700 !important; color: var(--kp-cd-ink) !important; }
     </style>
 {% endblock header %}
 {% block body %}
@@ -52,45 +14,39 @@
         <div class="d-flex flex-column flex-column-fluid">
             <div id="kt_app_content" class="app-content flex-column-fluid">
                 <div id="kt_app_content_container" class="app-container container-fluid">
-                    <div id="kt_content_container" class="d-flex flex-column-fluid align-items-start container-xxl">
+                    <div id="kt_content_container" class="d-flex flex-column-fluid align-items-start container-xxl kp-cd">
                         <div class="content flex-row-fluid" id="kt_content">
 
                             <div class="row g-3 g-lg-4 w-100 mt-4">
 
                                 <div class="col-12 col-xl-12">
-                                    <div class="card card-flush">
-                                        <div class="card-header pt-7 d-flex justify-content-between align-items-center">
-                                            <h2 class="mb-0">
-                                                <i class="fas fa-user-circle fs-2"
-                                                   style="color: #007bff; margin-right: 15px;"></i>
-                                                Atolye: <span
-                                                    style="color: #007bff; font-weight: 800; margin-left: 10px;">
-                                                {{ record.company_name }}
-                                            </span>
-                                            </h2>
+                                    <div class="kp-cd__panel">
+                                        <div class="kp-cd__hero align-items-center">
+                                            <div class="kp-cd__avatar"><i class="fa-solid fa-industry fs-1" style="color:inherit;"></i></div>
+                                            <div class="kp-cd__ident">
+                                                <h1 class="kp-cd__name">{{ record.company_name }}</h1>
+                                                <div class="kp-cd__chips"><span class="kp-cd__chip">{% trans "Atölye" %}</span></div>
+                                            </div>
                                         </div>
-                                        <div class="card-body">
-                                            <ul class="nav nav-stretch nav-line-tabs nav-line-tabs-2x border-transparent fs-5 fw-bold">
-                                                <li class="nav-item mt-2">
-                                                    <a class="nav-link text-active-primary ms-0 me-10 py-5 active"
-                                                       data-bs-toggle="tab" href="#bekleyen">
-                                                        Bekleyenler
-                                                    </a>
-                                                </li>
-                                                <li class="nav-item mt-2">
-                                                    <a class="nav-link text-active-primary ms-0 me-10 py-5"
-                                                       data-bs-toggle="tab" href="#tamamlanan">
-                                                        Tamamlananlar
-                                                    </a>
-                                                </li>
-                                                <li class="nav-item mt-2">
-                                                    <a class="nav-link text-active-primary ms-0 me-10 py-5"
-                                                       data-bs-toggle="tab" href="#islemler">
-                                                        İşlem Geçmişi
-                                                    </a>
-                                                </li>
-                                            </ul>
-                                        </div>
+                                    </div>
+                                    <div class="kp-cd__panel kp-cd__tabs mb-0">
+                                        <ul class="nav">
+                                            <li class="nav-item">
+                                                <a class="nav-link active" data-bs-toggle="tab" href="#bekleyen">
+                                                    <i class="fa-solid fa-hourglass-half"></i>{% trans "Bekleyenler" %}
+                                                </a>
+                                            </li>
+                                            <li class="nav-item">
+                                                <a class="nav-link" data-bs-toggle="tab" href="#tamamlanan">
+                                                    <i class="fa-solid fa-circle-check"></i>{% trans "Tamamlananlar" %}
+                                                </a>
+                                            </li>
+                                            <li class="nav-item">
+                                                <a class="nav-link" data-bs-toggle="tab" href="#islemler">
+                                                    <i class="fa-solid fa-clock-rotate-left"></i>{% trans "İşlem Geçmişi" %}
+                                                </a>
+                                            </li>
+                                        </ul>
                                     </div>
                                 </div>
 
@@ -103,21 +59,21 @@
                                                 <div class="card-header d-flex justify-content-between align-items-center">
                                                     <h2 class="text-primary fw-bold mb-0">
                                                         <i class="fas fa-list me-2"></i>
-                                                        <span style="position: relative; top: 3px;">Ürünler</span>
+                                                        <span style="position: relative; top: 3px;">{% trans "Ürünler" %}</span>
                                                     </h2>
 
                                                     <div class="d-flex align-items-center gap-2">
                                                         <button type="button" class="btn btn-light-primary"
                                                                 data-kt-menu-trigger="click"
                                                                 data-kt-menu-placement="bottom-end">
-                                                            <i class="fa-solid fa-download"></i> Raporlar
+                                                            <i class="fa-solid fa-download"></i> {% trans "Raporlar" %}
                                                         </button>
                                                         <div id="kt_datatable_example_export_menu"
                                                              class="menu menu-sub menu-sub-dropdown menu-column menu-rounded menu-gray-600 menu-state-bg-light-primary fw-semibold fs-7 w-200px py-4"
                                                              data-kt-menu="true">
                                                             <div class="menu-item px-3">
                                                                 <a href="#" class="menu-link px-3"
-                                                                   data-kt-export="excel">Excel</a>
+                                                                   data-kt-export="excel">{% trans "Excel" %}</a>
                                                             </div>
                                                             <div class="menu-item px-3">
                                                                 <a href="#" class="menu-link px-3"
@@ -151,14 +107,14 @@
                                                                 </span>
                                                                     <span class="dt-column-order"></span>
                                                                 </th>
-                                                                <th>Takip Kodu</th>
-                                                                <th>Teslim Alan</th>
-                                                                <th>Teslim Eden</th>
-                                                                <th>Müşteri</th>
-                                                                <th>Cinsi</th>
-                                                                <th>Tarih</th>
-                                                                <th>Durum</th>
-                                                                <th>Fiyat</th>
+                                                                <th>{% trans "Takip Kodu" %}</th>
+                                                                <th>{% trans "Teslim Alan" %}</th>
+                                                                <th>{% trans "Teslim Eden" %}</th>
+                                                                <th>{% trans "Müşteri" %}</th>
+                                                                <th>{% trans "Cinsi" %}</th>
+                                                                <th>{% trans "Tarih" %}</th>
+                                                                <th>{% trans "Durum" %}</th>
+                                                                <th>{% trans "Fiyat" %}</th>
                                                             </tr>
                                                             </thead>
                                                             <tbody class="text-gray-600 fw-semibold">
@@ -175,21 +131,21 @@
                                                 <div class="card-header d-flex justify-content-between align-items-center">
                                                     <h2 class="text-primary fw-bold mb-0">
                                                         <i class="fas fa-list me-2"></i>
-                                                        <span style="position: relative; top: 3px;">Ürünler</span>
+                                                        <span style="position: relative; top: 3px;">{% trans "Ürünler" %}</span>
                                                     </h2>
 
                                                     <div class="d-flex align-items-center gap-2">
                                                         <button type="button" class="btn btn-light-primary"
                                                                 data-kt-menu-trigger="click"
                                                                 data-kt-menu-placement="bottom-end">
-                                                            <i class="fa-solid fa-download"></i> Raporlar
+                                                            <i class="fa-solid fa-download"></i> {% trans "Raporlar" %}
                                                         </button>
                                                         <div id="kt_datatable_example_export_menu"
                                                              class="menu menu-sub menu-sub-dropdown menu-column menu-rounded menu-gray-600 menu-state-bg-light-primary fw-semibold fs-7 w-200px py-4"
                                                              data-kt-menu="true">
                                                             <div class="menu-item px-3">
                                                                 <a href="#" class="menu-link px-3"
-                                                                   data-kt-export="excel">Excel</a>
+                                                                   data-kt-export="excel">{% trans "Excel" %}</a>
                                                             </div>
                                                             <div class="menu-item px-3">
                                                                 <a href="#" class="menu-link px-3"
@@ -223,14 +179,14 @@
                                                                 </span>
                                                                     <span class="dt-column-order"></span>
                                                                 </th>
-                                                                <th>Takip Kodu</th>
-                                                                <th>Teslim Alan</th>
-                                                                <th>Teslim Eden</th>
-                                                                <th>Müşteri</th>
-                                                                <th>Cinsi</th>
-                                                                <th>Tarih</th>
-                                                                <th>Durum</th>
-                                                                <th>Fiyat</th>
+                                                                <th>{% trans "Takip Kodu" %}</th>
+                                                                <th>{% trans "Teslim Alan" %}</th>
+                                                                <th>{% trans "Teslim Eden" %}</th>
+                                                                <th>{% trans "Müşteri" %}</th>
+                                                                <th>{% trans "Cinsi" %}</th>
+                                                                <th>{% trans "Tarih" %}</th>
+                                                                <th>{% trans "Durum" %}</th>
+                                                                <th>{% trans "Fiyat" %}</th>
                                                             </tr>
                                                             </thead>
                                                             <tbody class="text-gray-600 fw-semibold">
@@ -247,21 +203,21 @@
                                                 <div class="card-header d-flex justify-content-between align-items-center">
                                                     <h2 class="text-primary fw-bold mb-0">
                                                         <i class="fas fa-list me-2"></i>
-                                                        <span style="position: relative; top: 3px;">Ürünler</span>
+                                                        <span style="position: relative; top: 3px;">{% trans "Ürünler" %}</span>
                                                     </h2>
 
                                                     <div class="d-flex align-items-center gap-2">
                                                         <button type="button" class="btn btn-light-primary"
                                                                 data-kt-menu-trigger="click"
                                                                 data-kt-menu-placement="bottom-end">
-                                                            <i class="fa-solid fa-download"></i> Raporlar
+                                                            <i class="fa-solid fa-download"></i> {% trans "Raporlar" %}
                                                         </button>
                                                         <div id="kt_datatable_example_export_menu"
                                                              class="menu menu-sub menu-sub-dropdown menu-column menu-rounded menu-gray-600 menu-state-bg-light-primary fw-semibold fs-7 w-200px py-4"
                                                              data-kt-menu="true">
                                                             <div class="menu-item px-3">
                                                                 <a href="#" class="menu-link px-3"
-                                                                   data-kt-export="excel">Excel</a>
+                                                                   data-kt-export="excel">{% trans "Excel" %}</a>
                                                             </div>
                                                             <div class="menu-item px-3">
                                                                 <a href="#" class="menu-link px-3"
@@ -295,14 +251,14 @@
                                                                 </span>
                                                                     <span class="dt-column-order"></span>
                                                                 </th>
-                                                                <th>Takip Kodu</th>
-                                                                <th>Teslim Alan</th>
-                                                                <th>Teslim Eden</th>
-                                                                <th>Müşteri</th>
-                                                                <th>Cinsi</th>
-                                                                <th>Tarih</th>
-                                                                <th>Durum</th>
-                                                                <th>Fiyat</th>
+                                                                <th>{% trans "Takip Kodu" %}</th>
+                                                                <th>{% trans "Teslim Alan" %}</th>
+                                                                <th>{% trans "Teslim Eden" %}</th>
+                                                                <th>{% trans "Müşteri" %}</th>
+                                                                <th>{% trans "Cinsi" %}</th>
+                                                                <th>{% trans "Tarih" %}</th>
+                                                                <th>{% trans "Durum" %}</th>
+                                                                <th>{% trans "Fiyat" %}</th>
                                                             </tr>
                                                             </thead>
                                                             <tbody class="text-gray-600 fw-semibold">
@@ -356,7 +312,7 @@
                         data: function (d) {
                             if (record_id) {
                                 d.record_id = record_id;
-                                d.status__in = 'store,workshop';
+                                d.status__in = '{% tjs "store,workshop" %}';
                             }
                         }
                     },
@@ -386,14 +342,14 @@
                         {
                             data: "id",
                             render: function (data, type, row, meta) {
-                                let customerFullName = `${row.received_by__first_name} ${row.received_by__last_name}`;
+                                let customerFullName = kpEscape(`${row.received_by__first_name} ${row.received_by__last_name}`);
                                 return `<a href="#" class="fw-semibold text-primary">${customerFullName}</a>`;
                             }
                         }, {
                             data: "id",
                             render: function (data, type, row, meta) {
                                 if (row.status === "delivered" && row.delivered_by__first_name && row.delivered_by__last_name) {
-                                    let fullName = `${row.delivered_by__first_name} ${row.delivered_by__last_name}`;
+                                    let fullName = kpEscape(`${row.delivered_by__first_name} ${row.delivered_by__last_name}`);
                                     return `<a href="#" class="fw-semibold text-primary">${fullName}</a>`;
                                 } else {
                                     return "-";
@@ -402,7 +358,7 @@
                         }, {
                             data: "customer__first_name",
                             render: function (data, type, row, meta) {
-                                let customerFullName = `${row.customer__first_name} ${row.customer__last_name}`;
+                                let customerFullName = kpEscape(`${row.customer__first_name} ${row.customer__last_name}`);
                                 return `<a href="/customers/detail/${row.customer__id}" class="fw-semibold text-warning">${customerFullName}</a>`;
                             }
                         },
@@ -438,7 +394,7 @@
                         {
                             data: "price",
                             render: function (data, type, row, meta) {
-                                return `<span class='fw-bold text-success'>${parseFloat(data).toFixed(2)} TL</span>`;
+                                return `<span class='fw-bold text-success'>${parseFloat(data).toFixed(2)} €</span>`;
                             }
                         },
 
@@ -471,7 +427,7 @@
             }
 
             var exportButtons = function () {
-                const documentTitle = 'Mağaza Tablosu';
+                const documentTitle = '{% tjs "Mağaza Tablosu" %}';
                 var buttons = new $.fn.dataTable.Buttons(dt, {
                     buttons: [
                         {
@@ -610,14 +566,14 @@
                     {
                         data: "id",
                         render: function (data, type, row, meta) {
-                            let customerFullName = `${row.received_by__first_name} ${row.received_by__last_name}`;
+                            let customerFullName = kpEscape(`${row.received_by__first_name} ${row.received_by__last_name}`);
                             return `<a href="#" class="fw-semibold text-primary">${customerFullName}</a>`;
                         }
                     }, {
                         data: "id",
                         render: function (data, type, row, meta) {
                             if (row.status === "delivered" && row.delivered_by__first_name && row.delivered_by__last_name) {
-                                let fullName = `${row.delivered_by__first_name} ${row.delivered_by__last_name}`;
+                                let fullName = kpEscape(`${row.delivered_by__first_name} ${row.delivered_by__last_name}`);
                                 return `<a href="#" class="fw-semibold text-primary">${fullName}</a>`;
                             } else {
                                 return "-";
@@ -626,7 +582,7 @@
                     }, {
                         data: "customer__first_name",
                         render: function (data, type, row, meta) {
-                            let customerFullName = `${row.customer__first_name} ${row.customer__last_name}`;
+                            let customerFullName = kpEscape(`${row.customer__first_name} ${row.customer__last_name}`);
                             return `<a href="/customers/detail/${row.customer__id}" class="fw-semibold text-warning">${customerFullName}</a>`;
                         }
                     },
@@ -662,7 +618,7 @@
                     {
                         data: "price",
                         render: function (data, type, row, meta) {
-                            return `<span class='fw-bold text-success'>${parseFloat(data).toFixed(2)} TL</span>`;
+                            return `<span class='fw-bold text-success'>${parseFloat(data).toFixed(2)} €</span>`;
                         }
                     },
                 ],
@@ -731,14 +687,14 @@
                     {
                         data: "id",
                         render: function (data, type, row, meta) {
-                            let customerFullName = `${row.received_by__first_name} ${row.received_by__last_name}`;
+                            let customerFullName = kpEscape(`${row.received_by__first_name} ${row.received_by__last_name}`);
                             return `<a href="#" class="fw-semibold text-primary">${customerFullName}</a>`;
                         }
                     }, {
                         data: "id",
                         render: function (data, type, row, meta) {
                             if (row.status === "delivered" && row.delivered_by__first_name && row.delivered_by__last_name) {
-                                let fullName = `${row.delivered_by__first_name} ${row.delivered_by__last_name}`;
+                                let fullName = kpEscape(`${row.delivered_by__first_name} ${row.delivered_by__last_name}`);
                                 return `<a href="#" class="fw-semibold text-primary">${fullName}</a>`;
                             } else {
                                 return "-";
@@ -747,7 +703,7 @@
                     }, {
                         data: "customer__first_name",
                         render: function (data, type, row, meta) {
-                            let customerFullName = `${row.customer__first_name} ${row.customer__last_name}`;
+                            let customerFullName = kpEscape(`${row.customer__first_name} ${row.customer__last_name}`);
                             return `<a href="/customers/detail/${row.customer__id}" class="fw-semibold text-warning">${customerFullName}</a>`;
                         }
                     },
@@ -783,7 +739,7 @@
                     {
                         data: "price",
                         render: function (data, type, row, meta) {
-                            return `<span class='fw-bold text-success'>${parseFloat(data).toFixed(2)} TL</span>`;
+                            return `<span class='fw-bold text-success'>${parseFloat(data).toFixed(2)} €</span>`;
                         }
                     },
                 ],

@@ -1,0 +1,100 @@
+{% load i18n kp_i18n %}
+{% load role_tags %}
+<!-- Ürün Yönetimi sekmeleri (Hurda/Mal Yönetimi / Bilezikler).
+     TR sürümündeki segment kontrolünün DE karşılığı: yalnız SUNUM.
+     Adresler DE url adlarıyla (scraps:index, bracelets:index); yetki koşulları
+     sol menüyle aynı menü kodları (ABC1008D, ABC1908D).
+     Kullanım: include ... with active_tab='scraps' | 'bracelets' -->
+<style>
+    .kp-pm-tabs-wrap {
+        padding-top: 1.25rem;
+        padding-bottom: .25rem;
+    }
+    .kp-pm-tabs {
+        display: inline-flex;
+        flex-wrap: nowrap;
+        gap: .35rem;
+        max-width: 100%;
+        overflow-x: auto;
+        margin: 0;
+        padding: .35rem;
+        list-style: none;
+        background: var(--bs-body-bg);
+        border-radius: 14px;
+        box-shadow: 0 1px 2px rgba(16, 24, 40, .04), 0 6px 18px rgba(16, 24, 40, .05);
+        scrollbar-width: none;
+    }
+    .kp-pm-tabs::-webkit-scrollbar { display: none; }
+    .kp-pm-tabs .nav-item { flex: 0 0 auto; }
+    .kp-pm-tabs .nav-link {
+        display: inline-flex;
+        align-items: center;
+        gap: .6rem;
+        margin: 0;
+        padding: .5rem 1.05rem .5rem .55rem;
+        border: 0;
+        border-radius: 10px;
+        color: var(--bs-gray-600);
+        font-size: .95rem;
+        font-weight: 600;
+        white-space: nowrap;
+        transition: background-color .15s, color .15s;
+    }
+    .kp-pm-tabs .kp-pm-ico {
+        flex: none;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        width: 32px;
+        height: 32px;
+        border-radius: 9px;
+        background: var(--bs-gray-100);
+        color: var(--bs-gray-500);
+        font-size: .9rem;
+        transition: background-color .15s, color .15s;
+    }
+    .kp-pm-tabs .nav-link:hover {
+        color: var(--bs-gray-900);
+        background: var(--bs-gray-100);
+    }
+    .kp-pm-tabs .nav-link:hover .kp-pm-ico {
+        background: var(--bs-body-bg);
+        color: var(--bs-primary);
+    }
+    .kp-pm-tabs .nav-link.active {
+        background: var(--bs-primary-light);
+        color: var(--bs-primary);
+    }
+    .kp-pm-tabs .nav-link.active .kp-pm-ico {
+        background: var(--bs-primary);
+        color: #fff;
+    }
+    @media (max-width: 575.98px) {
+        .kp-pm-tabs-wrap { padding-top: .75rem; }
+        .kp-pm-tabs { display: flex; }
+        .kp-pm-tabs .nav-link { font-size: .85rem; padding-right: .8rem; }
+        .kp-pm-tabs .kp-pm-ico { width: 28px; height: 28px; font-size: .8rem; }
+    }
+</style>
+<div class="app-container container-fluid kp-pm-tabs-wrap">
+    <ul class="nav kp-pm-tabs" role="tablist">
+        {% if request.user|menu_allowed:'ABC1008D' %}
+            <li class="nav-item">
+                <a class="nav-link{% if active_tab == 'scraps' %} active{% endif %}"
+                   href="{% url 'scraps:index' %}"
+                   {% if active_tab == 'scraps' %}aria-current="page"{% endif %}>
+                    <span class="kp-pm-ico"><i class="fa-solid fa-recycle"></i></span>{% trans "Hurda/Mal Yönetimi" %}
+                </a>
+            </li>
+        {% endif %}
+        {% if request.user|menu_allowed:'ABC1908D' %}
+            <li class="nav-item">
+                <a class="nav-link{% if active_tab == 'bracelets' %} active{% endif %}"
+                   href="{% url 'bracelets:index' %}"
+                   {% if active_tab == 'bracelets' %}aria-current="page"{% endif %}>
+                    <span class="kp-pm-ico"><i class="fas fa-circle-notch"></i></span>{% trans "Bilezikler" %}
+                </a>
+            </li>
+        {% endif %}
+    </ul>
+</div>

@@ -12,6 +12,8 @@ from django.urls import reverse
 from django.utils import timezone
 
 # Uygulama içi modeller
+from apps.helpers.errors import error_text
+from apps.stores.access import price_products, scope_products, scope_to_store
 from apps.products.models import Products
 from apps.customers.models import Customers
 from apps.process.models import Process, Payment
@@ -20,7 +22,7 @@ from apps.settings.models import StoreConfiguration
 
 # Yardımcı Modüller
 from apps.process.notifications import trigger_transaction_notifications, fmt_tl
-from apps.process.views import generate_process_no, update_product_stock
+from apps.process.views import own_process_no_or_new, parse_commission, update_product_stock
 from apps.banking.services import (
     PaymentBankAccountValidator,
     POSCommissionService,
@@ -84,7 +86,7 @@ def _get_store_config(user):
 _CURRENCY_PRODUCT_MAP = dict(PRODUCT_NAME_FROM_CURRENCY)
 
 
-def _get_exchange_rate_for_currency(currency_code):
+def _get_exchange_rate_for_currency(currency_code, store):
     """
     Verilen döviz kodu için güncel kuru Products tablosundan çeker.
 
@@ -106,7 +108,7 @@ def _get_exchange_rate_for_currency(currency_code):
         log.warning("FAZ17: Bilinmeyen döviz kodu: %s — kur bulunamadı.", currency_code)
         return None
 
-    prod = Products.objects.filter(name__icontains=product_name_key).first()
+    prod = price_products(store).filter(name__icontains=product_name_key).first()
     if prod and prod.sale_price_eur and prod.sale_price_eur > 0:
         return Decimal(str(prod.sale_price_eur))
 
@@ -136,7 +138,7 @@ def _build_currency_extra(bank_account, amount_eur):
     if acct_currency == 'TRY':
         return {}
 
-    rate = _get_exchange_rate_for_currency(acct_currency)
+    rate = _get_exchange_rate_for_currency(acct_currency, bank_account.store)
     if not rate or rate <= 0:
         log.warning(
             "FAZ17: Döviz kuru bulunamadı (hesap=%s, currency=%s). "
@@ -505,7 +507,7 @@ def _fast_normalize_total_to_tl(product, total_amount):
         price_cur = (getattr(product, 'price_currency', '') or '').upper()
         # Faz 13: TRY hariç desteklenen tüm döviz kodları SSOT'tan okunur.
         if price_cur and price_cur != 'TRY' and price_cur in SUPPORTED_FX_CURRENCIES:
-            rate = _get_exchange_rate_for_currency(price_cur)
+            rate = _get_exchange_rate_for_currency(price_cur, product.store)
             if rate and rate > 0:
                 return total_amount * Decimal(str(rate))
     except Exception as exc:
@@ -738,6 +740,8 @@ def _process_payments_and_balances(
         cash_amt = _dec(request.POST.get('manual_cash', '0'))
         card_amt = _dec(request.POST.get('manual_card', '0'))
         transfer_amt = _dec(request.POST.get('manual_transfer', '0'))
+        if min(cash_amt, card_amt, transfer_amt) < 0:
+            raise ValidationError('Ödeme tutarı negatif olamaz.')
         paid_total = cash_amt + card_amt + transfer_amt
         effective_payment_type = 'MANUAL'
 
@@ -889,7 +893,7 @@ def _process_payments_and_balances(
     # TRY nakit giriş/çıkışları yalnızca Payment tablosu üzerinden takip edilir.
     # Bu sayede Stok Yönetimi'ndeki "295.837 adet TRY" gibi çifte sayım ortadan kalkar.
     if cash_amt > 0:
-        try_prod = Products.objects.filter(name__icontains="TRY - Türk Lirası").first()
+        try_prod = price_products(store).filter(name__icontains="TRY - Türk Lirası").first()
         if try_prod and not try_prod.is_currency:
             real_cash_mv = 'EXIT' if is_output else 'ENTRY'
             update_product_stock(try_prod, real_cash_mv, cash_amt, 0, 0, user, "Nakit (Hızlı)", process_no)
@@ -901,13 +905,7 @@ def _process_payments_and_balances(
     # Komisyon tutarını çıkararak "net ödenen" ile karşılaştırıyoruz.
     # Böylece: balance_diff = total_amount - (paid_total - commission) = 10.000 - (10.500 - 500) = 0
     if customer:
-        _total_commission = Decimal('0')
-        _comm_val = request.POST.get('commission_amount', '').strip()
-        if _comm_val:
-            try:
-                _total_commission = Decimal(str(_comm_val).replace(',', '.'))
-            except Exception:
-                _total_commission = Decimal('0')
+        _total_commission = parse_commission(request.POST.get('commission_amount'), card_amt)
 
         # Net ödenen = ödenen toplam - POS komisyonu (komisyon müşterinin maliyeti değil)
         _paid_net_of_commission = paid_total - _total_commission
@@ -960,7 +958,8 @@ def check_fast_stock(request):
         return JsonResponse({'ok': False, 'error': True, 'error_msg': 'Ürün seçilmelidir.'}, status=400)
 
     try:
-        product = Products.objects.select_related('category').get(pk=fast_product_id)
+        product = scope_products(
+            Products.objects.select_related('category'), request.user).get(pk=fast_product_id)
     except Products.DoesNotExist:
         return JsonResponse({'ok': False, 'error': True, 'error_msg': 'Ürün bulunamadı!'}, status=404)
 
@@ -1131,20 +1130,23 @@ def add_fast_process(request):
     if request.method != "POST":
         return JsonResponse({'error': True, 'error_msg': 'Geçersiz istek.'}, status=405)
 
+    process_no = own_process_no_or_new(request.POST.get('process_no'), request.user)
+
     try:
         with transaction.atomic():
             user = request.user
             store = user.store
-            process_no = request.POST.get('process_no') or generate_process_no()
 
             fast_product_id = request.POST.get('fast_product_id')
             if not fast_product_id:
                 return JsonResponse({'error': True, 'error_msg': 'Ürün seçilmelidir.'}, status=400)
 
-            product = Products.objects.get(pk=fast_product_id)
+            product = scope_products(Products.objects.all(), user).get(pk=fast_product_id)
 
             # Temel Parametreler
             operation_type = (request.POST.get('operationType') or 'SALE').upper()
+            if operation_type not in ('SALE', 'PURCHASE', 'RETURN'):
+                return JsonResponse({'error': True, 'error_msg': 'Geçersiz işlem türü.'}, status=400)
             payment_type = (request.POST.get('paymentType') or 'CASH').upper()
             is_pos_flow = (payment_type == 'POS')
             is_manual = request.POST.get('is_manual_payment') == 'true'
@@ -1160,7 +1162,10 @@ def add_fast_process(request):
             customer = None
             if customer_id:
                 try:
-                    customer = Customers.objects.select_for_update().get(pk=customer_id)
+                    customer = scope_to_store(
+                        Customers.objects.select_for_update(), user).get(pk=customer_id)
+                except Customers.DoesNotExist:
+                    return JsonResponse({'error': True, 'error_msg': 'Müşteri bulunamadı.'}, status=404)
                 except:
                     customer = None
 
@@ -1174,6 +1179,8 @@ def add_fast_process(request):
                 manual_cash = _dec(request.POST.get('manual_cash', '0'))
             except:
                 return JsonResponse({'error': True, 'error_msg': 'Sayısal alanlarda hata.'}, status=400)
+            if piece < 0 or gram < 0:
+                return JsonResponse({'error': True, 'error_msg': 'Miktar negatif olamaz.'}, status=400)
 
             unit_price = purchase_amount if operation_type == 'PURCHASE' else sale_amount
             if unit_price <= 0:
@@ -1276,7 +1283,7 @@ def add_fast_process(request):
 
             # Fallback: PriceService boş dönerse eski Products tablosundan oku
             if hs_rate_sale_eur <= 0:
-                hs_prod = Products.objects.filter(name__icontains='Has Altın').only('sale_price_eur', 'buy_price_eur').first()
+                hs_prod = price_products(store).filter(name__icontains='Has Altın').only('sale_price_eur', 'buy_price_eur').first()
                 if not hs_prod or not getattr(hs_prod, 'sale_price_eur', None):
                     return JsonResponse({'error': True, 'error_msg': 'Sistemde Has Altın ürünü tanımlı değil.'}, status=500)
                 hs_rate_sale_eur = _dec(hs_prod.sale_price_eur, '0.01')
@@ -1522,4 +1529,4 @@ def add_fast_process(request):
         return JsonResponse({'error': True, 'error_msg': ve.messages[0]}, status=400)
     except Exception as e:
         log.exception("Hızlı İşlem Hatası")
-        return JsonResponse({'error': True, 'error_msg': str(e)}, status=500)
+        return JsonResponse({'error': True, 'error_msg': error_text(e)}, status=500)

@@ -80,3 +80,6 @@ class SaaSModuleForm(forms.ModelForm):
             self.fields['dependencies'].queryset = SaaSModule.objects.filter(
                 is_active=True
             ).exclude(pk=self.instance.pk)
+        # UUID anahtar kayıttan önce de dolu olduğu için yeni kayıt pk ile anlaşılmaz
+        if self.instance._state.adding:
+            self.initial['currency'] = 'EUR'

@@ -1,72 +1,85 @@
 {% extends 'management/base.html' %}
+{% load i18n kp_i18n %}
 {% load static %}
 
 {% block header %}
-    <link rel="stylesheet" href="{% static 'management/plugins/custom/select2/select2.min.css' %}">
-    <script src="{% static 'management/plugins/custom/select2/select2.min.js' %}"></script>
     <style>
-        .demo-card-hint {
+        .dm-hint {
             background: #fff8e1;
             border: 1px solid #ffe082;
             border-radius: 8px;
             padding: 12px 16px;
             color: #6d4c00;
-            font-size: 0.92rem;
+            font-size: .92rem;
         }
 
-        .demo-result-box {
+        .dm-result {
             display: none;
-            margin-top: 16px;
-            padding: 16px 20px;
-            border-radius: 8px;
+            margin-top: 18px;
+            padding: 18px 20px;
+            border-radius: 10px;
             background: #e8f5e9;
             border: 1px solid #66bb6a;
             color: #1b5e20;
         }
 
-        .demo-result-box.error {
+        .dm-result.error {
             background: #ffebee;
             border-color: #ef5350;
             color: #b71c1c;
         }
 
-        .demo-result-box code {
-            background: rgba(0, 0, 0, .05);
-            padding: 2px 6px;
-            border-radius: 4px;
+        .dm-cred {
+            background: var(--kp-white, #fff);
+            border: 1px dashed #66bb6a;
+            border-radius: 8px;
+            padding: 12px 14px;
+            margin-top: 12px;
         }
 
-        .module-pill {
-            display: inline-block;
-            margin: 2px;
-            padding: 4px 10px;
-            background: #e3f2fd;
-            border: 1px solid #90caf9;
-            border-radius: 999px;
-            font-size: 0.85rem;
+        .dm-cred-row {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            gap: 12px;
+            padding: 6px 0;
+            border-bottom: 1px solid #f1f1f1;
+        }
+
+        .dm-cred-row:last-child { border-bottom: none; }
+
+        .dm-cred-val {
+            font-family: ui-monospace, Menlo, Consolas, monospace;
+            font-weight: 700;
+            color: #1b5e20;
+            word-break: break-all;
+        }
+
+        .dm-day-chip {
+            cursor: pointer;
         }
     </style>
 {% endblock header %}
 
 {% block body %}
-    <div class="app-main flex-column flex-row-fluid" id="kt_app_main"
-         style="border-style:groove;border-radius:10px;border-color:aliceblue;">
+    <div class="app-main flex-column flex-row-fluid" id="kt_app_main">
         <div class="d-flex flex-column flex-column-fluid">
             <div id="kt_app_content" class="app-content flex-column-fluid">
                 <div id="kt_app_content_container" class="container-fluid">
 
-                    <!-- Header -->
                     <div class="card mb-5 shadow-sm">
-                        <div class="card-body py-4">
-                            <h2 class="mb-1">
-                                <i class="fa-solid fa-bolt text-warning me-2"></i>
-                                Hızlı Demo Mağaza Aç
-                            </h2>
-                            <p class="text-muted mb-0">
-                                FAZ 19 — Fast-Track Onboarding. Bu form ile bir kuyumcuya
-                                <strong>0 TL'lik</strong> demo mağaza açılır.
-                                Süre dolduğunda mağaza otomatik <code>EXPIRED</code> statüsüne çekilir.
-                            </p>
+                        <div class="card-body py-4 d-flex flex-wrap justify-content-between align-items-center gap-3">
+                            <div>
+                                <h2 class="mb-1">
+                                    <i class="fa-solid fa-bolt text-warning me-2"></i>{% trans "Demo Mağaza Aç" %}
+                                </h2>
+                                <p class="text-muted mb-0">
+                                    {% trans "Paket ve süre seçin; sistem mağazayı, tek personel kullanıcısını ve giriş şifresini otomatik oluşturur." %}
+                                </p>
+                            </div>
+                            <a href="{% url 'stores:demo-list' %}" class="btn btn-light-primary fw-bold">
+                                <i class="fa-solid fa-list me-1"></i>{% trans "Demo Mağazalar" %}
+                            </a>
                         </div>
                     </div>
 
@@ -74,90 +87,103 @@
                         <div class="col-lg-8">
                             <div class="card shadow-sm">
                                 <div class="card-header">
-                                    <h4 class="card-title mb-0">Demo Bilgileri</h4>
+                                    <h4 class="card-title mb-0">{% trans "Demo Bilgileri" %}</h4>
                                 </div>
                                 <div class="card-body">
-
-                                    <div class="demo-card-hint mb-4">
+                                    <div class="dm-hint mb-4">
                                         <i class="fa-solid fa-circle-info me-1"></i>
-                                        <strong>Bilgi:</strong> Telefon numarası zorunludur ve
-                                        çakışma kontrolünde anahtar olarak kullanılır.
-                                        Aynı numarayla EXPIRED mağaza varsa <em>reaktive</em> edilir.
+                                        <strong>{% trans "Bilgi:" %}</strong>
+                                        {% trans "Telefon numarası zorunludur ve çakışma kontrolünde anahtar olarak kullanılır. Numara gerçek bir firmaya ya da hâlâ açık bir demoya aitse yeni demo açılmaz; süresi dolmuş demo yeniden açılır." %}
+                                        {% trans "Giriş kullanıcı adı ve şifre ile yapılır; e-posta isteğe bağlıdır. Demo süresi dolduğunda mağaza kullanıcıları giriş yapamaz." %}
                                     </div>
 
-                                    <form id="demoCreateForm" autocomplete="off">
-                                        {% csrf_token %}
+                                    {% if not available_packages %}
+                                        <div class="alert alert-danger">
+                                            {% trans "Aktif paket yok. Önce Paketler ekranından bir paket tanımlayın." %}
+                                        </div>
+                                    {% endif %}
 
+                                    <form id="demoForm" autocomplete="off">
+                                        {% csrf_token %}
                                         <div class="row g-3">
                                             <div class="col-md-6">
-                                                <label class="form-label required">Ad</label>
-                                                <input type="text" class="form-control"
-                                                       name="first_name" placeholder="Ahmet">
+                                                <label class="form-label required">{% trans "Ad" %}</label>
+                                                <input type="text" class="form-control" name="first_name"
+                                                       placeholder="Max" required>
                                             </div>
                                             <div class="col-md-6">
-                                                <label class="form-label required">Soyad</label>
-                                                <input type="text" class="form-control"
-                                                       name="last_name" placeholder="Yılmaz">
-                                            </div>
-
-                                            <div class="col-md-6">
-                                                <label class="form-label required">Telefon</label>
-                                                <input type="text" class="form-control"
-                                                       name="phone" placeholder="+90 555 000 00 00" required>
+                                                <label class="form-label required">{% trans "Soyad" %}</label>
+                                                <input type="text" class="form-control" name="last_name"
+                                                       placeholder="Mustermann" required>
                                             </div>
                                             <div class="col-md-6">
-                                                <label class="form-label">E-posta</label>
-                                                <input type="email" class="form-control"
-                                                       name="email" placeholder="ornek@firma.com">
+                                                <label class="form-label required">{% trans "Telefon" %}</label>
+                                                <input type="text" class="form-control" name="phone"
+                                                       placeholder="+49 151 23456789" required>
                                             </div>
-
-                                            <div class="col-md-12">
-                                                <label class="form-label required">Firma / Mağaza Adı</label>
-                                                <input type="text" class="form-control"
-                                                       name="business_name" placeholder="Yılmaz Kuyumculuk" required>
+                                            <div class="col-md-6">
+                                                <label class="form-label">{% trans "E-posta" %} <span class="text-muted fs-8">({% trans "isteğe bağlı" %})</span></label>
+                                                <input type="email" class="form-control" name="email"
+                                                       placeholder="info@juwelier-beispiel.de">
+                                                <div class="form-text">{% trans "Girilirse giriş bilgileri bu adrese de gönderilir." %}</div>
                                             </div>
-
-                                            <div class="col-md-8">
-                                                <label class="form-label">Şehir</label>
-                                                <input type="text" class="form-control"
-                                                       name="city" placeholder="İstanbul">
+                                            <div class="col-md-6">
+                                                <label class="form-label">{% trans "Kullanıcı Adı" %} <span class="text-muted fs-8">({% trans "isteğe bağlı" %})</span></label>
+                                                <input type="text" class="form-control" name="username" id="usernameInput"
+                                                       placeholder="{% trans "Boş bırakılırsa otomatik üretilir" %}"
+                                                       autocomplete="off" autocapitalize="none" spellcheck="false"
+                                                       maxlength="30" pattern="[a-z0-9][a-z0-9._\-]{2,29}">
+                                                <div class="form-text">{% trans "3-30 karakter: küçük harf, rakam, nokta, alt çizgi, tire." %}</div>
+                                                <div class="invalid-feedback" id="usernameError"></div>
                                             </div>
-                                            <div class="col-md-4">
-                                                <label class="form-label">Süre (Gün)</label>
-                                                <input type="number" class="form-control"
-                                                       name="duration_days" value="{{ default_duration|default:14 }}"
-                                                       min="1" max="90">
+                                            <div class="col-md-6">
+                                                <label class="form-label required">{% trans "Firma / Mağaza Adı" %}</label>
+                                                <input type="text" class="form-control" name="business_name"
+                                                       placeholder="Juwelier Mustermann" required>
                                             </div>
-
-                                            <div class="col-md-12">
-                                                <label class="form-label">Demoda Açılacak Modüller</label>
-                                                <select id="moduleSelect" name="module_ids[]"
-                                                        class="form-select" multiple>
-                                                    {% for m in available_modules %}
-                                                        <option value="{{ m.id }}">
-                                                            {{ m.name }}{% if m.is_core %} (çekirdek){% endif %}
+                                            <div class="col-md-5">
+                                                <label class="form-label">{% trans "Şehir" %}</label>
+                                                <input type="text" class="form-control" name="city"
+                                                       placeholder="Berlin">
+                                            </div>
+                                            <div class="col-md-7">
+                                                <label class="form-label">{% trans "Paket" %}</label>
+                                                <select class="form-select" name="package_id" id="pkgSelect">
+                                                    {% for p in available_packages %}
+                                                        <option value="{{ p.id }}" {% if forloop.first %}selected{% endif %}>
+                                                            {{ p.name }}{% if p.is_demo %} ({% trans "Demo" %}){% endif %}
                                                         </option>
                                                     {% endfor %}
                                                 </select>
                                                 <div class="form-text">
-                                                    Boş bırakılırsa <code>demo-access</code> modülü
-                                                    otomatik atanır.
+                                                    {% trans "Demo mağaza bu paketin ekranlarını görür; modül seçimi gerekmez." %}
+                                                </div>
+                                            </div>
+                                            <div class="col-md-5">
+                                                <label class="form-label required">{% trans "Demo Süresi (Gün)" %}</label>
+                                                <input type="number" class="form-control" name="duration_days"
+                                                       id="durationInput" value="{{ default_duration|default:14 }}"
+                                                       min="{{ demo_min_days|default:1 }}" max="{{ demo_max_days|default:365 }}" required>
+                                                <div class="mt-2 d-flex flex-wrap gap-1">
+                                                    <span class="badge badge-light-primary dm-day-chip" data-days="7">{% trans "7 gün" %}</span>
+                                                    <span class="badge badge-light-primary dm-day-chip" data-days="14">{% trans "14 gün" %}</span>
+                                                    <span class="badge badge-light-primary dm-day-chip" data-days="30">{% trans "30 gün" %}</span>
+                                                    <span class="badge badge-light-primary dm-day-chip" data-days="60">{% trans "60 gün" %}</span>
                                                 </div>
                                             </div>
                                         </div>
 
-                                        <div class="d-flex justify-content-end gap-2 mt-4">
+                                        <div class="d-flex justify-content-end gap-2 mt-5">
                                             <button type="reset" class="btn btn-light">
-                                                <i class="fa-solid fa-rotate-left me-1"></i> Temizle
+                                                <i class="fa-solid fa-rotate-left me-1"></i> {% trans "Temizle" %}
                                             </button>
-                                            <button type="submit" class="btn btn-warning" id="submitBtn">
-                                                <i class="fa-solid fa-bolt me-1"></i> Demo Mağaza Aç
+                                            <button type="submit" class="btn btn-warning fw-bold" id="submitBtn">
+                                                <i class="fa-solid fa-bolt me-1"></i> {% trans "Demo Mağaza Aç" %}
                                             </button>
                                         </div>
                                     </form>
 
-                                    <div id="resultBox" class="demo-result-box"></div>
-
+                                    <div id="resultBox" class="dm-result"></div>
                                 </div>
                             </div>
                         </div>
@@ -166,34 +192,20 @@
                             <div class="card shadow-sm">
                                 <div class="card-header">
                                     <h5 class="card-title mb-0">
-                                        <i class="fa-solid fa-circle-question text-primary me-1"></i>
-                                        Test Senaryosu
+                                        <i class="fa-solid fa-circle-info text-primary me-1"></i>{% trans "Ne Olacak?" %}
                                     </h5>
                                 </div>
                                 <div class="card-body small">
-                                    <ol class="ps-3">
-                                        <li>Konasoft personeli (is_staff veya superuser) olarak giriş yap.</li>
-                                        <li>Bu sayfayı aç: <code>/stores/create-demo</code>.</li>
-                                        <li>Formu doldur ve gönder.</li>
-                                        <li>Başarılı dönüşte sağda <code>store_id</code> ve
-                                            <code>expires_at</code> görünür.</li>
-                                        <li>Mağaza listesinde (<code>/stores/index</code>) yeni
-                                            DEMO mağaza belirir.</li>
-                                        <li>Mağazaya bağlı 3 varsayılan kasa otomatik açılır
-                                            (sinyal — Adım 2).</li>
-                                        <li>Aynı telefonla tekrar denersen "zaten aktif" hatası gelir.</li>
-                                    </ol>
-
-                                    <hr>
-
-                                    <p class="mb-1"><strong>Doğrulama Komutları:</strong></p>
-                                    <pre class="bg-dark text-light p-2 rounded small">python manage.py shell
->>> from apps.stores.models import Stores
->>> Stores.objects.filter(status='DEMO').count()</pre>
-
-                                    <p class="mb-1"><strong>Süreyi Manuel Test:</strong></p>
-                                    <pre class="bg-dark text-light p-2 rounded small">python manage.py expire_demos --dry-run
-python manage.py expire_demos --verbose</pre>
+                                    <ul class="ps-3 mb-0">
+                                        <li class="mb-2">{% trans "Firma ve DEMO statüsünde mağaza açılır (ülke: Almanya)." %}</li>
+                                        <li class="mb-2">{% trans "Mağaza seçilen paketin ekranlarına erişir." %}</li>
+                                        <li class="mb-2">{% trans "Tek personel kullanıcısı oluşturulur (mağaza yöneticisi)." %}</li>
+                                        <li class="mb-2">{% trans "Benzersiz bir kullanıcı adı (sizin belirlediğiniz veya otomatik) ve rastgele güçlü bir şifre üretilir." %}</li>
+                                        <li class="mb-2">{% trans "Giriş bilgileri bu ekranda gösterilir; WhatsApp ile paylaşabilir veya kopyalayabilirsiniz. E-posta girildiyse ayrıca e-postayla gönderilir." %}</li>
+                                        <li class="mb-2">{% trans "Mağazaya bağlı varsayılan kasalar otomatik açılır." %}</li>
+                                        <li class="mb-2">{% trans "Süre dolduğunda mağaza EXPIRED olur ve kullanıcı giriş yapamaz." %}</li>
+                                        <li>{% trans "Demo mağazadan müşterilere gerçek WhatsApp mesajı gönderilmez." %}</li>
+                                    </ul>
                                 </div>
                             </div>
                         </div>
@@ -205,68 +217,141 @@ python manage.py expire_demos --verbose</pre>
     </div>
 {% endblock body %}
 
-{% block scripts %}
+{% block footer %}
     <script>
-        $(function () {
-            $('#moduleSelect').select2({
-                placeholder: 'Modül seçiniz (opsiyonel)',
-                allowClear: true,
-                width: '100%'
-            });
+        (function () {
+            var form = document.getElementById('demoForm');
+            var btn = document.getElementById('submitBtn');
+            var box = document.getElementById('resultBox');
+            if (!form || !btn || !box) return;
 
-            const $form = $('#demoCreateForm');
-            const $btn = $('#submitBtn');
-            const $box = $('#resultBox');
-
-            $form.on('submit', function (e) {
-                e.preventDefault();
-
-                $box.removeClass('error').hide().html('');
-                $btn.prop('disabled', true).html(
-                    '<span class="spinner-border spinner-border-sm me-1"></span> Açılıyor...'
-                );
-
-                const fd = new FormData(this);
-
-                $.ajax({
-                    url: "{% url 'stores:create-demo' %}",
-                    method: 'POST',
-                    data: fd,
-                    processData: false,
-                    contentType: false,
-                    headers: {
-                        'X-CSRFToken': $('input[name=csrfmiddlewaretoken]').val()
-                    },
-                    success: function (resp) {
-                        $btn.prop('disabled', false).html(
-                            '<i class="fa-solid fa-bolt me-1"></i> Demo Mağaza Aç'
-                        );
-
-                        if (resp.error) {
-                            $box.addClass('error').show().html(
-                                '<strong>Hata:</strong> ' + (resp.error_msg || 'Bilinmeyen hata.')
-                            );
-                            return;
-                        }
-
-                        const isNew = resp.is_new ? 'YENİ' : 'REAKTİVE';
-                        $box.show().html(
-                            '<strong><i class="fa-solid fa-check-circle me-1"></i> Başarılı (' + isNew + ')</strong><br>' +
-                            'Mağaza ID: <code>' + resp.store_id + '</code><br>' +
-                            'UUID: <code>' + resp.store_uuid + '</code><br>' +
-                            'Bitiş: <code>' + (resp.expires_at || '-') + '</code>'
-                        );
-                    },
-                    error: function (xhr) {
-                        $btn.prop('disabled', false).html(
-                            '<i class="fa-solid fa-bolt me-1"></i> Demo Mağaza Aç'
-                        );
-                        $box.addClass('error').show().html(
-                            '<strong>HTTP Hatası:</strong> ' + xhr.status + ' ' + xhr.statusText
-                        );
-                    }
+            document.querySelectorAll('.dm-day-chip').forEach(function (chip) {
+                chip.addEventListener('click', function () {
+                    var inp = document.getElementById('durationInput');
+                    if (inp) inp.value = chip.getAttribute('data-days');
                 });
             });
-        });
+
+            function esc(s) {
+                return String(s == null ? '' : s)
+                    .replace(/&/g, '&amp;').replace(/</g, '&lt;')
+                    .replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+            }
+
+            function resetBtn() {
+                btn.disabled = false;
+                btn.innerHTML = '<i class="fa-solid fa-bolt me-1"></i> {% tjs "Demo Mağaza Aç" %}';
+            }
+
+            var unameInput = document.getElementById('usernameInput');
+            var unameErr = document.getElementById('usernameError');
+
+            function clearFieldError() {
+                if (unameInput) unameInput.classList.remove('is-invalid');
+                if (unameErr) unameErr.textContent = '';
+            }
+
+            if (unameInput) {
+                unameInput.addEventListener('input', clearFieldError);
+                unameInput.addEventListener('blur', function () {
+                    unameInput.value = (unameInput.value || '').trim().toLowerCase();
+                });
+            }
+
+            function showError(msg) {
+                box.className = 'dm-result error';
+                box.style.display = 'block';
+                box.innerHTML = '<strong><i class="fa-solid fa-triangle-exclamation me-1"></i> {% tjs "Hata:" %}</strong> ' + esc(msg);
+            }
+
+            function credRow(label, val) {
+                return '<div class="dm-cred-row"><span>' + esc(label) + '</span><span class="dm-cred-val">' + esc(val || '-') + '</span></div>';
+            }
+
+            function showSuccess(r) {
+                var mailOk = !!r.email_sent;
+                var mailBadge = !r.email_given
+                    ? '<span class="badge badge-light">{% tjs "E-posta girilmedi" %}</span>'
+                    : (mailOk
+                        ? '<span class="badge badge-light-success">{% tjs "E-posta gönderildi" %}</span>'
+                        : '<span class="badge badge-light-danger">{% tjs "E-posta gönderilemedi" %}</span>');
+                var html =
+                    '<strong><i class="fa-solid fa-circle-check me-1"></i> ' +
+                    (r.is_new ? '{% tjs "Demo mağaza açıldı" %}' : '{% tjs "Mevcut mağaza yeniden aktive edildi" %}') +
+                    '</strong> ' + mailBadge +
+                    '<div class="dm-cred">' +
+                    credRow('{% tjs "Mağaza No" %}', r.store_id) +
+                    credRow('{% tjs "Paket" %}', r.package_name) +
+                    credRow('{% tjs "Bitiş Tarihi" %}', r.expires_at_display) +
+                    credRow('{% tjs "Kullanıcı Adı" %}', r.username) +
+                    credRow('{% tjs "Şifre" %}', r.password) +
+                    credRow('{% tjs "Giriş Adresi" %}', r.login_url) +
+                    '</div>';
+                if (r.username_ignored) {
+                    html += '<div class="text-warning small mt-2"><i class="fa-solid fa-circle-info me-1"></i>' +
+                        '{% tjs "Mevcut demo yeniden açıldı; önceki kullanıcı adı korundu." %}</div>';
+                }
+                html += '<div class="d-flex flex-wrap gap-2 mt-3">';
+                if (r.whatsapp_url) {
+                    html += '<a href="' + esc(r.whatsapp_url) + '" target="_blank" rel="noopener" ' +
+                        'class="btn btn-sm btn-success fw-bold">' +
+                        '<i class="fa-brands fa-whatsapp me-1"></i>{% tjs "WhatsApp ile Gönder" %}</a>';
+                }
+                html += '<button type="button" class="btn btn-sm btn-light-primary fw-bold" id="copyCredBtn">' +
+                    '<i class="fa-solid fa-copy me-1"></i>{% tjs "Bilgileri Kopyala" %}</button>';
+                html += '<a href="{% url 'stores:demo-list' %}" class="btn btn-sm btn-light fw-bold">' +
+                    '<i class="fa-solid fa-list me-1"></i>{% tjs "Demo Mağazalar" %}</a>';
+                html += '</div>';
+
+                box.className = 'dm-result';
+                box.style.display = 'block';
+                box.innerHTML = html;
+
+                var copyBtn = document.getElementById('copyCredBtn');
+                if (copyBtn && r.share_text) {
+                    copyBtn.addEventListener('click', function () {
+                        navigator.clipboard.writeText(r.share_text).then(function () {
+                            copyBtn.innerHTML = '<i class="fa-solid fa-check me-1"></i>{% tjs "Kopyalandı" %}';
+                        });
+                    });
+                }
+            }
+
+            form.addEventListener('submit', function (e) {
+                e.preventDefault();
+                clearFieldError();
+                if (unameInput) unameInput.value = (unameInput.value || '').trim().toLowerCase();
+                box.style.display = 'none';
+                btn.disabled = true;
+                btn.innerHTML = '<span class="spinner-border spinner-border-sm me-1"></span> {% tjs "Açılıyor..." %}';
+
+                fetch("{% url 'stores:create-demo' %}", {
+                    method: 'POST',
+                    body: new FormData(form),
+                    headers: {
+                        'X-CSRFToken': form.querySelector('[name=csrfmiddlewaretoken]').value,
+                        'X-Requested-With': 'XMLHttpRequest'
+                    }
+                })
+                    .then(function (res) { return res.json(); })
+                    .then(function (r) {
+                        resetBtn();
+                        if (r.error) {
+                            if (r.field === 'username' && unameInput) {
+                                unameInput.classList.add('is-invalid');
+                                if (unameErr) unameErr.textContent = r.error_msg || '';
+                            }
+                            showError(r.error_msg || '{% tjs "Bilinmeyen hata." %}');
+                            return;
+                        }
+                        showSuccess(r);
+                        form.reset();
+                    })
+                    .catch(function () {
+                        resetBtn();
+                        showError('{% tjs "Sunucuya ulaşılamadı. Lütfen tekrar deneyin." %}');
+                    });
+            });
+        })();
     </script>
-{% endblock scripts %}
+{% endblock footer %}

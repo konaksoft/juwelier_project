@@ -9,6 +9,8 @@ urlpatterns = [
 
     # ─── FAZ 19 — Hızlı Onboarding (Fast-Track) ───
     path('create-demo', create_demo_store_view, name='create-demo'),
+    path('demo-stores', demo_stores_view, name='demo-list'),
+    path('demo-stores/<uuid:store_id>/credentials', demo_store_credentials_view, name='demo-credentials'),
     path('demo-convert/<uuid:store_id>', demo_convert_view, name='demo-convert'),
     path('demo-extend/<uuid:store_id>', demo_extend_view, name='demo-extend'),
 

@@ -34,6 +34,7 @@ from django.db import transaction as db_transaction
 from django.utils import timezone
 from django.utils.dateparse import parse_datetime
 
+from apps.helpers.errors import error_text
 from apps.banking.models import BankTransaction, BankAccount
 from apps.customers.models import Customers
 # ESurecClient ve Invoice kaldırıldı — invoices app Juwelier Plus'ta yok
@@ -504,7 +505,7 @@ class ESurecBankingClient:
             log.error(f"[Banking] Toplu upsert transaction hatası: {e}")
             return {
                 'result': False,
-                'msg': f'Banka hareketleri DB yazımında hata: {str(e)[:200]}',
+                'msg': f'Banka hareketleri DB yazımında hata: {error_text(e)[:200]}',
                 'count': 0,
             }
 
@@ -1052,7 +1053,7 @@ class EsurecHealthCheckService:
                 'status': 'ERROR',
                 'efatura_active': False,
                 'banking_active': False,
-                'msg': f'ESurecClient yapılandırma hatası: {str(e)[:200]}',
+                'msg': f'ESurecClient yapılandırma hatası: {error_text(e)[:200]}',
             }
 
         # ── Katman 2 token kontrolü ──────────────────────────────────
@@ -1272,7 +1273,7 @@ class EsurecProvisioningService:
         except ValueError as e:
             return {
                 'result': False,
-                'msg': f'e-Süreç bağlantı yapılandırması eksik: {str(e)[:200]}',
+                'msg': f'e-Süreç bağlantı yapılandırması eksik: {error_text(e)[:200]}',
             }
 
         payload = {'seller_vkn': vkn}
@@ -1497,10 +1498,10 @@ class POSCommissionService:
         )
         return obj, created
 
-    def delete_rate(self, rate_id):
+    def delete_rate(self, rate_id, store):
         """Komisyon oranını soft-delete yapar (is_active=False)."""
         from apps.banking.models import POSCommissionRate
-        updated = POSCommissionRate.objects.filter(id=rate_id).update(is_active=False)
+        updated = POSCommissionRate.objects.filter(id=rate_id, bank_account__store=store).update(is_active=False)
         return updated > 0
 
 
@@ -1684,7 +1685,7 @@ class ReconciliationService:
         status_label = 'Eşleşti' if payment.reconciliation_status == Payment.ReconciliationStatus.MATCHED else 'Uyuşmazlık'
         return {
             'result': True,
-            'msg': f'Manuel mutabakat tamamlandı ({status_label}). Fark: {diff} TL',
+            'msg': f'Manuel mutabakat tamamlandı ({status_label}). Fark: {diff} €',
             'status': payment.reconciliation_status,
         }
 

@@ -1,3 +1,4 @@
+from django.utils.translation import gettext as _kpt
 import json
 import logging
 import uuid
@@ -8,10 +9,13 @@ from django.contrib.auth.decorators import login_required
 from django.core.exceptions import ValidationError
 from django.db import transaction
 from django.http import JsonResponse
+from django.shortcuts import get_object_or_404
 from django.utils import timezone
 from django.db.models import F
 from django.db.models.functions import Greatest
 # invoice_process stub — invoices app Juwelier Plus'ta yok
+from apps.helpers.errors import error_text
+from apps.stores.access import price_products, scope_products, scope_to_store
 from apps.process.invoice_process import create_retail_bulk_invoice
 # --- UYGULAMA İÇİ MODELLER ---
 from apps.products.models import Products
@@ -26,7 +30,7 @@ from apps.settings.models import StoreConfiguration
 
 # --- PROCESS VE PAVO YARDIMCILARI ---
 from apps.process.notifications import trigger_transaction_notifications, fmt_tl
-from apps.process.views import generate_process_no, update_product_stock
+from apps.process.views import own_process_no_or_new, parse_commission, update_product_stock
 from apps.process.fast_views import (
     _calculate_and_save_profit,
     _build_currency_extra,
@@ -209,7 +213,7 @@ def _normalize_net_total_to_tl(processes, fallback_abs):
                 rate = None
                 try:
                     from apps.process.fast_views import _get_exchange_rate_for_currency
-                    rate = _get_exchange_rate_for_currency(price_cur)
+                    rate = _get_exchange_rate_for_currency(price_cur, p.store)
                 except Exception as _rate_exc:
                     log.warning(
                         f"_normalize_net_total_to_tl: kur cozme hatasi "
@@ -351,18 +355,18 @@ def _handle_pavo_transaction(raw_pavo, total_amount, pos_reference):
     Dönenler: (pavo_data, updated_total_amount, pavo_inquiry_data, pavo_invoice_no, pavo_sale_number, pavo_terminal_serial, pos_reference)
     """
     if not raw_pavo:
-        raise ValidationError('POS ödemesi yanıtı alınamadı.')
+        raise ValidationError(_kpt('POS ödemesi yanıtı alınamadı.'))
 
     try:
         pavo_obj = json.loads(raw_pavo)
     except:
-        raise ValidationError('POS yanıtı JSON formatında değil.')
+        raise ValidationError(_kpt('POS yanıtı JSON formatında değil.'))
 
     if not isinstance(pavo_obj, dict):
-        raise ValidationError('POS yanıtı geçersiz.')
+        raise ValidationError(_kpt('POS yanıtı geçersiz.'))
 
     if pavo_obj.get('HasError') is True:
-        raise ValidationError(pavo_obj.get('Message') or 'POS ödemesi başarısız.')
+        raise ValidationError(pavo_obj.get('Message') or _kpt('POS ödemesi başarısız.'))
 
     pavo_data = _pavo_extract_data(pavo_obj)
     pavo_status_id = _pavo_extract_status_id(pavo_data)
@@ -370,7 +374,7 @@ def _handle_pavo_transaction(raw_pavo, total_amount, pos_reference):
     # FAZ 30 — StatusId artık settings.PAVO_SUCCESS_STATUS_IDS'e bakıyor.
     # Frontend de aynı set'e bakar; backend/frontend uyumsuzluğu giderildi.
     if not _pavo_is_status_successful(pavo_status_id):
-        raise ValidationError('POS ödemesi cihazda tamamlanmadı veya iptal edildi.')
+        raise ValidationError(_kpt('POS ödemesi cihazda tamamlanmadı veya iptal edildi.'))
 
     try:
         pavo_paid_total = _dec(pavo_data.get('TotalPrice') or pavo_data.get('GrossPrice') or total_amount)
@@ -378,7 +382,7 @@ def _handle_pavo_transaction(raw_pavo, total_amount, pos_reference):
         pavo_paid_total = total_amount
 
     if pavo_paid_total <= 0:
-        raise ValidationError('POS tutarı geçersiz.')
+        raise ValidationError(_kpt('POS tutarı geçersiz.'))
 
     pavo_sale_number = str(pavo_data.get('SaleNumber') or pavo_data.get('OrderNo') or '').strip()
     pavo_terminal_serial = str(pavo_data.get('TerminalSerialNo') or '').strip()
@@ -436,10 +440,10 @@ def book_custody_tx(
 @transaction.atomic
 def add_scrap_to_process(request):
     if request.method != "POST":
-        return JsonResponse({'error': True, 'error_msg': 'Geçersiz istek.'}, status=400)
+        return JsonResponse({'error': True, 'error_msg': _kpt('Geçersiz istek.')}, status=400)
 
     store = request.user.store
-    process_no = request.POST.get('process_no') or generate_process_no()
+    process_no = own_process_no_or_new(request.POST.get('process_no'), request.user)
 
     # UI'dan gönderilen mevcut ürün id'sini alıyoruz
     product_id = request.POST.get('product_id')
@@ -456,10 +460,10 @@ def add_scrap_to_process(request):
         raw_mileage = parse_decimal_locale(request.POST.get('product_mileage'), default="0")
         product_mileage = Decimal(int(raw_mileage))
     except Exception:
-        return JsonResponse({'error': True, 'error_msg': 'Sayısal değerlerde hata.'}, status=400)
+        return JsonResponse({'error': True, 'error_msg': _kpt('Sayısal değerlerde hata.')}, status=400)
 
     if gram <= 0:
-        return JsonResponse({'error': True, 'error_msg': 'Gram 0 dan büyük olmalıdır.'}, status=400)
+        return JsonResponse({'error': True, 'error_msg': _kpt('Gram 0 dan büyük olmalıdır.')}, status=400)
 
     try:
         category = Categories.objects.filter(name__icontains='Hurda').first()
@@ -481,7 +485,7 @@ def add_scrap_to_process(request):
     manual_total_amount = _dec(request.POST.get('total_amount', 0))
 
     if hs_buy_price_eur <= 0:
-        hs_product = Products.objects.filter(name__icontains='Has Altın').only('buy_price_eur', 'sale_price_eur').first()
+        hs_product = price_products(store).filter(name__icontains='Has Altın').only('buy_price_eur', 'sale_price_eur').first()
         if hs_product:
             hs_buy_price_eur = _dec(getattr(hs_product, 'buy_price_eur', 0))
         # Almanya/juwelier_project fallback: Kitco EUR/gram (bid)
@@ -492,7 +496,7 @@ def add_scrap_to_process(request):
         # Has kuru hâlâ 0 ise ve kullanıcı manuel fiyat girmemişse reddet
         if hs_buy_price_eur <= 0 and manual_unit_price <= 0:
             return JsonResponse(
-                {'error': True, 'error_msg': 'Has Altın alış fiyatı 0 olamaz. Lütfen Birim Fiyat (EUR/gr) alanını manuel girin.'},
+                {'error': True, 'error_msg': _kpt('Has Altın alış fiyatı 0 olamaz. Lütfen Birim Fiyat (EUR/gr) alanını manuel girin.')},
                 status=400
             )
 
@@ -686,7 +690,7 @@ def add_scrap_to_process(request):
 
     return JsonResponse({
         'result': True,
-        'message': 'Hurda girişi işleme eklendi ve stoğa yansıdı.',
+        'message': _kpt('Hurda girişi işleme eklendi ve stoğa yansıdı.'),
         'process_no': process_no
     })
 
@@ -707,13 +711,14 @@ def add_bracelet_to_retail_process(request):
     snapshot başlatma yapılır.
     """
     if request.method != 'POST':
-        return JsonResponse({'result': False, 'error_msg': 'Geçersiz istek'}, status=405)
+        return JsonResponse({'result': False, 'error_msg': _kpt('Geçersiz istek')}, status=405)
+
+    process_no = own_process_no_or_new(request.POST.get('process_no'), request.user)
 
     try:
         store = request.user.store
 
         # Form Verileri
-        process_no = request.POST.get('process_no') or generate_process_no()
         name = (request.POST.get('bracelet_name') or "Bilezik").strip()
 
         gram = parse_decimal_locale(request.POST.get('gram'), default="0", places=3)
@@ -723,7 +728,7 @@ def add_bracelet_to_retail_process(request):
         manual_total_amount = parse_decimal_locale(request.POST.get('total_amount'), default="0", places=2)
 
         if gram <= 0:
-            return JsonResponse({'result': False, 'error_msg': 'Gram 0 dan büyük olmalı.'}, status=400)
+            return JsonResponse({'result': False, 'error_msg': _kpt('Gram 0 dan büyük olmalı.')}, status=400)
 
         # 1. Kategori Kontrolü
         category = Categories.objects.filter(name__icontains='Bilezik').first()
@@ -875,7 +880,7 @@ def add_bracelet_to_retail_process(request):
         })
 
     except Exception as e:
-        return JsonResponse({'result': False, 'error_msg': str(e)}, status=500)
+        return JsonResponse({'result': False, 'error_msg': error_text(e)}, status=500)
 
 
 @login_required(login_url='login')
@@ -922,7 +927,7 @@ def get_sales(request):
         return JsonResponse({"data": data}, safe=False)
 
     except Exception as e:
-        return JsonResponse({"error": str(e)}, status=500)
+        return JsonResponse({"error": error_text(e)}, status=500)
 
 
 @login_required(login_url='login')
@@ -931,7 +936,7 @@ def check_retail_compliance(request):
     Ön kontrol fonksiyonu. (Helper fonksiyonu kullanır)
     """
     if request.method != "POST":
-        return JsonResponse({'ok': False, 'error_msg': 'Geçersiz istek.'}, status=405)
+        return JsonResponse({'ok': False, 'error_msg': _kpt('Geçersiz istek.')}, status=405)
 
     try:
         process_no = request.POST.get('process_no')
@@ -941,7 +946,7 @@ def check_retail_compliance(request):
         processes = Process.objects.filter(store=store, process_no=process_no, process_type='RETAIL')
 
         if not processes.exists():
-            return JsonResponse({'ok': False, 'error_msg': 'İşlem bulunamadı.'}, status=404)
+            return JsonResponse({'ok': False, 'error_msg': _kpt('İşlem bulunamadı.')}, status=404)
 
         total_sales = sum(_dec(p.amount) for p in processes if p.transaction_type in ['SALE', 'ORDER_IN'])
         total_purchases = sum(_dec(p.amount) for p in processes if p.transaction_type in ['PURCHASE', 'RETURN'])
@@ -973,16 +978,16 @@ def check_retail_compliance(request):
 
         return JsonResponse({'ok': True})
     except Exception as e:
-        return JsonResponse({'ok': False, 'error_msg': str(e)})
+        return JsonResponse({'ok': False, 'error_msg': error_text(e)})
 
 
 @login_required(login_url='login')
 def add_process(request):
     if request.method != "POST":
-        return JsonResponse({'error': True, 'error_msg': 'Geçersiz istek.'}, status=400)
+        return JsonResponse({'error': True, 'error_msg': _kpt('Geçersiz istek.')}, status=400)
 
     store = request.user.store
-    process_no = request.POST.get('process_no') or generate_process_no()
+    process_no = own_process_no_or_new(request.POST.get('process_no'), request.user)
 
     record_id = request.POST.get('record_id')
     product_id = request.POST.get('product_id')
@@ -1005,6 +1010,10 @@ def add_process(request):
     )
 
     operation_type = (request.POST.get('operationType') or '').upper()
+    if operation_type not in ('SALE', 'PURCHASE', 'RETURN'):
+        return JsonResponse({'error': True, 'error_msg': _kpt('Geçersiz işlem türü.')}, status=400)
+    if piece < 0 or min(gram, unit_price, sale_price_hs, labor_price) < 0:
+        return JsonResponse({'error': True, 'error_msg': 'Miktar ve fiyat negatif olamaz.'}, status=400)
     waiting_stock = False
     customer_id = request.POST.get('customer_id')
 
@@ -1014,14 +1023,14 @@ def add_process(request):
     customer = None
     if customer_id:
         try:
-            customer = Customers.objects.get(id=customer_id)
+            customer = scope_to_store(Customers.objects.all(), request.user).get(id=customer_id)
         except Customers.DoesNotExist:
-            customer = None
+            return JsonResponse({'error': True, 'error_msg': _kpt('Müşteri bulunamadı.')}, status=404)
 
     try:
-        product = Products.objects.get(id=product_id)
+        product = scope_products(Products.objects.all(), request.user).get(id=product_id)
     except Products.DoesNotExist:
-        return JsonResponse({'error': True, 'error_msg': 'Ürün bulunamadı.'}, status=404)
+        return JsonResponse({'error': True, 'error_msg': _kpt('Ürün bulunamadı.')}, status=404)
 
     # ------------------------------------------------------------------
     # ONARIM FAZI 3 / ADIM 1 — WATCH/DIAMOND PIECE FALLBACK
@@ -1053,11 +1062,18 @@ def add_process(request):
     if operation_type == 'SALE' and (product.barcode or is_unique) and getattr(product, 'is_completed', False):
         return JsonResponse(
             {'error': True,
-             'error_msg': 'Bu ürün zaten satılmış. Tekrar satış yapılamaz; yalnızca iade/alış yapılabilir.'},
+             'error_msg': _kpt('Bu ürün zaten satılmış. Tekrar satış yapılamaz; yalnızca iade/alış yapılabilir.')},
             status=400
         )
 
-    record = Process.objects.get(id=record_id) if record_id else Process()
+    record = (
+        get_object_or_404(scope_to_store(Process.objects.all(), request.user), id=record_id)
+        if record_id else Process()
+    )
+    if record_id:
+        if record.is_deleted or record.is_status != 'IN_PROGRESS':
+            return JsonResponse({'error': True, 'error_msg': _kpt('Tamamlanmış işlem değiştirilemez.')}, status=400)
+        process_no = record.process_no
     # FAZ 3: Has Altın fiyatını PriceService'den al
     try:
         _hs_data = PriceService.get_price('GOLD_24K')
@@ -1069,7 +1085,7 @@ def add_process(request):
 
     # Fallback 1: PriceService boş dönerse Products tablosundan oku (Türkiye legacy)
     if hs_sale <= 0:
-        hs_product = Products.objects.filter(name__icontains='Has Altın').only('buy_price_eur', 'sale_price_eur').first()
+        hs_product = price_products(store).filter(name__icontains='Has Altın').only('buy_price_eur', 'sale_price_eur').first()
         if hs_product and _dec(getattr(hs_product, 'sale_price_eur', 0)) > 0:
             hs_sale = _dec(hs_product.sale_price_eur)
             hs_buy = _dec(getattr(hs_product, 'buy_price_eur', None) or hs_sale)
@@ -1085,7 +1101,7 @@ def add_process(request):
     if hs_sale <= 0:
         return JsonResponse(
             {'error': True,
-             'error_msg': 'Has Altın satış kuru tanımlı değil. PriceService/Products/Kitco kaynaklarının tümü boş.'},
+             'error_msg': _kpt('Has Altın satış kuru tanımlı değil. PriceService/Products/Kitco kaynaklarının tümü boş.')},
             status=500
         )
 
@@ -1113,13 +1129,13 @@ def add_process(request):
         if product.category.name in ('Döviz', 'Altın', 'Ziynet'):
             record.transaction_type = 'STOCK_IN'
         else:
-            return JsonResponse({'error': True, 'error_msg': 'Lütfen bu kategorideki stok girişini panelden yapınız.'},
+            return JsonResponse({'error': True, 'error_msg': _kpt('Lütfen bu kategorideki stok girişini panelden yapınız.')},
                                 status=400)
     elif order_checked:
         if product.category.name in ('Döviz', 'Altın', 'Ziynet', 'Bilezik'):
             record.transaction_type = 'ORDER_IN'
         else:
-            return JsonResponse({'error': True, 'error_msg': 'Bu kategorideki ürünler için sipariş oluşturulamıyor.'},
+            return JsonResponse({'error': True, 'error_msg': _kpt('Bu kategorideki ürünler için sipariş oluşturulamıyor.')},
                                 status=400)
     else:
         record.transaction_type = operation_type
@@ -1167,14 +1183,14 @@ def add_process(request):
             qty_fx = Decimal(piece) if piece else gram
             if operation_type == 'SALE':
                 if hs_sale <= 0:
-                    return JsonResponse({'error': True, 'error_msg': 'Has Altın satış kuru tanımlı değil.'}, status=500)
+                    return JsonResponse({'error': True, 'error_msg': _kpt('Has Altın satış kuru tanımlı değil.')}, status=500)
                 price_hs = (_dec(product.buy_price_eur) * qty_fx) / hs_sale
             elif operation_type in ('PURCHASE', 'RETURN'):
                 # PriceService sell-only konfigürasyonda hs_buy=0 gelebilir;
                 # son çare olarak hs_sale'e düş (yukarıda > 0 garantili).
                 effective_hs_buy = hs_buy if hs_buy > 0 else hs_sale
                 if effective_hs_buy <= 0:
-                    return JsonResponse({'error': True, 'error_msg': 'Has Altın alış kuru tanımlı değil.'}, status=500)
+                    return JsonResponse({'error': True, 'error_msg': _kpt('Has Altın alış kuru tanımlı değil.')}, status=500)
                 price_hs = (_dec(product.sale_price_eur) * qty_fx) / effective_hs_buy
 
         qty = Decimal(piece) if piece else gram
@@ -1193,7 +1209,7 @@ def add_process(request):
                 if not gp:
                     return JsonResponse(
                         {'error': True,
-                         'error_msg': 'Bu ürün tezgahta değil veya daha önce satılmış.'},
+                         'error_msg': _kpt('Bu ürün tezgahta değil veya daha önce satılmış.')},
                         status=400,
                     )
             elif getattr(product, 'is_currency', False):
@@ -1203,7 +1219,7 @@ def add_process(request):
                 if not currency_code:
                     return JsonResponse({
                         'error': True,
-                        'error_msg': f'Geçersiz döviz ürünü: {product.name}'
+                        'error_msg': _kpt('Geçersiz döviz ürünü: %(product_name)s') % {'product_name': product.name}
                     }, status=400)
 
                 fx_balance = FXBalanceReader.get_balance(store, currency_code)
@@ -1214,15 +1230,14 @@ def add_process(request):
                 elif requested <= 0:
                     return JsonResponse({
                         'error': True,
-                        'error_msg': f'{currency_code} miktarı geçerli olmalıdır.'
+                        'error_msg': _kpt('%(currency_code)s miktarı geçerli olmalıdır.') % {'currency_code': currency_code}
                     }, status=400)
                 elif fx_balance < requested:
                     return JsonResponse({
                         'error': True,
                         'error_code': 'INSUFFICIENT_FX_BALANCE',
                         'error_msg': (
-                            f'Yetersiz {currency_code} bakiyesi: '
-                            f'Mevcut {fx_balance} {currency_code}, İstenen {requested} {currency_code}.'
+                            _kpt('Yetersiz %(currency_code)s bakiyesi: Mevcut %(fx_balance)s %(currency_code)s, İstenen %(requested)s %(currency_code)s.') % {'currency_code': currency_code, 'fx_balance': fx_balance, 'requested': requested}
                         ),
                     }, status=400)
             else:
@@ -1236,24 +1251,24 @@ def add_process(request):
                         waiting_stock = True
                     else:
                         if tot_wgt < gram:
-                            return JsonResponse({'error': True, 'error_msg': 'Yetersiz gram stoğu!'}, status=400)
+                            return JsonResponse({'error': True, 'error_msg': _kpt('Yetersiz gram stoğu!')}, status=400)
                 else:
                     if order_checked:
                         waiting_stock = True
                     else:
                         if tot_pcs < piece:
-                            return JsonResponse({'error': True, 'error_msg': 'Yetersiz adet stoğu!'}, status=400)
+                            return JsonResponse({'error': True, 'error_msg': _kpt('Yetersiz adet stoğu!')}, status=400)
         except Exception:
-            return JsonResponse({'error': True, 'error_msg': 'Stok kontrolü sırasında hata.'}, status=500)
+            return JsonResponse({'error': True, 'error_msg': _kpt('Stok kontrolü sırasında hata.')}, status=500)
 
     elif operation_type == 'PURCHASE':
         if (product.barcode or is_unique) and getattr(product, 'is_completed', False) is False:
             return JsonResponse(
-                {'error': True, 'error_msg': 'Stoktaki tekil/barkodlu ürün için tekrar alış yapılamaz.'}, status=400)
+                {'error': True, 'error_msg': _kpt('Stoktaki tekil/barkodlu ürün için tekrar alış yapılamaz.')}, status=400)
 
     elif operation_type == 'RETURN':
         if (product.barcode or is_unique) and getattr(product, 'is_completed', False) is False:
-            return JsonResponse({'error': True, 'error_msg': 'Stokta olan tekil/barkodlu ürün için iade yapılamaz.'},
+            return JsonResponse({'error': True, 'error_msg': _kpt('Stokta olan tekil/barkodlu ürün için iade yapılamaz.')},
                                 status=400)
 
     # Almanya MwSt: satış satırında KDV net tutarın ÜSTÜNE eklenir
@@ -1279,9 +1294,9 @@ def add_process(request):
 
     try:
         record.save()
-        return JsonResponse({'result': True, 'message': 'İşlem başarıyla kaydedildi.', 'process_no': record.process_no})
+        return JsonResponse({'result': True, 'message': _kpt('İşlem başarıyla kaydedildi.'), 'process_no': record.process_no})
     except Exception as e:
-        return JsonResponse({'result': False, 'error': True, 'error_msg': str(e)}, status=500)
+        return JsonResponse({'result': False, 'error': True, 'error_msg': error_text(e)}, status=500)
 
 
 @login_required(login_url='login')
@@ -1292,7 +1307,7 @@ def complete_process(request):
     - Otomatik Fatura Oluşturma (Invoice Process Entegrasyonu)
     """
     if request.method != 'POST':
-        return JsonResponse({'error': True, 'error_msg': 'Geçersiz istek.'}, status=405)
+        return JsonResponse({'error': True, 'error_msg': _kpt('Geçersiz istek.')}, status=405)
 
     _log = logging.getLogger(__name__)
 
@@ -1304,7 +1319,7 @@ def complete_process(request):
 
             # 1. PARAMETRELER
             process_no = request.POST.get('process_no')
-            if not process_no: return JsonResponse({'error': True, 'error_msg': 'İşlem no yok.'}, status=400)
+            if not process_no: return JsonResponse({'error': True, 'error_msg': _kpt('İşlem no yok.')}, status=400)
 
             def _to_bool(val):
                 return str(val).lower() in ('1', 'true', 'on', 'yes')
@@ -1317,7 +1332,7 @@ def complete_process(request):
             payment_type = (request.POST.get('paymentType') or 'CASH').upper()
             if payment_type == 'POS':
                 return JsonResponse(
-                    {'error': True, 'error_msg': 'POS ödemesi Almanya versiyonunda desteklenmiyor.'},
+                    {'error': True, 'error_msg': _kpt('POS ödemesi Almanya versiyonunda desteklenmiyor.')},
                     status=400
                 )
             is_pos_flow = (payment_type == 'POS')
@@ -1332,9 +1347,12 @@ def complete_process(request):
 
             # 2. PROSESLERİ KİLİTLE VE ÇEK
             locked_ids = list(
-                Process.objects.filter(process_no=process_no, process_type='RETAIL').select_for_update().values_list(
-                    'id', flat=True))
-            if not locked_ids: return JsonResponse({'error': True, 'error_msg': 'İşlem bulunamadı.'}, status=404)
+                scope_to_store(
+                    Process.objects.filter(
+                        process_no=process_no, process_type='RETAIL',
+                        is_status='IN_PROGRESS', is_deleted=False), request.user
+                ).select_for_update().values_list('id', flat=True))
+            if not locked_ids: return JsonResponse({'error': True, 'error_msg': _kpt('İşlem bulunamadı.')}, status=404)
             procs = Process.objects.filter(id__in=locked_ids).select_related('product')
 
             # Kontroller
@@ -1343,12 +1361,15 @@ def complete_process(request):
 
             if not customer_id:
                 if has_order_in or custody_flag or (is_manual or cash_status is None):
-                    return JsonResponse({'error': True, 'error_msg': 'Bu işlem türü için müşteri zorunludur.'},
+                    return JsonResponse({'error': True, 'error_msg': _kpt('Bu işlem türü için müşteri zorunludur.')},
                                         status=400)
 
             customer = None
             if customer_id:
-                customer = Customers.objects.select_for_update().get(id=customer_id)
+                customer = scope_to_store(
+                    Customers.objects.select_for_update(), request.user).filter(id=customer_id).first()
+                if not customer:
+                    return JsonResponse({'error': True, 'error_msg': _kpt('Müşteri bulunamadı.')}, status=404)
                 procs.update(customer=customer)
 
             # 3. TOPLAMLAR
@@ -1356,7 +1377,8 @@ def complete_process(request):
             calc_purchases = sum((_dec(p.amount) or 0) for p in procs if p.transaction_type in ['PURCHASE', 'RETURN'])
             grand_total = calc_sales - calc_purchases
             abs_total = abs(grand_total)
-            is_output = (cash_status == 0) if cash_status is not None else (grand_total < 0)
+            # Paranın yönünü sepet belirler; ekrandan gelen yön yalnız tutar eşitse kullanılır.
+            is_output = (cash_status == 0) if cash_status is not None and not grand_total else (grand_total < 0)
 
             # 4. LİMİT KONTROLLERİ
             manual_cash = _dec(request.POST.get('manual_cash', '0'))
@@ -1770,6 +1792,8 @@ def complete_process(request):
                 else:
                     card_amt = abs_total
 
+            if min(cash_amt, card_amt, transfer_amt) < 0:
+                raise ValidationError(_kpt('Ödeme tutarı negatif olamaz.'))
             paid_total = cash_amt + card_amt + transfer_amt
 
             # Faz 2 + Faz 5: Banka hesabı ID'lerini request'ten oku ve doğrula
@@ -1825,7 +1849,7 @@ def complete_process(request):
                     **_cash_fx,
                 )
                 # FAZ 16: Para birimi ürünlerine (is_currency=True) stok hareketi oluşturulmaz.
-                try_prod = Products.objects.filter(name__icontains="TRY - Türk Lirası").first()
+                try_prod = price_products(request.user.store).filter(name__icontains="TRY - Türk Lirası").first()
                 if try_prod and not try_prod.is_currency:
                     update_product_stock(try_prod, ('EXIT' if is_output else 'ENTRY'), cash_amt, 0, 0, request.user,
                                          "Perakende Nakit", process_no)
@@ -1886,13 +1910,8 @@ def complete_process(request):
             # paid_total komisyon dahil tutardır. Komisyon tutarını çıkararak
             # "net ödenen" ile karşılaştırıyoruz.
             if customer:
-                _total_commission_retail = Decimal('0')
-                _comm_val_r = request.POST.get('commission_amount', '').strip()
-                if _comm_val_r:
-                    try:
-                        _total_commission_retail = Decimal(str(_comm_val_r).replace(',', '.'))
-                    except Exception:
-                        _total_commission_retail = Decimal('0')
+                _total_commission_retail = parse_commission(
+                    request.POST.get('commission_amount'), card_amt)
 
                 _paid_net_of_commission = paid_total - _total_commission_retail
                 balance_diff = abs_total - _paid_net_of_commission
@@ -1941,7 +1960,7 @@ def complete_process(request):
                         sale_rate = Decimal('0')
                     if sale_rate <= 0:
                         _hs_prod = (
-                            Products.objects
+                            price_products(request.user.store)
                             .filter(name__icontains='Has Altın')
                             .only('sale_price_eur')
                             .first()
@@ -2084,7 +2103,7 @@ def complete_process(request):
                 except:
                     pass
 
-            resp = {'result': True, 'process_no': process_no, 'message': 'İşlem başarıyla tamamlandı.'}
+            resp = {'result': True, 'process_no': process_no, 'message': _kpt('İşlem başarıyla tamamlandı.')}
             if generated_invoice:
                 resp['invoice_id'] = str(generated_invoice.id)
                 resp['invoice_no'] = generated_invoice.invoice_no
@@ -2092,7 +2111,7 @@ def complete_process(request):
             return JsonResponse(resp)
 
     except Customers.DoesNotExist:
-        return JsonResponse({'error': True, 'error_msg': 'Müşteri bulunamadı.'}, status=404)
+        return JsonResponse({'error': True, 'error_msg': _kpt('Müşteri bulunamadı.')}, status=404)
     except InsufficientFXBalanceError as fxe:
         # YOL 3 (Acil Guard) — Negatif FX bakiyeyi engeller
         return JsonResponse({
@@ -2110,4 +2129,4 @@ def complete_process(request):
         return JsonResponse({'error': True, 'error_msg': ve.messages[0]}, status=400)
     except Exception as e:
         _log.exception("Hata")
-        return JsonResponse({'error': True, 'error_msg': str(e)}, status=500)
+        return JsonResponse({'error': True, 'error_msg': error_text(e)}, status=500)

@@ -1,30 +1,41 @@
 import base64
 import hashlib  # <--- EKLENDİ (Hash için)
 import os
+import secrets
 from io import BytesIO  # <--- EKLENDİ (PDF'i RAM'de oluşturmak için)
 from django.views.decorators.csrf import ensure_csrf_cookie
 from django.contrib.auth.decorators import login_required
 from django.contrib.staticfiles import finders
+from django.core.exceptions import SuspiciousFileOperation
 from django.core.files.base import ContentFile
 # Gerekli Importlar (En üste ekleyin)
 from django.core.files.storage import default_storage  # EKLENDİ
 from django.core.mail import EmailMessage  # PDF gönderimi için gerekli
 from django.db import transaction
-from django.http import HttpResponse
+from django.http import Http404, HttpResponse
 from django.http import JsonResponse
 from django.shortcuts import render, get_object_or_404
 from django.template.loader import render_to_string
+from django.utils._os import safe_join
+from django.utils.html import escape
 from xhtml2pdf import pisa  # <--- WeasyPrint yerine bunu kullanıyoruz
 
+from apps.helpers.errors import error_text
 from apps.activity_logs.views import write_log
+from apps.stores.access import can_view_all_stores, platform_admin_required
 from apps.crm.packages.models import Packages, Permission, PackagePermissionMatrix
 from apps.crm.proposals.models import *
 # Servisinizi ve Modelleri import edin
 from apps.definitions.sms_profiles.services import NetgsmService
+from apps.helpers.attempts import VERIFY_LIMIT, clear_attempts, try_attempt
 from apps.settings.send_mail import *  # PDF gönderimi için gereklifrom django.db import transaction
 from apps.settings.send_mail import EmailService
 from apps.stores.models import Stores, Company
 from .models import *
+
+SIGNATURE_TYPES = {'data:image/png': 'png', 'data:image/jpeg': 'jpg'}
+CODE_ATTEMPT_LIMIT = 5
+
 
 # IP Adresini Doğru Almak İçin Yardımcı Fonksiyon
 def get_client_ip(request):
@@ -48,13 +59,13 @@ def _prepare_contract_html(process):
     today_str = timezone.now().strftime("%d.%m.%Y")
 
     replacements = {
-        '{{ company.title }}': process.company.title or "-",
-        '{{ company.address }}': process.company.address or "-",
-        '{{ company.tax_number }}': process.company.tax_number or "-",
-        '{{ company.phone }}': process.company.phone or "-",
-        '{{ company.email }}': process.company.email or "-",
-        '{{ company.district }}': process.company.district or "",
-        '{{ company.city }}': process.company.city or "",
+        '{{ company.title }}': escape(process.company.title or "-"),
+        '{{ company.address }}': escape(process.company.address or "-"),
+        '{{ company.tax_number }}': escape(process.company.tax_number or "-"),
+        '{{ company.phone }}': escape(process.company.phone or "-"),
+        '{{ company.email }}': escape(process.company.email or "-"),
+        '{{ company.district }}': escape(process.company.district or ""),
+        '{{ company.city }}': escape(process.company.city or ""),
         '{% now "d.m.Y" %}': today_str,
     }
 
@@ -72,7 +83,7 @@ def _prepare_contract_html(process):
             </tr>
         """
         for item in p.items.all():
-            items_html += f"<tr><td>{item.description}</td><td style='text-align:center;'>{item.quantity}</td><td style='text-align:right;'>{item.total_price:,.2f} {p.currency}</td></tr>"
+            items_html += f"<tr><td>{escape(item.description or '')}</td><td style='text-align:center;'>{item.quantity}</td><td style='text-align:right;'>{item.total_price:,.2f} {p.currency}</td></tr>"
         items_html += "</table>"
         replacements['{{ proposal.items_table }}'] = items_html
 
@@ -82,7 +93,7 @@ def _prepare_contract_html(process):
             notes_html = f"""
             <div style="margin-top:10px; padding:10px; background-color:#fffbeb; border:1px solid #f59e0b; border-radius:4px;">
                 <strong>ÖZEL ŞARTLAR:</strong><br>
-                {p.notes.replace(chr(10), '<br>')}
+                {escape(p.notes).replace(chr(10), '<br>')}
             </div>
             """
         else:
@@ -213,23 +224,29 @@ def public_send_sms(request):
     if process.status == 'SIGNED':
         return JsonResponse({'error': True, 'msg': 'Bu sözleşme zaten imzalanmış.'})
 
+    if not try_attempt(f'contract_sms_{process.pk}', VERIFY_LIMIT):
+        return JsonResponse({'error': True, 'msg': 'Çok fazla kod istendi. Lütfen 15 dakika sonra tekrar deneyin.'},
+                            status=429)
+
     # 1. İmzayı Kaydet
     if signature_data:
         try:
             format, imgstr = signature_data.split(';base64,')
-            ext = format.split('/')[-1]
+            ext = SIGNATURE_TYPES.get(format)
+            if not ext:
+                return JsonResponse({'error': True, 'msg': 'İmza görseli geçersiz.'})
             file_name = f"{process.token}_{timezone.now().strftime('%Y%m%d%H%M%S')}.{ext}"
             data = ContentFile(base64.b64decode(imgstr), name=file_name)
 
             process.signature_image = data
             process.save()
         except Exception as e:
-            return JsonResponse({'error': True, 'msg': f'İmza kaydedilemedi: {str(e)}'})
+            return JsonResponse({'error': True, 'msg': f'İmza kaydedilemedi: {error_text(e)}'})
     else:
         return JsonResponse({'error': True, 'msg': 'Lütfen imza kutusunu imzalayınız.'})
 
     # 2. SMS Kodu Üret ve Gönder
-    code = str(random.randint(100000, 999999))
+    code = str(secrets.randbelow(900000) + 100000)
     process.verification_code = code
     process.save()
 
@@ -255,6 +272,9 @@ def public_send_sms(request):
             'masked_phone': masked_phone
         })
     else:
+        # Kod müşteriye ulaşmadı; bu kodla imza atılamaz
+        process.verification_code = None
+        process.save(update_fields=['verification_code'])
         return JsonResponse({
             'result': False,
             'msg': f"SMS Gönderilemedi: {sms_result['msg']}"
@@ -264,13 +284,20 @@ def public_send_sms(request):
 @transaction.atomic
 def public_confirm_contract(request):
     token = request.POST.get('token')
-    code = request.POST.get('code')
+    code = (request.POST.get('code') or '').strip()
     process = get_object_or_404(ContractProcess, token=token)
 
     if process.status == 'SIGNED':
         return JsonResponse({'error': True, 'msg': 'Bu sözleşme zaten imzalanmış.'})
 
-    if str(process.verification_code) != str(code):
+    if not process.verification_code:
+        return JsonResponse({'error': True, 'msg': 'Önce SMS doğrulama kodu isteyiniz.'})
+
+    attempt_key = f'contract_code_{process.pk}'
+    if not try_attempt(attempt_key, CODE_ATTEMPT_LIMIT):
+        return JsonResponse({'error': True, 'msg': 'Çok fazla hatalı kod girildi. Lütfen 15 dakika sonra tekrar deneyin.'})
+
+    if not secrets.compare_digest(process.verification_code.encode(), code.encode()):
         return JsonResponse({'error': True, 'msg': 'Hatalı doğrulama kodu.'})
 
     try:
@@ -342,7 +369,9 @@ def public_confirm_contract(request):
         process.status = 'SIGNED'
         process.signed_content_snapshot = contract_html_raw
         process.document_hash = file_hash
+        process.verification_code = None  # kod tek kullanımlıktır
         process.save()
+        clear_attempts(attempt_key)
 
         # ===========================================================
         # 3.5 ADIM: MAĞAZA AKTİFLEŞTİRME (Faz 12.7 — Faz E)
@@ -403,10 +432,11 @@ def public_confirm_contract(request):
         return JsonResponse({'result': True})
 
     except Exception as e:
-        return JsonResponse({'error': True, 'msg': f'Sistem hatası: {str(e)}'})
+        return JsonResponse({'error': True, 'msg': f'Sistem hatası: {error_text(e)}'})
 
 
 @login_required
+@platform_admin_required
 def test_sms_send(request):
     """
     Admin panelinden manuel SMS testi yapmak için kullanılır.
@@ -444,11 +474,12 @@ def test_sms_send(request):
         # Beklenmeyen hataları yakala
         return JsonResponse({
             'error': True,
-            'msg': f'Sistem Hatası oluştu: {str(e)}'
+            'msg': f'Sistem Hatası oluştu: {error_text(e)}'
         })
 
 
 @login_required
+@platform_admin_required
 def contract_view(request):
     """
     Ana Sayfa: Listeleme ve Modal HTML'ini barındırır.
@@ -462,6 +493,7 @@ def contract_view(request):
 
 
 @login_required
+@platform_admin_required
 def get_all_contracts(request):
     """
     DataTable için Server-Side veri kaynağı.
@@ -500,7 +532,7 @@ def get_all_contracts(request):
             'id': str(item.id),
             'name': item.name,
             'description': item.description,
-            'created_at': item.created_at.strftime('%Y-%m-%d %H:%M') if item.created_at else '',
+            'created_at': timezone.localtime(item.created_at).strftime('%Y-%m-%d %H:%M') if item.created_at else '',
             'is_active': item.is_active,
         })
 
@@ -513,6 +545,7 @@ def get_all_contracts(request):
 
 
 @login_required
+@platform_admin_required
 def save_contract(request):
     if request.method != 'POST':
         return JsonResponse({'error': True, 'error_msg': 'Geçersiz istek.'})
@@ -534,10 +567,11 @@ def save_contract(request):
 
         return JsonResponse({'result': True})
     except Exception as e:
-        return JsonResponse({'error': True, 'error_msg': str(e)})
+        return JsonResponse({'error': True, 'error_msg': error_text(e)})
 
 
 @login_required
+@platform_admin_required
 def delete_contract(request):
     if request.method != 'POST':
         return JsonResponse({'error': True})
@@ -548,10 +582,11 @@ def delete_contract(request):
         write_log(request, 'Sözleşmeler', f'{len(ids)} adet sözleşme silindi.')
         return JsonResponse({'result': True})
     except Exception as e:
-        return JsonResponse({'error': True, 'error_msg': str(e)})
+        return JsonResponse({'error': True, 'error_msg': error_text(e)})
 
 
 @login_required
+@platform_admin_required
 def change_status_contract(request):
     ids = request.POST.getlist('ids[]')
     try:
@@ -561,10 +596,11 @@ def change_status_contract(request):
             r.save()
         return JsonResponse({'result': True})
     except Exception as e:
-        return JsonResponse({'error': True, 'error_msg': str(e)})
+        return JsonResponse({'error': True, 'error_msg': error_text(e)})
 
 
 @login_required
+@platform_admin_required
 def start_contract_process(request):
     """
     Sözleşme Sürecini Başlatan Ana Fonksiyon.
@@ -664,12 +700,24 @@ def start_contract_process(request):
                              'msg': 'Süreç oluşturuldu ancak e-posta ayarları nedeniyle gönderim yapılamamış olabilir.'})
 
 
+def _file_inside(root, path):
+    """Dosya gerçekten klasörün içindeyse tam yolunu döner ("../" ile dışarı çıkılamaz)."""
+    try:
+        full_path = safe_join(root, path)
+    except SuspiciousFileOperation:
+        return None
+    return full_path if os.path.isfile(full_path) else None
+
+
 def link_callback(uri, rel):
     """
     Statik dosyaları hem Local (Dev) hem de Prod ortamında bulmak için
     geliştirilmiş yol dönüştürücü.
     """
     # 1. URL başındaki /static/ veya /media/ kısımlarını temizle
+    if uri.startswith(('data:', 'http://', 'https://')):
+        return uri
+    uri = uri.removeprefix('.')  # şablonda "./media/..." yazılıyor
     sUrl = settings.STATIC_URL  # Genellikle '/static/'
     mUrl = settings.MEDIA_URL  # Genellikle '/media/'
 
@@ -680,30 +728,34 @@ def link_callback(uri, rel):
         # A) Önce STATICFILES_DIRS içini kontrol et (Geliştirme Ortamı - Local)
         # Genellikle settings.py'de tanımlı olan statik klasörleriniz
         for static_dir in settings.STATICFILES_DIRS:
-            full_path = os.path.join(static_dir, path)
-            if os.path.isfile(full_path):
+            full_path = _file_inside(static_dir, path)
+            if full_path:
                 return full_path
 
         # B) Bulamazsa STATIC_ROOT içini kontrol et (Collectstatic yapılmışsa)
         if settings.STATIC_ROOT:
-            full_path = os.path.join(settings.STATIC_ROOT, path)
-            if os.path.isfile(full_path):
+            full_path = _file_inside(settings.STATIC_ROOT, path)
+            if full_path:
                 return full_path
 
     # Medya dosyası mı? (İmza, yüklenen resimler vb.)
     elif uri.startswith(mUrl):
         path = uri.replace(mUrl, "")
-        full_path = os.path.join(settings.MEDIA_ROOT, path)
-        if os.path.isfile(full_path):
+        full_path = _file_inside(settings.MEDIA_ROOT, path)
+        if full_path:
             return full_path
 
-    # Hiçbiri değilse, belki tam yoldur, olduğu gibi dene (ama genelde yukarıdakiler yakalar)
-    return uri
+    # Sunucudaki başka dosyalar belgeye alınmaz
+    return ''
 
 
 @login_required
 def download_signed_contract_pdf(request, token):
     process = get_object_or_404(ContractProcess, token=token)
+    if not can_view_all_stores(request.user):
+        store = request.user.store
+        if not store or store.company_id != process.company_id:
+            raise Http404
 
     if process.status != 'SIGNED':
         return HttpResponse("Bu sözleşme henüz imzalanmamış.", status=403)
@@ -755,6 +807,7 @@ def download_signed_contract_pdf(request, token):
 
 
 @login_required
+@platform_admin_required
 def resend_contract_mail(request):
     """
     İmzalı sözleşmeyi, sunucudaki SMTP kullanıcısı üzerinden tekrar gönderir.
@@ -864,4 +917,4 @@ def resend_contract_mail(request):
 
     except Exception as e:
         # Hata detayını görmek için
-        return JsonResponse({'error': True, 'msg': f'Hata Detayı: {str(e)}'})
+        return JsonResponse({'error': True, 'msg': f'Hata Detayı: {error_text(e)}'})

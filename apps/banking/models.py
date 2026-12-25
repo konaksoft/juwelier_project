@@ -58,25 +58,25 @@ class BankTransaction(models.Model):
     """
 
     class PlusMinus(models.IntegerChoices):
-        DEBIT = 1, 'Borç / Giriş (Gelen)'
-        CREDIT = -1, 'Alacak / Çıkış (Giden)'
+        DEBIT = 1, _('Borç / Giriş (Gelen)')
+        CREDIT = -1, _('Alacak / Çıkış (Giden)')
 
     class Currency(models.TextChoices):
-        TRY = 'TRY', 'Türk Lirası'
-        USD = 'USD', 'Amerikan Doları'
-        EUR = 'EUR', 'Euro'
-        GBP = 'GBP', 'İngiliz Sterlini'
+        TRY = 'TRY', _('Türk Lirası')
+        USD = 'USD', _('Amerikan Doları')
+        EUR = 'EUR', _('Euro')
+        GBP = 'GBP', _('İngiliz Sterlini')
 
     class MatchStatus(models.TextChoices):
-        UNMATCHED = 'UNMATCHED', 'Eşleştirilmedi'
-        AUTO_MATCHED = 'AUTO', 'Otomatik Eşleşti'
-        MANUAL_MATCHED = 'MANUAL', 'Manuel Eşleşti'
+        UNMATCHED = 'UNMATCHED', _('Eşleştirilmedi')
+        AUTO_MATCHED = 'AUTO', _('Otomatik Eşleşti')
+        MANUAL_MATCHED = 'MANUAL', _('Manuel Eşleşti')
 
     class PaymentStatus(models.TextChoices):
-        UNPAID = 'UNPAID', 'Ödenmedi'
-        PARTIAL = 'PARTIAL', 'Kısmi Ödendi'
-        PAID = 'PAID', 'Tamamen Ödendi'
-        OVERPAID = 'OVERPAID', 'Fazla Ödeme'
+        UNPAID = 'UNPAID', _('Ödenmedi')
+        PARTIAL = 'PARTIAL', _('Kısmi Ödendi')
+        PAID = 'PAID', _('Tamamen Ödendi')
+        OVERPAID = 'OVERPAID', _('Fazla Ödeme')
 
     # --- Birincil Anahtar ---
     id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
@@ -94,7 +94,7 @@ class BankTransaction(models.Model):
     api_transaction_id = models.BigIntegerField(
         _('Mysoft İşlem ID'),
         null=True, blank=True,
-        help_text="Mysoft banka hareket tablosunun birincil anahtarı (id).",
+        help_text=_("Mysoft banka hareket tablosunun birincil anahtarı (id)."),
     )
     api_created_date = models.DateTimeField(_('Mysoft Kayıt Zamanı'), null=True, blank=True)
 
@@ -147,7 +147,7 @@ class BankTransaction(models.Model):
     reference = models.CharField(_('Referans'), max_length=100, null=True, blank=True)
     plus_minus = models.IntegerField(
         _('Hareket Yönü'), choices=PlusMinus.choices, default=PlusMinus.DEBIT,
-        help_text="1: Gelen (Borç), -1: Giden (Alacak)",
+        help_text=_("1: Gelen (Borç), -1: Giden (Alacak)"),
     )
     amount = models.DecimalField(_('Tutar'), max_digits=18, decimal_places=2, default=0.00)
     balance = models.DecimalField(_('Bakiye (İşlem Öncesi)'), max_digits=18, decimal_places=2, default=0.00)
@@ -181,7 +181,7 @@ class BankTransaction(models.Model):
     match_score = models.IntegerField(
         _('Eşleştirme Skoru'),
         default=0,
-        help_text="0-100 arası güven skoru. 60+ otomatik eşleştirme için yeterli.",
+        help_text=_("0-100 arası güven skoru. 60+ otomatik eşleştirme için yeterli."),
     )
 
     payment_status = models.CharField(
@@ -196,7 +196,7 @@ class BankTransaction(models.Model):
     api_message = models.TextField(_('API Mesajı'), null=True, blank=True)
     is_read = models.BooleanField(
         _('Mysoft\'ta Okundu mu?'), default=False,
-        help_text="bankTransactionSavedByCustomer ile işaretlendikten sonra True.",
+        help_text=_("bankTransactionSavedByCustomer ile işaretlendikten sonra True."),
     )
 
     # --- Sistem ---
@@ -206,8 +206,8 @@ class BankTransaction(models.Model):
     class Meta:
         db_table = 'KP_BankTransactions'
         ordering = ['-doc_date']
-        verbose_name = 'Banka Hareketi'
-        verbose_name_plural = 'Banka Hareketleri'
+        verbose_name = _('Banka Hareketi')
+        verbose_name_plural = _('Banka Hareketleri')
         indexes = [
             models.Index(fields=['store', 'doc_date'], name='kp_bank_store_date_idx'),
             models.Index(fields=['store', 'match_status'], name='kp_bank_store_match_idx'),
@@ -458,11 +458,11 @@ class POSCommissionRate(models.Model):
     """
 
     class CardType(models.TextChoices):
-        GENERIC    = 'GENERIC',    'Genel'
-        VISA       = 'VISA',       'Visa'
-        MASTERCARD = 'MASTERCARD', 'Mastercard'
-        AMEX       = 'AMEX',       'Amex'
-        TROY       = 'TROY',       'Troy'
+        GENERIC    = 'GENERIC',    _('Genel')
+        VISA       = 'VISA',       _('Visa')
+        MASTERCARD = 'MASTERCARD', _('Mastercard')
+        AMEX       = 'AMEX',       _('Amex')
+        TROY       = 'TROY',       _('Troy')
 
     id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
     bank_account = models.ForeignKey(
@@ -470,7 +470,7 @@ class POSCommissionRate(models.Model):
         on_delete=models.CASCADE,
         related_name='commission_rates',
         limit_choices_to={'account_type': 'POS'},
-        verbose_name='POS Hesabı',
+        verbose_name=_('POS Hesabı'),
     )
     card_type = models.CharField(
         'Kart Tipi',
@@ -481,18 +481,18 @@ class POSCommissionRate(models.Model):
     installment_count = models.PositiveIntegerField(
         'Taksit Sayısı',
         default=1,
-        help_text="1 = Tek Çekim, 2+ = Taksit sayısı",
+        help_text=_("1 = Tek Çekim, 2+ = Taksit sayısı"),
     )
     commission_rate = models.DecimalField(
         'Komisyon Oranı (%)',
         max_digits=5,
         decimal_places=2,
-        help_text="Yüzde olarak komisyon oranı (ör: 1.89)",
+        help_text=_("Yüzde olarak komisyon oranı (ör: 1.89)"),
     )
     maturity_days = models.PositiveIntegerField(
         'Vade Süresi (gün)',
         default=1,
-        help_text="Tutarın banka hesabına geçiş süresi",
+        help_text=_("Tutarın banka hesabına geçiş süresi"),
     )
     is_active = models.BooleanField(default=True)
     created_on = models.DateTimeField(auto_now_add=True)
@@ -500,8 +500,8 @@ class POSCommissionRate(models.Model):
 
     class Meta:
         db_table = 'KP_POSCommissionRates'
-        verbose_name = 'POS Komisyon Oranı'
-        verbose_name_plural = 'POS Komisyon Oranları'
+        verbose_name = _('POS Komisyon Oranı')
+        verbose_name_plural = _('POS Komisyon Oranları')
         unique_together = ['bank_account', 'card_type', 'installment_count']
         indexes = [
             models.Index(
@@ -555,7 +555,7 @@ class DailyCashClose(models.Model):
     difference = models.DecimalField(
         _('Fark (Fiziksel - Sistem)'),
         max_digits=15, decimal_places=2, default=Decimal('0'),
-        help_text='Pozitif = fazla, Negatif = eksik',
+        help_text=_('Pozitif = fazla, Negatif = eksik'),
     )
     note = models.TextField(_('Not'), blank=True, null=True)
     closed_by = models.ForeignKey(
@@ -605,10 +605,10 @@ class EsurecTenantCredential(models.Model):
     """
 
     class HealthStatus(models.TextChoices):
-        UNKNOWN = 'UNKNOWN', 'Bilinmiyor'
-        OK = 'OK', 'Sağlıklı'
-        DEGRADED = 'DEGRADED', 'Bozuk / Yavaş'
-        ERROR = 'ERROR', 'Hatalı'
+        UNKNOWN = 'UNKNOWN', _('Bilinmiyor')
+        OK = 'OK', _('Sağlıklı')
+        DEGRADED = 'DEGRADED', _('Bozuk / Yavaş')
+        ERROR = 'ERROR', _('Hatalı')
 
     # --- Birincil Anahtar ---
     id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
@@ -646,26 +646,26 @@ class EsurecTenantCredential(models.Model):
         _('Token Geçerlilik Tarihi'),
         null=True,
         blank=True,
-        help_text="Token süresi bu tarihten önce rotasyon edilmelidir (önerilen: 90 gün).",
+        help_text=_("Token süresi bu tarihten önce rotasyon edilmelidir (önerilen: 90 gün)."),
     )
 
     # --- Entegrasyon Durumu ---
     is_active = models.BooleanField(
         _('Entegrasyon Aktif'),
         default=True,
-        help_text="False ise tüm e-Süreç S2S istekleri durdurulur.",
+        help_text=_("False ise tüm e-Süreç S2S istekleri durdurulur."),
     )
 
     # --- Durum Önbellekleri (Periyodik Health Check ile Güncellenir) ---
     efatura_active = models.BooleanField(
         _('e-Fatura Aktif'),
         default=False,
-        help_text="e-Süreç health check'ten önbelleklenen e-fatura modülü durumu (TTL: 1 saat).",
+        help_text=_("e-Süreç health check'ten önbelleklenen e-fatura modülü durumu (TTL: 1 saat)."),
     )
     banking_active = models.BooleanField(
         _('Açık Bankacılık Aktif'),
         default=False,
-        help_text="e-Süreç health check'ten önbelleklenen Mysoft bankacılık modülü durumu (TTL: 1 saat).",
+        help_text=_("e-Süreç health check'ten önbelleklenen Mysoft bankacılık modülü durumu (TTL: 1 saat)."),
     )
     last_health_check_at = models.DateTimeField(
         _('Son Health Check Zamanı'),
@@ -734,8 +734,8 @@ class EsurecTenantCredential(models.Model):
 
     class Meta:
         db_table = 'KP_EsurecTenantCredentials'
-        verbose_name = 'e-Süreç Tenant Kimlik Bilgisi'
-        verbose_name_plural = 'e-Süreç Tenant Kimlik Bilgileri'
+        verbose_name = _('e-Süreç Tenant Kimlik Bilgisi')
+        verbose_name_plural = _('e-Süreç Tenant Kimlik Bilgileri')
 
     def __str__(self):
         store_name = self.store.title if self.store_id else '?'
@@ -1053,11 +1053,11 @@ class CashboxLedger(models.Model):
         REVERSAL     = 'REVERSAL',     _('İptal Karşı Girişi')
 
     class Currency(models.TextChoices):
-        TRY = 'TRY', 'Türk Lirası'
-        USD = 'USD', 'Amerikan Doları'
-        EUR = 'EUR', 'Euro'
-        GBP = 'GBP', 'İngiliz Sterlini'
-        HS  = 'HS',  'Has Altın (gram)'
+        TRY = 'TRY', _('Türk Lirası')
+        USD = 'USD', _('Amerikan Doları')
+        EUR = 'EUR', _('Euro')
+        GBP = 'GBP', _('İngiliz Sterlini')
+        HS  = 'HS',  _('Has Altın (gram)')
 
     # --- Birincil Anahtar ---
     id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
@@ -1254,6 +1254,12 @@ class CashboxLedger(models.Model):
         )
 
     @property
+    def counter_movement_type(self) -> str:
+        """İptal satırının tipi. REVERSAL bakiyede her zaman çıkış sayıldığı için
+        çıkış hareketinin iptali kasaya giriş (INCOME, parent=orijinal) yazılır."""
+        return self.MovementType.INCOME if self.is_outflow else self.MovementType.REVERSAL
+
+    @property
     def signed_amount(self) -> Decimal:
         """Bakiye etkisi (giriş +, çıkış -)."""
         if self.is_inflow:
@@ -1327,7 +1333,7 @@ class IncomeExpenseLedger(models.Model):
         _('Tutar (TL)'),
         max_digits=18,
         decimal_places=2,
-        help_text="Daima pozitif; yön entry_type ile belirlenir.",
+        help_text=_("Daima pozitif; yön entry_type ile belirlenir."),
     )
     amount_hs = models.DecimalField(
         _('Tutar (HS)'),
@@ -1344,7 +1350,7 @@ class IncomeExpenseLedger(models.Model):
         max_digits=12,
         decimal_places=4,
         default=Decimal('0'),
-        help_text="Yazım anındaki has kuru, sabitlenir.",
+        help_text=_("Yazım anındaki has kuru, sabitlenir."),
     )
 
     # --- İlişkili Kayıtlar ---
@@ -1522,7 +1528,7 @@ class ExpenseCategory(models.Model):
     name = models.CharField(
         _('Kategori Adı'),
         max_length=100,
-        help_text="Yemek, Kargo, Atölye, Kırtasiye vb.",
+        help_text=_("Yemek, Kargo, Atölye, Kırtasiye vb."),
     )
     short_code = models.CharField(
         _('Kısa Kod'),
@@ -1539,19 +1545,19 @@ class ExpenseCategory(models.Model):
         max_length=30,
         blank=True,
         default='',
-        help_text="Bootstrap Icons sınıf adı (örn. 'bi-truck', 'bi-cup-hot').",
+        help_text=_("Bootstrap Icons sınıf adı (örn. 'bi-truck', 'bi-cup-hot')."),
     )
     color_css = models.CharField(
         _('Renk (CSS)'),
         max_length=20,
         blank=True,
         default='',
-        help_text="UI rozeti için CSS renk kodu (#0d47a1) veya bootstrap sınıfı.",
+        help_text=_("UI rozeti için CSS renk kodu (#0d47a1) veya bootstrap sınıfı."),
     )
     display_order = models.PositiveSmallIntegerField(
         _('Sıralama'),
         default=100,
-        help_text="Dropdown ve listelerde gösterim sırası (küçük = üstte).",
+        help_text=_("Dropdown ve listelerde gösterim sırası (küçük = üstte)."),
     )
 
     # --- Durum Bayrakları ---
@@ -1559,7 +1565,7 @@ class ExpenseCategory(models.Model):
         _('Aktif'),
         default=True,
         db_index=True,
-        help_text="False ise dropdown'larda gizlenir; mevcut kayıtlar korunur.",
+        help_text=_("False ise dropdown'larda gizlenir; mevcut kayıtlar korunur."),
     )
     is_system_preset = models.BooleanField(
         _('Sistem Preseti'),

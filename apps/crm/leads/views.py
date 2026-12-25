@@ -16,6 +16,7 @@ from django.template.loader import render_to_string
 from django.utils import timezone
 from django.views.decorators.http import require_POST
 
+from apps.helpers.errors import error_text
 from apps.accounts.models import *
 from apps.activity_logs.views import write_log
 from apps.crm.leads.models import *
@@ -23,6 +24,7 @@ from apps.crm.packages.models import SaaSModule
 from apps.crm.proposals.models import Proposals, ProposalItems, ProposalLogs
 from apps.process.models import Process, Payment
 from apps.roles.decorators import role_required
+from apps.stores.access import platform_admin_required
 from apps.whatsapp.services import wa_preflight, send_whatsapp_template_guarded
 from apps.definitions.locations.models import *
 from django.db.models import OuterRef, Subquery
@@ -41,10 +43,16 @@ def check_can_assign(user):
         return False
 
     return RoleDetail.objects.filter(
-        role=user.role,
+        role=user.role, role__is_active=True, role__is_deleted=False,
         permission__code='LEAD_ASSIGN_STAFF',
         status=True
     ).exists()
+
+
+def _modules_currency_symbol(modules):
+    """Modüllerin ortak para birimi simgesi; karışıksa veya modül yoksa euro."""
+    symbols = {m.currency_symbol for m in modules}
+    return symbols.pop() if len(symbols) == 1 else '€'
 
 
 def fmt_ts(dt):
@@ -61,6 +69,7 @@ def fmt_ts(dt):
 
 
 @login_required()
+@platform_admin_required
 def leads_view(request):
     users = Users.objects.filter(
         store=request.user.store,
@@ -81,6 +90,7 @@ def leads_view(request):
 
 
 @login_required()
+@platform_admin_required
 def add_lead(request):
     store = request.user.store
 
@@ -214,7 +224,7 @@ def add_lead(request):
             return JsonResponse({'result': False, 'error': True, 'error_msg': 'Telefon veya E-posta sistemde kayıtlı.'},
                                 status=400)
         except Exception as e:
-            return JsonResponse({'result': False, 'error': True, 'error_msg': str(e)}, status=400)
+            return JsonResponse({'result': False, 'error': True, 'error_msg': error_text(e)}, status=400)
 
     # GET isteği
     users = Users.objects.filter(store=store, is_active=True).order_by('first_name', 'last_name')
@@ -223,6 +233,7 @@ def add_lead(request):
 
 
 @login_required(login_url='login')
+@platform_admin_required
 def get_leads(request):
     store = request.user.store
     qs = Lead.objects.filter(is_deleted=False, is_active=True, store=store)
@@ -237,6 +248,7 @@ def get_leads(request):
 
 
 @login_required(login_url='login')
+@platform_admin_required
 def get_all(request):
     draw = int(request.GET.get('draw', 1))
     length = int(request.GET.get('length', 10))
@@ -366,6 +378,7 @@ def get_all(request):
 
 
 @login_required()
+@platform_admin_required
 def quick_field_update(request):
     if request.method != 'POST':
         return JsonResponse({'result': False, 'error_msg': 'Geçersiz istek'})
@@ -412,6 +425,7 @@ def quick_field_update(request):
 
 
 @login_required(login_url='login')
+@platform_admin_required
 def delete(request):
     if request.method == 'POST':
         ids = request.POST.getlist('ids[]')
@@ -427,11 +441,12 @@ def delete(request):
                 record.save(update_fields=['is_deleted'])
             return JsonResponse({'result': True})
         except Exception as e:
-            return JsonResponse({'result': False, 'error': True, 'error_msg': str(e)})
+            return JsonResponse({'result': False, 'error': True, 'error_msg': error_text(e)})
     return JsonResponse({'result': False, 'error': True, 'error_msg': 'Geçersiz istek.'})
 
 
 @login_required(login_url='login')
+@platform_admin_required
 def change_status(request):
     if request.method == 'POST':
         ids = request.POST.getlist('ids[]')
@@ -447,11 +462,12 @@ def change_status(request):
                 record.save(update_fields=['is_active'])
             return JsonResponse({'result': True})
         except Exception as e:
-            return JsonResponse({'result': False, 'error': True, 'error_msg': str(e)})
+            return JsonResponse({'result': False, 'error': True, 'error_msg': error_text(e)})
     return JsonResponse({'result': False, 'error': True, 'error_msg': 'Geçersiz istek.'})
 
 
 @login_required()
+@platform_admin_required
 def lead_detail_view(request, lead_id):
     qs = Lead.objects.filter(id=lead_id, is_deleted=False, store=request.user.store)
 
@@ -512,6 +528,7 @@ def lead_detail_view(request, lead_id):
 
 
 @login_required()
+@platform_admin_required
 def add_note(request, lead_id):
     qs = Lead.objects.filter(id=lead_id, is_deleted=False, store=request.user.store)
     # GÜVENLİK
@@ -546,6 +563,7 @@ def add_note(request, lead_id):
 
 
 @login_required()
+@platform_admin_required
 def add_tag(request, lead_id):
     qs = Lead.objects.filter(id=lead_id, is_deleted=False, store=request.user.store)
     # GÜVENLİK
@@ -571,6 +589,7 @@ def add_tag(request, lead_id):
 
 
 @login_required()
+@platform_admin_required
 def remove_tag(request, lead_id):
     qs = Lead.objects.filter(id=lead_id, is_deleted=False, store=request.user.store)
     # GÜVENLİK
@@ -590,6 +609,7 @@ def remove_tag(request, lead_id):
 
 
 @login_required()
+@platform_admin_required
 def change_stage(request, lead_id):
     qs = Lead.objects.filter(id=lead_id, is_deleted=False, store=request.user.store)
     # GÜVENLİK
@@ -635,6 +655,7 @@ def change_stage(request, lead_id):
 
 
 @login_required()
+@platform_admin_required
 def change_state(request, lead_id):
     qs = Lead.objects.filter(id=lead_id, is_deleted=False, store=request.user.store)
     # GÜVENLİK
@@ -672,6 +693,7 @@ def change_state(request, lead_id):
 
 
 @login_required()
+@platform_admin_required
 def import_csv(request):
     """
     CSV İçe Aktarma:
@@ -868,6 +890,7 @@ def import_csv(request):
 
 
 @login_required()
+@platform_admin_required
 def add_activity(request, lead_id):
     qs = Lead.objects.filter(id=lead_id, store=request.user.store)
     # GÜVENLİK
@@ -922,6 +945,7 @@ def add_activity(request, lead_id):
 
 
 @login_required(login_url='login')
+@platform_admin_required
 def applications_view(request):
     return render(request, 'management/crm/leads/applications.html', {
         'title': 'Paket Başvuruları',
@@ -930,6 +954,7 @@ def applications_view(request):
 
 
 @login_required(login_url='login')
+@platform_admin_required
 def applications_get_all(request):
     draw = int(request.GET.get('draw', 1))
     start = int(request.GET.get('start', 0))
@@ -981,6 +1006,7 @@ def applications_get_all(request):
     data = []
     for r in records:
         s_label, s_class = status_badges.get(r.status, ('—', 'badge-light'))
+        currency_symbol = _modules_currency_symbol(r.selected_modules.all())
         modules = ', '.join(m.name for m in r.selected_modules.all()[:5])
         if r.selected_modules.count() > 5:
             modules += f' +{r.selected_modules.count() - 5}'
@@ -991,11 +1017,11 @@ def applications_get_all(request):
             'full_name': f"{r.first_name} {r.last_name}",
             'business_name': r.business_name or '—',
             'phone': r.phone or '—',
-            'monthly_total': f"₺{r.monthly_total:,.2f}",
-            'yearly_total': f"₺{r.yearly_total:,.2f}",
+            'monthly_total': f"{currency_symbol}{r.monthly_total:,.2f}",
+            'yearly_total': f"{currency_symbol}{r.yearly_total:,.2f}",
             'modules_summary': modules,
             'module_count': r.selected_modules.count(),
-            'created_on': r.created_on.strftime('%d.%m.%Y %H:%M') if r.created_on else '—',
+            'created_on': fmt_ts(r.created_on) or '—',
             'status': s_label,
             'status_code': r.status,
             'status_class': s_class,
@@ -1013,6 +1039,7 @@ def applications_get_all(request):
 
 
 @login_required(login_url='login')
+@platform_admin_required
 def application_detail_view(request, pk):
     app = get_object_or_404(
         PackageApplication.objects.select_related('lead', 'proposal').prefetch_related('selected_modules'),
@@ -1032,6 +1059,7 @@ def application_detail_view(request, pk):
         'title': f'Başvuru Detay — {app.application_no}',
         'app': app,
         'status_choices': PackageApplication.APPLICATION_STATUSES,
+        'currency_symbol': _modules_currency_symbol(selected),
         'license_total': license_total,
         'modules_monthly_total': modules_monthly_total,
         'modules_yearly_total': modules_yearly_total,
@@ -1042,6 +1070,7 @@ def application_detail_view(request, pk):
 
 
 @login_required(login_url='login')
+@platform_admin_required
 @require_POST
 def application_update_status(request):
     try:
@@ -1052,10 +1081,11 @@ def application_update_status(request):
         app.save(update_fields=['status'])
         return JsonResponse({'result': True})
     except Exception as e:
-        return JsonResponse({'result': False, 'error_msg': str(e)}, status=500)
+        return JsonResponse({'result': False, 'error_msg': error_text(e)}, status=500)
 
 
 @login_required(login_url='login')
+@platform_admin_required
 @require_POST
 def application_convert_to_proposal(request):
     try:
@@ -1074,7 +1104,7 @@ def application_convert_to_proposal(request):
 
         modules = list(app.selected_modules.all())
         currencies_used = set(m.currency for m in modules if m.license_price > 0)
-        proposal_currency = currencies_used.pop() if len(currencies_used) == 1 else 'TRY'
+        proposal_currency = currencies_used.pop() if len(currencies_used) == 1 else 'EUR'
 
         with transaction.atomic():
             proposal = Proposals.objects.create(
@@ -1083,6 +1113,7 @@ def application_convert_to_proposal(request):
                 title=f"{app.business_name} — Özel Paket Teklifi",
                 status='draft',
                 currency=proposal_currency,
+                tax_rate=Decimal('19.00'),
                 notes=f"Başvuru No: {app.application_no}\n"
                       f"Kaynak: {app.utm_source or 'Website'}\n"
                       f"Müşteri Notu: {app.notes or '—'}",
@@ -1136,4 +1167,4 @@ def application_convert_to_proposal(request):
         })
 
     except Exception as e:
-        return JsonResponse({'result': False, 'error_msg': str(e)}, status=500)
+        return JsonResponse({'result': False, 'error_msg': error_text(e)}, status=500)

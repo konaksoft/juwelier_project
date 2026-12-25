@@ -1,512 +1,668 @@
 {% extends 'management/base.html' %}
+{% load i18n kp_i18n %}
 {% load static %}
 
 {% block header %}
     <link href="{% static 'management/plugins/custom/datatables/datatables.bundle.css' %}" rel="stylesheet"/>
     <style>
-        /* --- GENEL AYARLAR --- */
-        .toolbar-btn-size {
-            width: 2.5rem;
-            height: 2.5rem;
-            padding: 0;
-            display: inline-flex;
-            align-items: center;
-            justify-content: center;
+        /* Türk versiyonundaki Açık Bankacılık görünümü; kurallar .kp-ob2 kapsamındadır. */
+        
+        .kp-ob2 {
+            
+            --ob2-card: var(--kp-white, #ffffff);
+            --ob2-line: #e7ecf4;
+            --ob2-line-soft: #f0f3f9;
+            --ob2-ink: #1c2033;
+            --ob2-ink-2: #545c73;
+            --ob2-ink-3: #8b93a8;
+            --ob2-primary: #2f6fed;
+            --ob2-primary-ink: var(--kp-blue-700, #1d4ed8);
+            --ob2-primary-soft: #ecf2ff;
+            --ob2-ok: #0f9d58;
+            --ob2-ok-ink: #0b7c45;
+            --ob2-ok-soft: #e7f6ee;
+            --ob2-warn: #d97706;
+            --ob2-warn-ink: var(--kp-warning-ink, #b45309);
+            --ob2-warn-soft: #fdf1de;
+            --ob2-err: #e11d48;
+            --ob2-err-ink: #be123c;
+            --ob2-err-soft: #fdeaef;
+            --ob2-info: var(--kp-blue-500, #2563eb);
+            --ob2-info-soft: #e9f0fe;
+            --ob2-radius: 14px;
+            --ob2-shadow: 0 1px 2px rgba(23, 32, 61, .05);
+            font-size: 13px;
+            color: var(--ob2-ink);
+            padding-bottom: 24px;
         }
-
-        /* --- TABLOLAR --- */
-        table.dataTable td, table.dataTable th {
-            vertical-align: middle !important;
+        .kp-ob2 *, .kp-ob2 *::before, .kp-ob2 *::after { box-sizing: border-box; }
+        
+        [data-bs-theme="dark"] .kp-ob2 {
+            --ob2-card: #1e1f27;
+            --ob2-line: #2c2e39;
+            --ob2-line-soft: #24252e;
+            --ob2-ink: #e6e8f0;
+            --ob2-ink-2: #b0b3c5;
+            --ob2-ink-3: #8a8da3;
+            --ob2-primary: #4f8cff;
+            --ob2-primary-ink: #93c5fd;
+            --ob2-primary-soft: rgba(79, 140, 255, .16);
+            --ob2-ok: #34d399;
+            --ob2-ok-ink: #86efac;
+            --ob2-ok-soft: rgba(52, 211, 153, .14);
+            --ob2-warn: #f59e0b;
+            --ob2-warn-ink: #fcd34d;
+            --ob2-warn-soft: rgba(245, 158, 11, .15);
+            --ob2-err: #fb7185;
+            --ob2-err-ink: #fca5a5;
+            --ob2-err-soft: rgba(244, 63, 94, .15);
+            --ob2-info: #60a5fa;
+            --ob2-info-soft: rgba(96, 165, 250, .15);
+            --ob2-shadow: 0 1px 2px rgba(0, 0, 0, .3);
         }
-
-        .table-responsive {
-            overflow-x: auto;
-            -webkit-overflow-scrolling: touch;
+        [data-bs-theme="dark"] .kp-ob2-daterange.is-set { border-color: #3b5b99; }
+        [data-bs-theme="dark"] .kp-ob2-kpi-item:hover { background: #252631; }
+        [data-bs-theme="dark"] .kp-ob2-kpi-ic.n { background: #2a2c37; }
+        [data-bs-theme="dark"] .kp-ob2-kpi-ic.p { background: rgba(167, 139, 250, .16); color: #c4b5fd; }
+        [data-bs-theme="dark"] .kp-ob2-kpi-num.p { color: #c4b5fd; }
+        
+        [data-bs-theme="dark"] .kp-ob2-btn:not([class*="kp-ob2-btn--"]),
+        [data-bs-theme="dark"] .kp-ob2-seg { background: #2a2c37; }
+        [data-bs-theme="dark"] .kp-ob2-search input:focus { border-color: #3b5b99; box-shadow: 0 0 0 3px rgba(79, 140, 255, .18); }
+        [data-bs-theme="dark"] .kp-ob2 table.kp-ob2-table thead th,
+        [data-bs-theme="dark"] .kp-ob2-foot { background: #1a1b22; }
+        [data-bs-theme="dark"] .kp-ob2 table.kp-ob2-table tbody tr:hover td { background: #252631; }
+        [data-bs-theme="dark"] .kp-ob2 table.kp-ob2-table thead th.sorting_desc::after { color: #5d6175; }
+        [data-bs-theme="dark"] .kp-ob2 .dataTables_processing { background: rgba(30, 31, 39, .92); }
+        
+        .kp-ob2-head {
+            display: flex; align-items: flex-start; justify-content: space-between;
+            gap: 16px; flex-wrap: wrap; padding: 18px 20px 16px;
+            margin: 14px 0 14px;
+            
+            background: var(--bs-card-bg, var(--bs-body-bg, #fff));
+            border: 1px solid var(--bs-border-color, #eaeaea);
+            border-radius: var(--kp-card-radius, var(--ob2-radius));
+            box-shadow: var(--kp-card-shadow, var(--ob2-shadow));
         }
-
-        .dataTables_wrapper .top {
-            display: none !important;
+        .kp-ob2-title { font-size: 21px; font-weight: 700; color: var(--ob2-ink); margin: 0; line-height: 1.2; }
+        .kp-ob2-sub { font-size: 12.5px; color: var(--ob2-ink-3); margin: 4px 0 0; }
+        .kp-ob2-daterange {
+            display: inline-flex; align-items: center; gap: 8px;
+            background: var(--ob2-card); border: 1px solid var(--ob2-line);
+            border-radius: 9px; padding: 7px 10px 7px 12px; box-shadow: var(--ob2-shadow);
+            min-height: 36px;
         }
-
-        /* Gelen hareket: sol kenarlık yeşil */
-        tr.type-incoming td:first-child {
-            border-left: 4px solid #50cd89 !important;
+        .kp-ob2-daterange input {
+            border: 0; outline: 0; background: transparent; padding: 0;
+            font-size: 12.5px; font-weight: 600; color: var(--ob2-ink);
+            width: 92px; text-align: center;
         }
-
-        /* Giden hareket: sol kenarlık kırmızı */
-        tr.type-outgoing td:first-child {
-            border-left: 4px solid #f1416c !important;
+        .kp-ob2-daterange input::placeholder { color: var(--ob2-ink-3); font-weight: 500; }
+        .kp-ob2-daterange .sep { color: var(--ob2-ink-3); }
+        .kp-ob2-daterange .cal { color: var(--ob2-ink-3); font-size: 13px; }
+        .kp-ob2-daterange .clr {
+            border: 0; background: transparent; color: var(--ob2-ink-3);
+            cursor: pointer; padding: 0 2px; display: none; font-size: 12px;
         }
-
-        /* --- SEKMELER (TABS) --- */
-        .nav-line-tabs {
-            overflow-x: auto;
-            flex-wrap: nowrap;
-            -webkit-overflow-scrolling: touch;
-            scrollbar-width: none;
-            padding-bottom: 5px;
+        .kp-ob2-daterange.is-set .clr { display: inline-flex; }
+        .kp-ob2-daterange.is-set { border-color: #c9dcff; background: var(--ob2-primary-soft); }
+        
+        .kp-ob2-kpi {
+            display: flex; align-items: stretch; gap: 0; flex-wrap: wrap;
+            background: var(--ob2-card); border: 1px solid var(--ob2-line);
+            border-radius: var(--ob2-radius); box-shadow: var(--ob2-shadow);
+            padding: 12px 14px; margin-bottom: 14px;
         }
-
-        .nav-line-tabs::-webkit-scrollbar {
-            display: none;
+        .kp-ob2-kpi-item {
+            display: flex; align-items: center; gap: 10px; flex: 1 1 0; min-width: 150px;
+            padding: 2px 14px; border: 0; background: transparent; text-align: left;
+            border-right: 1px solid var(--ob2-line-soft); cursor: pointer; border-radius: 8px;
         }
-
-        .nav-line-tabs .nav-item .nav-link {
-            color: #7e8299;
-            border-bottom: 2px solid transparent;
-            font-size: 1rem;
-            padding-bottom: 0.75rem;
-            font-weight: 600;
-            white-space: nowrap;
+        .kp-ob2-kpi-item:first-child { padding-left: 2px; }
+        .kp-ob2-kpi-item:last-of-type { border-right: 0; }
+        .kp-ob2-kpi-item:hover { background: #f8fafd; }
+        .kp-ob2-kpi-item.is-on { background: var(--ob2-primary-soft); }
+        .kp-ob2-kpi-ic {
+            width: 34px; height: 34px; flex: 0 0 34px; border-radius: 10px;
+            display: inline-flex; align-items: center; justify-content: center; font-size: 14px;
         }
-
-        .nav-line-tabs .nav-item .nav-link.active {
-            color: #009ef7;
-            border-bottom: 2px solid #009ef7;
+        .kp-ob2-kpi-ic.n { background: #eef2f8; color: var(--ob2-ink-2); }
+        .kp-ob2-kpi-ic.g { background: var(--ob2-ok-soft); color: var(--ob2-ok); }
+        .kp-ob2-kpi-ic.a { background: var(--ob2-warn-soft); color: var(--ob2-warn); }
+        .kp-ob2-kpi-ic.p { background: #f0eafd; color: #7c3aed; }
+        .kp-ob2-kpi-ic.r { background: var(--ob2-err-soft); color: var(--ob2-err); }
+        .kp-ob2-kpi-txt { min-width: 0; display: block; }
+        .kp-ob2-kpi-num { display: block; font-size: 17px; font-weight: 700; line-height: 1.1; }
+        .kp-ob2-kpi-num.g { color: var(--ob2-ok); }
+        .kp-ob2-kpi-num.a { color: var(--ob2-warn); }
+        .kp-ob2-kpi-num.p { color: #7c3aed; }
+        .kp-ob2-kpi-num.r { color: var(--ob2-err); }
+        .kp-ob2-kpi-lbl { display: block; font-size: 11.5px; font-weight: 600; color: var(--ob2-ink-2); line-height: 1.25; }
+        .kp-ob2-kpi-hint {
+            display: block; font-size: 10.5px; color: var(--ob2-ink-3); line-height: 1.25;
+            white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
         }
-
-        /* --- FİLTRE BUTONLARI --- */
-        .filter-btn-group {
-            display: flex;
-            gap: 5px;
-            overflow-x: auto;
-            white-space: nowrap;
-            padding-bottom: 5px;
-            -webkit-overflow-scrolling: touch;
+        
+        .kp-ob2-panel {
+            background: var(--ob2-card); border: 1px solid var(--ob2-line);
+            border-radius: var(--ob2-radius); box-shadow: var(--ob2-shadow); overflow: hidden;
         }
-
-        .filter-btn-group::-webkit-scrollbar {
-            display: none;
+        .kp-ob2-panel-head {
+            display: flex; align-items: center; justify-content: space-between;
+            gap: 12px; flex-wrap: wrap; padding: 6px 16px 0;
+            border-bottom: 1px solid var(--ob2-line);
         }
-
-        .filter-btn-group .btn {
-            border-radius: 6px;
-            font-size: 0.85rem;
-            padding: 6px 12px;
-            white-space: nowrap;
-            flex-shrink: 0;
+        .kp-ob2-tabs { display: flex; gap: 4px; }
+        .kp-ob2-tab {
+            display: inline-flex; align-items: center; gap: 7px;
+            border: 0; background: transparent; cursor: pointer;
+            font-size: 13px; font-weight: 600; color: var(--ob2-ink-3);
+            padding: 12px 10px 11px; border-bottom: 2px solid transparent;
+            text-decoration: none; white-space: nowrap;
         }
-
-        .filter-btn-group .btn.active {
-            background-color: #009ef7;
-            color: white;
-            border-color: #009ef7;
+        .kp-ob2-tab:hover { color: var(--ob2-ink-2); }
+        .kp-ob2-tab.active { color: var(--ob2-primary); border-bottom-color: var(--ob2-primary); }
+        .kp-ob2-actions { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; padding-bottom: 8px; }
+        .kp-ob2-btn {
+            display: inline-flex; align-items: center; justify-content: center; gap: 7px;
+            height: 34px; padding: 0 13px; border-radius: 8px; border: 1px solid transparent;
+            font-size: 12.5px; font-weight: 600; cursor: pointer; white-space: nowrap;
+            background: #f2f4f8; color: var(--ob2-ink-2); text-decoration: none;
+            transition: filter .12s, background .12s;
         }
+        .kp-ob2-btn:hover { filter: brightness(.97); color: var(--ob2-ink-2); }
+        .kp-ob2-btn i { font-size: 12px; }
+        .kp-ob2-btn--info { background: var(--ob2-primary-soft); color: var(--ob2-primary-ink); }
+        .kp-ob2-btn--info:hover { color: var(--ob2-primary-ink); }
+        .kp-ob2-btn--ok { background: var(--ob2-ok-soft); color: var(--ob2-ok-ink); }
+        .kp-ob2-btn--ok:hover { color: var(--ob2-ok-ink); }
+        .kp-ob2-btn--ghost { background: var(--kp-white, #fff); border-color: var(--ob2-line); color: var(--ob2-ink-2); }
+        .kp-ob2-btn--primary { background: var(--ob2-primary); color: var(--kp-text-inverse, #fff); box-shadow: 0 1px 2px rgba(47,111,237,.35); }
+        .kp-ob2-btn--primary:hover { color: var(--kp-text-inverse, #fff); }
+        .kp-ob2-btn--warn { background: var(--ob2-warn-soft); color: var(--ob2-warn-ink); }
+        .kp-ob2-btn--warn:hover { color: var(--ob2-warn-ink); }
+        .kp-ob2-btn[disabled] { opacity: .55; cursor: not-allowed; }
+        
+        .kp-ob2-filters {
+            display: flex; align-items: center; gap: 8px; flex-wrap: wrap;
+            padding: 11px 16px; border-bottom: 1px solid var(--ob2-line);
+        }
+        .kp-ob2-seg { display: inline-flex; background: #f2f4f8; border-radius: 8px; padding: 3px; gap: 2px; }
+        .kp-ob2-seg-btn {
+            border: 0; background: transparent; border-radius: 6px; cursor: pointer;
+            height: 28px; padding: 0 12px; font-size: 12.5px; font-weight: 600; color: var(--ob2-ink-2);
+            display: inline-flex; align-items: center; gap: 6px; white-space: nowrap;
+        }
+        .kp-ob2-seg-btn:hover { color: var(--ob2-ink); }
+        .kp-ob2-seg-btn.active { background: var(--ob2-primary); color: var(--kp-text-inverse, #fff); box-shadow: 0 1px 2px rgba(47,111,237,.3); }
+        .kp-ob2-search { position: relative; flex: 1 1 200px; min-width: 150px; max-width: 300px; }
+        .kp-ob2-search i {
+            position: absolute; left: 12px; top: 50%; transform: translateY(-50%);
+            color: var(--ob2-ink-3); font-size: 12px; pointer-events: none;
+        }
+        .kp-ob2-search input {
+            width: 100%; height: 34px; border: 1px solid var(--ob2-line); border-radius: 8px;
+            padding: 0 12px 0 32px; font-size: 12.5px; color: var(--ob2-ink); background: var(--kp-white, #fff);
+        }
+        .kp-ob2-search input:focus { outline: 0; border-color: #b9d0fb; box-shadow: 0 0 0 3px rgba(47,111,237,.1); }
+        .kp-ob2-search input::placeholder { color: var(--ob2-ink-3); }
+        
+        .kp-ob2-tablewrap { overflow-x: auto; -webkit-overflow-scrolling: touch; }
+        
+        .kp-ob2 table.kp-ob2-table {
+            width: 100%; table-layout: fixed; border-collapse: separate; border-spacing: 0;
+            margin: 0 !important; min-width: 1080px;
+        }
+        
+        .kp-ob2 table.kp-ob2-table td, .kp-ob2 table.kp-ob2-table th {
+            overflow: hidden; box-sizing: border-box;
+        }
+        .kp-ob2 table.kp-ob2-table thead th {
+            font-size: 10.5px; font-weight: 700; text-transform: uppercase; letter-spacing: .03em;
+            color: var(--ob2-ink-3); background: #fbfcfe; border-bottom: 1px solid var(--ob2-line);
+            padding: 9px 10px; white-space: nowrap; vertical-align: middle;
+        }
+        .kp-ob2 table.kp-ob2-table thead th:first-child { padding-left: 14px; }
+        .kp-ob2 table.kp-ob2-table thead th:last-child { padding-right: 14px; text-align: center; }
+        .kp-ob2 table.kp-ob2-table tbody td {
+            padding: 7px 10px; border-bottom: 1px solid var(--ob2-line-soft);
+            vertical-align: middle; font-size: 12.5px; color: var(--ob2-ink);
+            background: transparent;
+        }
+        .kp-ob2 table.kp-ob2-table tbody td:first-child { padding-left: 14px; }
+        .kp-ob2 table.kp-ob2-table tbody td:last-child { padding-right: 14px; }
+        .kp-ob2 table.kp-ob2-table tbody tr { cursor: pointer; }
+        .kp-ob2 table.kp-ob2-table tbody tr:hover td { background: #f7f9fd; }
+        
+        .kp-ob2 table.kp-ob2-table thead th.sorting,
+        .kp-ob2 table.kp-ob2-table thead th.sorting_asc,
+        .kp-ob2 table.kp-ob2-table thead th.sorting_desc { cursor: pointer; position: relative; padding-right: 20px; }
+        .kp-ob2 table.kp-ob2-table thead th.sorting::after,
+        .kp-ob2 table.kp-ob2-table thead th.sorting_asc::after,
+        .kp-ob2 table.kp-ob2-table thead th.sorting_desc::after {
+            content: "\f0dc"; font-family: "Font Awesome 6 Free"; font-weight: 900;
+            position: absolute; right: 7px; top: 50%; transform: translateY(-50%);
+            font-size: 9px; color: #c3cad9; opacity: 1;
+        }
+        .kp-ob2 table.kp-ob2-table thead th.sorting_asc::after { content: "\f0de"; color: var(--ob2-primary); }
+        .kp-ob2 table.kp-ob2-table thead th.sorting_desc::after { content: "\f0dd"; color: var(--ob2-primary); }
+        
+        .kp-ob2 table.kp-ob2-table tbody tr td:first-child {
+            border-left: 3px solid transparent; position: relative;
+        }
+        .kp-ob2 tr.ob2-r-ok td { background: rgba(15, 157, 88, .045); }
+        .kp-ob2 tr.ob2-r-ok:hover td { background: rgba(15, 157, 88, .085); }
+        .kp-ob2 tr.ob2-r-ok td:first-child { border-left-color: #2ba86a; }
+        .kp-ob2 tr.ob2-r-info td { background: rgba(37, 99, 235, .05); }
+        .kp-ob2 tr.ob2-r-info:hover td { background: rgba(37, 99, 235, .09); }
+        .kp-ob2 tr.ob2-r-info td:first-child { border-left-color: #3b82f6; }
+        .kp-ob2 tr.ob2-r-wait td { background: rgba(217, 119, 6, .075); }
+        .kp-ob2 tr.ob2-r-wait:hover td { background: rgba(217, 119, 6, .12); }
+        .kp-ob2 tr.ob2-r-wait td:first-child { border-left-color: #f0a11c; }
+        .kp-ob2 tr.ob2-r-err td { background: rgba(225, 29, 72, .07); }
+        .kp-ob2 tr.ob2-r-err:hover td { background: rgba(225, 29, 72, .12); }
+        .kp-ob2 tr.ob2-r-err td:first-child { border-left-color: #e11d48; }
+        .kp-ob2-proc-nums .kp-ob2-btn { margin-left: auto; }
+        
+        .kp-ob2-c1 {
+            font-weight: 600; color: var(--ob2-ink); line-height: 1.3;
+            overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+        }
+        .kp-ob2-c2 {
+            font-size: 11px; color: var(--ob2-ink-3); line-height: 1.3; margin-top: 1px;
+            overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+        }
+        .kp-ob2-ell { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+        .kp-ob2-src.is-unknown .kp-ob2-c1 { color: var(--ob2-warn-ink); }
+        
+        .kp-ob2-src .kp-ob2-c2 { font-size: 10px; letter-spacing: -.15px; }
+        
+        .kp-ob2-amt { text-align: right; white-space: nowrap; }
+        .kp-ob2-amt .v { font-size: 13px; font-weight: 700; line-height: 1.25; }
+        .kp-ob2-amt.in .v { color: var(--ob2-ok); }
+        .kp-ob2-amt.out .v { color: var(--ob2-err); }
+        .kp-ob2-amt .d { font-size: 10.5px; color: var(--ob2-ink-3); }
+        .kp-ob2-chip {
+            display: inline-block; max-width: 150px; overflow: hidden; text-overflow: ellipsis;
+            white-space: nowrap; font-size: 12px; font-weight: 600; line-height: 1.25;
+            border-radius: 6px; padding: 2px 8px;
+        }
+        .kp-ob2-chip.ok { background: var(--ob2-ok-soft); color: var(--ob2-ok-ink); }
+        .kp-ob2-chip.info { background: var(--ob2-info-soft); color: var(--ob2-primary-ink); }
+        .kp-ob2-chip.wait { background: var(--ob2-warn-soft); color: var(--ob2-warn-ink); }
+        .kp-ob2-chip.err { background: var(--ob2-err-soft); color: var(--ob2-err-ink); }
+        
+        .kp-ob2-foot {
+            display: flex; align-items: center; justify-content: space-between; gap: 14px;
+            flex-wrap: wrap; padding: 11px 16px; border-top: 1px solid var(--ob2-line); background: #fbfcfe;
+        }
+        .kp-ob2 .dataTables_processing {
+            position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%);
+            background: rgba(255,255,255,.9); border: 1px solid var(--ob2-line); border-radius: 10px;
+            padding: 10px 18px; font-size: 12.5px; font-weight: 600; color: var(--ob2-ink-2); z-index: 5;
+        }
+        .kp-ob2 .dataTables_wrapper { position: relative; }
+        
+        .kp-ob2-filters { container: obf / inline-size; }
+        .kp-ob2-toolbar { padding: 12px 16px 0; }
+        .kp-ob2-toolbar .kp-ob2-actions { padding-bottom: 0; }
+        .kp-ob2-filters.kp-ob2-filters--date { border-bottom: 0; padding-bottom: 0; }
+        .kp-ob2-panel-head { min-height: 52px; }
 
-        /* --- MATCH SKOR BAR --- */
+        /* --- Almanya: mevcut Bootstrap sekme/düğme sınıfları aynı görünümü alsın --- */
+        .kp-ob2 .kp-ob2-tabs { margin: 0; padding: 0; list-style: none; overflow-x: auto; scrollbar-width: none; }
+        .kp-ob2 .kp-ob2-tabs::-webkit-scrollbar { display: none; }
+        .kp-ob2 .kp-ob2-tabs .kp-ob2-tab { margin: 0; }
+        .kp-ob2 .kp-ob2-seg .btn.kp-ob2-seg-btn { height: 28px; padding: 0 12px; font-size: 12.5px; line-height: 1; color: var(--ob2-ink-2); background: transparent; border: 0; }
+        .kp-ob2 .kp-ob2-seg .btn.kp-ob2-seg-btn i { font-size: 11px; color: inherit; padding: 0; }
+        .kp-ob2 .kp-ob2-seg .btn.kp-ob2-seg-btn:hover { color: var(--ob2-ink); }
+        .kp-ob2 .kp-ob2-seg .btn.kp-ob2-seg-btn.active { background: var(--ob2-primary); color: #fff; }
+        .kp-ob2-search--end { margin-left: auto; }
+        .kp-ob2-kpi-item .kp-ob2-kpi-num { min-height: 19px; }
+
+        /* --- Tablolar --- */
+        .kp-ob2 .dataTables_wrapper { position: relative; }
+        .kp-ob2 .dataTables_processing {
+            position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%); margin: 0; width: auto;
+            background: var(--ob2-card); border: 1px solid var(--ob2-line); border-radius: 10px;
+            padding: 10px 18px; font-size: 12.5px; font-weight: 600; color: var(--ob2-ink-2); z-index: 5;
+        }
+        .kp-ob2 table.kp-ob2-table { table-layout: auto; }
+        .kp-ob2 table.kp-ob2-table tbody tr { cursor: default; }
+        .kp-ob2 table.kp-ob2-table thead th.text-end { text-align: right; }
+        .kp-ob2 table.kp-ob2-table td.dataTables_empty { padding: 46px 16px; text-align: center; color: var(--ob2-ink-3); font-size: 13px; }
+        .kp-ob2 table.kp-ob2-table .kp-ob2-c1, .kp-ob2 table.kp-ob2-table .kp-ob2-c2 { max-width: 320px; }
+        .kp-ob2 .toolbar-btn-size {
+            width: 30px; height: 30px; padding: 0; border-radius: 8px;
+            display: inline-flex; align-items: center; justify-content: center;
+        }
+        .kp-ob2 .toolbar-btn-size i { font-size: 12px !important; padding: 0; }
         .match-score-bar {
-            display: inline-block;
-            width: 50px;
-            height: 8px;
-            background: #e4e6ef;
-            border-radius: 4px;
-            overflow: hidden;
-            vertical-align: middle;
-            margin-left: 4px;
+            display: inline-block; width: 44px; height: 6px; margin-left: 6px; overflow: hidden;
+            background: var(--ob2-line, #e7ecf4); border-radius: 4px; vertical-align: middle;
         }
+        .match-score-bar .fill { height: 100%; border-radius: 4px; }
 
-        .match-score-bar .fill {
-            height: 100%;
-            border-radius: 4px;
-            transition: width .3s ease;
+        /* --- Alt bar: kayıt sayısı + sayfalama --- */
+        .kp-ob2 .dataTables_length label { display: flex; align-items: center; gap: 8px; margin: 0; font-size: 12px; color: var(--ob2-ink-2); }
+        .kp-ob2 .dataTables_length select {
+            width: auto; min-height: 30px; height: 30px; padding: 0 26px 0 10px; font-size: 12px; font-weight: 600;
+            color: var(--ob2-ink-2); background-color: var(--ob2-card); border: 1px solid var(--ob2-line); border-radius: 8px;
         }
-
-        /* --- DETAY PANELİ --- */
-        .detail-panel {
-            background: #f9fafb;
-            border: 1px solid #e4e6ef;
-            border-radius: 8px;
-            padding: 20px;
+        .kp-ob2 .dataTables_paginate { padding: 0; margin: 0; }
+        .kp-ob2 .pagination { margin: 0; gap: 4px; justify-content: flex-end; }
+        .kp-ob2 .pagination .page-item { margin: 0; }
+        .kp-ob2 .pagination .page-link {
+            min-width: 30px; height: 30px; padding: 0 8px; display: inline-flex; align-items: center; justify-content: center;
+            font-size: 12px; font-weight: 600; color: var(--ob2-ink-2); background: var(--ob2-card);
+            border: 1px solid var(--ob2-line); border-radius: 8px;
         }
+        .kp-ob2 .pagination .page-item.active .page-link { background: var(--ob2-primary); border-color: var(--ob2-primary); color: #fff; }
+        .kp-ob2 .pagination .page-item.disabled .page-link { opacity: .4; }
 
-        .detail-panel .label {
-            font-weight: 600;
-            color: #7e8299;
-            font-size: 0.8rem;
-            text-transform: uppercase;
+        /* --- Komisyon raporu --- */
+        .kp-ob2-cr { padding: 16px; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; }
+        .kp-ob2-cr-card { padding: 12px 14px; border: 1px solid var(--ob2-line); border-radius: 12px; }
+        .kp-ob2-cr-card .k { font-size: 11.5px; font-weight: 600; color: var(--ob2-ink-2); }
+        .kp-ob2-cr-card .v { font-size: 17px; font-weight: 700; line-height: 1.3; color: var(--ob2-ink); }
+        .kp-ob2-cr-card.r .v { color: var(--ob2-err); }
+        .kp-ob2-cr-card.a .v { color: var(--ob2-warn); }
+        .kp-ob2-cr-filters { border-top: 1px solid var(--ob2-line); align-items: flex-end; }
+        .kp-ob2-field label { display: block; margin-bottom: 4px; font-size: 11px; font-weight: 600; color: var(--ob2-ink-3); }
+        .kp-ob2-field .form-control, .kp-ob2-field .form-select {
+            height: 34px; min-height: 34px; padding: 0 12px; font-size: 12.5px; font-weight: 600; color: var(--ob2-ink);
+            background-color: var(--ob2-card); border: 1px solid var(--ob2-line); border-radius: 8px;
         }
+        .kp-ob2-field .form-select { padding-right: 32px; }
 
-        .detail-panel .value {
-            font-weight: 500;
-            color: #181c32;
+        /* --- Pencerelerdeki hareket özeti --- */
+        .kp-mm-txn { display: flex; justify-content: space-between; gap: 16px; padding: 14px 16px; margin-bottom: 18px;
+            border: 1px solid var(--kp-border, #eceef4); border-radius: 12px; background: var(--kp-bg-muted, #f6f7fb); }
+        .kp-mm-lbl { font-size: 10.5px; font-weight: 600; text-transform: uppercase; letter-spacing: .05em; color: var(--kp-text-tertiary, #8b93a8); }
+        .kp-mm-name { font-size: 15px; font-weight: 700; line-height: 1.3; word-break: break-word; color: var(--kp-text-primary, #1f2430); }
+        .kp-mm-id, .kp-mm-date { margin-top: 3px; font-size: 12px; color: var(--kp-text-secondary, #5e6278); }
+        .kp-mm-txn-amt { flex: 0 0 auto; text-align: right; }
+        .kp-mm-amount { font-size: 19px; font-weight: 700; line-height: 1.25; white-space: nowrap; }
+
+        @media (max-width: 1300px) { .kp-ob2-kpi-item { flex: 1 1 30%; } }
+        @media (max-width: 991.98px) {
+            .kp-ob2-head { padding: 12px 14px; }
+            .kp-ob2-panel-head, .kp-ob2-filters, .kp-ob2-foot { padding-left: 12px; padding-right: 12px; }
+            .kp-ob2-cr { grid-template-columns: repeat(2, minmax(0, 1fr)); padding: 12px; }
         }
-
-        /* --- MOBİL UYUMLULUK --- */
-        @media (max-width: 768px) {
-            .page-heading {
-                font-size: 1.25rem !important;
-                margin-bottom: 5px !important;
-            }
-
-            .card-body {
-                padding: 1rem !important;
-            }
-
-            /* 1. Başlıktaki Güncelle ve Otomatik Tanı Butonları (Kare İkonlar) */
-            .mobile-square-btn {
-                width: 38px !important;
-                height: 38px !important;
-                padding: 0 !important;
-                display: inline-flex !important;
-                align-items: center !important;
-                justify-content: center !important;
-            }
-
-            .mobile-square-btn i {
-                margin: 0 !important;
-                font-size: 1.15rem;
-            }
+        @media (max-width: 767.98px) {
+            .kp-ob2-title { font-size: 18px; }
+            .kp-ob2-head .kp-ob2-daterange { width: 100%; justify-content: space-between; }
+            .kp-ob2-daterange input { flex: 1 1 0; min-width: 0; font-size: 16px; }
+            .kp-ob2-kpi-item { flex: 1 1 100%; border-right: 0; padding: 6px 2px; }
+            .kp-ob2-tabs { max-width: 100%; }
+            .kp-ob2-actions { width: 100%; padding-top: 4px; }
+            .kp-ob2-actions .kp-ob2-btn { flex: 1 1 0; height: 40px; }
+            .kp-ob2-seg { width: 100%; overflow-x: auto; scrollbar-width: none; }
+            .kp-ob2 .kp-ob2-seg .btn.kp-ob2-seg-btn { flex: 1 0 auto; width: auto !important; margin: 0 !important; justify-content: center; height: 36px; padding: 0 8px; }
+            .kp-ob2-search { max-width: none; flex: 1 1 100%; }
+            .kp-ob2-search input { height: 40px; font-size: 16px; }
+            .kp-ob2-field { flex: 1 1 140px; }
+            .kp-ob2-field .form-control, .kp-ob2-field .form-select { width: 100% !important; height: 40px; font-size: 16px; }
+            .kp-ob2 .toolbar-btn-size { width: 36px; height: 36px; }
+            .kp-ob2-foot { justify-content: center; }
         }
-
-        /* Komisyon raporu ozet kartlari */
-        .recon-summary-card {
-            border-radius: 8px;
-            padding: 15px 20px;
-            text-align: center;
-        }
-
-        .recon-summary-card .count {
-            font-size: 1.75rem;
-            font-weight: 700;
-            line-height: 1;
-        }
-
-        .recon-summary-card .label {
-            font-size: 0.8rem;
-            font-weight: 600;
-            text-transform: uppercase;
-            margin-top: 4px;
-        }
+        .kp-mm-amount .kp-ob2-amt { font-size: inherit; font-weight: inherit; }
+        .kp-mm-amount .kp-ob2-amt.in { color: #16a34a; }
+        .kp-mm-amount .kp-ob2-amt.out { color: #dc2626; }
     </style>
 {% endblock header %}
 
 {% block body %}
     <div class="app-main flex-column flex-row-fluid" id="kt_app_main">
         <div class="d-flex flex-column flex-column-fluid">
-            <div class="container-fluid px-2 px-md-5">
-                <div id="kt_app_toolbar" class="app-toolbar py-3 py-lg-6">
-                    <div class="card shadow-sm w-100 mt-3">
-                        <div class="card-body p-3 p-md-5">
+            <div class="container-fluid px-2 px-md-5 kp-ob2">
 
-                            <!-- =============== BAŞLIK + AKSYON BUTONLARI =============== -->
-                            <div class="d-flex justify-content-between align-items-center flex-wrap mb-4 gap-2">
-                                <div>
-                                    <h1 class="page-heading text-dark fw-bold fs-3 my-0">Banka Hareketleri</h1>
-                                    <div class="text-muted fs-7 fw-semibold d-none d-md-block">
-                                        Acik Bankacilik Entegrasyonu — Otomatik guncelleme aktif
-                                    </div>
-                                </div>
-                                <div class="d-flex gap-2">
-                                    <button id="btnSync" class="btn btn-sm btn-light-primary fw-bold mobile-square-btn"
-                                            title="Banka hareketlerini guncelle">
-                                        <i class="fa-solid fa-rotate me-md-1"></i>
-                                        <span class="d-none d-md-inline">Guncelle</span>
-                                    </button>
+                <!-- Sayfa başlığı + tarih aralığı -->
+                <div class="kp-ob2-head" id="kt_app_toolbar">
+                    <div>
+                        <h1 class="kp-ob2-title">{% trans "Açık Bankacılık" %}</h1>
+                        <p class="kp-ob2-sub">{% trans "Banka hareketlerinizi tek ekranda görün ve müşterilerinizle eşleştirin." %}</p>
+                    </div>
+                    <div class="kp-ob2-daterange">
+                        <input type="text" id="syncDateFrom" placeholder="{% trans "Başlangıç" %}" aria-label="{% trans "Başlangıç tarihi" %}">
+                        <span class="sep">–</span>
+                        <input type="text" id="syncDateTo" placeholder="{% trans "Bitiş" %}" aria-label="{% trans "Bitiş tarihi" %}">
+                        <i class="fa-regular fa-calendar cal"></i>
+                    </div>
+                </div>
 
-                                    <button id="btnAutoMatch"
-                                            class="btn btn-sm btn-light-success fw-bold mobile-square-btn"
-                                            title="Bekleyen gelen hareketler icin otomatik musteri tanima yapar">
-                                        <i class="fa-solid fa-wand-magic-sparkles me-md-1"></i>
-                                        <span class="d-none d-md-inline">Otomatik Tani</span>
-                                    </button>
+                <!-- Durum şeridi: sayılar aşağıdaki listelerin kayıt sayısıdır -->
+                <div class="kp-ob2-kpi" id="obKpiBar">
+                    <button type="button" class="kp-ob2-kpi-item" data-tab="#tab_all">
+                        <span class="kp-ob2-kpi-ic n"><i class="fa-solid fa-building-columns"></i></span>
+                        <span class="kp-ob2-kpi-txt">
+                            <span class="kp-ob2-kpi-num" id="obKpiTotal">—</span>
+                            <span class="kp-ob2-kpi-lbl">{% trans "Listelenen Hareket" %}</span>
+                            <span class="kp-ob2-kpi-hint">{% trans "Seçili tarih ve filtreler" %}</span>
+                        </span>
+                    </button>
+                    <button type="button" class="kp-ob2-kpi-item" data-tab="#tab_unmatched">
+                        <span class="kp-ob2-kpi-ic a"><i class="fa-solid fa-triangle-exclamation"></i></span>
+                        <span class="kp-ob2-kpi-txt">
+                            <span class="kp-ob2-kpi-num a" id="obKpiWaiting">—</span>
+                            <span class="kp-ob2-kpi-lbl">{% trans "İşlem Bekliyor" %}</span>
+                            <span class="kp-ob2-kpi-hint">{% trans "Müşterisi tanınmamış gelen havale" %}</span>
+                        </span>
+                    </button>
+                    <button type="button" class="kp-ob2-kpi-item" data-tab="#tab_matched">
+                        <span class="kp-ob2-kpi-ic g"><i class="fa-solid fa-circle-check"></i></span>
+                        <span class="kp-ob2-kpi-txt">
+                            <span class="kp-ob2-kpi-num g" id="obKpiMatched">—</span>
+                            <span class="kp-ob2-kpi-lbl">{% trans "Müşterisi Tanınan" %}</span>
+                            <span class="kp-ob2-kpi-hint">{% trans "Otomatik veya elle eşleşmiş" %}</span>
+                        </span>
+                    </button>
+                </div>
 
-                                </div>
-                            </div>
+                <!-- Ana panel -->
+                <div class="kp-ob2-panel">
+                    <div class="kp-ob2-panel-head">
+                        <ul class="nav flex-nowrap kp-ob2-tabs">
+                            <li class="nav-item">
+                                <a class="nav-link kp-ob2-tab active" data-bs-toggle="tab" href="#tab_all">
+                                    <i class="fa-solid fa-list-ul"></i> {% trans "Hesap Hareketleri" %}
+                                </a>
+                            </li>
+                            <li class="nav-item">
+                                <a class="nav-link kp-ob2-tab" data-bs-toggle="tab" href="#tab_unmatched">
+                                    <i class="fa-solid fa-clock"></i> {% trans "İşlem Bekleyenler" %}
+                                </a>
+                            </li>
+                            <li class="nav-item">
+                                <a class="nav-link kp-ob2-tab" data-bs-toggle="tab" href="#tab_matched">
+                                    <i class="fa-solid fa-user-check"></i> {% trans "Müşterisi Tanınanlar" %}
+                                </a>
+                            </li>
+                            <li class="nav-item">
+                                <a class="nav-link kp-ob2-tab" data-bs-toggle="tab" href="#tab_commission_report">
+                                    <i class="fa-solid fa-percent"></i> {% trans "Komisyon Raporu" %}
+                                </a>
+                            </li>
+                        </ul>
+                    </div>
 
-                            <!-- =============== TARİH FİLTRE + ARAMA =============== -->
-                            <div class="d-flex flex-column flex-lg-row justify-content-between gap-3 mb-5">
-                                <div class="d-flex flex-nowrap gap-1 w-100 w-lg-auto" id="dateFilterBtns">
-                                    <button type="button"
-                                            class="btn btn-sm btn-light btn-active-primary active w-100 px-1 px-md-3 text-nowrap"
-                                            style="font-size: 0.85rem;" data-filter="all">
-                                        Tumu
-                                    </button>
-                                    <button type="button"
-                                            class="btn btn-sm btn-light btn-active-primary w-100 px-1 px-md-3 text-nowrap"
-                                            style="font-size: 0.85rem;" data-filter="today">
-                                        Bugun
-                                    </button>
-                                    <button type="button"
-                                            class="btn btn-sm btn-light btn-active-primary w-100 px-1 px-md-3 text-nowrap"
-                                            style="font-size: 0.85rem;" data-filter="week">
-                                        Bu Hf.
-                                    </button>
-                                    <button type="button"
-                                            class="btn btn-sm btn-light btn-active-primary w-100 px-1 px-md-3 text-nowrap"
-                                            style="font-size: 0.85rem;" data-filter="month">
-                                        Bu Ay
-                                    </button>
-                                </div>
-
-                                <div class="d-flex gap-2 align-items-center w-100 w-lg-auto">
-                                    <input type="text" id="syncDateFrom"
-                                           class="form-control form-control-sm w-100 w-md-150px"
-                                           placeholder="Baslangic">
-                                    <span class="text-gray-400">-</span>
-                                    <input type="text" id="syncDateTo"
-                                           class="form-control form-control-sm w-100 w-md-150px" placeholder="Bitis">
-                                </div>
-                            </div>
-
-                            <!-- =============== SEKMELER (TABS) =============== -->
-                            <ul class="nav nav-line-tabs mb-5 fs-6 overflow-auto flex-nowrap">
-                                <li class="nav-item">
-                                    <a class="nav-link active text-nowrap" data-bs-toggle="tab" href="#tab_all">
-                                        <i class="fa-solid fa-list me-2"></i> Tum Hareketler
-                                    </a>
-                                </li>
-                                <li class="nav-item">
-                                    <a class="nav-link text-nowrap" data-bs-toggle="tab" href="#tab_unmatched">
-                                        <i class="fa-solid fa-clock me-2"></i> Islem Bekleyenler
-                                    </a>
-                                </li>
-                                <li class="nav-item">
-                                    <a class="nav-link text-nowrap" data-bs-toggle="tab" href="#tab_matched">
-                                        <i class="fa-solid fa-user-check me-2"></i> Musterisi Taninanlar
-                                    </a>
-                                </li>
-                                <li class="nav-item">
-                                    <a class="nav-link text-nowrap" data-bs-toggle="tab" href="#tab_commission_report">
-                                        <i class="fa-solid fa-percent me-2"></i> Komisyon Raporu
-                                    </a>
-                                </li>
-                            </ul>
-
-                            <!-- =============== TAB İÇERİKLERİ =============== -->
-                            <div class="tab-content" id="bankingTabs">
-
-                                <!-- TAB: Tüm Hareketler -->
-                                <div class="tab-pane fade show active" id="tab_all" role="tabpanel">
-                                    <div class="d-flex flex-column flex-xl-row justify-content-between align-items-xl-center mb-3 gap-3">
-
-                                        <div class="d-flex flex-column flex-md-row gap-2 w-100 w-xl-auto">
-
-                                            <div class="btn-group btn-group-sm w-100" id="typeFilterBtns" role="group">
-                                                <button type="button" class="btn btn-light-dark active w-100 px-1"
-                                                        data-type="ALL">Tumu
-                                                </button>
-                                                <button type="button" class="btn btn-light-success w-100 px-1"
-                                                        data-type="INCOMING">
-                                                    <i class="fa-solid fa-arrow-down d-none d-md-inline me-1"></i>
-                                                    <span class="d-none d-md-inline">Girisler (Gelen)</span>
-                                                    <span class="d-inline d-md-none" style="font-size: 0.75rem;">Girisler</span>
-                                                </button>
-                                                <button type="button" class="btn btn-light-danger w-100 px-1"
-                                                        data-type="OUTGOING">
-                                                    <i class="fa-solid fa-arrow-up d-none d-md-inline me-1"></i>
-                                                    <span class="d-none d-md-inline">Cikislar (Giden)</span>
-                                                    <span class="d-inline d-md-none" style="font-size: 0.75rem;">Cikislar</span>
-                                                </button>
-                                            </div>
-
-                                            <div class="btn-group btn-group-sm w-100" id="invoiceFilterBtns"
-                                                 role="group">
-                                                <button type="button" class="btn btn-light-dark active w-100 px-1"
-                                                        data-inv-filter="ALL">
-                                                    <span class="d-none d-md-inline">Tum Faturalar</span>
-                                                    <span class="d-inline d-md-none" style="font-size: 0.75rem;">Faturalar</span>
-                                                </button>
-                                                <button type="button" class="btn btn-light-info w-100 px-1"
-                                                        data-inv-filter="INVOICED">
-                                                    <i class="fa-solid fa-file-invoice d-none d-md-inline me-1"></i>
-                                                    <span class="d-none d-md-inline">Faturalanmis</span>
-                                                    <span class="d-inline d-md-none" style="font-size: 0.75rem;">Faturalı</span>
-                                                </button>
-                                                <button type="button" class="btn btn-light-warning w-100 px-1"
-                                                        data-inv-filter="NOT_INVOICED">
-                                                    <i class="fa-solid fa-file-circle-exclamation d-none d-md-inline me-1"></i>
-                                                    <span class="d-none d-md-inline">Faturasiz</span>
-                                                    <span class="d-inline d-md-none" style="font-size: 0.75rem;">Faturasız</span>
-                                                </button>
-                                            </div>
-
-                                        </div>
-
-                                        <div class="position-relative w-100 w-xl-250px">
-                                            <i class="fa-solid fa-magnifying-glass fs-3 position-absolute top-50 translate-middle-y ms-4 text-gray-500"></i>
-                                            <input type="text" id="searchAll"
-                                                   class="form-control form-control-solid ps-12" placeholder="Ara..."/>
-                                        </div>
-                                    </div>
-                                    <div class="table-responsive">
-                                        <table id="tableAll"
-                                               class="table align-middle table-row-dashed fs-6 gy-3"
-                                               style="width:100%">
-                                            <thead>
-                                            <tr class="text-start text-gray-500 fw-bold fs-7 text-uppercase gs-0">
-                                                <th class="w-10px pe-2">
-                                                    <input class="form-check-input check-all" type="checkbox"
-                                                           data-target="#tableAll">
-                                                </th>
-                                                <th>Durum</th>
-                                                <th>Tarih</th>
-                                                <th>Banka</th>
-                                                <th>Karsi Taraf</th>
-                                                <th>Aciklama</th>
-                                                <th class="text-end">Tutar</th>
-                                                <th class="text-center w-100px">Islemler</th>
-                                            </tr>
-                                            </thead>
-                                            <tbody></tbody>
-                                        </table>
-                                    </div>
-                                </div>
-
-                                <!-- TAB: Eşleştirilmemiş -->
-                                <div class="tab-pane fade" id="tab_unmatched" role="tabpanel">
-                                    <div class="d-flex justify-content-end mb-3">
-                                        <div class="position-relative w-100 w-md-250px">
-                                            <i class="fa-solid fa-magnifying-glass fs-3 position-absolute top-50 translate-middle-y ms-4 text-gray-500"></i>
-                                            <input type="text" id="searchUnmatched"
-                                                   class="form-control form-control-solid ps-12"
-                                                   placeholder="Ara..."/>
-                                        </div>
-                                    </div>
-                                    <div class="table-responsive">
-                                        <table id="tableUnmatched"
-                                               class="table align-middle table-row-dashed fs-6 gy-3"
-                                               style="width:100%">
-                                            <thead>
-                                            <tr class="text-start text-gray-500 fw-bold fs-7 text-uppercase gs-0">
-                                                <th class="w-10px pe-2">
-                                                    <input class="form-check-input check-all" type="checkbox"
-                                                           data-target="#tableUnmatched">
-                                                </th>
-                                                <th>Tarih</th>
-                                                <th>Banka</th>
-                                                <th>Karsi Taraf</th>
-                                                <th>VKN/TCKN</th>
-                                                <th>Aciklama</th>
-                                                <th class="text-end">Tutar</th>
-                                                <th class="text-center w-100px">Islemler</th>
-                                            </tr>
-                                            </thead>
-                                            <tbody></tbody>
-                                        </table>
-                                    </div>
-                                </div>
-
-                                <!-- TAB: Eşleşmiş -->
-                                <div class="tab-pane fade" id="tab_matched" role="tabpanel">
-                                    <div class="d-flex justify-content-end mb-3">
-                                        <div class="position-relative w-100 w-md-250px">
-                                            <i class="fa-solid fa-magnifying-glass fs-3 position-absolute top-50 translate-middle-y ms-4 text-gray-500"></i>
-                                            <input type="text" id="searchMatched"
-                                                   class="form-control form-control-solid ps-12"
-                                                   placeholder="Ara..."/>
-                                        </div>
-                                    </div>
-                                    <div class="table-responsive">
-                                        <table id="tableMatched"
-                                               class="table align-middle table-row-dashed fs-6 gy-3"
-                                               style="width:100%">
-                                            <thead>
-                                            <tr class="text-start text-gray-500 fw-bold fs-7 text-uppercase gs-0">
-                                                <th class="w-10px pe-2">
-                                                    <input class="form-check-input check-all" type="checkbox"
-                                                           data-target="#tableMatched">
-                                                </th>
-                                                <th>Tarih</th>
-                                                <th>Banka</th>
-                                                <th>Karsi Taraf</th>
-                                                <th>Eslesen Cari</th>
-                                                <th>Fatura</th>
-                                                <th class="text-end">Tutar</th>
-                                                <th class="text-center w-100px">Islemler</th>
-                                            </tr>
-                                            </thead>
-                                            <tbody></tbody>
-                                        </table>
-                                    </div>
-                                </div>
-
-                                <!-- MUTABAKAT SEKMESI UYKU MODUNDA (Faz 6 karari) -->
-
-                                <!-- =========== TAB 4: KOMİSYON RAPORU (FAZ 4) =========== -->
-                                <div class="tab-pane fade" id="tab_commission_report" role="tabpanel">
-
-                                    <!-- Ozet Kartlari -->
-                                    <div class="row g-3 mb-4" id="commReportSummary">
-                                        <div class="col-md-3">
-                                            <div class="recon-summary-card bg-light-danger rounded p-3 text-center">
-                                                <div class="text-muted small">Toplam Komisyon</div>
-                                                <div class="fs-4 fw-bold text-danger" id="crTotalComm">0,00 ₺</div>
-                                            </div>
-                                        </div>
-                                        <div class="col-md-3">
-                                            <div class="recon-summary-card bg-light-info rounded p-3 text-center">
-                                                <div class="text-muted small">Ort. Oran</div>
-                                                <div class="fs-4 fw-bold text-info" id="crAvgRate">%0.00</div>
-                                            </div>
-                                        </div>
-                                        <div class="col-md-3">
-                                            <div class="recon-summary-card bg-light-primary rounded p-3 text-center">
-                                                <div class="text-muted small">Islem Sayisi</div>
-                                                <div class="fs-4 fw-bold text-primary" id="crTotalCount">0</div>
-                                            </div>
-                                        </div>
-                                        <div class="col-md-3">
-                                            <div class="recon-summary-card bg-light-warning rounded p-3 text-center">
-                                                <div class="text-muted small">Bekleyen Vade</div>
-                                                <div class="fs-4 fw-bold text-warning" id="crPendingMaturity">0,00 ₺
-                                                </div>
-                                            </div>
-                                        </div>
-                                    </div>
-
-                                    <!-- Filtreler -->
-                                    <div class="d-flex gap-2 mb-3 align-items-end mobile-scroll-x">
-                                        <div>
-                                            <label class="form-label small mb-1">Baslangic</label>
-                                            <input type="text" id="crDateFrom"
-                                                   class="form-control form-control-sm form-control-solid"
-                                                   placeholder="Tarih" style="width:140px">
-                                        </div>
-                                        <div>
-                                            <label class="form-label small mb-1">Bitis</label>
-                                            <input type="text" id="crDateTo"
-                                                   class="form-control form-control-sm form-control-solid"
-                                                   placeholder="Tarih" style="width:140px">
-                                        </div>
-                                        <div>
-                                            <label class="form-label small mb-1">POS Hesabi</label>
-                                            <select id="crBankAccountFilter"
-                                                    class="form-select form-select-sm form-select-solid"
-                                                    style="min-width:180px">
-                                                <option value="">Tumunu Goster</option>
-                                            </select>
-                                        </div>
-                                        <button class="btn btn-sm btn-primary flex-shrink-0" id="btnCrFilter">
-                                            <i class="fa-solid fa-filter me-1"></i> Filtrele
-                                        </button>
-                                    </div>
-
-                                    <!-- DataTable -->
-                                    <div class="table-responsive">
-                                        <table id="tableCommReport"
-                                               class="table table-row-dashed table-row-gray-300 gy-4 gs-4 align-middle">
-                                            <thead>
-                                            <tr class="fw-bold text-gray-500 fs-7 text-uppercase">
-                                                <th>Tarih</th>
-                                                <th>Islem No</th>
-                                                <th>POS Hesabi</th>
-                                                <th class="text-end">Brut Tutar</th>
-                                                <th class="text-end">Oran (%)</th>
-                                                <th class="text-end">Komisyon</th>
-                                                <th class="text-end">Net Tutar</th>
-                                                <th>Taksit</th>
-                                                <th>Vade</th>
-                                            </tr>
-                                            </thead>
-                                            <tbody></tbody>
-                                        </table>
-                                    </div>
-                                </div>
-
-                            </div>
-                            <!-- /tab-content -->
-
+                    <!-- TR düzeni: aksiyonlar sekmelerin altında, solda -->
+                    <div class="kp-ob2-toolbar">
+                        <div class="kp-ob2-actions">
+                            <button type="button" id="btnSync" class="kp-ob2-btn kp-ob2-btn--info"
+                                    title="{% trans "Banka hareketlerini güncelle" %}">
+                                <i class="fa-solid fa-rotate"></i><span class="lbl">{% trans "Güncelle" %}</span>
+                            </button>
+                            <button type="button" id="btnAutoMatch" class="kp-ob2-btn kp-ob2-btn--ok"
+                                    title="{% trans "Bekleyen gelen hareketler için otomatik müşteri tanıma yapar" %}">
+                                <i class="fa-solid fa-wand-magic-sparkles"></i><span class="lbl">{% trans "Otomatik Tanı" %}</span>
+                            </button>
                         </div>
+                    </div>
+
+                    <div class="kp-ob2-filters kp-ob2-filters--date">
+                        <div class="kp-ob2-seg" id="dateFilterBtns" role="group" aria-label="{% trans "Tarih filtresi" %}">
+                            <button type="button" class="btn kp-ob2-seg-btn active" data-filter="all">{% trans "Tümü" %}</button>
+                            <button type="button" class="btn kp-ob2-seg-btn" data-filter="today">{% trans "Bugün" %}</button>
+                            <button type="button" class="btn kp-ob2-seg-btn" data-filter="week">{% trans "Bu Hafta" %}</button>
+                            <button type="button" class="btn kp-ob2-seg-btn" data-filter="month">{% trans "Bu Ay" %}</button>
+                        </div>
+                    </div>
+
+                    <div class="tab-content" id="bankingTabs">
+
+                        <!-- Tüm hareketler -->
+                        <div class="tab-pane fade show active" id="tab_all" role="tabpanel">
+                            <div class="kp-ob2-filters">
+                                <div class="kp-ob2-seg" id="typeFilterBtns" role="group" aria-label="{% trans "Hareket yönü" %}">
+                                    <button type="button" class="btn kp-ob2-seg-btn active" data-type="ALL">{% trans "Tümü" %}</button>
+                                    <button type="button" class="btn kp-ob2-seg-btn" data-type="INCOMING"><i class="fa-solid fa-arrow-down-long"></i> {% trans "Gelen" %}</button>
+                                    <button type="button" class="btn kp-ob2-seg-btn" data-type="OUTGOING"><i class="fa-solid fa-arrow-up-long"></i> {% trans "Giden" %}</button>
+                                </div>
+                                <div class="kp-ob2-seg" id="invoiceFilterBtns" role="group" aria-label="{% trans "Fatura durumu" %}">
+                                    <button type="button" class="btn kp-ob2-seg-btn active" data-inv-filter="ALL">{% trans "Fatura: Tümü" %}</button>
+                                    <button type="button" class="btn kp-ob2-seg-btn" data-inv-filter="INVOICED">{% trans "Faturalanmış" %}</button>
+                                    <button type="button" class="btn kp-ob2-seg-btn" data-inv-filter="NOT_INVOICED">{% trans "Faturasız" %}</button>
+                                </div>
+                                <div class="kp-ob2-search kp-ob2-search--end">
+                                    <i class="fa-solid fa-magnifying-glass"></i>
+                                    <input type="text" id="searchAll" autocomplete="off" aria-label="{% trans "Ara" %}"
+                                           placeholder="{% trans "Açıklama, karşı taraf ara..." %}">
+                                </div>
+                            </div>
+                            <div class="kp-ob2-tablewrap">
+                                <table id="tableAll" class="kp-ob2-table" style="width:100%">
+                                    <thead>
+                                    <tr>
+                                        <th style="width:42px;">
+                                            <input class="form-check-input check-all" type="checkbox"
+                                                   data-target="#tableAll" aria-label="{% trans "Sayfadaki tümünü seç" %}">
+                                        </th>
+                                        <th>{% trans "Durum" %}</th>
+                                        <th>{% trans "Tarih" %}</th>
+                                        <th>{% trans "Banka" %}</th>
+                                        <th>{% trans "Karşı Taraf" %}</th>
+                                        <th>{% trans "Açıklama" %}</th>
+                                        <th class="text-end">{% trans "Tutar" %}</th>
+                                        <th>{% trans "İşlemler" %}</th>
+                                    </tr>
+                                    </thead>
+                                    <tbody></tbody>
+                                </table>
+                            </div>
+                        </div>
+
+                        <!-- Eşleştirilmemiş -->
+                        <div class="tab-pane fade" id="tab_unmatched" role="tabpanel">
+                            <div class="kp-ob2-filters">
+                                <div class="kp-ob2-search kp-ob2-search--end">
+                                    <i class="fa-solid fa-magnifying-glass"></i>
+                                    <input type="text" id="searchUnmatched" autocomplete="off" aria-label="{% trans "Ara" %}"
+                                           placeholder="{% trans "Açıklama, karşı taraf ara..." %}">
+                                </div>
+                            </div>
+                            <div class="kp-ob2-tablewrap">
+                                <table id="tableUnmatched" class="kp-ob2-table" style="width:100%">
+                                    <thead>
+                                    <tr>
+                                        <th style="width:42px;">
+                                            <input class="form-check-input check-all" type="checkbox"
+                                                   data-target="#tableUnmatched" aria-label="{% trans "Sayfadaki tümünü seç" %}">
+                                        </th>
+                                        <th>{% trans "Tarih" %}</th>
+                                        <th>{% trans "Banka" %}</th>
+                                        <th>{% trans "Karşı Taraf" %}</th>
+                                        <th>{% trans "VKN/TCKN" %}</th>
+                                        <th>{% trans "Açıklama" %}</th>
+                                        <th class="text-end">{% trans "Tutar" %}</th>
+                                        <th>{% trans "İşlemler" %}</th>
+                                    </tr>
+                                    </thead>
+                                    <tbody></tbody>
+                                </table>
+                            </div>
+                        </div>
+
+                        <!-- Eşleşmiş -->
+                        <div class="tab-pane fade" id="tab_matched" role="tabpanel">
+                            <div class="kp-ob2-filters">
+                                <div class="kp-ob2-search kp-ob2-search--end">
+                                    <i class="fa-solid fa-magnifying-glass"></i>
+                                    <input type="text" id="searchMatched" autocomplete="off" aria-label="{% trans "Ara" %}"
+                                           placeholder="{% trans "Açıklama, karşı taraf ara..." %}">
+                                </div>
+                            </div>
+                            <div class="kp-ob2-tablewrap">
+                                <table id="tableMatched" class="kp-ob2-table" style="width:100%">
+                                    <thead>
+                                    <tr>
+                                        <th style="width:42px;">
+                                            <input class="form-check-input check-all" type="checkbox"
+                                                   data-target="#tableMatched" aria-label="{% trans "Sayfadaki tümünü seç" %}">
+                                        </th>
+                                        <th>{% trans "Tarih" %}</th>
+                                        <th>{% trans "Banka" %}</th>
+                                        <th>{% trans "Karşı Taraf" %}</th>
+                                        <th>{% trans "Eşleşen Cari" %}</th>
+                                        <th>{% trans "Fatura" %}</th>
+                                        <th class="text-end">{% trans "Tutar" %}</th>
+                                        <th>{% trans "İşlemler" %}</th>
+                                    </tr>
+                                    </thead>
+                                    <tbody></tbody>
+                                </table>
+                            </div>
+                        </div>
+
+                        <!-- Komisyon raporu -->
+                        <div class="tab-pane fade" id="tab_commission_report" role="tabpanel">
+                            <div class="kp-ob2-cr" id="commReportSummary">
+                                <div class="kp-ob2-cr-card r"><div class="k">{% trans "Toplam Komisyon" %}</div><div class="v" id="crTotalComm">0,00 €</div></div>
+                                <div class="kp-ob2-cr-card"><div class="k">{% trans "Ort. Oran" %}</div><div class="v" id="crAvgRate">%0.00</div></div>
+                                <div class="kp-ob2-cr-card"><div class="k">{% trans "İşlem Sayısı" %}</div><div class="v" id="crTotalCount">0</div></div>
+                                <div class="kp-ob2-cr-card a"><div class="k">{% trans "Bekleyen Vade" %}</div><div class="v" id="crPendingMaturity">0,00 €</div></div>
+                            </div>
+                            <div class="kp-ob2-filters kp-ob2-cr-filters">
+                                <div class="kp-ob2-field">
+                                    <label for="crDateFrom">{% trans "Başlangıç" %}</label>
+                                    <input type="text" id="crDateFrom" class="form-control" placeholder="{% trans "Tarih" %}" style="width:140px">
+                                </div>
+                                <div class="kp-ob2-field">
+                                    <label for="crDateTo">{% trans "Bitiş" %}</label>
+                                    <input type="text" id="crDateTo" class="form-control" placeholder="{% trans "Tarih" %}" style="width:140px">
+                                </div>
+                                <div class="kp-ob2-field">
+                                    <label for="crBankAccountFilter">{% trans "POS Hesabı" %}</label>
+                                    <select id="crBankAccountFilter" class="form-select" style="width:200px">
+                                        <option value="">{% trans "Tümünü Göster" %}</option>
+                                    </select>
+                                </div>
+                                <button type="button" class="kp-ob2-btn kp-ob2-btn--primary" id="btnCrFilter">
+                                    <i class="fa-solid fa-filter"></i>{% trans "Filtrele" %}
+                                </button>
+                            </div>
+                            <div class="kp-ob2-tablewrap">
+                                <table id="tableCommReport" class="kp-ob2-table" style="width:100%">
+                                    <thead>
+                                    <tr>
+                                        <th>{% trans "Tarih" %}</th>
+                                        <th>{% trans "İşlem No" %}</th>
+                                        <th>{% trans "POS Hesabı" %}</th>
+                                        <th class="text-end">{% trans "Brüt Tutar" %}</th>
+                                        <th class="text-end">{% trans "Oran (%)" %}</th>
+                                        <th class="text-end">{% trans "Komisyon" %}</th>
+                                        <th class="text-end">{% trans "Net Tutar" %}</th>
+                                        <th>{% trans "Taksit" %}</th>
+                                        <th>{% trans "Vade" %}</th>
+                                    </tr>
+                                    </thead>
+                                    <tbody></tbody>
+                                </table>
+                            </div>
+                        </div>
+
                     </div>
                 </div>
             </div>
@@ -516,36 +672,34 @@
     <!-- ================================================================== -->
     <!-- MODAL: Manuel Eşleştirme                                          -->
     <!-- ================================================================== -->
-    <div class="modal fade" id="modalMatch" tabindex="-1" aria-hidden="true">
+    <div class="modal fade kp-form-modal" id="modalMatch" tabindex="-1" aria-hidden="true">
         <div class="modal-dialog modal-dialog-centered mw-700px">
             <div class="modal-content">
                 <div class="modal-header">
-                    <h3 class="modal-title fw-bold">Musteri Tani / Eslestir</h3>
-                    <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+                    <div class="kp-fm-icon" aria-hidden="true"><i class="fa-solid fa-user-tag"></i></div>
+                    <div class="kp-fm-heading">
+                        <h3 class="modal-title">{% trans "Müşteri Tanı / Eşleştir" %}</h3>
+                        <p class="kp-fm-subtitle">{% trans "Banka hareketini bir cariye bağlayın." %}</p>
+                    </div>
+                    <button type="button" class="kp-fm-close" data-bs-dismiss="modal" aria-label="{% trans "Kapat" %}">
+                        <i class="fa-solid fa-xmark"></i>
+                    </button>
                 </div>
-                <div class="modal-body py-5 px-lg-8">
+                <div class="modal-body">
 
                     <input type="hidden" id="matchTxnId">
 
                     <!-- İşlem Özeti -->
-                    <div class="detail-panel mb-5">
-                        <div class="row g-3">
-                            <div class="col-6">
-                                <div class="label">Karsi Taraf</div>
-                                <div class="value" id="matchOtherName">-</div>
-                            </div>
-                            <div class="col-6">
-                                <div class="label">Tutar</div>
-                                <div class="value" id="matchAmount">-</div>
-                            </div>
-                            <div class="col-6">
-                                <div class="label">VKN/TCKN</div>
-                                <div class="value" id="matchVkn">-</div>
-                            </div>
-                            <div class="col-6">
-                                <div class="label">Tarih</div>
-                                <div class="value" id="matchDate">-</div>
-                            </div>
+                    <div class="kp-mm-txn">
+                        <div class="min-w-0">
+                            <div class="kp-mm-lbl">{% trans "Karşı taraf" %}</div>
+                            <div class="kp-mm-name" id="matchOtherName">-</div>
+                            <div class="kp-mm-id">{% trans "VKN/TCKN:" %} <span id="matchVkn">-</span></div>
+                        </div>
+                        <div class="kp-mm-txn-amt">
+                            <div class="kp-mm-lbl">{% trans "Tutar" %}</div>
+                            <div class="kp-mm-amount" id="matchAmount">-</div>
+                            <div class="kp-mm-date" id="matchDate">-</div>
                         </div>
                     </div>
 
@@ -554,36 +708,36 @@
                         <div class="d-flex align-items-center gap-2">
                             <i class="fa-solid fa-lightbulb text-primary fs-3"></i>
                             <div>
-                                <strong>Oneri:</strong> <span id="matchSuggestName"></span>
+                                <strong>{% trans "Öneri:" %}</strong> <span id="matchSuggestName"></span>
                                 <span class="badge badge-light-primary ms-2" id="matchSuggestScore"></span>
                             </div>
                             <button type="button" class="btn btn-sm btn-primary ms-auto" id="btnUseSuggestion">
-                                Kullan
+                                {% trans "Kullan" %}
                             </button>
                         </div>
                     </div>
 
                     <!-- Cari Seçimi -->
                     <div class="mb-4">
-                        <label class="form-label fw-bold">Cari Musteri</label>
+                        <label class="form-label">{% trans "Cari Müşteri" %}</label>
                         <select id="matchCustomerSelect" class="form-select form-select-solid">
-                            <option value="">-- Cari Secin --</option>
+                            <option value="">{% trans "-- Cari Seçin --" %}</option>
                         </select>
                     </div>
 
                     <!-- Fatura Seçimi (opsiyonel) -->
                     <div class="mb-4">
-                        <label class="form-label fw-bold">Fatura (Opsiyonel)</label>
+                        <label class="form-label">{% trans "Fatura (Opsiyonel)" %}</label>
                         <select id="matchInvoiceSelect" class="form-select form-select-solid">
-                            <option value="">-- Fatura Secin --</option>
+                            <option value="">{% trans "-- Fatura Seçin --" %}</option>
                         </select>
                     </div>
 
                 </div>
                 <div class="modal-footer">
-                    <button type="button" class="btn btn-light" data-bs-dismiss="modal">Vazgec</button>
-                    <button type="button" class="btn btn-primary" id="btnMatchSave">
-                        <i class="fa-solid fa-user-check me-1"></i> Musteriyi Kaydet
+                    <button type="button" class="btn kp-fm-btn-ghost" data-bs-dismiss="modal">{% trans "Vazgeç" %}</button>
+                    <button type="button" class="btn kp-fm-btn-primary" id="btnMatchSave">
+                        <i class="fa-solid fa-user-check me-1"></i> {% trans "Müşteriyi Kaydet" %}
                     </button>
                 </div>
             </div>
@@ -593,59 +747,63 @@
     <!-- ================================================================== -->
     <!-- MODAL: Fatura Oluştur                                              -->
     <!-- ================================================================== -->
-    <div class="modal fade" id="modalInvoice" tabindex="-1" aria-hidden="true">
+    <div class="modal fade kp-form-modal" id="modalInvoice" tabindex="-1" aria-hidden="true">
         <div class="modal-dialog modal-dialog-centered mw-600px">
             <div class="modal-content">
                 <div class="modal-header">
-                    <h3 class="modal-title fw-bold">Tek Tikla e-Fatura</h3>
-                    <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+                    <div class="kp-fm-icon" aria-hidden="true"><i class="fa-solid fa-file-invoice"></i></div>
+                    <div class="kp-fm-heading">
+                        <h3 class="modal-title">{% trans "Tek Tıkla e-Fatura" %}</h3>
+                        <p class="kp-fm-subtitle">{% trans "Banka hareketinden fatura oluşturun." %}</p>
+                    </div>
+                    <button type="button" class="kp-fm-close" data-bs-dismiss="modal" aria-label="{% trans "Kapat" %}">
+                        <i class="fa-solid fa-xmark"></i>
+                    </button>
                 </div>
-                <div class="modal-body py-5 px-lg-8">
+                <div class="modal-body">
 
                     <input type="hidden" id="invTxnId">
 
-                    <div class="detail-panel mb-5">
-                        <div class="row g-3">
-                            <div class="col-6">
-                                <div class="label">Musteri</div>
-                                <div class="value" id="invCustomer">-</div>
-                            </div>
-                            <div class="col-6">
-                                <div class="label">Tutar (KDV Dahil)</div>
-                                <div class="value" id="invAmount">-</div>
-                            </div>
+                    <div class="kp-mm-txn">
+                        <div class="min-w-0">
+                            <div class="kp-mm-lbl">{% trans "Müşteri" %}</div>
+                            <div class="kp-mm-name" id="invCustomer">-</div>
+                        </div>
+                        <div class="kp-mm-txn-amt">
+                            <div class="kp-mm-lbl">{% trans "Tutar (KDV dahil)" %}</div>
+                            <div class="kp-mm-amount" id="invAmount">-</div>
                         </div>
                     </div>
 
                     <div class="mb-4">
-                        <label class="form-label fw-bold">KDV Orani (%)</label>
+                        <label class="form-label">{% trans "KDV Oranı (%)" %}</label>
                         <select id="invVatRate" class="form-select form-select-solid">
-                            <option value="19" selected>%19 (Varsayilan)</option>
+                            <option value="19" selected>{% trans "%19 (Varsayılan)" %}</option>
                             <option value="7">%7</option>
                             <option value="10">%10</option>
                             <option value="1">%1</option>
-                            <option value="0">%0 (KDV'siz)</option>
+                            <option value="0">{% trans "%0 (KDV'siz)" %}</option>
                         </select>
                     </div>
 
                     <div class="mb-4">
-                        <label class="form-label fw-bold">Kalem Aciklamasi</label>
+                        <label class="form-label">{% trans "Kalem Açıklaması" %}</label>
                         <input type="text" id="invItemDesc" class="form-control form-control-solid"
-                               value="Havale/EFT Tahsilati" placeholder="Fatura kalem aciklamasi">
+                               value="Havale/EFT Tahsilati" placeholder="{% trans "Fatura kalem açıklaması" %}">
                     </div>
 
                     <div class="form-check form-switch mb-3">
                         <input class="form-check-input" type="checkbox" id="invAutoSend" checked>
                         <label class="form-check-label" for="invAutoSend">
-                            Faturayi otomatik GIB'e gonder
+                            {% trans "Faturayı otomatik GİB'e gönder" %}
                         </label>
                     </div>
 
                 </div>
                 <div class="modal-footer">
-                    <button type="button" class="btn btn-light" data-bs-dismiss="modal">Vazgec</button>
-                    <button type="button" class="btn btn-danger" id="btnInvoiceCreate">
-                        <i class="fa-solid fa-file-invoice me-1"></i> Fatura Olustur
+                    <button type="button" class="btn kp-fm-btn-ghost" data-bs-dismiss="modal">{% trans "Vazgeç" %}</button>
+                    <button type="button" class="btn kp-fm-btn-primary" id="btnInvoiceCreate">
+                        <i class="fa-solid fa-file-invoice me-1"></i> {% trans "Fatura Oluştur" %}
                     </button>
                 </div>
             </div>
@@ -693,7 +851,7 @@
         // =====================================================================
 
         var dtConfig = {
-            dom: "rt<'bottom d-flex justify-content-between align-items-center mb-4'l p><'clear'>",
+            dom: "rt<'bottom kp-ob2-foot'l p><'clear'>",
             info: false,
             paging: true,
             pageLength: 25,
@@ -719,25 +877,29 @@
         function formatAmount(amt, plusMinus, currency) {
             var num = parseFloat(amt) || 0;
             var sign = plusMinus === 1 ? '+' : '-';
-            var cls = plusMinus === 1 ? 'text-success' : 'text-danger';
-            return '<span class="fw-bold ' + cls + '">' + sign +
-                num.toLocaleString('tr-TR', {minimumFractionDigits: 2}) +
-                ' ' + (currency || 'TRY') + '</span>';
+            var cls = plusMinus === 1 ? 'in' : 'out';
+            return '<span class="kp-ob2-amt ' + cls + '"><span class="v">' + sign +
+                num.toLocaleString((window.KP_LANG === 'en' ? 'en-GB' : 'tr-TR'), {minimumFractionDigits: 2}) +
+                ' ' + (currency || 'EUR') + '</span></span>';
         }
 
         function matchBadge(status, score) {
-            if (status === 'UNMATCHED') return '<span class="badge badge-light-warning">Islem Bekliyor</span>';
-            var label = status === 'AUTO' ? 'Otomatik' : 'Manuel';
+            if (status === 'UNMATCHED') return '<span class="kp-ob2-chip wait">{% tjs "İşlem Bekliyor" %}</span>';
+            var label = status === 'AUTO' ? '{% tjs "Otomatik" %}' : 'Manuel';
             var bar = '<div class="match-score-bar"><div class="fill bg-success" style="width:' + score + '%"></div></div>';
-            return '<span class="badge badge-light-success">' + label + '</span> ' + bar;
+            return '<span class="kp-ob2-chip ok">' + label + '</span>' + bar;
+        }
+
+        function strongCell(data) {
+            return '<div class="kp-ob2-c1">' + kpEscape(data || '-') + '</div>';
         }
 
         function payBadge(status) {
             var map = {
                 'UNPAID': '<span class="badge badge-light-danger">Odenmedi</span>',
-                'PARTIAL': '<span class="badge badge-light-warning">Kismi</span>',
-                'PAID': '<span class="badge badge-light-success">Odendi</span>',
-                'OVERPAID': '<span class="badge badge-light-info">Fazla</span>'
+                'PARTIAL': '<span class="badge badge-light-warning">{% tjs "Kismi" %}</span>',
+                'PAID': '<span class="badge badge-light-success">{% tjs "Odendi" %}</span>',
+                'OVERPAID': '<span class="badge badge-light-info">{% tjs "Fazla" %}</span>'
             };
             return map[status] || '';
         }
@@ -751,11 +913,11 @@
             // Müşteri Tanı / Tanımayı Kaldır
             if (row.match_status === 'UNMATCHED') {
                 html += '<button class="btn btn-icon btn-sm btn-light-primary toolbar-btn-size" ' +
-                    'onclick="openMatchModal(\'' + row.id + '\')" title="Musteri Tani">' +
+                    'onclick="openMatchModal(\'' + row.id + '\')" title="{% tjs "Müşteri Tanı" %}">' +
                     '<i class="fa-solid fa-user-plus fs-5"></i></button>';
             } else {
                 html += '<button class="btn btn-icon btn-sm btn-light-danger toolbar-btn-size" ' +
-                    'onclick="doUnmatch(\'' + row.id + '\')" title="Tanima Kaldir">' +
+                    'onclick="doUnmatch(\'' + row.id + '\')" title="{% tjs "Tanımayı Kaldır" %}">' +
                     '<i class="fa-solid fa-user-minus fs-5"></i></button>';
             }
 
@@ -764,7 +926,7 @@
                 var amt = parseFloat(row.amount) || 0;
                 var url = CREATE_FREE_URL + '?bank_txn_id=' + row.id + '&amount=' + amt.toFixed(2);
                 html += '<a href="' + url + '" class="btn btn-icon btn-sm btn-light-success toolbar-btn-size" ' +
-                    'title="Fatura Kes">' +
+                    'title="{% tjs "Fatura Kes" %}">' +
                     '<i class="fa-solid fa-file-invoice fs-5"></i></a>';
             }
 
@@ -805,14 +967,14 @@
                         return matchBadge(data.match_status, data.match_score);
                     }
                 },
-                {data: 'doc_date'},
-                {data: 'bank_name'},
-                {data: 'other_name'},
+                {data: 'doc_date', className: 'text-nowrap'},
+                {data: 'bank_name', render: strongCell},
+                {data: 'other_name', render: strongCell},
                 {
                     data: 'note',
                     render: function (data) {
                         if (!data || data === '-') return '-';
-                        return data.length > 50 ? data.substring(0, 50) + '...' : data;
+                        return kpEscape(data.length > 50 ? data.substring(0, 50) + '...' : data);
                     }
                 },
                 {
@@ -830,6 +992,7 @@
             ],
             createdRow: function (row, data) {
                 $(row).addClass(data.plus_minus === 1 ? 'type-incoming' : 'type-outgoing');
+                $(row).addClass(data.match_status !== 'UNMATCHED' ? 'ob2-r-ok' : (data.plus_minus === 1 ? 'ob2-r-wait' : ''));
             }
         }));
 
@@ -854,15 +1017,15 @@
                         return '<input class="form-check-input row-check" type="checkbox" value="' + data + '">';
                     }
                 },
-                {data: 'doc_date'},
-                {data: 'bank_name'},
-                {data: 'other_name'},
-                {data: 'other_vkn_tckn'},
+                {data: 'doc_date', className: 'text-nowrap'},
+                {data: 'bank_name', render: strongCell},
+                {data: 'other_name', render: strongCell},
+                {data: 'other_vkn_tckn', render: kpText},
                 {
                     data: 'note',
                     render: function (data) {
                         if (!data || data === '-') return '-';
-                        return data.length > 40 ? data.substring(0, 40) + '...' : data;
+                        return kpEscape(data.length > 40 ? data.substring(0, 40) + '...' : data);
                     }
                 },
                 {
@@ -875,13 +1038,13 @@
                     data: null, orderable: false, className: 'text-center',
                     render: function (data) {
                         return '<button class="btn btn-icon btn-sm btn-light-primary toolbar-btn-size" ' +
-                            'onclick="openMatchModal(\'' + data.id + '\')" title="Eslesme">' +
+                            'onclick="openMatchModal(\'' + data.id + '\')" title="{% tjs "Eşleştir" %}">' +
                             '<i class="fa-solid fa-link fs-5"></i></button>';
                     }
                 }
             ],
             createdRow: function (row) {
-                $(row).addClass('type-incoming');
+                $(row).addClass('type-incoming ob2-r-wait');
             }
         }));
 
@@ -906,20 +1069,20 @@
                         return '<input class="form-check-input row-check" type="checkbox" value="' + data + '">';
                     }
                 },
-                {data: 'doc_date'},
-                {data: 'bank_name'},
-                {data: 'other_name'},
+                {data: 'doc_date', className: 'text-nowrap'},
+                {data: 'bank_name', render: strongCell},
+                {data: 'other_name', render: strongCell},
                 {
                     data: 'customer',
                     render: function (data) {
-                        return data ? data.name : '-';
+                        return data ? '<span class="kp-ob2-chip ok">' + kpEscape(data.name) + '</span>' : '-';
                     }
                 },
                 {
                     data: 'invoice',
                     render: function (data) {
                         if (!data) return '-';
-                        return '<span class="text-primary">' + data.invoice_no + '</span>';
+                        return '<span class="kp-ob2-chip info">' + kpEscape(data.invoice_no) + '</span>';
                     }
                 },
                 {
@@ -936,6 +1099,26 @@
                 }
             ]
         }));
+
+        // Durum şeridi: her sayı, açtığı sekmedeki listenin kayıt sayısıdır
+        [[dtAll, '#obKpiTotal'], [dtUnmatched, '#obKpiWaiting'], [dtMatched, '#obKpiMatched']].forEach(function (pair) {
+            pair[0].on('draw', function () {
+                $(pair[1]).text(pair[0].page.info().recordsDisplay.toLocaleString((window.KP_LANG === 'en' ? 'en-GB' : 'tr-TR')));
+            });
+        });
+
+        function syncKpiBar() {
+            var current = $('.kp-ob2-tab.active').attr('href');
+            $('#obKpiBar .kp-ob2-kpi-item').each(function () {
+                $(this).toggleClass('is-on', $(this).data('tab') === current);
+            });
+        }
+
+        $('#obKpiBar .kp-ob2-kpi-item').on('click', function () {
+            bootstrap.Tab.getOrCreateInstance(document.querySelector('.kp-ob2-tab[href="' + $(this).data('tab') + '"]')).show();
+        });
+        $('.kp-ob2-tab').on('shown.bs.tab', syncKpiBar);
+        syncKpiBar();
 
         function reloadAllTables() {
             dtAll.ajax.reload(null, false);
@@ -1019,8 +1202,8 @@
             }
 
             Swal.fire({
-                title: 'Guncelleniyor...',
-                html: 'Banka hareketleri e-Surec\'ten aliniyor.',
+                title: '{% tjs "Güncelleniyor..." %}',
+                html: '{% tjs "Banka hareketleri e-Süreç'ten alınıyor." %}',
                 allowOutsideClick: false,
                 didOpen: function () {
                     Swal.showLoading();
@@ -1049,15 +1232,15 @@
                             // Başarılı sorgu, veri yok → bilgilendirme (info)
                             Swal.fire({
                                 toast: true, position: 'top-end', icon: 'info',
-                                title: 'Secilen tarih araliginda yeni banka hareketi bulunamadi.',
+                                title: '{% tjs "Seçilen tarih aralığında yeni banka hareketi bulunamadı." %}',
                                 showConfirmButton: false, timer: 5000
                             });
                         } else {
                             // Başarılı sorgu, veri var
                             Swal.fire({
                                 toast: true, position: 'top-end', icon: 'success',
-                                title: syncCount + ' hareket guncellendi, ' +
-                                    autoMatched + ' musteri otomatik tanindi.',
+                                title: syncCount + ' {% tjs "hareket güncellendi," %}' +
+                                    autoMatched + ' {% tjs "müşteri otomatik tanındı." %}',
                                 showConfirmButton: false, timer: 4000
                             });
                         }
@@ -1068,22 +1251,22 @@
                             // Entegrasyon / yetki / paket hatası → özel uyarı
                             Swal.fire({
                                 icon: 'warning',
-                                title: 'Acik Bankacilik Entegrasyonu',
-                                html: '<p>Mysoft tarafinda <strong>Acik Bankacilik entegrasyonunuz aktif degil</strong> veya banka bilgileriniz eksik.</p>' +
-                                    '<p class="text-muted mt-2" style="font-size:0.9em;">Lutfen Mysoft panelinizden Acik Bankacilik paketinizin aktif oldugunu ve banka hesap bilgilerinizin dogru tanimlandigini kontrol edin.</p>',
-                                confirmButtonText: 'Tamam'
+                                title: '{% tjs "Açık Bankacılık Entegrasyonu" %}',
+                                html: '<p>{% tjs "Mysoft tarafında" %} <strong>{% tjs "Açık Bankacılık entegrasyonunuz aktif değil" %}</strong> {% tjs "veya banka bilgileriniz eksik." %}</p>' +
+                                    '<p class="text-muted mt-2" style="font-size:0.9em;">{% tjs "Lütfen Mysoft panelinizden Açık Bankacılık paketinizin aktif olduğunu ve banka hesap bilgilerinizin doğru tanımlandığını kontrol edin." %}</p>',
+                                confirmButtonText: '{% tjs "Tamam" %}'
                             });
                         } else if (errorType === 'connection_error') {
                             // Bağlantı / sunucu hatası → tekrar dene
                             Swal.fire({
                                 icon: 'error',
-                                title: 'Baglanti Hatasi',
-                                text: res.msg || 'e-Surec banka servisi ile baglanti kurulamadi. Lutfen daha sonra tekrar deneyin.',
-                                confirmButtonText: 'Tamam'
+                                title: '{% tjs "Bağlantı Hatası" %}',
+                                text: res.msg || '{% tjs "e-Süreç banka servisi ile bağlantı kurulamadı. Lütfen daha sonra tekrar deneyin." %}',
+                                confirmButtonText: '{% tjs "Tamam" %}'
                             });
                         } else {
                             // Diğer hatalar
-                            Swal.fire('Hata', res.msg || 'Banka hareketleri alinamadi.', 'error');
+                            Swal.fire('{% tjs "Hata" %}', res.msg || '{% tjs "Banka hareketleri alınamadı." %}', 'error');
                         }
                     }
                     reloadAllTables();
@@ -1092,9 +1275,9 @@
                     Swal.close();
                     Swal.fire({
                         icon: 'error',
-                        title: 'Baglanti Hatasi',
-                        text: 'Sunucu ile iletisim kurulamadi. Lutfen internet baglantinizi kontrol edip tekrar deneyin.',
-                        confirmButtonText: 'Tamam'
+                        title: '{% tjs "Bağlantı Hatası" %}',
+                        text: '{% tjs "Sunucu ile iletişim kurulamadı. Lütfen internet bağlantınızı kontrol edip tekrar deneyin." %}',
+                        confirmButtonText: '{% tjs "Tamam" %}'
                     });
                 }
             });
@@ -1106,17 +1289,17 @@
 
         $('#btnAutoMatch').on('click', function () {
             Swal.fire({
-                title: 'Otomatik Musteri Tanima',
-                text: 'Bekleyen tum gelen hareketler icin musteri tanima yapilacak.',
+                title: '{% tjs "Otomatik Müşteri Tanıma" %}',
+                text: '{% tjs "Bekleyen tüm gelen hareketler için müşteri tanıma yapılacak." %}',
                 icon: 'question',
                 showCancelButton: true,
-                confirmButtonText: 'Baslat',
-                cancelButtonText: 'Vazgec'
+                confirmButtonText: '{% tjs "Başlat" %}',
+                cancelButtonText: '{% tjs "Vazgeç" %}'
             }).then(function (r) {
                 if (!r.isConfirmed) return;
 
                 Swal.fire({
-                    title: 'Musteriler taniniyor...', allowOutsideClick: false,
+                    title: '{% tjs "Müşteriler tanınıyor..." %}', allowOutsideClick: false,
                     didOpen: function () {
                         Swal.showLoading();
                     }
@@ -1130,17 +1313,17 @@
                         if (res.result) {
                             Swal.fire({
                                 toast: true, position: 'top-end', icon: 'success',
-                                title: res.msg || 'Tamamlandi.',
+                                title: res.msg || '{% tjs "Tamamlandı." %}',
                                 showConfirmButton: false, timer: 3000
                             });
                         } else {
-                            Swal.fire('Hata', res.msg, 'error');
+                            Swal.fire('{% tjs "Hata" %}', res.msg, 'error');
                         }
                         reloadAllTables();
                     },
                     error: function () {
                         Swal.close();
-                        Swal.fire('Hata', 'Sunucu hatasi.', 'error');
+                        Swal.fire('{% tjs "Hata" %}', '{% tjs "Sunucu hatası." %}', 'error');
                     }
                 });
             });
@@ -1153,17 +1336,17 @@
         $('#btnMarkRead').on('click', function () {
             var ids = getSelectedIds();
             if (!ids.length) {
-                Swal.fire('Uyari', 'Lutfen islem yapilacak kayitlari secin.', 'warning');
+                Swal.fire('{% tjs "Uyarı" %}', '{% tjs "Lütfen işlem yapılacak kayıtları seçin." %}', 'warning');
                 return;
             }
 
             Swal.fire({
-                title: 'Okundu Isaretle',
-                html: '<b>' + ids.length + '</b> kayit Mysoft\'ta okundu olarak isaretlenecek.',
+                title: '{% tjs "Okundu İşaretle" %}',
+                html: '<b>' + ids.length + '</b> {% tjs "kayıt Mysoft'ta okundu olarak işaretlenecek." %}',
                 icon: 'question',
                 showCancelButton: true,
-                confirmButtonText: 'Isaretle',
-                cancelButtonText: 'Vazgec'
+                confirmButtonText: '{% tjs "İşaretle" %}',
+                cancelButtonText: '{% tjs "Vazgeç" %}'
             }).then(function (r) {
                 if (!r.isConfirmed) return;
 
@@ -1179,12 +1362,12 @@
                                 title: res.msg, showConfirmButton: false, timer: 3000
                             });
                         } else {
-                            Swal.fire('Hata', res.msg, 'error');
+                            Swal.fire('{% tjs "Hata" %}', res.msg, 'error');
                         }
                         reloadAllTables();
                     },
                     error: function () {
-                        Swal.fire('Hata', 'Sunucu hatasi.', 'error');
+                        Swal.fire('{% tjs "Hata" %}', '{% tjs "Sunucu hatası." %}', 'error');
                     }
                 });
             });
@@ -1199,8 +1382,8 @@
         function openMatchModal(txnId) {
             _currentMatchTxn = null;
             $('#matchTxnId').val(txnId);
-            $('#matchCustomerSelect').html('<option value="">-- Cari Secin --</option>');
-            $('#matchInvoiceSelect').html('<option value="">-- Fatura Secin --</option>');
+            $('#matchCustomerSelect').html('<option value="">{% tjs "-- Cari Seçin --" %}</option>');
+            $('#matchInvoiceSelect').html('<option value="">{% tjs "-- Fatura Seçin --" %}</option>');
             $('#matchSuggestion').addClass('d-none');
 
             // İşlem verisini tablodan bul
@@ -1224,7 +1407,7 @@
 
             // Cari listesini yükle (get-customers: direkt array döner)
             $.get(URLS.getCustomers, function (data) {
-                var opts = '<option value="">-- Cari Secin --</option>';
+                var opts = '<option value="">{% tjs "-- Cari Seçin --" %}</option>';
                 if (Array.isArray(data)) {
                     data.forEach(function (c) {
                         var fullName = (c.first_name || '') + ' ' + (c.last_name || '');
@@ -1259,7 +1442,7 @@
         // Cari seçilince fatura listesini müşteri adına göre search ile yükle
         $('#matchCustomerSelect').on('change', function () {
             var cid = $(this).val();
-            $('#matchInvoiceSelect').html('<option value="">-- Fatura Secin --</option>');
+            $('#matchInvoiceSelect').html('<option value="">{% tjs "-- Fatura Seçin --" %}</option>');
             if (!cid) return;
 
             // Seçilen müşterinin adını option'dan parse et
@@ -1278,12 +1461,12 @@
                     status: 'ISSUED,APPROVED,SENT'
                 },
                 success: function (res) {
-                    var opts = '<option value="">-- Fatura Secin (opsiyonel) --</option>';
+                    var opts = '<option value="">{% tjs "-- Fatura Seçin (opsiyonel) --" %}</option>';
                     if (res.data && res.data.length) {
                         res.data.forEach(function (inv) {
                             opts += '<option value="' + inv.id + '">' +
                                 (inv.invoice_no || '-') + ' | ' +
-                                parseFloat(inv.grand_total || 0).toFixed(2) + ' TL | ' +
+                                parseFloat(inv.grand_total || 0).toFixed(2) + ' € | ' +
                                 (inv.customer || '-') +
                                 '</option>';
                         });
@@ -1300,7 +1483,7 @@
             var invoiceId = $('#matchInvoiceSelect').val();
 
             if (!customerId && !invoiceId) {
-                Swal.fire('Uyari', 'Musteri veya fatura secmelisiniz.', 'warning');
+                Swal.fire('{% tjs "Uyarı" %}', '{% tjs "Müşteri veya fatura seçmelisiniz." %}', 'warning');
                 return;
             }
 
@@ -1321,12 +1504,12 @@
                             title: res.msg, showConfirmButton: false, timer: 3000
                         });
                     } else {
-                        Swal.fire('Hata', res.msg, 'error');
+                        Swal.fire('{% tjs "Hata" %}', res.msg, 'error');
                     }
                     reloadAllTables();
                 },
                 error: function () {
-                    Swal.fire('Hata', 'Sunucu hatasi.', 'error');
+                    Swal.fire('{% tjs "Hata" %}', '{% tjs "Sunucu hatası." %}', 'error');
                 }
             });
         });
@@ -1337,12 +1520,12 @@
 
         function doUnmatch(txnId) {
             Swal.fire({
-                title: 'Musteri Tanimayi Kaldir',
-                text: 'Bu hareketin musteri ve fatura iliskisi kaldirilacak.',
+                title: '{% tjs "Müşteri Tanımayı Kaldır" %}',
+                text: '{% tjs "Bu hareketin müşteri ve fatura ilişkisi kaldırılacak." %}',
                 icon: 'warning',
                 showCancelButton: true,
-                confirmButtonText: 'Kaldir',
-                cancelButtonText: 'Vazgec'
+                confirmButtonText: '{% tjs "Kaldır" %}',
+                cancelButtonText: '{% tjs "Vazgeç" %}'
             }).then(function (r) {
                 if (!r.isConfirmed) return;
 
@@ -1358,12 +1541,12 @@
                                 title: res.msg, showConfirmButton: false, timer: 3000
                             });
                         } else {
-                            Swal.fire('Hata', res.msg, 'error');
+                            Swal.fire('{% tjs "Hata" %}', res.msg, 'error');
                         }
                         reloadAllTables();
                     },
                     error: function () {
-                        Swal.fire('Hata', 'Sunucu hatasi.', 'error');
+                        Swal.fire('{% tjs "Hata" %}', '{% tjs "Sunucu hatası." %}', 'error');
                     }
                 });
             });
@@ -1376,7 +1559,7 @@
         function openInvoiceModal(txnId) {
             $('#invTxnId').val(txnId);
             $('#invVatRate').val('19');
-            $('#invItemDesc').val('Havale/EFT Tahsilati');
+            $('#invItemDesc').val('{% tjs "Havale/EFT Tahsilati" %}');
             $('#invAutoSend').prop('checked', true);
 
             // İşlem verisini tablodan bul
@@ -1399,12 +1582,12 @@
         $('#btnInvoiceCreate').on('click', function () {
             var txnId = $('#invTxnId').val();
             var vatRate = parseInt($('#invVatRate').val()) || 20;
-            var itemDesc = $('#invItemDesc').val().trim() || 'Havale/EFT Tahsilati';
+            var itemDesc = $('#invItemDesc').val().trim() || '{% tjs "Havale/EFT Tahsilati" %}';
             var autoSend = $('#invAutoSend').is(':checked');
 
             Swal.fire({
-                title: 'Fatura Olusturuluyor...',
-                html: autoSend ? 'Fatura olusturulup GIB\'e gonderilecek.' : 'Fatura taslagi olusturuluyor.',
+                title: '{% tjs "Fatura Oluşturuluyor..." %}',
+                html: autoSend ? '{% tjs "Fatura oluşturulup GİB'e gönderilecek." %}' : '{% tjs "Fatura taslağı oluşturuluyor." %}',
                 allowOutsideClick: false,
                 didOpen: function () {
                     Swal.showLoading();
@@ -1426,25 +1609,25 @@
                     bootstrap.Modal.getInstance(document.getElementById('modalInvoice')).hide();
 
                     if (res.result) {
-                        var msg = res.msg || 'Fatura olusturuldu.';
+                        var msg = res.msg || '{% tjs "Fatura oluşturuldu." %}';
                         if (res.invoice_no) msg += ' (' + res.invoice_no + ')';
                         Swal.fire({
                             toast: true, position: 'top-end', icon: 'success',
                             title: msg, showConfirmButton: false, timer: 4000
                         });
                     } else {
-                        Swal.fire('Hata', res.msg || 'Fatura olusturulamadi.', 'error');
+                        Swal.fire('{% tjs "Hata" %}', res.msg || '{% tjs "Fatura oluşturulamadı." %}', 'error');
                     }
                     reloadAllTables();
                 },
                 error: function (xhr) {
                     Swal.close();
-                    var msg = 'Sunucu hatasi.';
+                    var msg = '{% tjs "Sunucu hatası." %}';
                     try {
                         msg = JSON.parse(xhr.responseText).msg || msg;
                     } catch (e) {
                     }
-                    Swal.fire('Hata', msg, 'error');
+                    Swal.fire('{% tjs "Hata" %}', msg, 'error');
                 }
             });
         });
@@ -1468,7 +1651,7 @@
                     if (json.summary) {
                         var tc = parseFloat(json.summary.total_commission) || 0;
                         var ar = parseFloat(json.summary.avg_rate) || 0;
-                        $('#crTotalComm').text(tc.toFixed(2).replace('.', ',') + ' ₺');
+                        $('#crTotalComm').text(tc.toFixed(2).replace('.', ',') + ' €');
                         $('#crAvgRate').text('%' + ar.toFixed(2));
                         $('#crTotalCount').text(json.summary.total_count || 0);
                     }
@@ -1482,19 +1665,19 @@
                     render: function (data) {
                         if (!data) return '-';
                         return '<span class="badge badge-light-primary fw-bold js-open-process-modal"'
-                            + ' data-process-no="' + data + '"'
+                            + ' data-process-no="' + kpEscape(data) + '"'
                             + ' style="cursor:pointer;letter-spacing:.3px;"'
-                            + ' title="İşlem röntgenini aç">' + data + '</span>';
+                            + ' title="{% tjs "İşlem röntgenini aç" %}">' + kpEscape(data) + '</span>';
                     }
                 },
                 {
                     data: null, render: function (d) {
-                        return (d.bank_account || '-') + (d.bank_name ? '<br><small class="text-muted">' + d.bank_name + '</small>' : '');
+                        return kpEscape(d.bank_account || '-') + (d.bank_name ? '<br><small class="text-muted">' + kpEscape(d.bank_name) + '</small>' : '');
                     }
                 },
                 {
                     data: 'amount', className: 'text-end', render: function (d) {
-                        return parseFloat(d).toFixed(2).replace('.', ',') + ' ₺';
+                        return parseFloat(d).toFixed(2).replace('.', ',') + ' €';
                     }
                 },
                 {
@@ -1504,17 +1687,17 @@
                 },
                 {
                     data: 'commission_amount', className: 'text-end fw-bold text-danger', render: function (d) {
-                        return d !== '-' ? parseFloat(d).toFixed(2).replace('.', ',') + ' ₺' : '-';
+                        return d !== '-' ? parseFloat(d).toFixed(2).replace('.', ',') + ' €' : '-';
                     }
                 },
                 {
                     data: 'net_amount', className: 'text-end text-success', render: function (d) {
-                        return d !== '-' ? parseFloat(d).toFixed(2).replace('.', ',') + ' ₺' : '-';
+                        return d !== '-' ? parseFloat(d).toFixed(2).replace('.', ',') + ' €' : '-';
                     }
                 },
                 {
                     data: 'installment', render: function (d) {
-                        return d > 1 ? d + ' Taksit' : 'Tek Cekim';
+                        return d > 1 ? d + ' {% tjs "Taksit" %}' : '{% tjs "Tek Çekim" %}';
                     }
                 },
                 {data: 'maturity_date'}
@@ -1535,7 +1718,7 @@
                     var sel = $('#crBankAccountFilter');
                     sel.find('option:gt(0)').remove();
                     res.data.forEach(function (a) {
-                        sel.append('<option value="' + a.id + '">' + a.name + ' (' + (a.bank_name || '') + ')</option>');
+                        sel.append('<option value="' + a.id + '">' + kpEscape(a.name) + ' (' + kpEscape(a.bank_name) + ')</option>');
                     });
                 }
             });

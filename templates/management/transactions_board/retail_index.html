@@ -1,6 +1,8 @@
 {% extends 'management/transactions_board/base.html' %}
+{% load i18n kp_i18n %}
 {% load static %}
 {% block header %}
+    <link href="{% static 'management/css/kp-pos-shell.css' %}?v=20261214b" rel="stylesheet" type="text/css"/>
 
     <style>
         .perakende-container {
@@ -1934,95 +1936,1187 @@
             display: block !important;
         }
 
+        /* ══ DE: Türk versiyonu POS yerleşimi (2026-12-14) ══
+           Üst bar + sol ikon şeridi (kp-pos-shell.css), solda ürün kartları, sağda
+           giriş formu / sepet / özet / ödeme. id, name, onclick ve JS aynıdır. */
+        .retail-pos-page {
+            --rx-line: #2F4468;
+            --rx-panel: rgba(26, 37, 58, .95);
+            --rx-ink: #E3EAF2;
+            --rx-dim: #A9B6C8;
+            --rx-gold: #FFD700;
+            padding: 10px 13px !important;
+            overflow-x: hidden !important;
+            overflow-y: auto !important;
+            height: auto !important;
+            max-height: none !important;
+        }
+
+        .retail-pos-page .rtx-grid {
+            display: grid;
+            grid-template-columns: minmax(0, 43fr) minmax(0, 57fr);
+            gap: 10px;
+            min-height: 100%;
+        }
+
+        .retail-pos-page .rtx-left,
+        .retail-pos-page .rtx-right {
+            min-width: 0;
+            display: flex;
+            flex-direction: column;
+            gap: 10px;
+        }
+
+        .retail-pos-page .retail-card,
+        .retail-pos-page .retail-card.summary {
+            background: var(--rx-panel);
+            border: 1px solid rgba(255, 255, 255, .06);
+            border-radius: 12px;
+            box-shadow: none;
+            backdrop-filter: none;
+            padding: 10px 12px !important;
+            margin: 0 !important;
+            min-height: 0;
+            height: auto !important;
+            max-height: none;
+            overflow: visible;
+            color: var(--rx-ink);
+        }
+
+        .retail-pos-page .retail-h5 {
+            background: none;
+            padding: 0;
+            margin: 0;
+            font-size: 12px;
+            font-weight: 800;
+            letter-spacing: .8px;
+            text-transform: uppercase;
+            color: var(--rx-ink);
+            -webkit-text-fill-color: currentColor;
+            white-space: nowrap;
+        }
+
+        .retail-pos-page .retail-h5 i {
+            color: var(--rx-gold);
+            font-size: 14px !important;
+        }
+
+        .retail-pos-page .form-label {
+            color: var(--rx-dim) !important;
+            font-size: 12px !important;
+            font-weight: 600 !important;
+            letter-spacing: .2px;
+            margin-bottom: 4px;
+        }
+
+        .retail-pos-page .form-control,
+        .retail-pos-page .form-select {
+            height: 38px !important;
+            min-height: 38px;
+            padding: 5px 10px !important;
+            font-size: 13px !important;
+            font-weight: 600;
+            line-height: 1.3 !important;
+            background-color: rgba(255, 255, 255, .04);
+            border: 1px solid var(--rx-line);
+            border-radius: 10px;
+            color: var(--rx-ink);
+            box-shadow: none;
+        }
+
+        .retail-pos-page .form-control:focus,
+        .retail-pos-page .form-select:focus {
+            border-color: rgba(255, 215, 0, .55);
+            box-shadow: 0 0 0 3px rgba(255, 215, 0, .12);
+        }
+
+        .retail-pos-page .form-select option {
+            background: #1A253A;
+            color: var(--rx-ink);
+        }
+
+        /* ── Ürünler: arama, yatay kategori şeridi, kart ızgarası ── */
+        .retail-pos-page .rtx-products {
+            display: flex;
+            flex-direction: column;
+            gap: 10px;
+            max-height: 100%;
+        }
+
+        .retail-pos-page .rtx-head {
+            display: flex;
+            align-items: center;
+            gap: 14px;
+        }
+
+        .retail-pos-page .rtx-search {
+            position: relative;
+            flex: 1 1 auto;
+        }
+
+        .retail-pos-page .rtx-search > i {
+            position: absolute;
+            left: 12px;
+            top: 50%;
+            transform: translateY(-50%);
+            font-size: 13px !important;
+            padding: 0;
+            color: var(--rx-dim);
+            z-index: 2;
+            pointer-events: none;
+        }
+
+        .retail-pos-page .rtx-search .form-control {
+            max-width: none;
+            width: 100%;
+            padding-left: 34px !important;
+        }
+
+        .retail-pos-page #categoryList {
+            display: flex;
+            flex: 0 0 auto;
+            gap: 6px;
+            max-height: none;
+            overflow-x: auto;
+            overflow-y: hidden;
+            padding-bottom: 6px;
+            scrollbar-width: thin;
+            scrollbar-color: rgba(255, 215, 0, .35) transparent;
+        }
+
+        .retail-pos-page .category-item {
+            width: auto;
+            flex: 0 0 auto;
+            height: 30px;
+            padding: 0 13px;
+            margin: 0;
+            border-radius: 999px;
+            border: 1px solid var(--rx-line);
+            background: rgba(255, 255, 255, .03);
+            box-shadow: none;
+            backdrop-filter: none;
+            color: var(--rx-ink);
+            font-size: 12px;
+            font-weight: 600;
+            line-height: 1;
+            white-space: nowrap;
+        }
+
+        .retail-pos-page .category-item:hover {
+            transform: none;
+            box-shadow: none;
+            border-color: rgba(255, 215, 0, .45);
+        }
+
+        .retail-pos-page .category-item.selected {
+            background: var(--rx-gold);
+            border-color: #FFB400;
+            color: #10192A;
+            font-weight: 700;
+            box-shadow: none;
+        }
+
+        .retail-pos-page #productList {
+            max-height: none;
+            min-height: 0;
+            overflow-y: auto;
+            overflow-x: hidden;
+            padding: 0 2px 0 0;
+        }
+
+        .retail-pos-page #productList > p {
+            margin: 18px 0;
+            text-align: center;
+            font-size: 13px;
+            color: var(--rx-dim);
+        }
+
+        /* Yükleniyor / hata / boş durumu ve "Daha fazla" düğmesi (Türkiye düzeni) */
+        .retail-pos-page #productList > p.rt-state-loading::before {
+            content: "";
+            display: inline-block;
+            width: 14px;
+            height: 14px;
+            margin-right: 8px;
+            vertical-align: -2px;
+            border: 2px solid rgba(255, 215, 0, .25);
+            border-top-color: var(--rx-gold);
+            border-radius: 50%;
+            animation: rtSpin .8s linear infinite;
+        }
+
+        @keyframes rtSpin { to { transform: rotate(360deg); } }
+
+        .retail-pos-page .rt-list-more {
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 8px;
+            width: 100%;
+            margin-top: 8px;
+            padding: 9px 12px;
+            border: 1px solid rgba(255, 255, 255, .12);
+            border-radius: 10px;
+            background: rgba(255, 255, 255, .04);
+            color: var(--rx-dim);
+            font-size: .8rem;
+            font-weight: 600;
+            flex: none;
+        }
+
+        .retail-pos-page .rt-list-more[hidden] { display: none; }
+
+        .retail-pos-page .rt-list-more:hover {
+            border-color: rgba(255, 215, 0, .35);
+            color: #fff;
+        }
+
+        .retail-pos-page .product-list {
+            display: grid;
+            grid-template-columns: repeat(auto-fill, minmax(122px, 1fr));
+            gap: 8px;
+        }
+
+        .retail-pos-page .product-item {
+            flex-direction: column;
+            justify-content: flex-start;
+            gap: 5px;
+            min-height: 121px;
+            margin: 0;
+            padding: 10px 8px;
+            border: 1px solid var(--rx-line);
+            border-radius: 12px;
+            background: var(--rx-panel);
+            backdrop-filter: none;
+            text-align: center;
+        }
+
+        .retail-pos-page .product-item::before {
+            content: '\f3a5';
+            font-family: 'Font Awesome 6 Free', 'Font Awesome 5 Free';
+            font-weight: 900;
+            font-size: 17px;
+            flex: 0 0 44px;
+            width: 44px;
+            height: 44px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            color: var(--rx-dim);
+            border: 1px solid rgba(255, 215, 0, .45);
+            border-radius: 10px;
+            background: rgba(255, 255, 255, .03);
+        }
+
+        .retail-pos-page .product-item:hover {
+            transform: translateY(-1px);
+            border-color: rgba(255, 215, 0, .45);
+            box-shadow: 0 4px 12px rgba(0, 0, 0, .3);
+        }
+
+        .retail-pos-page .product-name {
+            width: 100%;
+            text-align: center;
+            font-size: 12.5px;
+            font-weight: 700;
+            line-height: 1.25;
+            white-space: normal;
+            display: -webkit-box;
+            -webkit-line-clamp: 2;
+            -webkit-box-orient: vertical;
+            overflow: hidden;
+        }
+
+        .retail-pos-page .product-item .stock-info {
+            margin-top: auto;
+            padding: 0;
+            border: 0;
+            background: none;
+            box-shadow: none;
+            font-size: 11.5px;
+            font-weight: 700;
+            color: var(--rx-gold);
+        }
+
+        .retail-pos-page .product-item .stock-info[style*="color"] {
+            color: #F87171 !important;
+        }
+
+        /* ── Giriş formu ── */
+        .retail-pos-page #add-form {
+            display: grid;
+            grid-template-columns: minmax(150px, 31%) minmax(0, 1fr);
+            gap: 10px;
+        }
+
+        .retail-pos-page .operation-buttons {
+            grid-column: 1 / -1;
+            display: grid;
+            grid-template-columns: repeat(3, minmax(0, 1fr));
+            gap: 8px;
+            margin: 0;
+        }
+
+        .retail-pos-page .operation-buttons button {
+            height: 41px;
+            padding: 0 10px !important;
+            font-size: 14px !important;
+            border-radius: 10px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 7px;
+        }
+
+        .retail-pos-page .operation-buttons button i {
+            font-size: 14px !important;
+            margin: 0;
+            color: inherit;
+        }
+
+        .retail-pos-page .rtx-picked {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            min-width: 0;
+            padding: 8px 10px;
+            border: 1px solid rgba(255, 255, 255, .06);
+            border-radius: 10px;
+            background: rgba(255, 255, 255, .025);
+        }
+
+        .retail-pos-page .rtx-picked-thumb {
+            flex: 0 0 36px;
+            width: 36px;
+            height: 36px;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            border-radius: 9px;
+            border: 1px solid var(--rx-line);
+            background: rgba(255, 255, 255, .04);
+        }
+
+        .retail-pos-page .rtx-picked-thumb i {
+            font-size: 15px !important;
+            color: var(--rx-dim);
+        }
+
+        .retail-pos-page #retail_title {
+            min-width: 0;
+            display: block;
+            white-space: normal;
+            overflow-wrap: anywhere;
+            text-transform: none;
+            letter-spacing: .1px;
+            font-size: 13px;
+            line-height: 1.3;
+        }
+
+        .retail-pos-page #retail_title i {
+            display: none;
+        }
+
+        .retail-pos-page .rtx-fields {
+            display: grid;
+            grid-template-columns: repeat(12, minmax(0, 1fr));
+            gap: 8px 10px;
+            align-items: end;
+        }
+
+        /* Panelleri JS inline display ile açıp kapatır; açıkken çocukları ızgaraya katılır. */
+        .retail-pos-page #metalPricePanel,
+        .retail-pos-page #foreignPricePanel,
+        .retail-pos-page .ekle-row {
+            display: contents;
+        }
+
+        .retail-pos-page .rtx-fields [class*="col-"] {
+            grid-column: span 4;
+            width: auto;
+            max-width: none;
+            margin: 0;
+            padding: 0;
+        }
+
+        .retail-pos-page .rtx-fields .mb-3 {
+            margin: 0 !important;
+        }
+
+        .retail-pos-page .rtx-fields #retailUnitPriceCol.col-lg-12 {
+            grid-column: span 8;
+        }
+
+        .retail-pos-page #foreignPricePanel > .col-12.mb-2 {
+            grid-column: 1 / -1;
+        }
+
+        .retail-pos-page #foreignPricePanel > .col-lg-3 {
+            grid-column: span 3;
+        }
+
+        .retail-pos-page .rtx-fields > .ekle-row > :nth-child(3) {
+            grid-column: span 8;
+        }
+
+        .retail-pos-page #foreignPricePanel:not([style*="none"]) ~ .ekle-row > :nth-child(3) {
+            grid-column: span 5;
+        }
+
+        .retail-pos-page #foreignPricePanel:not([style*="none"]) ~ .ekle-row > :nth-child(4) {
+            grid-column: span 3;
+        }
+
+        .retail-pos-page .quantity .d-flex {
+            height: 38px;
+            border: 1px solid var(--rx-line);
+            border-radius: 10px;
+            background: rgba(255, 255, 255, .04);
+            overflow: hidden;
+        }
+
+        .retail-pos-page .quantity .btn {
+            flex: 0 0 34px;
+            width: 34px;
+            height: 36px;
+            margin: 0;
+            padding: 0 !important;
+            border: 0;
+            border-radius: 0;
+            background: rgba(255, 255, 255, .04);
+            color: var(--rx-gold);
+            font-size: 17px;
+            font-weight: 700;
+            box-shadow: none;
+        }
+
+        .retail-pos-page .quantity .input-box {
+            flex: 1 1 auto;
+            min-width: 0;
+            width: auto;
+            max-width: none;
+            height: 36px !important;
+            min-height: 36px;
+            margin: 0 !important;
+            border: 0 !important;
+            border-radius: 0;
+            background: transparent;
+            text-align: center;
+        }
+
+        .retail-pos-page #total_price {
+            height: 40px !important;
+            border: 1px solid rgba(255, 215, 0, .45);
+            background: rgba(255, 215, 0, .07);
+            text-align: right;
+            font-size: 16px !important;
+            font-weight: 800;
+            color: #fff;
+        }
+
+        .retail-pos-page .ekle-row .form-label.invisible {
+            display: none;
+        }
+
+        .retail-pos-page #btnSavePrk {
+            width: 100%;
+            height: 40px;
+            padding: 0 12px;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            gap: 7px;
+            border: 0;
+            border-radius: 10px;
+            background: linear-gradient(135deg, #FFD700 0%, #FFB400 100%);
+            color: #0F1B2B;
+            font-size: 14px !important;
+            font-weight: 700;
+            box-shadow: none;
+        }
+
+        .retail-pos-page #btnSavePrk i {
+            font-size: 13px !important;
+            color: inherit;
+            margin: 0;
+        }
+
+        /* ── Sepet ── */
+        .retail-pos-page .rtx-basket {
+            flex: 1 1 130px;
+            min-height: 130px !important;
+            display: flex;
+            flex-direction: column;
+            gap: 6px;
+        }
+
+        .retail-pos-page .rtx-basket-body {
+            flex: 1 1 auto;
+            min-height: 0;
+            overflow: auto;
+            display: flex;
+            flex-direction: column;
+            gap: 8px;
+        }
+
+        .retail-pos-page .rtx-basket-label {
+            display: inline-flex;
+            align-items: center;
+            gap: 5px;
+            padding: 2px 9px;
+            margin-bottom: 4px;
+            border-radius: 999px;
+            border: 1px solid rgba(34, 197, 94, .35);
+            background: rgba(34, 197, 94, .1);
+            color: #86EFAC;
+            font-size: 11px;
+            font-weight: 700;
+        }
+
+        .retail-pos-page .rtx-basket-part--out .rtx-basket-label {
+            border-color: rgba(255, 215, 0, .35);
+            background: rgba(255, 215, 0, .1);
+            color: #FFE169;
+        }
+
+        .retail-pos-page .rtx-basket-label i {
+            font-size: 10px !important;
+            padding: 0;
+            color: inherit;
+        }
+
+        .retail-pos-page .ops-table {
+            margin: 0 !important;
+            border-collapse: separate !important;
+            border-spacing: 0 4px;
+        }
+
+        .retail-pos-page .ops-table thead,
+        .retail-pos-page .ops-table thead th {
+            position: static;
+            background: transparent;
+        }
+
+        .retail-pos-page .ops-table thead th {
+            padding: 0 8px 2px !important;
+            border: 0 !important;
+            color: var(--rx-dim) !important;
+            font-size: 10.5px !important;
+            font-weight: 700;
+            letter-spacing: .4px;
+            text-transform: uppercase;
+        }
+
+        .retail-pos-page .ops-table thead th::after,
+        .retail-pos-page .ops-table thead th::before {
+            display: none;
+        }
+
+        .retail-pos-page .ops-table tbody td {
+            padding: 7px 8px !important;
+            border: 0 !important;
+            background: rgba(255, 255, 255, .04) !important;
+            color: var(--rx-ink);
+            font-size: 12.5px !important;
+            font-weight: 600;
+            vertical-align: middle;
+        }
+
+        .retail-pos-page .ops-table th:first-child,
+        .retail-pos-page .ops-table td:first-child {
+            text-align: left !important;
+            width: 26%;
+            max-width: none;
+            white-space: normal;
+        }
+
+        .retail-pos-page .ops-table tbody td:first-child {
+            border-left: 3px solid #22C55E !important;
+            border-radius: 8px 0 0 8px;
+        }
+
+        .retail-pos-page .rtx-basket-part--out .ops-table tbody td:first-child {
+            border-left-color: var(--rx-gold) !important;
+        }
+
+        .retail-pos-page .ops-table tbody td:last-child {
+            border-radius: 0 8px 8px 0;
+        }
+
+        .retail-pos-page .rtx-basket .btn-icon i {
+            font-size: 13px !important;
+            color: #F87171;
+        }
+
+        /* Boş taraf ve tek sayfalık sayfalama gizlenir; ikisi de boşken ipucu görünür. */
+        .retail-pos-page .rtx-basket-part:has(.dataTables_empty, .dt-empty),
+        .retail-pos-page .rtx-basket-part .dataTables_wrapper:has(.previous.disabled):has(.next.disabled) > .row:last-child,
+        .retail-pos-page .rtx-basket-part .dataTables_wrapper > .row:first-child:not(:has(table)) {
+            display: none;
+        }
+
+        .retail-pos-page .rtx-basket-part .dataTables_paginate {
+            padding: 0;
+            margin: 2px 0 0;
+        }
+
+        .retail-pos-page .rtx-basket-hint {
+            display: none;
+            flex: 1 1 auto;
+            align-items: center;
+            justify-content: center;
+            gap: 8px;
+            min-height: 60px;
+            border: 1px dashed var(--rx-line);
+            border-radius: 10px;
+            color: var(--rx-dim);
+            font-size: 12.5px;
+            font-weight: 600;
+        }
+
+        .retail-pos-page .rtx-basket-hint i {
+            font-size: 17px !important;
+            color: var(--rx-dim);
+        }
+
+        .retail-pos-page .rtx-basket-part--in:has(.dataTables_empty, .dt-empty) ~ .rtx-basket-part--out:has(.dataTables_empty, .dt-empty) ~ .rtx-basket-hint {
+            display: flex;
+        }
+
+        /* ── Müşteri / Özet / Genel toplam ── */
+        .retail-pos-page .rtx-bottom {
+            display: grid;
+            grid-template-columns: minmax(0, 33fr) minmax(0, 39fr) minmax(0, 28fr);
+            gap: 8px;
+            margin-bottom: 10px;
+        }
+
+        .retail-pos-page .rtx-customer {
+            display: flex;
+            flex-direction: column;
+            gap: 8px;
+        }
+
+        .retail-pos-page .customer-select-row {
+            display: flex;
+            flex-direction: column-reverse;
+            gap: 7px;
+            margin: 0 !important;
+        }
+
+        .retail-pos-page .customer-select-row > div {
+            width: 100%;
+            max-width: none;
+            flex: 0 0 auto;
+            margin: 0 !important;
+            padding: 0;
+        }
+
+        .retail-pos-page .customer-action-btns-col {
+            gap: 6px !important;
+        }
+
+        .retail-pos-page .customer-action-btns-col .btn-footer {
+            height: 30px;
+            padding: 0;
+            border: 1px solid var(--rx-line);
+            border-radius: 9px;
+            background: rgba(255, 255, 255, .04);
+            box-shadow: none;
+        }
+
+        .retail-pos-page .customer-action-btns-col .btn-footer i {
+            font-size: 13px !important;
+            color: var(--rx-dim);
+        }
+
+        .retail-pos-page .select2-container {
+            width: 100% !important;
+        }
+
+        .retail-pos-page .select2-container .select2-selection--single {
+            height: 38px !important;
+            display: flex;
+            align-items: center;
+            padding: 0 10px !important;
+            border: 1px solid var(--rx-line) !important;
+            border-left: 3px solid var(--rx-gold) !important;
+            border-radius: 10px !important;
+            background: rgba(15, 24, 39, .6) !important;
+            font-size: 12.5px !important;
+        }
+
+        .retail-pos-page .select2-container .select2-selection__rendered {
+            padding: 0 !important;
+            line-height: 1.2 !important;
+            color: var(--rx-ink) !important;
+        }
+
+        .retail-pos-page #verifySummary {
+            margin: 0 !important;
+        }
+
+        .retail-pos-page #verifySummary > .col-12 {
+            margin: 0;
+            padding: 0;
+        }
+
+        .retail-pos-page #verifySummary .retail-card {
+            padding: 5px 9px !important;
+            border-radius: 9px !important;
+            background: rgba(255, 255, 255, .025) !important;
+        }
+
+        .retail-pos-page #verifySummary .retail-card > .d-flex {
+            margin: 0 !important;
+            padding: 2px 0;
+        }
+
+        .retail-pos-page #verifySummary .retail-card > .d-flex > div:first-child {
+            display: flex;
+            align-items: baseline;
+            gap: 6px;
+            min-width: 0;
+            font-size: 11px;
+        }
+
+        .retail-pos-page #verifySummary .small {
+            min-width: 0;
+            overflow: hidden;
+            text-overflow: ellipsis;
+            white-space: nowrap;
+            font-size: 11px;
+            color: var(--rx-dim) !important;
+        }
+
+        .retail-pos-page #verifySummary .badge {
+            font-size: 9.5px;
+        }
+
+        .retail-pos-page .rtx-cash {
+            gap: 5px;
+            margin-top: auto;
+            padding: 0;
+        }
+
+        .retail-pos-page .rtx-cash .custom-button {
+            flex: 1 1 0;
+            min-width: 0;
+            min-height: 28px;
+            margin: 0;
+            padding: 3px 4px !important;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            text-align: center;
+            border: 1px solid var(--rx-line);
+            border-radius: 9px;
+            background: rgba(255, 255, 255, .04);
+            box-shadow: none;
+            color: var(--rx-ink);
+            font-size: 11px !important;
+            font-weight: 700;
+            line-height: 1.15;
+        }
+
+        .retail-pos-page .rtx-cash .hidden-checkbox:checked + .custom-button {
+            background: linear-gradient(135deg, #FFD700 0%, #FFB400 100%);
+            border-color: transparent;
+            color: #0F1B2B;
+        }
+
+        .retail-pos-page .rtx-summary {
+            display: flex;
+            flex-direction: column;
+            gap: 8px;
+        }
+
+        .retail-pos-page .summary-grid {
+            display: grid;
+            grid-template-columns: minmax(0, 1fr) auto;
+            gap: 0 12px;
+            align-items: center;
+            width: 100%;
+        }
+
+        .retail-pos-page .summary-grid .summary-line {
+            margin: 0 !important;
+            padding: 3.5px 0;
+            font-size: 12.5px !important;
+            text-align: left;
+            white-space: nowrap;
+        }
+
+        .retail-pos-page .summary-line strong {
+            color: var(--rx-dim);
+            font-weight: 600;
+        }
+
+        .retail-pos-page .summary-grid .summary-line--tl {
+            display: flex;
+            justify-content: space-between;
+            gap: 8px;
+            grid-column: 1 !important;
+        }
+
+        .retail-pos-page .summary-grid .summary-line--hs {
+            display: block;
+            text-align: right;
+            min-width: 72px;
+            grid-column: 2 !important;
+        }
+
+        .retail-pos-page .summary-line--hs strong {
+            display: none;
+        }
+
+        .retail-pos-page .summary-grid .summary-line--purchase { grid-row: 1 !important; }
+        .retail-pos-page .summary-grid .summary-line--sales { grid-row: 2 !important; }
+        .retail-pos-page .summary-grid .summary-line--diff { grid-row: 4 !important; }
+
+        .retail-pos-page .summary-grid #netSalesVatLine {
+            grid-row: 3 !important;
+            grid-column: 1 / -1 !important;
+            font-size: 11px !important;
+            color: var(--rx-dim) !important;
+            white-space: normal;
+            line-height: 1.3;
+        }
+
+        .retail-pos-page .summary-line span {
+            font-weight: 800;
+        }
+
+        .retail-pos-page .summary-line .text-danger {
+            color: #F43F5E !important;
+        }
+
+        .retail-pos-page .rtx-summary .total_amount2 {
+            display: inline !important;
+            margin: 0;
+            padding: 0 !important;
+            border: 0 !important;
+            background: none !important;
+            box-shadow: none !important;
+            font-size: 12.5px !important;
+            font-weight: 800;
+        }
+
+        .retail-pos-page .rtx-goods {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 8px;
+            margin-top: auto;
+            padding-top: 8px;
+            border-top: 1px solid var(--rx-line);
+        }
+
+        .retail-pos-page .rtx-goods .payment-label {
+            color: var(--rx-dim);
+            font-size: 12.5px;
+            font-weight: 600;
+        }
+
+        .retail-pos-page .rtx-goods .total_amount2 {
+            color: var(--rx-gold);
+        }
+
+        .retail-pos-page .rtx-grand {
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            border-color: rgba(255, 215, 0, .16) !important;
+            background: linear-gradient(135deg, rgba(38, 44, 54, .95), rgba(44, 46, 48, .95)) !important;
+        }
+
+        .retail-pos-page .rtx-grand .payment-totals {
+            align-items: center;
+            gap: 4px;
+            min-width: 0;
+        }
+
+        .retail-pos-page .payment-label-grand {
+            color: var(--rx-dim);
+            font-size: 11px;
+            font-weight: 800;
+            letter-spacing: 1px;
+            text-transform: uppercase;
+            text-shadow: none;
+        }
+
+        .retail-pos-page .rtx-grand-value {
+            display: flex;
+            align-items: baseline;
+            gap: 5px;
+            color: var(--rx-gold);
+            font-weight: 800;
+        }
+
+        .retail-pos-page .total_amount2--grand {
+            margin: 0;
+            padding: 0 !important;
+            border: 0 !important;
+            background: none !important;
+            box-shadow: none !important;
+            color: var(--rx-gold);
+            font-size: clamp(20px, 2.1vw, 32px) !important;
+            font-weight: 800;
+            line-height: 1.15;
+        }
+
+        .retail-pos-page .rtx-grand-cur {
+            font-size: 16px;
+        }
+
+        /* ── Ödeme düğmeleri ── */
+        .retail-pos-page .payment-btn-grid {
+            display: grid;
+            grid-template-columns: repeat(4, minmax(0, 1fr));
+            gap: 10px;
+            margin: 0;
+        }
+
+        .retail-pos-page .payment-btn-grid > button {
+            width: auto !important;
+            height: 76px;
+            padding: 4px 8px !important;
+            display: flex !important;
+            flex-direction: row !important;
+            align-items: center;
+            justify-content: center;
+            gap: 8px;
+            border: 1px solid rgba(255, 215, 0, .2) !important;
+            border-radius: 12px !important;
+            box-shadow: 0 4px 15px rgba(0, 0, 0, .2);
+            font-size: 14px !important;
+            font-weight: 700 !important;
+            color: #fff !important;
+            letter-spacing: 0 !important;
+            line-height: 1.2;
+        }
+
+        .retail-pos-page .payment-btn-grid > button span {
+            font-size: inherit;
+        }
+
+        .retail-pos-page .payment-btn-grid > button i {
+            margin: 0;
+            padding: 0;
+            font-size: 16px !important;
+            color: rgba(255, 255, 255, .85) !important;
+        }
+
+        .retail-pos-page #btnManualPayment {
+            background: linear-gradient(135deg, #6366F1 0%, #4F46E5 100%) !important;
+        }
+
+        @media (min-width: 992px) {
+            .retail-pos-page .rtx-left {
+                height: calc(100dvh - 124px);
+            }
+        }
+
+        @media (min-width: 992px) and (max-width: 1199.98px) {
+            .retail-pos-page .rtx-grid {
+                grid-template-columns: minmax(0, 46fr) minmax(0, 54fr);
+            }
+
+            .retail-pos-page #add-form {
+                grid-template-columns: minmax(0, 1fr);
+                gap: 8px;
+            }
+
+            .retail-pos-page .rtx-picked {
+                padding: 3px 8px;
+            }
+
+            .retail-pos-page .rtx-right {
+                gap: 7px;
+            }
+
+            .retail-pos-page .rtx-right .retail-card {
+                padding: 8px 10px !important;
+            }
+
+            .retail-pos-page .operation-buttons button {
+                height: 36px;
+            }
+
+            .retail-pos-page .rtx-basket {
+                flex-basis: 96px;
+                min-height: 96px !important;
+            }
+
+            .retail-pos-page .rtx-basket-hint {
+                min-height: 44px;
+            }
+
+            /* Sepette satır varken liste okunur kalsın; ödeme düğmeleri altta sabit durur. */
+            .retail-pos-page .rtx-basket:has(tbody .btn-icon) {
+                min-height: 176px !important;
+            }
+
+            .retail-pos-page .rtx-customer {
+                gap: 6px;
+            }
+
+            .retail-pos-page .rtx-bottom {
+                margin-bottom: 7px;
+            }
+
+            .retail-pos-page .rtx-picked-thumb {
+                flex-basis: 28px;
+                width: 28px;
+                height: 28px;
+            }
+
+            .retail-pos-page .rtx-bottom {
+                grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+            }
+
+            .retail-pos-page .rtx-customer {
+                grid-row: 1 / span 2;
+            }
+
+            .retail-pos-page .rtx-grand {
+                padding: 6px 10px !important;
+            }
+
+            .retail-pos-page .payment-btn-grid {
+                gap: 6px;
+                position: sticky;
+                bottom: -10px;
+                z-index: 5;
+                padding: 4px 0 10px;
+                background: #18243A;
+            }
+
+            .retail-pos-page .payment-btn-grid > button {
+                height: 48px;
+                gap: 5px;
+                font-size: 12.5px !important;
+            }
+        }
+
+        @media (max-width: 991.98px) {
+            .retail-pos-page .rtx-grid {
+                grid-template-columns: minmax(0, 1fr);
+            }
+
+            .retail-pos-page #productList {
+                max-height: 46vh;
+            }
+
+            .retail-pos-page .rtx-basket,
+            .retail-pos-page .rtx-basket-body {
+                flex: 0 0 auto;
+                overflow: visible;
+            }
+        }
+
+        @media (max-width: 767.98px) {
+            .retail-pos-page #add-form,
+            .retail-pos-page .rtx-bottom {
+                grid-template-columns: minmax(0, 1fr);
+            }
+
+            .retail-pos-page .rtx-grand {
+                min-height: 74px;
+            }
+
+            .retail-pos-page .payment-btn-grid {
+                grid-template-columns: repeat(2, minmax(0, 1fr));
+            }
+
+            .retail-pos-page .payment-btn-grid > button {
+                height: 56px;
+            }
+        }
+
+        #verifyModal .modal-title,
+        #scrapModal .modal-title {
+            color: #FFD700;
+            text-transform: uppercase;
+            letter-spacing: 1px;
+            font-weight: 700;
+        }
+
+        /* ══ DE → TR perakende yaklaştırma (yalnız CSS; id/name/JS aynı) ══ */
+        /* Ürün kartı simgesi TR'deki gibi yuvarlak, altın çerçeveli */
+        .retail-pos-page .product-item::before {
+            border-radius: 50%;
+            border-width: 1.5px;
+            color: var(--rx-gold);
+        }
+
+        /* Sepet başlığı: boşken TR'deki "Sepet boş" rozeti (salt CSS, veri değişmez) */
+        .retail-pos-page .rtx-basket > .retail-h5 {
+            display: flex;
+            align-items: center;
+            gap: 6px;
+        }
+
+        .retail-pos-page .rtx-basket:has(.rtx-basket-part--in :is(.dataTables_empty, .dt-empty)):has(.rtx-basket-part--out :is(.dataTables_empty, .dt-empty)) > .retail-h5::after {
+            content: '{% trans "Sepet boş" %}';
+            margin-left: auto;
+            padding: 2px 10px;
+            border-radius: 999px;
+            border: 1px solid var(--rx-line);
+            background: rgba(255, 255, 255, .03);
+            color: var(--rx-dim);
+            font-size: 10.5px;
+            font-weight: 600;
+            letter-spacing: 0;
+            text-transform: none;
+        }
+
+        /* Boş sepet TR'deki gibi ince kalır; ürün eklenince eski esnek yüksekliğe döner */
+        @media (min-width: 1200px) {
+            .retail-pos-page .rtx-basket:not(:has(tbody .btn-icon)) {
+                flex: 0 0 auto;
+                min-height: 0 !important;
+            }
+
+            .retail-pos-page .rtx-basket:not(:has(tbody .btn-icon)) .rtx-basket-hint {
+                flex: 0 0 auto;
+                min-height: 46px;
+            }
+        }
     </style>
 
 {% endblock header %}
 
 {% block body %}
-    <nav class="quick-nav">
-        <a href="{% url 'accounts:profile' %}">Anasayfa</a>
-        <a href="{% url 'transactions-board:retail-index' %}" class="active">Perakende İşlem</a>
-        <a href="{% url 'transactions-board:wholesale-index' %}">Toptan İşlem</a>
-        <a href="{% url 'transactions-board:operations-index' %}">İşlemler</a>
-    </nav>
-
-    <div class="perakende-container">
-        <div class="row">
-            <div class="col-lg-6 col-md-12 col-12">
-                <div class="row height-response-table">
-                    <div class="col-md-6 col-6">
-                        <div class="retail-card h-100">
-                            <h5 class="retail-h5"><i class="bi bi-list"></i> Kategoriler</h5>
-                            <ul id="categoryList" class="product-max"></ul>
-                        </div>
-                    </div>
-                    <div class="col-md-6 col-6">
-                        <div class="retail-card h-100">
-                            <div class="row mb-2 align-items-center product-header-row">
-                                <div class="col-md-7 col-6">
-                                    <h5 class="retail-h5"><i class="bi bi-gem"></i> Ürünler</h5>
-                                </div>
-                                <div class="col-md-5 col-6 d-flex justify-content-end">
-                                    <input type="text" id="productSearch"
-                                           placeholder="Ara"
+    {% include 'management/transactions_board/_pos_topbar.html' %}
+    <div class="fi-shell">
+    {% include 'management/transactions_board/_pos_icon_rail.html' %}
+    <div class="fi-shell-main">
+    <div class="perakende-container retail-pos-page">
+        <div class="rtx-grid">
+            <section class="rtx-left">
+                <div class="retail-card rtx-products">
+                    <div class="rtx-head">
+                        <h5 class="retail-h5"><i class="fa-solid fa-gem"></i> {% trans "Ürünler" %}</h5>
+                        <div class="rtx-search">
+                            <i class="fa-solid fa-magnifying-glass" aria-hidden="true"></i>
+                            <input type="text" id="productSearch"
+                                           placeholder="{% trans "Ara" %}"
                                            class="form-control product-search-input">
-                                </div>
-                            </div>
-                            <div class="row">
-                                <div class="productList product-max" id="productList"></div>
-                            </div>
                         </div>
                     </div>
+                    <ul id="categoryList" class="rtx-cats"></ul>
+                    <div class="productList" id="productList"></div>
+                    <!-- Türkiye düzeni: liste parça parça çizilir; kalan ürün varsa düğme görünür -->
+                    <button type="button" class="rt-list-more" id="rtListMore" hidden>
+                        <i class="fa-solid fa-chevron-down" aria-hidden="true"></i>
+                        <span>{% trans "Daha fazla ürün göster" %}</span>
+                    </button>
                 </div>
-                <div class="row height-table-left">
-                    <div class="col-md-12 col-12">
-                        <div class="retail-card">
-                            <h5 class="retail-h5"><i class="bi bi-arrow-down-square-fill"></i>Giriş</h5>
-                            <div class="table-responsive table-mobile">
-                                <table id="purchase_process_table" class="table ops-table">
-                                    <thead>
-                                    <tr>
-                                        <th>Ürün</th>
-                                        <th>Gram</th>
-                                        <th>Adet</th>
-                                        <th>Birim Fiyat</th>
-                                        <th>Satış Has</th>
-                                        <th>Toplam</th>
-                                        <th>İşlem</th>
-                                    </tr>
-                                    </thead>
-                                    <tbody></tbody>
-                                </table>
-                            </div>
-                        </div>
-                    </div>
-                    <div class="col-md-12 col-12">
-                        <div class="retail-card">
-                            <h5 class="retail-h5"><i class="bi bi-cash-coin"></i>Çıkış</h5>
-                            <div class="table-responsive table-mobile">
-                                <table id="sale_process_table" class="table ops-table">
-                                    <thead>
-                                    <tr>
-                                        <th>Ürün</th>
-                                        <th>Gram</th>
-                                        <th>Adet</th>
-                                        <th>Birim Fiyat</th>
-                                        <th>Satış Has</th>
-                                        <th>Toplam</th>
-                                        <th>İşlem</th>
-                                    </tr>
-                                    </thead>
-                                    <tbody></tbody>
-                                </table>
-                            </div>
-                        </div>
-                    </div>
-                </div>
-            </div>
-            <div class="col-lg-6 col-md-12 col-12">
-                <div class="row height-table-right">
-                    <div class="col-lg-12 col-md-6 col-12">
-                        <div class="retail-card summary">
+            </section>
+
+            <section class="rtx-right">
+                <div class="retail-card summary rtx-entry">
                             <form id="add-form" method="post" autocomplete="off" data-toggle="validator"
                                   enctype="multipart/form-data"
                                   role="form">
@@ -2030,59 +3124,36 @@
 
                                 <input type="hidden" id="product_id" name="product_id"/>
                                 <input type="hidden" id="record_id" name="record_id"/>
-                                <div class="row mb-5">
-                                    <div class="col-md-4 col-4">
-                                        <h5 class="retail-h5" id="retail_title">
-                                            <i class="bi bi-box-seam"></i> Ürün
-                                        </h5>
-                                    </div>
-                                    <div class="col-md-5 col-5"></div>
-
-                                    <div class="col-md-3 col-3">
-                                        <div class="footer-buttons footer-buttons-order">
-                                            <input type="checkbox" id="scrapCheckbox" name="scrap"
-                                                   class="hidden-checkbox">
-                                            <label for="scrapCheckbox" class="custom-button">
-                                                <i class="fas fa-shopping-cart"></i> Hurda/Bilezik Giriş
-                                            </label>
-                                            <input type="checkbox" id="orderCheckbox" name="order"
-                                                   class="hidden-checkbox">
-                                            <label for="orderCheckbox" class="custom-button">
-                                                <i class="fas fa-shopping-cart"></i> Sipariş
-                                            </label>
-                                            {# FAZ 69 (2026-05-09): Emanet butonu kaldırıldı. #}
-                                            {# Emanet işlemleri ana "Emanet Yönetimi" modülünden yürütülür; #}
-                                            {# perakende sepet üzerinden emanet açılması append-only kuralları #}
-                                            {# ve custody ledger izolasyonu nedeniyle artık desteklenmiyor. #}
-                                        </div>
-                                    </div>
-
-                                </div>
                                 <div class="operation-buttons">
                                     <button type="button" class="btn btn-outline-primary op-btn-satis active"
                                             onclick="selectRetailOperationType(this,'SALE')">
-                                        <i class="bi bi-arrow-up-right-square"></i> Satış
+                                        <i class="bi bi-arrow-up-right-square"></i> {% trans "Satış" %}
                                     </button>
                                     <button type="button" class="btn btn-outline-secondary op-btn-alis"
                                             onclick="selectRetailOperationType(this,'PURCHASE')">
-                                        <i class="bi bi-arrow-down-left-square"></i> Alış
+                                        <i class="bi bi-arrow-down-left-square"></i> {% trans "Alış" %}
                                     </button>
                                     <button type="button" class="btn btn-outline-danger op-btn-iade"
                                             onclick="selectRetailOperationType(this,'RETURN')">
-                                        <i class="bi bi-arrow-return-left"></i> İade
+                                        <i class="bi bi-arrow-return-left"></i> {% trans "İade" %}
                                     </button>
                                 </div>
                                 <input type="hidden" id="operationType" name="operationType" value="SALE"/>
-
-                                <!-- ─────────────────────────────────────────────────────────── -->
-                                <!-- FAZ S3 (PIVOT 2026-04-23): METAL FİYAT PANELİ (Altın/Gümüş) -->
-                                <!-- Mevcut akış DOKUNULMADI; sadece wrapper id'si #metalPricePanel -->
-                                <!-- WATCH/DIAMOND ürün açıldığında JS bu paneli gizler.           -->
-                                <!-- ─────────────────────────────────────────────────────────── -->
+                                <div class="rtx-picked">
+                                    <span class="rtx-picked-thumb" aria-hidden="true"><i class="fa-solid fa-box"></i></span>
+                                    <h5 class="retail-h5" id="retail_title">
+                                            <i class="bi bi-box-seam"></i> {% trans "Ürün" %}
+                                        </h5>
+                                    <input type="checkbox" id="scrapCheckbox" name="scrap"
+                                                   class="hidden-checkbox">
+                                    <input type="checkbox" id="orderCheckbox" name="order"
+                                                   class="hidden-checkbox">
+                                </div>
+                                <div class="rtx-fields">
                                 <div class="row" id="metalPricePanel">
                                     <div class="col-lg-4 col-md-4 col-4" id="retailUnitPriceCol">
                                         <div class="mb-3">
-                                            <label for="unit_price" class="form-label">Birim Fiyat:</label>
+                                            <label for="unit_price" class="form-label">{% trans "Birim Fiyat:" %}</label>
                                             <input type="number" class="form-control" id="unit_price"
                                                    name="unit_price"
                                                    value="0"/>
@@ -2090,7 +3161,7 @@
                                     </div>
                                     <div class="col-lg-4 col-md-4 col-4" id="retailHasCol">
                                         <div class="mb-3">
-                                            <label for="sale_price_hs" class="form-label">Has:</label>
+                                            <label for="sale_price_hs" class="form-label">{% trans "Has:" %}</label>
                                             <input type="number" class="form-control" id="sale_price_hs"
                                                    name="sale_price_hs"
                                                    value="0"/>
@@ -2098,24 +3169,16 @@
                                     </div>
                                     <input type="hidden" id="labor_price" name="labor_price" value="0"/>
                                 </div>
-
-                                <!-- ─────────────────────────────────────────────────────────── -->
-                                <!-- FAZ S3 (PIVOT 2026-04-23): DÖVİZ FİYAT PANELİ (Saat/Pırlanta)-->
-                                <!-- Default GİZLİ (display:none). WATCH/DIAMOND seçilince açılır.-->
-                                <!-- Formül: fx_unit_price × fx_daily_rate = fx_unit_price_tl    -->
-                                <!--         fx_unit_price_tl × piece     = fx_total_tl          -->
-                                <!-- Form submit'te hidden #unit_price ve #total_price doldurulur. -->
-                                <!-- ─────────────────────────────────────────────────────────── -->
                                 <div class="row" id="foreignPricePanel" style="display: none;">
                                     <div class="col-12 mb-2">
                                         <small class="text-muted">
                                             <i class="fa-solid fa-globe me-1"></i>
-                                            <span id="fx_panel_hint">Saat / Pırlanta — Döviz Bazlı Fiyat</span>
+                                            <span id="fx_panel_hint">{% trans "Saat / Pırlanta — Döviz Bazlı Fiyat" %}</span>
                                         </small>
                                     </div>
                                     <div class="col-lg-3 col-md-3 col-6">
                                         <div class="mb-3">
-                                            <label for="fx_currency" class="form-label">Döviz</label>
+                                            <label for="fx_currency" class="form-label">{% trans "Döviz" %}</label>
                                             <select class="form-select" id="fx_currency">
                                                 <option value="USD" selected>USD</option>
                                                 <option value="EUR">EUR</option>
@@ -2127,7 +3190,7 @@
                                     </div>
                                     <div class="col-lg-3 col-md-3 col-6">
                                         <div class="mb-3">
-                                            <label for="fx_unit_price" class="form-label">Birim (Döviz):</label>
+                                            <label for="fx_unit_price" class="form-label">{% trans "Birim (Döviz):" %}</label>
                                             <input type="number" class="form-control" id="fx_unit_price"
                                                    step="0.01" min="0" value="0"/>
                                         </div>
@@ -2135,7 +3198,7 @@
                                     <div class="col-lg-3 col-md-3 col-6">
                                         <div class="mb-3">
                                             <label for="fx_daily_rate" class="form-label">
-                                                Günlük Kur
+                                                {% trans "Günlük Kur" %}
                                                 <small class="text-warning">(Edit)</small>
                                             </label>
                                             <input type="number" class="form-control" id="fx_daily_rate"
@@ -2144,7 +3207,7 @@
                                     </div>
                                     <div class="col-lg-3 col-md-3 col-6">
                                         <div class="mb-3">
-                                            <label for="fx_unit_price_tl" class="form-label">Birim (TL):</label>
+                                            <label for="fx_unit_price_tl" class="form-label">{% trans "Birim (" %}{{ store_currency_symbol|default:'€' }}):</label>
                                             <input type="number" class="form-control" id="fx_unit_price_tl"
                                                    value="0" readonly/>
                                         </div>
@@ -2153,7 +3216,7 @@
                                 <div class="row align-items-end ekle-row">
                                     <div class="col-lg-4 col-md-4 col-4" style="display: none">
                                         <div class="quantity mb-3">
-                                            <label class="form-label">Gram</label>
+                                            <label class="form-label">{% trans "Gram" %}</label>
                                             <div class="d-flex align-items-center">
                                                 <button class="btn minus" type="button" aria-label="Decrease"
                                                         onclick="RetailQuantity(-1, true)">&minus;
@@ -2169,7 +3232,7 @@
                                     </div>
                                     <div class="col-lg-4 col-md-4 col-4">
                                         <div class="quantity mb-3">
-                                            <label class="form-label">Adet</label>
+                                            <label class="form-label">{% trans "Adet" %}</label>
                                             <div class="d-flex align-items-center">
                                                 <button class="btn minus" type="button" aria-label="Decrease"
                                                         onclick="RetailQuantity(-1, false)">&minus;
@@ -2185,8 +3248,7 @@
                                     </div>
                                     <div class="col-lg-4 col-md-4 col-4">
                                         <div class="mb-3">
-                                            <label for="total_price" class="form-label form-label-nowrap">Toplam
-                                                Tutar:</label>
+                                            <label for="total_price" class="form-label form-label-nowrap">{% trans "Toplam Tutar:" %}</label>
                                             <input type="number" class="form-control total_amount" id="total_price"
                                                    name="total_price"
                                                    value="0.00"/>
@@ -2194,74 +3256,68 @@
                                     </div>
                                     <div class="col-lg-4 col-md-4 col-4">
                                         <div class="mb-3">
-                                            <label class="form-label invisible">Ekle</label>
+                                            <label class="form-label invisible">{% trans "Ekle" %}</label>
                                             <div class="footer-buttons">
                                                 <button type="button" id="btnSavePrk" class="btn-footer">
-                                                    <i class="bi bi-plus-circle"></i> Ekle
+                                                    <i class="fa-solid fa-plus"></i> {% trans "Ekle" %}
                                                 </button>
                                             </div>
                                         </div>
                                     </div>
 
                                 </div>
+                                </div>
                             </form>
-                        </div>
-                    </div>
-
                 </div>
-                <div class="row height-total-right">
-                    <div class="col-md-12 col-12">
-                        <div class="retail-card summary">
-                            <div class="summary-grid">
-                                <p class="summary-line summary-line--purchase summary-line--tl fs-5">
-                                    <strong>Alış :</strong>
-                                    <span id="netPurchaseTl" class="text-danger">0,00 {{ store_currency_symbol|default:'€' }}</span>
-                                </p>
 
-                                <p class="summary-line summary-line--purchase summary-line--hs fs-5">
-                                    <strong>Alış:</strong>
-                                    <span id="netPurchaseHs" class="text-danger">0.00</span>
-                                </p>
-
-                                <p class="summary-line summary-line--sales summary-line--tl fs-5">
-                                    <strong>Satış:</strong>
-                                    <span id="netSalesTl" class="text-success">0,00 {{ store_currency_symbol|default:'€' }}</span>
-                                </p>
-
-                                <p class="summary-line summary-line--sales fs-7 text-muted mb-1" id="netSalesVatLine" style="display:none;">
-                                    <span>KDV dahil (×1,19):</span>
-                                    <span id="netSalesVat">0,00</span>
-                                </p>
-
-                                <p class="summary-line summary-line--sales summary-line--hs fs-5">
-                                    <strong>Satış:</strong>
-                                    <span id="netSalesHs" class="text-success">0.00</span>
-                                </p>
-
-                                <p class="summary-line summary-line--diff summary-line--tl fs-5">
-                                    <strong>Fark:</strong>
-                                    <span id="netTotalTl" class="total_amount2 text-danger">0,00 {{ store_currency_symbol|default:'€' }}</span>
-                                </p>
-
-                                <p class="summary-line summary-line--diff summary-line--hs fs-5">
-                                    <strong>Fark:</strong>
-                                    <span id="netTotalHs" class="total_amount2 text-danger">0.00</span>
-                                </p>
-                            </div>
-
+                <div class="retail-card rtx-basket">
+                    <h5 class="retail-h5"><i class="fa-solid fa-basket-shopping"></i> {% trans "Sepet" %}</h5>
+                    <div class="rtx-basket-body">
+                        <div class="rtx-basket-part rtx-basket-part--in">
+                            <div class="rtx-basket-label"><i class="fa-solid fa-arrow-down"></i> {% trans "Giriş" context "sepet" %}</div>
+                                <table id="purchase_process_table" class="table ops-table">
+                                    <thead>
+                                    <tr>
+                                        <th>{% trans "Ürün" %}</th>
+                                        <th>{% trans "Gram" %}</th>
+                                        <th>{% trans "Adet" %}</th>
+                                        <th>{% trans "Birim Fiyat" %}</th>
+                                        <th>{% trans "Satış Has" %}</th>
+                                        <th>{% trans "Toplam" %}</th>
+                                        <th>{% trans "İşlem" %}</th>
+                                    </tr>
+                                    </thead>
+                                    <tbody></tbody>
+                                </table>
                         </div>
+                        <div class="rtx-basket-part rtx-basket-part--out">
+                            <div class="rtx-basket-label"><i class="fa-solid fa-arrow-up"></i> {% trans "Çıkış" context "sepet" %}</div>
+                                <table id="sale_process_table" class="table ops-table">
+                                    <thead>
+                                    <tr>
+                                        <th>{% trans "Ürün" %}</th>
+                                        <th>{% trans "Gram" %}</th>
+                                        <th>{% trans "Adet" %}</th>
+                                        <th>{% trans "Birim Fiyat" %}</th>
+                                        <th>{% trans "Satış Has" %}</th>
+                                        <th>{% trans "Toplam" %}</th>
+                                        <th>{% trans "İşlem" %}</th>
+                                    </tr>
+                                    </thead>
+                                    <tbody></tbody>
+                                </table>
+                        </div>
+                        <div class="rtx-basket-hint"><i class="fa-solid fa-plus" aria-hidden="true"></i> {% trans "Sepete ürün ekleyin" %}</div>
                     </div>
                 </div>
-                <div class="row height-total-right">
-                    <div class="col-lg-12 col-md-6 col-12">
-                        <div class="retail-card summary">
+
+                <div class="rtx-pay">
                             <form id="payment-form" method="post" autocomplete="off" data-toggle="validator"
                                   enctype="multipart/form-data" role="form">
                                 {% csrf_token %}
-                                <div class="row g-3 ">
-                                    <div class="col-md-6 col-5 customer-left-col">
-                                        <h5 class="retail-h5"><i class="bi bi-person-circle"></i> Müşteri</h5>
-
+                                <div class="rtx-bottom">
+                                    <div class="retail-card customer-left-col rtx-customer">
+                                        <h5 class="retail-h5"><i class="fa-solid fa-user"></i> {% trans "Müşteri" %}</h5>
                                         <div class="row g-1 mb-3 customer-select-row align-items-center">
                                             <div class="col-12 col-lg-6 mb-1 mb-lg-0 customer-input-col">
                                                 <select id="customer_id" name="customer_id" class="form-select"
@@ -2270,31 +3326,30 @@
 
                                             <div class="col-12 col-lg-6 d-flex gap-1 justify-content-between customer-action-btns-col">
                                                 <button class="btn-footer flex-fill d-flex align-items-center justify-content-center"
-                                                        type="button" id="btnCustomerAdd" title="Yeni Müşteri Ekle">
+                                                        type="button" id="btnCustomerAdd" title="{% trans "Yeni Müşteri Ekle" %}">
                                                     <i class="bi bi-plus-lg fs-5 m-0"></i>
                                                 </button>
 
                                                 <button class="btn-footer flex-fill d-flex align-items-center justify-content-center"
                                                         type="button" id="btnCustomerEdit"
-                                                        title="Seçili Müşteriyi Düzenle">
+                                                        title="{% trans "Seçili Müşteriyi Düzenle" %}">
                                                     <i class="bi bi-pencil-square fs-5 m-0"></i>
                                                 </button>
 
                                                 <button class="btn-footer flex-fill d-flex align-items-center justify-content-center"
                                                         type="button" id="btnCustomerDetail"
-                                                        title="Müşteri Detayına Git">
+                                                        title="{% trans "Müşteri Detayına Git" %}">
                                                     <i class="bi bi-box-arrow-up-right fs-5 m-0"></i>
                                                 </button>
                                             </div>
                                         </div>
-
                                         <div class="row g-2 mb-3" id="verifySummary">
                                             <div class="col-12">
                                                 <div class="p-2 rounded retail-card"
                                                      style="background: linear-gradient(135deg, rgba(26, 37, 58, .8), rgba(34, 49, 74, .8));">
                                                     <div class="d-flex align-items-center justify-content-between">
                                                         <div>
-                                                            <div class="fw-bold">Telefon</div>
+                                                            <div class="fw-bold">{% trans "Telefon" %}</div>
                                                             <div class="small text-muted" id="phoneValue">—</div>
                                                         </div>
                                                         <div class="d-flex align-items-center gap-2">
@@ -2302,14 +3357,14 @@
                                                             <button type="button" class="custom-button"
                                                                     id="btnVerifyPhone"
                                                                     style="display:none">
-                                                                Onayla
+                                                                {% trans "Onayla" %}
                                                             </button>
                                                         </div>
                                                     </div>
 
                                                     <div class="d-flex align-items-center justify-content-between mt-3">
                                                         <div>
-                                                            <div class="fw-bold">E-posta</div>
+                                                            <div class="fw-bold">{% trans "E-posta" %}</div>
                                                             <div class="small text-muted" id="emailValue">—</div>
                                                         </div>
                                                         <div class="d-flex align-items-center gap-2">
@@ -2317,98 +3372,116 @@
                                                             <button type="button" class="custom-button"
                                                                     id="btnVerifyEmail"
                                                                     style="display:none">
-                                                                Onayla
+                                                                {% trans "Onayla" %}
                                                             </button>
                                                         </div>
                                                     </div>
                                                 </div>
                                             </div>
                                         </div>
-                                        <div class="col-md-12 col-12 d-flex justify-content-around align-items-center mt-5">
+                                        <div class="col-md-12 col-12 d-flex justify-content-around align-items-center rtx-cash">
                                             <input type="hidden" id="cash_status" value="">
 
 
                                             <input type="radio" id="cash_in_btn" name="cash_select"
                                                    class="hidden-checkbox" value="1">
-                                            <label for="cash_in_btn" class="custom-button custom-button-h1">Nakit
-                                                Giriş</label>
+                                            <label for="cash_in_btn" class="custom-button custom-button-h1">{% trans "Nakit Giriş" %}</label>
 
                                             <input type="radio" id="cash_out_btn" name="cash_select"
                                                    class="hidden-checkbox" value="0">
-                                            <label for="cash_out_btn" class="custom-button custom-button-h1">Nakit
-                                                Çıkış</label>
+                                            <label for="cash_out_btn" class="custom-button custom-button-h1">{% trans "Nakit Çıkış" %}</label>
                                             <input type="radio" id="loan_btn" name="cash_select" class="hidden-checkbox"
                                                    value="LOAN">
-                                            <label for="loan_btn" class="custom-button custom-button-h1">Alacak /
-                                                Borç</label>
+                                            <label for="loan_btn" class="custom-button custom-button-h1">{% trans "Alacak / Borç" %}</label>
 
                                         </div>
                                     </div>
-                                    <div class="col-md-1 col-1 d-flex align-items-stretch justify-content-center">
-                                        <div class="vr h-100"
-                                             style="border-left: 2px solid rgba(255, 215, 0, .2);"></div>
-                                    </div>
-                                    <div class="col-md-5 col-6">
-                                        <div class="payment-totals d-flex flex-column gap-2">
+                                    <div class="retail-card rtx-summary">
+                                        <h5 class="retail-h5"><i class="fa-solid fa-receipt"></i> {% trans "Özet" %}</h5>
+                                        <div class="summary-grid">
+                                <p class="summary-line summary-line--purchase summary-line--tl fs-5">
+                                    <strong>{% trans "Alış :" %}</strong>
+                                    <span id="netPurchaseTl" class="text-danger">0,00 {{ store_currency_symbol|default:'€' }}</span>
+                                </p>
 
-                                            <div class="d-flex align-items-center justify-content-between">
-                                                <span class="payment-label">Altın / Mal Bedeli</span>
-                                                <span id="payment_amount_eur"
+                                <p class="summary-line summary-line--purchase summary-line--hs fs-5">
+                                    <strong>{% trans "Alış:" %}</strong>
+                                    <span id="netPurchaseHs" class="text-danger">0.00</span>
+                                </p>
+
+                                <p class="summary-line summary-line--sales summary-line--tl fs-5">
+                                    <strong>{% trans "Satış:" %}</strong>
+                                    <span id="netSalesTl" class="text-success">0,00 {{ store_currency_symbol|default:'€' }}</span>
+                                </p>
+
+                                <p class="summary-line summary-line--sales fs-7 text-muted mb-1" id="netSalesVatLine" style="display:none;">
+                                    <span>{% trans "KDV dahil (×1,19):" %}</span>
+                                    <span id="netSalesVat">0,00</span>
+                                </p>
+
+                                <p class="summary-line summary-line--sales summary-line--hs fs-5">
+                                    <strong>{% trans "Satış:" %}</strong>
+                                    <span id="netSalesHs" class="text-success">0.00</span>
+                                </p>
+
+                                <p class="summary-line summary-line--diff summary-line--tl fs-5">
+                                    <strong>{% trans "Fark:" %}</strong>
+                                    <span id="netTotalTl" class="total_amount2 text-danger">0,00 {{ store_currency_symbol|default:'€' }}</span>
+                                </p>
+
+                                <p class="summary-line summary-line--diff summary-line--hs fs-5">
+                                    <strong>{% trans "Fark:" %}</strong>
+                                    <span id="netTotalHs" class="total_amount2 text-danger">0.00</span>
+                                </p>
+                            </div>
+                                        <div class="rtx-goods">
+                                            <span class="payment-label">{% trans "Altın / Mal Bedeli" %}</span>
+                                            <span id="payment_amount_eur"
                                                       class="total_amount2 d-inline-block">0.00</span>
-                                            </div>
-
-                                            <hr class="my-2" style="border-color: rgba(255, 215, 0, .3);">
-
-                                            <div class="d-flex align-items-center justify-content-between">
-                                                <strong class="payment-label-grand">Genel Toplam</strong>
+                                        </div>
+                                    </div>
+                                    <div class="retail-card rtx-grand">
+                                        <div class="payment-totals d-flex flex-column">
+                                            <strong class="payment-label-grand">{% trans "Genel Toplam" %}</strong>
+                                            <div class="rtx-grand-value">
                                                 <span id="payment_grand_total_tl"
                                                       class="total_amount2 total_amount2--grand d-inline-block">0.00</span>
+                                                <span class="rtx-grand-cur" aria-hidden="true">{{ store_currency_symbol|default:'€' }}</span>
                                             </div>
-
-                                            <!-- Toplam Has artık ekranda gösterilmiyor, ama JS bozulmasın diye gizli duruyor -->
+                                            <!-- Toplam Has ekranda gösterilmiyor, JS okuduğu için gizli duruyor -->
                                             <span id="payment_amount_hs" class="d-none">0.00</span>
-                                        </div>
-
-                                        <!-- YENİ ÖDEME BUTONLARI BAŞLANGICI -->
-                                        <div class="payment-btn-grid mt-2">
-                                            <button id="btnSavePayment" type="button"
-                                                    class="btn-footer payment-action-btn"
-                                                    style="background: linear-gradient(135deg, #28a745 0%, #218838 100%); color: #fff;">
-                                                <i class="bi bi-cash"></i> <span>Nakit</span>
-                                            </button>
-
-                                            <button id="btnCardDirectRetail" type="button"
-                                                    class="btn-footer payment-action-btn"
-                                                    style="background: linear-gradient(135deg, #0d6efd 0%, #0a58ca 100%); color: #fff;">
-                                                <i class="bi bi-credit-card"></i> <span>Kart</span>
-                                            </button>
-
-                                            <button id="btnTransferDirectRetail" type="button"
-                                                    class="btn-footer payment-action-btn"
-                                                    style="background: linear-gradient(135deg, #4a5568 0%, #2d3748 100%); color: #e2e8f0;">
-                                                <i class="bi bi-bank"></i> <span>Havale</span>
-                                            </button>
-                                        </div>
-                                        <!-- YENİ ÖDEME BUTONLARI BİTİŞİ -->
-                                        <!-- Gelişmiş / Çoklu Ödeme — tam genişlik buton -->
-                                        <div class="row mt-2">
-                                            <div class="col-12">
-                                                <button class="btn w-100 rounded-pill d-flex align-items-center justify-content-center gap-2"
-                                                        type="button" id="btnManualPayment"
-                                                        style="background: rgba(99,102,241,0.12); border: 1px solid rgba(99,102,241,0.30); color: #a5b4fc; font-size: .82rem; padding: 7px 0; letter-spacing: .3px;">
-                                                    <i class="bi bi-pie-chart-fill" style="font-size:.85rem;"></i>
-                                                    <span>Gelişmiş / Çoklu Ödeme</span>
-                                                </button>
-                                            </div>
                                         </div>
                                     </div>
                                 </div>
+                                <div class="payment-btn-grid">
+                                            <button id="btnSavePayment" type="button"
+                                                    class="btn-footer payment-action-btn"
+                                                    style="background: linear-gradient(135deg, #28a745 0%, #218838 100%); color: #fff;">
+                                                <i class="fa-solid fa-money-bill-wave"></i> <span>{% trans "Nakit" %}</span>
+                                            </button>
+                                            <button id="btnCardDirectRetail" type="button"
+                                                    class="btn-footer payment-action-btn"
+                                                    style="background: linear-gradient(135deg, #0d6efd 0%, #0a58ca 100%); color: #fff;">
+                                                <i class="fa-solid fa-credit-card"></i> <span>{% trans "Kart" %}</span>
+                                            </button>
+                                            <button id="btnTransferDirectRetail" type="button"
+                                                    class="btn-footer payment-action-btn"
+                                                    style="background: linear-gradient(135deg, #4a5568 0%, #2d3748 100%); color: #e2e8f0;">
+                                                <i class="fa-solid fa-building-columns"></i> <span>{% trans "Havale" %}</span>
+                                            </button>
+                                            <button class="btn w-100 rounded-pill d-flex align-items-center justify-content-center gap-2"
+                                                        type="button" id="btnManualPayment"
+                                                        style="background: rgba(99,102,241,0.12); border: 1px solid rgba(99,102,241,0.30); color: #a5b4fc; font-size: .82rem; padding: 7px 0; letter-spacing: .3px;">
+                                                    <i class="bi bi-pie-chart-fill" style="font-size:.85rem;"></i>
+                                                    <span>{% trans "Gelişmiş / Çoklu Ödeme" %}</span>
+                                                </button>
+                                </div>
                             </form>
-                        </div>
-                    </div>
                 </div>
-            </div>
+            </section>
         </div>
+    </div>
+    </div>
     </div>
 
     <div class="modal fade" id="verifyModal" tabindex="-1" aria-hidden="true">
@@ -2416,8 +3489,8 @@
             <form id="verifyForm" class="modal-content">
                 {% csrf_token %}
                 <div class="modal-header">
-                    <h5 class="modal-title">Doğrulama Kodu</h5>
-                    <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Kapat"></button>
+                    <h5 class="modal-title">{% trans "Doğrulama Kodu" %}</h5>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="{% trans "Kapat" %}"></button>
                 </div>
                 <div class="modal-body">
                     <input type="hidden" id="verifyCustomerId">
@@ -2428,23 +3501,23 @@
                     <div class="form-floating mb-3">
                         <input type="text" inputmode="numeric" pattern="[0-9]*" maxlength="6"
                                class="form-control" id="verifyCode" placeholder="000000" required>
-                        <label for="verifyCode">6 haneli kod</label>
+                        <label for="verifyCode">{% trans "6 haneli kod" %}</label>
                     </div>
 
                     <div class="form-check">
                         <input class="form-check-input" type="checkbox" id="iysConsent">
                         <label class="form-check-label text-muted" for="iysConsent">
-                            İYS kapsamında ticari elektronik ileti iznini onaylıyorum.
+                            {% trans "İYS kapsamında ticari elektronik ileti iznini onaylıyorum." %}
                         </label>
                     </div>
 
                     <div class="text-muted small mt-2">
-                        Kod 10 dakika geçerlidir. Kod gelmediyse 60 sn sonra tekrar deneyin.
+                        {% trans "Kod 10 dakika geçerlidir. Kod gelmediyse 60 sn sonra tekrar deneyin." %}
                     </div>
                 </div>
                 <div class="modal-footer">
                     <button type="submit" id="btnConfirmCode" class="btn btn-footer">
-                        <i class="bi bi-shield-check"></i> Onayla
+                        <i class="bi bi-shield-check"></i> {% trans "Onayla" %}
                     </button>
                 </div>
             </form>
@@ -2454,7 +3527,7 @@
         <div class="modal-dialog mw-800px">
             <div class="modal-content">
                 <div class="modal-header">
-                    <h5 class="modal-title" id="modalTitle">Hurda/Bilezik Ekle</h5>
+                    <h5 class="modal-title" id="modalTitle">{% trans "Hurda/Bilezik Ekle" %}</h5>
                     <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
                 </div>
 
@@ -2465,19 +3538,19 @@
                         <div class="row mb-3">
                             <div class="col-6">
                                 <div class="mb-3">
-                                    <label for="gram" class="form-label">İşlem Türü</label>
-                                    <select class="form-select" id="process_type" placeholder="Seçiniz"
+                                    <label for="gram" class="form-label">{% trans "İşlem Türü" %}</label>
+                                    <select class="form-select" id="process_type" placeholder="{% trans "Seçiniz" %}"
                                             name="process-type" required>
 
-                                        <option value="bilezik">Bilezik</option>
-                                        <option value="hurda" selected>Hurda</option>
+                                        <option value="bilezik">{% trans "Bilezik" %}</option>
+                                        <option value="hurda" selected>{% trans "Hurda" %}</option>
 
                                     </select>
                                 </div>
                             </div>
                             <div class="col-6">
                                 <div id="bracelet-div" class="mb-3 d-none">
-                                    <label for="scrap_name" class="form-label">Bilezik Adı</label>
+                                    <label for="scrap_name" class="form-label">{% trans "Bilezik Adı" %}</label>
                                     <input type="text" class="form-control" id="bracelet_name" name="bracelet_name">
                                 </div>
                             </div>
@@ -2485,22 +3558,22 @@
                         <div class="row mb-3">
                             <div class="col-6">
                                 <div class="mb-3">
-                                    <label for="gram" class="form-label">Gram</label>
+                                    <label for="gram" class="form-label">{% trans "Gram" %}</label>
                                     <input type="number" class="form-control" id="gram" name="gram" required>
                                 </div>
                             </div>
                             <div class="col-6">
                                 <div class="mb-3">
-                                    <label for="scrap_name" class="form-label">Altın Ayarı</label>
+                                    <label for="scrap_name" class="form-label">{% trans "Altın Ayarı" %}</label>
                                     <select class="form-select" id="scrap_name" name="scrap_name" required>
-                                        <option value="0" selected>Seçiniz</option>
-                                        <option value="Has / 995">Has / 995</option>
-                                        <option value="22 Ayar">22 Ayar</option>
-                                        <option value="21 Ayar">21 Ayar</option>
-                                        <option value="18 Ayar">18 Ayar</option>
-                                        <option value="14 Ayar">14 Ayar</option>
-                                        <option value="10 Ayar">10 Ayar</option>
-                                        <option value="8 Ayar">8 Ayar</option>
+                                        <option value="0" selected>{% trans "Seçiniz" %}</option>
+                                        <option value="Has / 995">{% trans "Has / 995" %}</option>
+                                        <option value="22 Ayar">{% trans "22 Ayar" %}</option>
+                                        <option value="21 Ayar">{% trans "21 Ayar" %}</option>
+                                        <option value="18 Ayar">{% trans "18 Ayar" %}</option>
+                                        <option value="14 Ayar">{% trans "14 Ayar" %}</option>
+                                        <option value="10 Ayar">{% trans "10 Ayar" %}</option>
+                                        <option value="8 Ayar">{% trans "8 Ayar" %}</option>
                                     </select>
                                 </div>
                             </div>
@@ -2509,14 +3582,14 @@
                         <div class="row mb-3">
                             <div class="col-6">
                                 <div class="mb-3">
-                                    <label for="product_mileage" class="form-label">Milyem</label>
+                                    <label for="product_mileage" class="form-label">{% trans "Milyem" %}</label>
                                     <input type="number" class="form-control" id="product_mileage"
                                            name="product_mileage" required>
                                 </div>
                             </div>
                             <div class="col-6">
                                 <div class="mb-3">
-                                    <label for="buy_price_hs" class="form-label">Toplam Has</label>
+                                    <label for="buy_price_hs" class="form-label">{% trans "Toplam Has" %}</label>
                                     <input type="number" class="form-control" id="buy_price_hs" name="buy_price_hs"
                                            readonly>
                                 </div>
@@ -2524,15 +3597,15 @@
                             <div class="row mb-3">
                                 <div class="col-6">
                                     <div class="mb-3">
-                                        <label for="scrap_unit_price" class="form-label">Birim Fiyat ({{ store_currency_symbol|default:'€' }}/gr)</label>
+                                        <label for="scrap_unit_price" class="form-label">{% trans "Birim Fiyat (" %}{{ store_currency_symbol|default:'€' }}/gr)</label>
                                         <input type="text" inputmode="decimal" class="form-control js-money" id="scrap_unit_price"
                                                name="unit_price" required autocomplete="off">
-                                        <small class="text-muted" style="font-size: 0.7rem;">*Gram başı fiyat. Sistem otomatik gelir, kâr için değiştirebilirsiniz.</small>
+                                        <small class="text-muted" style="font-size: 0.7rem;">{% trans "*Gram başı fiyat. Sistem otomatik gelir, kâr için değiştirebilirsiniz." %}</small>
                                     </div>
                                 </div>
                                 <div class="col-6">
                                     <div class="mb-3">
-                                        <label for="scrap_total_price" class="form-label">Toplam Tutar ({{ store_currency_symbol|default:'€' }}) <small class="text-info" style="font-size:0.65rem;">↕ çift yönlü</small></label>
+                                        <label for="scrap_total_price" class="form-label">{% trans "Toplam Tutar (" %}{{ store_currency_symbol|default:'€' }}) <small class="text-info" style="font-size:0.65rem;">{% trans "↕ çift yönlü" %}</small></label>
                                         <input type="text" inputmode="decimal" class="form-control js-money" id="scrap_total_price"
                                                name="total_amount" autocomplete="off">
                                     </div>
@@ -2543,8 +3616,8 @@
                 </div>
 
                 <div class="modal-footer d-flex justify-content-end gap-2">
-                    <button type="button" class="btn btn-danger" data-bs-dismiss="modal">İptal</button>
-                    <button type="button" id="btnSaveScrap" class="btn btn-success">Kaydet</button>
+                    <button type="button" class="btn btn-danger" data-bs-dismiss="modal">{% trans "İptal" %}</button>
+                    <button type="button" id="btnSaveScrap" class="btn btn-success">{% trans "Kaydet" %}</button>
                 </div>
             </div>
         </div>
@@ -2554,21 +3627,21 @@
             <div class="modal-content retail-card border-0 p-0 overflow-hidden">
 
                 <div class="modal-header border-bottom border-secondary p-3">
-                    <h5 class="modal-title fw-bold" style="color: var(--accent-gold);">Ödeme Detayları</h5>
+                    <h5 class="modal-title fw-bold" style="color: var(--accent-gold);">{% trans "Ödeme Detayları" %}</h5>
                     <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"
-                            aria-label="Kapat"></button>
+                            aria-label="{% trans "Kapat" %}"></button>
                 </div>
 
                 <div class="modal-body p-4">
                     <div class="d-flex align-items-center justify-content-between p-3 mb-4 rounded-3"
                          style="background: rgba(255, 215, 0, 0.1); border: 1px dashed rgba(255, 215, 0, 0.3);">
-                        <span class="fs-6 fw-semibold text-muted">Toplam Tutar</span>
+                        <span class="fs-6 fw-semibold text-muted">{% trans "Toplam Tutar" %}</span>
                         <span class="fs-4 fw-bold" id="modalTotalAmount"
                               style="color: var(--accent-gold);">0,00 {{ store_currency_symbol|default:'€' }}</span>
                     </div>
 
                     <div class="mb-3" id="payRowCash">
-                        <label class="form-label small text-muted mb-1">Nakit</label>
+                        <label class="form-label small text-muted mb-1">{% trans "Nakit" %}</label>
                         <div class="input-group">
                             <span class="input-group-text border-0 text-white"
                                   style="background: rgba(255,255,255,0.1);"><i class="bi bi-cash"></i></span>
@@ -2576,21 +3649,21 @@
                                    placeholder="0.00" step="0.01" style="background: rgba(0,0,0,0.2);">
                             <button class="btn btn-outline-secondary btn-fill-remaining border-0 text-muted"
                                     type="button" data-target="payCash" style="background: rgba(255,255,255,0.05);"
-                                    title="Kalan tutarin tamamini buraya ata">
+                                    title="{% trans "Kalan tutarin tamamini buraya ata" %}">
                                 <i class="bi bi-plus-circle"></i>
                             </button>
                         </div>
                         <div id="bankAccountCashContainer" class="mt-2" style="display:none;">
-                            <div class="text-muted small mb-1" style="font-size:.75rem;">Nakit Kasa Seçiniz:</div>
+                            <div class="text-muted small mb-1" style="font-size:.75rem;">{% trans "Nakit Kasa Seçiniz:" %}</div>
                             <div id="bankAccountCashPills" class="bank-pill-group" data-account-type="CASH">
-                                <span class="text-muted small">Yukleniyor...</span>
+                                <span class="text-muted small">{% trans "Yukleniyor..." %}</span>
                             </div>
                             <input type="hidden" id="bankAccountCashSelect" value="">
                         </div>
                     </div>
 
                     <div class="mb-3" id="payRowCard">
-                        <label class="form-label small text-muted mb-1">Kredi Karti</label>
+                        <label class="form-label small text-muted mb-1">{% trans "Kredi Karti" %}</label>
                         <div class="input-group">
                             <span class="input-group-text border-0 text-white"
                                   style="background: rgba(255,255,255,0.1);"><i class="bi bi-credit-card"></i></span>
@@ -2598,22 +3671,22 @@
                                    placeholder="0.00" step="0.01" style="background: rgba(0,0,0,0.2);">
                             <button class="btn btn-outline-secondary btn-fill-remaining border-0 text-muted"
                                     type="button" data-target="payCard" style="background: rgba(255,255,255,0.05);"
-                                    title="Kalan tutarin tamamini buraya ata">
+                                    title="{% trans "Kalan tutarin tamamini buraya ata" %}">
                                 <i class="bi bi-plus-circle"></i>
                             </button>
                         </div>
                         <div id="bankAccountCardContainer" class="mt-2" style="display:none;">
-                            <div class="text-muted small mb-1" style="font-size:.75rem;">POS Hesabi Seciniz:</div>
+                            <div class="text-muted small mb-1" style="font-size:.75rem;">{% trans "POS Hesabi Seciniz:" %}</div>
                             <div id="bankAccountCardPills" class="bank-pill-group" data-account-type="POS">
-                                <span class="text-muted small">Yukleniyor...</span>
+                                <span class="text-muted small">{% trans "Yukleniyor..." %}</span>
                             </div>
                             <input type="hidden" id="bankAccountCardSelect" value="">
                         </div>
                         <!-- Taksit Secimi (POS secildiginde gorunur) -->
                         <div id="installmentContainer" class="mt-2" style="display:none;">
-                            <div class="text-muted small mb-1" style="font-size:.75rem;">Taksit Seciniz:</div>
+                            <div class="text-muted small mb-1" style="font-size:.75rem;">{% trans "Taksit Seciniz:" %}</div>
                             <div id="installmentPills" class="installment-pill-group">
-                                <button type="button" class="btn-inst-pill active" data-value="1">Tek</button>
+                                <button type="button" class="btn-inst-pill active" data-value="1">{% trans "Tek" %}</button>
                                 <button type="button" class="btn-inst-pill" data-value="2">2</button>
                                 <button type="button" class="btn-inst-pill" data-value="3">3</button>
                                 <button type="button" class="btn-inst-pill" data-value="4">4</button>
@@ -2631,22 +3704,22 @@
                         <div id="commissionInfoPanel" class="mt-2 p-2 rounded"
                              style="display:none; background: rgba(255,165,0,0.1); border: 1px solid rgba(255,165,0,0.3);">
                             <div class="d-flex justify-content-between small">
-                                <span class="text-warning">Komisyon: <strong id="commRateDisplay">-</strong></span>
+                                <span class="text-warning">{% trans "Komisyon:" %} <strong id="commRateDisplay">-</strong></span>
                                 <span class="text-warning"><strong id="commAmountDisplay">-</strong></span>
                             </div>
                             <div class="d-flex justify-content-between small mt-1">
-                                <span class="text-muted">Net Tutar (Bankaya):</span>
+                                <span class="text-muted">{% trans "Net Tutar (Bankaya):" %}</span>
                                 <span class="text-info fw-bold" id="commNetDisplay">-</span>
                             </div>
                             <div class="d-flex justify-content-between small mt-1">
-                                <span class="text-muted">Vade:</span>
+                                <span class="text-muted">{% trans "Vade:" %}</span>
                                 <span class="text-muted" id="commMaturityDisplay">-</span>
                             </div>
                         </div>
                     </div>
 
                     <div class="mb-3" id="payRowTransfer">
-                        <label class="form-label small text-muted mb-1">Havale / EFT</label>
+                        <label class="form-label small text-muted mb-1">{% trans "Havale / EFT" %}</label>
                         <div class="input-group">
                             <span class="input-group-text border-0 text-white"
                                   style="background: rgba(255,255,255,0.1);"><i class="bi bi-bank"></i></span>
@@ -2654,15 +3727,15 @@
                                    placeholder="0.00" step="0.01" style="background: rgba(0,0,0,0.2);">
                             <button class="btn btn-outline-secondary btn-fill-remaining border-0 text-muted"
                                     type="button" data-target="payTransfer" style="background: rgba(255,255,255,0.05);"
-                                    title="Kalan tutarin tamamini buraya ata">
+                                    title="{% trans "Kalan tutarin tamamini buraya ata" %}">
                                 <i class="bi bi-plus-circle"></i>
                             </button>
                         </div>
                         <div id="bankAccountTransferContainer" class="mt-2" style="display:none;">
-                            <div class="text-muted small mb-1" style="font-size:.75rem;">Havale/EFT Kasasi Seciniz:
+                            <div class="text-muted small mb-1" style="font-size:.75rem;">{% trans "Havale/EFT Kasasi Seciniz:" %}
                             </div>
                             <div id="bankAccountTransferPills" class="bank-pill-group" data-account-type="BANK">
-                                <span class="text-muted small">Yukleniyor...</span>
+                                <span class="text-muted small">{% trans "Yukleniyor..." %}</span>
                             </div>
                             <input type="hidden" id="bankAccountTransferSelect" value="">
                         </div>
@@ -2670,7 +3743,7 @@
 
                     <div class="d-flex justify-content-between align-items-center mt-4 pt-3"
                          style="border-top: 1px solid rgba(255,255,255,0.1);">
-                        <span class="fs-6 text-muted">Kalan:</span>
+                        <span class="fs-6 text-muted">{% trans "Kalan:" %}</span>
                         <strong id="modalRemainingAmount" class="fs-5 text-danger">0,00 {{ store_currency_symbol|default:'€' }}</strong>
                     </div>
                 </div>
@@ -2678,11 +3751,11 @@
                 <div class="modal-footer border-top border-secondary p-3 d-flex flex-nowrap justify-content-end align-items-center gap-2">
                     <button type="button" class="btn btn-danger" data-bs-dismiss="modal"
                             style="min-height: 38px; width: 120px !important; flex: 0 0 120px !important; margin: 0 !important; padding: 0 !important; display: flex; align-items: center; justify-content: center; font-size: 0.9rem; border-radius: 8px;">
-                        <i class="bi bi-x-circle me-1"></i> İptal
+                        <i class="bi bi-x-circle me-1"></i> {% trans "İptal" %}
                     </button>
                     <button type="button" class="btn btn-submit" id="btnConfirmManualPayment"
                             style="min-height: 38px; width: 120px !important; flex: 0 0 120px !important; margin: 0 !important; padding: 0 !important; display: flex; align-items: center; justify-content: center; font-size: 0.9rem; border-radius: 8px;">
-                        <i class="bi bi-check2-circle me-1"></i> Onayla
+                        <i class="bi bi-check2-circle me-1"></i> {% trans "Onayla" %}
                     </button>
                 </div>
             </div>
@@ -2742,6 +3815,11 @@
             s = s.replace(/\s/g, '');
             // Mağaza birincil sembolünü ve eski yaygın sembolleri temizle
             s = s.replace(STORE_CURRENCY_SYMBOL, '').replace('₺', '').replace('€', '').replace('$', '').replace('£', '');
+            if (window.KP_LANG === 'en' && window.KPMoney) {
+                // İngilizce görünümde 1,234.56 biçimi: ortak ayrıştırıcı
+                var ne = KPMoney.parseMoney(s.replace(/[^0-9,.\-]/g, ''));
+                return isNaN(ne) ? 0 : ne;
+            }
             if (s.indexOf(',') !== -1) {
                 s = s.replace(/\./g, '');
                 s = s.replace(/,/g, '.');
@@ -2755,6 +3833,7 @@
             var n = parseFloat(amount);
             if (isNaN(n)) n = 0;
             // Gelişmiş format: 1.250,00 <sembol> (Binlik ayraçlı, dinamik sembol)
+            if (window.KP_LANG === 'en') return n.toLocaleString('en-GB', {minimumFractionDigits: 2, maximumFractionDigits: 2}) + ' ' + STORE_CURRENCY_SYMBOL;
             return n.toFixed(2).replace('.', ',').replace(/\B(?=(\d{3})+(?!\d))/g, ".") + ' ' + STORE_CURRENCY_SYMBOL;
         }
 
@@ -2786,12 +3865,12 @@
                             resolve(true); // Kurallar OK
                         } else {
                             // Backend'den gelen detaylı hata mesajını bas
-                            Swal.fire('Uyarı', res.error_msg || 'İşlem kurallara uygun değil.', 'warning');
+                            Swal.fire('{% tjs "Uyarı" %}', res.error_msg || '{% tjs "İşlem kurallara uygun değil." %}', 'warning');
                             resolve(false); // Kurallar Hatalı
                         }
                     },
                     error: function () {
-                        Swal.fire('Hata', 'Doğrulama servisine ulaşılamadı.', 'error');
+                        Swal.fire('{% tjs "Hata" %}', '{% tjs "Doğrulama servisine ulaşılamadı." %}', 'error');
                         resolve(false);
                     }
                 });
@@ -2826,13 +3905,13 @@
                     const phoneOk = !!res?.phone?.verified;
                     $phVal.text(phone || '—');
                     if (!phone) {
-                        $phSt.text('Eksik').removeClass('bg-success bg-secondary').addClass('bg-danger');
+                        $phSt.text('{% tjs "Eksik" %}').removeClass('bg-success bg-secondary').addClass('bg-danger');
                         $btnPh.hide();
                     } else if (phoneOk) {
-                        $phSt.text('Onaylandı').removeClass('bg-danger bg-secondary').addClass('bg-success');
+                        $phSt.text('{% tjs "Onaylandı" %}').removeClass('bg-danger bg-secondary').addClass('bg-success');
                         $btnPh.hide();
                     } else {
-                        $phSt.text('Onaylanmadı').removeClass('bg-success bg-secondary').addClass('bg-danger');
+                        $phSt.text('{% tjs "Onaylanmadı" %}').removeClass('bg-success bg-secondary').addClass('bg-danger');
                         $btnPh.show();
                     }
 
@@ -2840,13 +3919,13 @@
                     const emailOk = !!res?.email?.verified;
                     $emVal.text(email || '—');
                     if (!email) {
-                        $emSt.text('Eksik').removeClass('bg-success bg-secondary').addClass('bg-danger');
+                        $emSt.text('{% tjs "Eksik" %}').removeClass('bg-success bg-secondary').addClass('bg-danger');
                         $btnEm.hide();
                     } else if (emailOk) {
-                        $emSt.text('Onaylandı').removeClass('bg-danger bg-secondary').addClass('bg-success');
+                        $emSt.text('{% tjs "Onaylandı" %}').removeClass('bg-danger bg-secondary').addClass('bg-success');
                         $btnEm.hide();
                     } else {
-                        $emSt.text('Onaylanmadı').removeClass('bg-success bg-secondary').addClass('bg-danger');
+                        $emSt.text('{% tjs "Onaylanmadı" %}').removeClass('bg-success bg-secondary').addClass('bg-danger');
                         $btnEm.show();
                     }
                 }).fail(function () {
@@ -2865,7 +3944,7 @@
                 if (!custId) {
                     Swal.fire({
                         icon: 'warning',
-                        title: 'Önce müşteri seçin',
+                        title: '{% tjs "Önce müşteri seçin" %}',
                         timer: 1500,
                         showConfirmButton: false,
                         toast: true,
@@ -2880,10 +3959,10 @@
                             $('#verifyChannel').val(channel);
                             $('#verifyCode').val('');
                             $('#iysConsent').prop('checked', false);
-                            $('#verifyInfoText').text(channel === 'phone' ? 'SMS/WhatsApp ile gönderilen kodu girin.' : 'E-posta ile gönderilen kodu girin.');
+                            $('#verifyInfoText').text(channel === 'phone' ? '{% tjs "SMS/WhatsApp ile gönderilen kodu girin." %}' : '{% tjs "E-posta ile gönderilen kodu girin." %}');
                             new bootstrap.Modal(document.getElementById('verifyModal')).show();
                         } else {
-                            Swal.fire('Hata', resp.error_msg || 'Doğrulama başlatılamadı.', 'error');
+                            Swal.fire('{% tjs "Hata" %}', resp.error_msg || '{% tjs "Doğrulama başlatılamadı." %}', 'error');
                         }
                     });
             }
@@ -2899,7 +3978,7 @@
                 const consent_iys = $('#iysConsent').is(':checked') ? '1' : '0';
 
                 if (code.length < 4) {
-                    Swal.fire('Uyarı', 'Lütfen kodu girin.', 'warning');
+                    Swal.fire('{% tjs "Uyarı" %}', '{% tjs "Lütfen kodu girin." %}', 'warning');
                     return;
                 }
 
@@ -2911,14 +3990,14 @@
                             toast: true,
                             position: 'top-end',
                             icon: 'success',
-                            title: 'Doğrulama başarılı',
+                            title: '{% tjs "Doğrulama başarılı" %}',
                             timer: 1500,
                             showConfirmButton: false
                         });
                         $('#verifyModal').modal('hide');
                         refreshVerifyState();
                     } else {
-                        Swal.fire('Hata', resp.error_msg || 'Kod geçersiz.', 'error');
+                        Swal.fire('{% tjs "Hata" %}', resp.error_msg || '{% tjs "Kod geçersiz." %}', 'error');
                     }
                 });
             });
@@ -2943,7 +4022,7 @@
                 // EKLEME: Hidden inputları ve başlığı da temizle!
                 $('#product_id').val('');
                 $('#record_id').val('');
-                $('#retail_title').html('<i class="bi bi-box-seam"></i> Ürün'); // Başlığı varsayılana döndür
+                $('#retail_title').html('<i class="bi bi-box-seam"></i> {% tjs "Ürün" %}'); // Başlığı varsayılana döndür
 
                 // Input değerlerini manuel olarak da temizle (Garanti olsun)
                 $('#unit_price').val('0');
@@ -3096,8 +4175,8 @@
 
         function loadCustomers(selectedCustomerId = null) {
             $.getJSON("/customers/get-customers", function (data) {
-                const opts = ['<option value="">Seçiniz</option>'];
-                data.forEach(c => opts.push(`<option value="${c.id}">${c.first_name} ${c.last_name}</option>`));
+                const opts = ['<option value="">{% tjs "Seçiniz" %}</option>'];
+                data.forEach(c => opts.push(`<option value="${c.id}">${kpEscape(c.first_name + ' ' + c.last_name)}</option>`));
 
                 var $sel = $('#customer_id');
 
@@ -3211,16 +4290,16 @@
                 // 5. Ekrana Yazdırma (TR formatı)
                 $('#netSalesTl').text(KPMoney.fmtMoney(totSaleTl) + ' ' + STORE_CURRENCY_SYMBOL);
                 // Almanya MwSt: satış toplamına eklenen KDV payı
-                $('#netSalesVat').text('Net ' + KPMoney.fmtMoney(totSaleTl - totSaleVat) + ' + KDV '
+                $('#netSalesVat').text('Net ' + KPMoney.fmtMoney(totSaleTl - totSaleVat) + ' {% tjs "+ KDV" %} '
                     + KPMoney.fmtMoney(totSaleVat) + ' ' + STORE_CURRENCY_SYMBOL);
                 $('#netSalesVatLine').toggle(totSaleVat > 0);
-                $('#netSalesHs').text(KPMoney.fmtMoney(totSaleHs, 3) + ' has');
+                $('#netSalesHs').text(KPMoney.fmtMoney(totSaleHs, 3) + ' {% tjs "has" %}');
                 $('#netPurchaseTl').text(KPMoney.fmtMoney(totPurTl) + ' ' + STORE_CURRENCY_SYMBOL);
-                $('#netPurchaseHs').text(KPMoney.fmtMoney(totPurHs, 3) + ' has');
+                $('#netPurchaseHs').text(KPMoney.fmtMoney(totPurHs, 3) + ' {% tjs "has" %}');
 
                 $('#netTotalTl').text(KPMoney.fmtMoney(processTotalTl) + ' ' + STORE_CURRENCY_SYMBOL)
                     .toggleClass(' text-success', netTl < 0).toggleClass('text-danger', netTl >= 0);
-                $('#netTotalHs').text(KPMoney.fmtMoney(processTotalHs, 3) + ' has')
+                $('#netTotalHs').text(KPMoney.fmtMoney(processTotalHs, 3) + ' {% tjs "has" %}')
                     .toggleClass(' text-success', netTl < 0).toggleClass('text-danger', netTl >= 0);
 
                 const netColor = $('#netTotalTl').hasClass('text-danger') ? 'text-danger' : 'text-success';
@@ -3262,11 +4341,11 @@
                                 toast: true,
                                 position: 'top-end',
                                 icon: 'success',
-                                title: 'Silindi',
+                                title: '{% tjs "Silindi" %}',
                                 showConfirmButton: false,
                                 timer: 1000
                             });
-                        } else Swal.fire('Hata', data.error_msg, 'error');
+                        } else Swal.fire('{% tjs "Hata" %}', data.error_msg, 'error');
                     }
                 });
             };
@@ -3295,15 +4374,15 @@
                     if (_curProductId && _basketSet && _basketSet.has(_curProductId)) {
                         Swal.fire({
                             icon: 'warning',
-                            title: 'Bu Ürün Zaten Sepette',
+                            title: '{% tjs "Bu Ürün Zaten Sepette" %}',
                             html:
                                 '<div style="font-size:1rem; line-height:1.5;">' +
-                                'Bu ürün satış sepetinde mevcut. Aynı ürünü ikinci kez ' +
-                                'eklemek <b>"Yetersiz Stok"</b> hatasına yol açar.<br><br>' +
-                                'Adet artırmak için sağdaki "Çıkış" tablosundan satırı ' +
-                                'silip yeniden ekleyiniz veya farklı bir ürün seçiniz.' +
+                                '{% tjs "Bu ürün satış sepetinde mevcut. Aynı ürünü ikinci kez" %} ' +
+                                '{% tjs "eklemek" %} <b>{% tjs '"Yetersiz Stok"' %}</b> {% tjs "hatasına yol açar." %}<br><br>' +
+                                '{% tjs 'Adet artırmak için sağdaki "Çıkış" tablosundan satırı' %} ' +
+                                '{% tjs "silip yeniden ekleyiniz veya farklı bir ürün seçiniz." %}' +
                                 '</div>',
-                            confirmButtonText: 'Tamam',
+                            confirmButtonText: '{% tjs "Tamam" %}',
                         });
                         return;
                     }
@@ -3324,7 +4403,7 @@
                             icon: 'warning',
                             title: _fxCheck.title,
                             html: _fxCheck.html,
-                            confirmButtonText: 'Tamam',
+                            confirmButtonText: '{% tjs "Tamam" %}',
                         });
                         return;
                     }
@@ -3339,31 +4418,31 @@
 
                     if (weightedCostHs > 0 && salePriceHs < weightedCostHs) {
                         Swal.fire({
-                            title: 'Zararına Satış Uyarısı!',
+                            title: '{% tjs "Zararına Satış Uyarısı!" %}',
                             html: `
                     <div style="font-size: 1.1rem; margin-bottom: 15px;">
-                        Girilen fiyat <b>Ağırlıklı Ortalama Maliyetin</b> altında!
+                        {% tjs "Girilen fiyat" %} <b>{% tjs "Ağırlıklı Ortalama Maliyetin" %}</b> {% tjs "altında!" %}
                     </div>
                     <div style="background: #fff3cd; padding: 15px; border-radius: 8px; text-align: left; border: 1px solid #ffeeba;">
                         <div style="display:flex; justify-content:between;">
-                            <span>Ağırlıklı Maliyet:</span>
-                            <b class="text-danger" style="margin-left:auto;">${weightedCostHs.toFixed(3)} Has</b>
+                            <span>{% tjs "Ağırlıklı Maliyet:" %}</span>
+                            <b class="text-danger" style="margin-left:auto;">${weightedCostHs.toFixed(3)} {% tjs "Has" %}</b>
                         </div>
                         <div style="display:flex; justify-content:between; margin-top:5px;">
-                            <span>Satış Fiyatı:</span>
-                            <b class="text-dark" style="margin-left:auto;">${salePriceHs.toFixed(3)} Has</b>
+                            <span>{% tjs "Satış Fiyatı:" %}</span>
+                            <b class="text-dark" style="margin-left:auto;">${salePriceHs.toFixed(3)} {% tjs "Has" %}</b>
                         </div>
                     </div>
                     <div style="margin-top: 15px; font-weight: bold; color: #555;">
-                        Bu işlemi onaylıyor musunuz?
+                        {% tjs "Bu işlemi onaylıyor musunuz?" %}
                     </div>
                 `,
                             icon: 'warning',
                             showCancelButton: true,
                             confirmButtonColor: '#d33',
                             cancelButtonColor: '#6c757d',
-                            confirmButtonText: 'Evet, Zararına Sat',
-                            cancelButtonText: 'Vazgeç',
+                            confirmButtonText: '{% tjs "Evet, Zararına Sat" %}',
+                            cancelButtonText: '{% tjs "Vazgeç" %}',
                             reverseButtons: true
                         }).then((result) => {
                             if (result.isConfirmed) {
@@ -3379,31 +4458,31 @@
 
                     if (weightedCostHs > 0 && salePriceHs > weightedCostHs) {
                         Swal.fire({
-                            title: 'Zararına Alış Uyarısı!',
+                            title: '{% tjs "Zararına Alış Uyarısı!" %}',
                             html: `
                     <div style="font-size: 1.1rem; margin-bottom: 15px;">
-                        Girilen fiyat <b>Ağırlıklı Ortalama Maliyetin</b> üstünde!
+                        {% tjs "Girilen fiyat" %} <b>{% tjs "Ağırlıklı Ortalama Maliyetin" %}</b> {% tjs "üstünde!" %}
                     </div>
                     <div style="background: #fff3cd; padding: 15px; border-radius: 8px; text-align: left; border: 1px solid #ffeeba;">
                         <div style="display:flex; justify-content:between;">
-                            <span>Ağırlıklı Maliyet:</span>
-                            <b class="text-danger" style="margin-left:auto;">${weightedCostHs.toFixed(3)} Has</b>
+                            <span>{% tjs "Ağırlıklı Maliyet:" %}</span>
+                            <b class="text-danger" style="margin-left:auto;">${weightedCostHs.toFixed(3)} {% tjs "Has" %}</b>
                         </div>
                         <div style="display:flex; justify-content:between; margin-top:5px;">
-                            <span>Alış Fiyatı:</span>
-                            <b class="text-dark" style="margin-left:auto;">${salePriceHs.toFixed(3)} Has</b>
+                            <span>{% tjs "Alış Fiyatı:" %}</span>
+                            <b class="text-dark" style="margin-left:auto;">${salePriceHs.toFixed(3)} {% tjs "Has" %}</b>
                         </div>
                     </div>
                     <div style="margin-top: 15px; font-weight: bold; color: #555;">
-                        Bu işlemi onaylıyor musunuz?
+                        {% tjs "Bu işlemi onaylıyor musunuz?" %}
                     </div>
                 `,
                             icon: 'warning',
                             showCancelButton: true,
                             confirmButtonColor: '#d33',
                             cancelButtonColor: '#6c757d',
-                            confirmButtonText: 'Evet, Zararına Al',
-                            cancelButtonText: 'Vazgeç',
+                            confirmButtonText: '{% tjs "Evet, Zararına Al" %}',
+                            cancelButtonText: '{% tjs "Vazgeç" %}',
                             reverseButtons: true
                         }).then((result) => {
                             if (result.isConfirmed) {
@@ -3423,7 +4502,7 @@
                 formData.append('customer_id', $('#customer_id').val() || '');
                 if ($('#process_no').val()) formData.append('process_no', $('#process_no').val());
 
-                showWorking('Ürün ekleniyor…');
+                showWorking('{% tjs "Ürün ekleniyor…" %}');
                 $.ajax({
                     url: "/process/add-process",
                     type: "POST",
@@ -3439,12 +4518,12 @@
                                 toast: true,
                                 position: 'top-end',
                                 icon: 'success',
-                                title: 'Eklendi',
+                                title: '{% tjs "Eklendi" %}',
                                 showConfirmButton: false,
                                 timer: 1000
                             });
                             if (data.process_no) $('#process_no').val(data.process_no);
-                        } else Swal.fire('Hata', data.error_msg, 'error');
+                        } else Swal.fire('{% tjs "Hata" %}', data.error_msg, 'error');
                     },
                     error: () => hideWorking()
                 });
@@ -3452,7 +4531,7 @@
 
             $('#btnSavePayment').on('click', function () {
                 if (!$('#process_no').val()) {
-                    Swal.fire('Uyarı', 'Önce ürün ekleyin.', 'warning');
+                    Swal.fire('{% tjs "Uyarı" %}', '{% tjs "Önce ürün ekleyin." %}', 'warning');
                     return;
                 }
 
@@ -3460,7 +4539,7 @@
                 const totalText = $('#payment_grand_total_tl').text();
                 const gross = parseMoneyText(totalText);
                 if (gross <= 0) {
-                    Swal.fire('Uyarı', 'Toplam tutar 0 olamaz.', 'warning');
+                    Swal.fire('{% tjs "Uyarı" %}', '{% tjs "Toplam tutar 0 olamaz." %}', 'warning');
                     return;
                 }
 
@@ -3472,14 +4551,14 @@
                     _handleCashAccountsRetail(_bankAccountCacheRetail[_cashCacheKey], gross);
                 } else {
                     Swal.fire({
-                        title: 'Kasalar yükleniyor...', allowOutsideClick: false, didOpen: function () {
+                        title: '{% tjs "Kasalar yükleniyor..." %}', allowOutsideClick: false, didOpen: function () {
                             Swal.showLoading();
                         }
                     });
                     var _curForFetch = (window.STORE_CURRENCY_CODE || 'EUR');
                     fetch('/banking/bank-accounts?account_type=CASH&active_only=1&currency=' + encodeURIComponent(_curForFetch))
                         .then(function (r) {
-                            if (!r.ok) throw new Error('API hatası');
+                            if (!r.ok) throw new Error('{% tjs "API hatası" %}');
                             return r.json();
                         })
                         .then(function (data) {
@@ -3492,7 +4571,7 @@
                         })
                         .catch(function (err) {
                             console.error('Nakit kasa yükleme hatası:', err);
-                            Swal.fire('Hata', 'Nakit kasaları yüklenirken bir hata oluştu.', 'error');
+                            Swal.fire('{% tjs "Hata" %}', '{% tjs "Nakit kasaları yüklenirken bir hata oluştu." %}', 'error');
                         });
                 }
             });
@@ -3514,7 +4593,7 @@
                     // FAZ 18.2: Hata yerine Quick Create popup
                     var _qcCur = (window.STORE_CURRENCY_CODE || 'EUR');
                     var _qcKey = 'CASH_' + _qcCur;
-                    _quickCreateAndContinueRetail('CASH', _qcCur, 'Nakit Kasa Adı Girin', 'Örn: Merkez ' + _qcCur + ' Kasası', function (newAccount) {
+                    _quickCreateAndContinueRetail('CASH', _qcCur, '{% tjs "Nakit Kasa Adı Girin" %}', '{% tjs "Örn: Merkez" %} ' + _qcCur + ' {% tjs "Kasası" %}', function (newAccount) {
                         if (!_bankAccountCacheRetail[_qcKey]) _bankAccountCacheRetail[_qcKey] = [];
                         _bankAccountCacheRetail[_qcKey].push(newAccount);
                         var form = document.getElementById('payment-form');
@@ -3555,15 +4634,15 @@
 
                 // 0. Tutar Bağımsız Müşteri Zorunluluğu (Mağaza Ayarı)
                 if (CONF_ENFORCE_CUSTOMER_ALWAYS && !custId) {
-                    Swal.fire('Müşteri Zorunlu', 'Mağaza ayarlarında her işlem için müşteri seçimi zorunlu kılınmıştır. Lütfen müşteri seçiniz.', 'warning');
+                    Swal.fire('{% tjs "Müşteri Zorunlu" %}', '{% tjs "Mağaza ayarlarında her işlem için müşteri seçimi zorunlu kılınmıştır. Lütfen müşteri seçiniz." %}', 'warning');
                     return false;
                 }
 
                 // 1. Fatura Limiti
                 if (CONF_ENFORCE_INVOICE && gross >= INVOICE_LIMIT && !custId) {
                     Swal.fire(
-                        'Yasal Uyarı',
-                        INVOICE_LIMIT.toLocaleString('de-DE') + ' ' + STORE_CURRENCY_SYMBOL + ' üzeri işlemlerde fatura zorunluluğu nedeniyle müşteri seçimi zorunludur.',
+                        '{% tjs "Yasal Uyarı" %}',
+                        INVOICE_LIMIT.toLocaleString(window.KP_LANG === 'en' ? 'en-GB' : 'de-DE') + ' ' + STORE_CURRENCY_SYMBOL + ' {% tjs "üzeri işlemlerde fatura zorunluluğu nedeniyle müşteri seçimi zorunludur." %}',
                         'warning'
                     );
                     return false;
@@ -3571,8 +4650,8 @@
                 // 2. Kimlik Tespiti Limiti (AML / MASAK)
                 if (CONF_ENFORCE_MASAK && gross >= MASAK_LIMIT && !custId) {
                     Swal.fire(
-                        'Kimlik Tespiti Uyarısı',
-                        MASAK_LIMIT.toLocaleString('de-DE') + ' ' + STORE_CURRENCY_SYMBOL + ' üzeri işlemlerde kimlik tespiti zorunludur.',
+                        '{% tjs "Kimlik Tespiti Uyarısı" %}',
+                        MASAK_LIMIT.toLocaleString(window.KP_LANG === 'en' ? 'en-GB' : 'de-DE') + ' ' + STORE_CURRENCY_SYMBOL + ' {% tjs "üzeri işlemlerde kimlik tespiti zorunludur." %}',
                         'warning'
                     );
                     return false;
@@ -3590,14 +4669,14 @@
                     const isCashChannel = activeCh === 'cash' || (!activeCh); // Varsayılan nakit olabilir
 
                     if (isCashIn && isCashChannel && CONF_ENFORCE_CASH && gross > CASH_LIMIT) {
-                        Swal.fire('Yasal Uyarı', '30.000 TL üzeri tutarlar yasa gereği Nakit tahsil edilemez.', 'error');
+                        Swal.fire('{% tjs "Yasal Uyarı" %}', '{% tjs "30.000 TL üzeri tutarlar yasa gereği Nakit tahsil edilemez." %}', 'error');
                         return false;
                     }
                 }
                 // ---------------------------
 
                 if (hasOrderIn && !custId) {
-                    Swal.fire('Uyarı', 'Siparişte müşteri zorunlu.', 'warning');
+                    Swal.fire('{% tjs "Uyarı" %}', '{% tjs "Siparişte müşteri zorunlu." %}', 'warning');
                     return false;
                 }
                 // FAZ 69 (2026-05-09): #custodyCheckbox kaldırıldı. hasCustodyIn artık
@@ -3605,7 +4684,7 @@
                 // backend tarafı doldurursa) gelir; UI üzerinden yeni emanet açma yolu
                 // kapatıldı.
                 if (hasCustodyIn && !custId) {
-                    Swal.fire('Uyarı', 'Emanette müşteri zorunlu.', 'warning');
+                    Swal.fire('{% tjs "Uyarı" %}', '{% tjs "Emanette müşteri zorunlu." %}', 'warning');
                     return false;
                 }
 
@@ -3635,7 +4714,7 @@
                     formData.set('maturity_date', cd.maturity_date || '');
                 }
 
-                showWorking('İşlem tamamlanıyor…');
+                showWorking('{% tjs "İşlem tamamlanıyor…" %}');
                 $.ajax({
                     url: "/process/complete-process",
                     type: "POST",
@@ -3650,16 +4729,16 @@
                                 toast: true,
                                 position: 'top-end',
                                 icon: 'success',
-                                title: 'Tamamlandı',
+                                title: '{% tjs "Tamamlandı" %}',
                                 showConfirmButton: false,
                                 timer: 1500
                             })
                                 .then(() => setTimeout(() => window.location.reload(), 250));
-                        } else Swal.fire('Hata', data.error_msg, 'error');
+                        } else Swal.fire('{% tjs "Hata" %}', data.error_msg, 'error');
                     },
                     error: () => {
                         hideWorking();
-                        Swal.fire('Hata', 'İşlem başarısız', 'error');
+                        Swal.fire('{% tjs "Hata" %}', '{% tjs "İşlem başarısız" %}', 'error');
                     }
                 });
             });
@@ -3674,7 +4753,7 @@
                     window.location.href = url;
                 } else {
                     Swal.fire({
-                        toast: true, icon: 'warning', title: 'Müşteri seçin',
+                        toast: true, icon: 'warning', title: '{% tjs "Müşteri seçin" %}',
                         position: 'top-end', timer: 1500, showConfirmButton: false
                     });
                 }
@@ -3744,9 +4823,9 @@
                         _searchStockHtml = `<span class="stock-info">${_fxBal.toFixed(2)} ${_fxCcy}</span>`;
                     }
                 } else {
-                    _searchStockHtml = `<span class="stock-info">${p.stock_pieces || 0} adet</span>`;
+                    _searchStockHtml = `<span class="stock-info">${p.stock_pieces || 0} {% tjs "adet" %}</span>`;
                 }
-                li.innerHTML = `<span class="product-name">${p.name}</span>` + _searchStockHtml;
+                li.innerHTML = `<span class="product-name">${kpEscape(p.name)}</span>` + _searchStockHtml;
                 li.onclick = () => {
                     // FAZ S2 (PIVOT 2026-04-23): Material context'i global'e ata,
                     // openPopup kendisi material_type'a göre branch yapar.
@@ -3841,7 +4920,7 @@
                             position: 'top-end',
                             timer: 3500,
                             showConfirmButton: false,
-                            title: 'Bu ürün için fiyat tanımlı değil — manuel girmeniz gerekecek.'
+                            title: '{% tjs "Bu ürün için fiyat tanımlı değil — manuel girmeniz gerekecek." %}'
                         });
                     }
                 }
@@ -3867,7 +4946,7 @@
             if (stockWeight && parseFloat(stockWeight) > 0) {
                 stockEl.text(parseFloat(stockWeight).toFixed(2) + " gr");
             } else {
-                stockEl.text((parseInt(stockPieces) || 0) + " adet");
+                stockEl.text((parseInt(stockPieces) || 0) + " {% tjs "adet" %}");
             }
 
             const gramMode = isBracelet ? true : !!isGramBullion;
@@ -4089,7 +5168,7 @@
         // çağırmıyordu. Kanonik versiyon ~satır 4896'da. JS hoisting sırasında ikinci
         // tanım birinciyi ezdiği için çalışan zaten ikinciydi; bu blok ölü koddu.
 
-        $(document).ajaxError((e, x) => Swal.fire('Hata', x.responseJSON?.error_msg || 'İşlem başarısız', 'error'));
+        $(document).ajaxError((e, x) => Swal.fire('{% tjs "Hata" %}', x.responseJSON?.error_msg || '{% tjs "İşlem başarısız" %}', 'error'));
     </script>
     <script>
         (function ($) {
@@ -4127,13 +5206,13 @@
                     const phoneOk = !!res?.phone?.verified;
                     $phVal.text(phone || '—');
                     if (!phone) {
-                        $phSt.text('Eksik').removeClass('bg-success bg-secondary').addClass('bg-danger');
+                        $phSt.text('{% tjs "Eksik" %}').removeClass('bg-success bg-secondary').addClass('bg-danger');
                         $btnPh.hide();
                     } else if (phoneOk) {
-                        $phSt.text('Onaylandı').removeClass('bg-danger bg-secondary').addClass('bg-success');
+                        $phSt.text('{% tjs "Onaylandı" %}').removeClass('bg-danger bg-secondary').addClass('bg-success');
                         $btnPh.hide();
                     } else {
-                        $phSt.text('Onaylanmadı').removeClass('bg-success bg-secondary').addClass('bg-danger');
+                        $phSt.text('{% tjs "Onaylanmadı" %}').removeClass('bg-success bg-secondary').addClass('bg-danger');
                         $btnPh.show();
                     }
 
@@ -4141,13 +5220,13 @@
                     const emailOk = !!res?.email?.verified;
                     $emVal.text(email || '—');
                     if (!email) {
-                        $emSt.text('Eksik').removeClass('bg-success bg-secondary').addClass('bg-danger');
+                        $emSt.text('{% tjs "Eksik" %}').removeClass('bg-success bg-secondary').addClass('bg-danger');
                         $btnEm.hide();
                     } else if (emailOk) {
-                        $emSt.text('Onaylandı').removeClass('bg-danger bg-secondary').addClass('bg-success');
+                        $emSt.text('{% tjs "Onaylandı" %}').removeClass('bg-danger bg-secondary').addClass('bg-success');
                         $btnEm.hide();
                     } else {
-                        $emSt.text('Onaylanmadı').removeClass('bg-success bg-secondary').addClass('bg-danger');
+                        $emSt.text('{% tjs "Onaylanmadı" %}').removeClass('bg-success bg-secondary').addClass('bg-danger');
                         $btnEm.show();
                     }
                 }).fail(function () {
@@ -4165,7 +5244,7 @@
                 const custId = $('#customer_id').val();
                 if (!custId) {
                     Swal.fire({
-                        icon: 'warning', title: 'Önce müşteri seçin',
+                        icon: 'warning', title: '{% tjs "Önce müşteri seçin" %}',
                         timer: 1500, showConfirmButton: false, toast: true, position: 'top-end'
                     });
                     return;
@@ -4179,14 +5258,14 @@
                         $('#verifyCode').val('');
                         $('#iysConsent').prop('checked', false);
                         $('#verifyInfoText').text(channel === 'phone'
-                            ? 'SMS/WhatsApp ile gönderilen kodu girin.'
-                            : 'E-posta ile gönderilen kodu girin.');
+                            ? '{% tjs "SMS/WhatsApp ile gönderilen kodu girin." %}'
+                            : '{% tjs "E-posta ile gönderilen kodu girin." %}');
                         new bootstrap.Modal(document.getElementById('verifyModal')).show();
                     } else {
-                        Swal.fire('Hata', resp.error_msg || 'Doğrulama başlatılamadı.', 'error');
+                        Swal.fire('{% tjs "Hata" %}', resp.error_msg || '{% tjs "Doğrulama başlatılamadı." %}', 'error');
                     }
                 }).fail(function () {
-                    Swal.fire('Hata', 'İstek başarısız.', 'error');
+                    Swal.fire('{% tjs "Hata" %}', '{% tjs "İstek başarısız." %}', 'error');
                 });
             }
 
@@ -4205,7 +5284,7 @@
                 const consent_iys = $('#iysConsent').is(':checked') ? '1' : '0';
 
                 if (code.length < 4) {
-                    Swal.fire('Uyarı', 'Lütfen kodu girin.', 'warning');
+                    Swal.fire('{% tjs "Uyarı" %}', '{% tjs "Lütfen kodu girin." %}', 'warning');
                     return;
                 }
 
@@ -4215,15 +5294,15 @@
                     if (resp.result) {
                         Swal.fire({
                             toast: true, position: 'top-end', icon: 'success',
-                            title: 'Doğrulama başarılı', timer: 1500, showConfirmButton: false
+                            title: '{% tjs "Doğrulama başarılı" %}', timer: 1500, showConfirmButton: false
                         });
                         $('#verifyModal').modal('hide');
                         refreshVerifyState();
                     } else {
-                        Swal.fire('Hata', resp.error_msg || 'Kod geçersiz / süresi dolmuş.', 'error');
+                        Swal.fire('{% tjs "Hata" %}', resp.error_msg || '{% tjs "Kod geçersiz / süresi dolmuş." %}', 'error');
                     }
                 }).fail(function () {
-                    Swal.fire('Hata', 'İstek başarısız.', 'error');
+                    Swal.fire('{% tjs "Hata" %}', '{% tjs "İstek başarısız." %}', 'error');
                 });
             });
         })(jQuery);
@@ -4474,13 +5553,17 @@
                         : null
                 );
 
+                if (!productList.querySelector('.product-item')) {
+                    _rtRenderState('loading', '{% tjs "Ürünler yükleniyor…" %}');
+                }
                 fetch('/categories/get-categories')
                     .then(response => {
-                        if (!response.ok) throw new Error('Kategoriler yüklenirken bir hata oluştu!');
+                        if (!response.ok) throw new Error('{% tjs "Kategoriler yüklenirken bir hata oluştu!" %}');
                         return response.json();
                     })
                     .then(data => {
                         categoryList.innerHTML = '';
+                        if (!data.data.length) _rtRenderState('empty', '{% tjs "Tanımlı ürün kategorisi bulunamadı." %}');
                         if (data.data.length > 0) {
                             // FIX 4B (resetForms döngü bug'ı): Form sıfırlama
                             // forEach DIŞINDA bir kez yapılır. Eski kod her
@@ -4540,11 +5623,71 @@
                             });
                         }
                     })
-                    .catch(error => console.error('Hata:', error.message));
+                    .catch(error => {
+                        console.error('Hata:', error.message);
+                        if (!productList.querySelector('.product-item')) {
+                            _rtRenderState('error', '{% tjs "Ürünler yüklenemedi. Bağlantınızı kontrol edip tekrar deneyin." %}');
+                        }
+                    });
             }
+
+            // ── Liste durumu ve parça parça çizim (Türkiye düzeni) ──────────
+            // Tüm ürünler yine tek istekte gelir (uç değişmedi); yalnız ekrana
+            // ilk RT_PAGE_SIZE kart basılır, kalanı kaydırınca / düğmeyle eklenir.
+            const RT_PAGE_SIZE = 60;
+            let _rtPending = [];
+            let _rtMakeCard = null;
+
+            function _rtRenderState(kind, text) {
+                _rtPending = [];
+                productList.innerHTML = '';
+                const el = document.createElement('p');
+                el.className = 'rt-empty rt-state-' + kind;
+                el.setAttribute('data-rt-state', kind);
+                el.innerText = text;
+                productList.appendChild(el);
+                if (kind === 'error') {
+                    const rb = document.createElement('button');
+                    rb.type = 'button';
+                    rb.className = 'rt-list-more';
+                    rb.innerHTML = '<i class="fa-solid fa-rotate-right" aria-hidden="true"></i><span>{% tjs "Tekrar Dene" %}</span>';
+                    rb.addEventListener('click', function () { window.loadCategories(); });
+                    productList.appendChild(rb);
+                }
+                _rtSyncListMore();
+            }
+
+            function _rtSyncListMore() {
+                const btn = document.getElementById('rtListMore');
+                if (!btn) return;
+                if (_rtPending.length) {
+                    btn.querySelector('span').textContent = '{% tjs "Daha fazla ürün göster (" %}' + _rtPending.length + ')';
+                    btn.removeAttribute('hidden');
+                } else {
+                    btn.setAttribute('hidden', '');
+                }
+            }
+
+            function _rtAppendChunk() {
+                const ul = productList.querySelector('ul.product-list');
+                if (!ul || !_rtPending.length || !_rtMakeCard) { _rtSyncListMore(); return; }
+                const chunk = _rtPending.splice(0, RT_PAGE_SIZE);
+                const frag = document.createDocumentFragment();
+                chunk.forEach(p => { const li = _rtMakeCard(p); if (li) frag.appendChild(li); });
+                ul.appendChild(frag);
+                _rtSyncListMore();
+            }
+
+            document.getElementById('rtListMore').addEventListener('click', _rtAppendChunk);
+            productList.addEventListener('scroll', function () {
+                if (_rtPending.length && (productList.scrollTop + productList.clientHeight) >= (productList.scrollHeight - 240)) {
+                    _rtAppendChunk();
+                }
+            }, {passive: true});
 
             window.loadProducts = function (products) {
                 allProducts = products || [];
+                productList.scrollTop = 0;
                 filterProducts();
             }
 
@@ -4633,23 +5776,23 @@
                 switch (mm) {
                     case 999:
                     case 1000:
-                        return 'Has / ' + mm;
+                        return '{% tjs "Has /" %} ' + mm;
                     case 995:
-                        return 'Has / 995';
+                        return '{% tjs "Has / 995" %}';
                     case 916:
-                        return '22 Ayar';
+                        return '{% tjs "22 Ayar" %}';
                     case 875:
-                        return '21 Ayar';
+                        return '{% tjs "21 Ayar" %}';
                     case 750:
-                        return '18 Ayar';
+                        return '{% tjs "18 Ayar" %}';
                     case 585:
-                        return '14 Ayar';
+                        return '{% tjs "14 Ayar" %}';
                     case 416:
-                        return '10 Ayar';
+                        return '{% tjs "10 Ayar" %}';
                     case 333:
-                        return '8 Ayar';
+                        return '{% tjs "8 Ayar" %}';
                     default:
-                        return mm ? mm + ' Milyem' : '';
+                        return mm ? mm + ' {% tjs "Milyem" %}' : '';
                 }
             }
 
@@ -4727,25 +5870,27 @@
                     return (a.name || '').localeCompare(b.name || '', 'tr');
                 });
 
+                _rtPending = [];
                 productList.innerHTML = '';
                 if (!filtered.length) {
-                    const emptyMessage = document.createElement('p');
-                    emptyMessage.innerText = 'Bu kategoride ürün bulunamadı.';
-                    productList.appendChild(emptyMessage);
+                    const _term = (productSearch.value || '').trim();
+                    _rtRenderState('empty', _term
+                        ? ('"' + _term + '{% tjs '" için ürün bulunamadı.' %}')
+                        : '{% tjs "Bu kategoride ürün bulunamadı." %}');
                     return;
                 }
 
                 const ul = document.createElement('ul');
                 ul.classList.add('product-list');
 
-                filtered.forEach(product => {
+                _rtMakeCard = function (product) {
                     const isUnique = _isUniqueSingle(product);
                     const displayName = _buildDisplayName(product);
                     const sold = _isSold(product);
 
                     // FAZ 6: Sıfır stoktaki bilezikleri gösterme
                     const _sg = Number(product.stock_gram || 0);
-                    if (_isBracelet(product) && _sg <= 0) return;
+                    if (_isBracelet(product) && _sg <= 0) return null;
 
                     // FAZ 6: stock_weight → stock_gram düzeltmesi
                     // YOL 2 (SSOT): Döviz ürünleri artık StockSnapshot yerine FX kasa Payment bakiyesinden okunuyor.
@@ -4753,7 +5898,7 @@
                     let _isFxCard = !!product.is_currency || (product.category_name === 'Döviz');
                     let _fxDisable = false;
                     if (isUnique) {
-                        stockInfo = sold ? 'Satıldı' : 'Stokta';
+                        stockInfo = sold ? '{% tjs "Satıldı" %}' : '{% tjs "Stokta" %}';
                     } else if (_isScrap(product)) {
                         stockInfo = `${(_sg || 0).toFixed(2)} gr`;
                     } else if (_isBracelet(product)) {
@@ -4773,7 +5918,7 @@
                         }
                     } else {
                         const pc = Number(product.stock_pieces || 0);
-                        stockInfo = `${pc} adet`;
+                        stockInfo = `${pc} {% tjs "adet" %}`;
                     }
 
                     const li = document.createElement('li');
@@ -4827,10 +5972,12 @@
                         );
                     });
 
-                    ul.appendChild(li);
-                });
+                    return li;
+                };
 
                 productList.appendChild(ul);
+                _rtPending = filtered.slice();
+                _rtAppendChunk();
             }
 
             window.loadCategories();
@@ -5209,7 +6356,7 @@
                 const trueGramPrice = KPMoney.safeRound(totalEur / gram, 2);
                 formData.set('unit_price', trueGramPrice.toFixed(2));
             } else if (totalEur <= 0) {
-                Swal.fire('Uyarı', 'Toplam Tutar 0 olamaz. Birim Fiyat veya Toplam Tutarı girin.', 'warning');
+                Swal.fire('{% tjs "Uyarı" %}', '{% tjs "Toplam Tutar 0 olamaz. Birim Fiyat veya Toplam Tutarı girin." %}', 'warning');
                 $btn.prop("disabled", false);
                 return;
             }
@@ -5223,7 +6370,7 @@
             }
 
             if (typeof showWorking === 'function') {
-                showWorking('İşleme ekleniyor...');
+                showWorking('{% tjs "İşleme ekleniyor..." %}');
             }
 
             $.ajax({
@@ -5242,9 +6389,9 @@
                         }
 
                         Swal.fire({
-                            text: 'İşleme başarıyla eklendi.',
+                            text: '{% tjs "İşleme başarıyla eklendi." %}',
                             icon: 'success',
-                            title: 'Başarılı',
+                            title: '{% tjs "Başarılı" %}',
                             timer: 1000,
                             showConfirmButton: false,
                         });
@@ -5257,18 +6404,18 @@
                             loadTableData();
                         }
                     } else {
-                        let errMsg = data.error_msg || "Hata oluştu.";
+                        let errMsg = data.error_msg || "{% tjs "Hata oluştu." %}";
                         Swal.fire({
-                            title: 'Hata',
+                            title: '{% tjs "Hata" %}',
                             html: errMsg,
                             icon: 'error',
-                            confirmButtonText: 'Tamam'
+                            confirmButtonText: '{% tjs "Tamam" %}'
                         });
                     }
                 },
                 error: function (xhr, ajaxOptions, thrownError) {
                     if (typeof hideWorking === 'function') hideWorking();
-                    Swal.fire('Hata', 'Sunucu hatası: ' + xhr.status, 'error');
+                    Swal.fire('{% tjs "Hata" %}', '{% tjs "Sunucu hatası:" %} ' + xhr.status, 'error');
                 },
                 complete: function () {
                     $btn.prop("disabled", false);
@@ -5325,7 +6472,7 @@
             const gross = parseMoneyText(totalText);
 
             if (gross <= 0) {
-                Swal.fire('Uyarı', 'Toplam tutar 0 olamaz. Lütfen önce ürün ekleyin.', 'warning');
+                Swal.fire('{% tjs "Uyarı" %}', '{% tjs "Toplam tutar 0 olamaz. Lütfen önce ürün ekleyin." %}', 'warning');
                 return;
             }
 
@@ -5334,9 +6481,9 @@
             if (!custId) {
                 Swal.fire({
                     icon: 'warning',
-                    title: 'Müşteri Zorunlu',
-                    text: 'Manuel/Parçalı ödeme için lütfen önce bir müşteri seçiniz.',
-                    confirmButtonText: 'Tamam'
+                    title: '{% tjs "Müşteri Zorunlu" %}',
+                    text: '{% tjs "Manuel/Parçalı ödeme için lütfen önce bir müşteri seçiniz." %}',
+                    confirmButtonText: '{% tjs "Tamam" %}'
                 });
                 return;
             }
@@ -5366,16 +6513,16 @@
             const gross = parseMoneyText(totalText);
             _cardBaseAmountRetail = gross;  // FAZ 18.8: Orijinal tutarı sakla
             if (gross <= 0) {
-                Swal.fire('Uyari', 'Toplam tutar 0 olamaz.', 'warning');
+                Swal.fire('{% tjs "Uyari" %}', '{% tjs "Toplam tutar 0 olamaz." %}', 'warning');
                 return;
             }
             const custId = ($('#customer_id').val() || '').trim();
             if (!custId) {
                 Swal.fire({
                     icon: 'warning',
-                    title: 'Musteri Zorunlu',
-                    text: 'Kart odemesi icin lutfen once bir musteri seciniz.',
-                    confirmButtonText: 'Tamam'
+                    title: '{% tjs "Musteri Zorunlu" %}',
+                    text: '{% tjs "Kart odemesi icin lutfen once bir musteri seciniz." %}',
+                    confirmButtonText: '{% tjs "Tamam" %}'
                 });
                 return;
             }
@@ -5395,16 +6542,16 @@
             const totalText = $('#payment_grand_total_tl').text();
             const gross = parseMoneyText(totalText);
             if (gross <= 0) {
-                Swal.fire('Uyari', 'Toplam tutar 0 olamaz.', 'warning');
+                Swal.fire('{% tjs "Uyari" %}', '{% tjs "Toplam tutar 0 olamaz." %}', 'warning');
                 return;
             }
             const custId = ($('#customer_id').val() || '').trim();
             if (!custId) {
                 Swal.fire({
                     icon: 'warning',
-                    title: 'Musteri Zorunlu',
-                    text: 'Havale odemesi icin lutfen once bir musteri seciniz.',
-                    confirmButtonText: 'Tamam'
+                    title: '{% tjs "Musteri Zorunlu" %}',
+                    text: '{% tjs "Havale odemesi icin lutfen once bir musteri seciniz." %}',
+                    confirmButtonText: '{% tjs "Tamam" %}'
                 });
                 return;
             }
@@ -5441,14 +6588,14 @@
             if (hasPrice > 0 && Math.abs(remaining) > 0.01) {
                 const remainingGram = Math.abs(remaining) / hasPrice;
                 // Stil: Biraz daha belirgin ve küçük
-                hasText = `<div class="mt-1 fs-6 text-muted fw-normal">(~${remainingGram.toFixed(3)} Gr Has)</div>`;
+                hasText = `<div class="mt-1 fs-6 text-muted fw-normal">(~${remainingGram.toFixed(3)} {% tjs "Gr Has)" %}</div>`;
             }
 
             el.innerHTML = formatCurrencyForSummary(remaining) + hasText;
 
             if (Math.abs(remaining) < 0.01) {
                 el.className = 'fs-4 text-success';
-                el.innerHTML = 'Tamamlandı';
+                el.innerHTML = '{% tjs "Tamamlandı" %}';
             } else if (remaining > 0.01) {
                 el.className = 'fs-4 text-danger'; // Eksik (Borç)
             } else {
@@ -5510,8 +6657,8 @@
             if (CONF_ENFORCE_CASH && cash > CASH_LIMIT) {
                 Swal.fire({
                     icon: 'error',
-                    title: 'Limit Hatası',
-                    text: 'Yasa gereği manuel olarak 30.000 TL üzeri nakit tahsilat girişi yapamazsınız. Lütfen tutarı karta veya havaleye kaydırın.'
+                    title: '{% tjs "Limit Hatası" %}',
+                    text: '{% tjs "Yasa gereği manuel olarak 30.000 TL üzeri nakit tahsilat girişi yapamazsınız. Lütfen tutarı karta veya havaleye kaydırın." %}'
                 });
                 return;
             }
@@ -5527,28 +6674,28 @@
                     // BORÇ UYARISI
                     conversionMsg = `<div class="mt-3 p-3 rounded text-start" style="background-color: #fff3cd; border: 1px solid #ffeeba;">
                                     <div class="text-danger fw-bold mb-1" style="font-size:1.1em">
-                                        <i class="bi bi-exclamation-triangle-fill me-1"></i> DİKKAT: Borç Kaydı
+                                        <i class="bi bi-exclamation-triangle-fill me-1"></i> {% tjs "DİKKAT: Borç Kaydı" %}
                                     </div>
                                     <div class="text-dark" style="font-size: 0.95em;">
-                                        Kalan <b>${formatCurrencyForSummary(remaining)}</b> tutar, güncel kurdan hesaplanarak:<br>
+                                        {% tjs "Kalan" %} <b>${formatCurrencyForSummary(remaining)}</b> {% tjs "tutar, güncel kurdan hesaplanarak:" %}<br>
                                         <div class="mt-2 text-center">
-                                            <b class="fs-4 text-danger">${hasGram.toFixed(3)} Gr Has Altın</b>
+                                            <b class="fs-4 text-danger">${hasGram.toFixed(3)} {% tjs "Gr Has Altın" %}</b>
                                         </div>
-                                        <div class="mt-1 text-center text-muted small">olarak müşteriye borç yazılacaktır.</div>
+                                        <div class="mt-1 text-center text-muted small">{% tjs "olarak müşteriye borç yazılacaktır." %}</div>
                                     </div>
                                  </div>`;
                 } else {
                     // ALACAK UYARISI
                     conversionMsg = `<div class="mt-3 p-3 rounded text-start" style="background-color: #d1e7dd; border: 1px solid #badbcc;">
                                     <div class="text-success fw-bold mb-1" style="font-size:1.1em">
-                                        <i class="bi bi-check-circle-fill me-1"></i> BİLGİ: Alacak Kaydı
+                                        <i class="bi bi-check-circle-fill me-1"></i> {% tjs "BİLGİ: Alacak Kaydı" %}
                                     </div>
                                     <div class="text-dark" style="font-size: 0.95em;">
-                                        Fazla <b>${formatCurrencyForSummary(Math.abs(remaining))}</b> tutar, güncel kurdan hesaplanarak:<br>
+                                        {% tjs "Fazla" %} <b>${formatCurrencyForSummary(Math.abs(remaining))}</b> {% tjs "tutar, güncel kurdan hesaplanarak:" %}<br>
                                         <div class="mt-2 text-center">
-                                            <b class="fs-4 text-success">${hasGram.toFixed(3)} Gr Has Altın</b>
+                                            <b class="fs-4 text-success">${hasGram.toFixed(3)} {% tjs "Gr Has Altın" %}</b>
                                         </div>
-                                        <div class="mt-1 text-center text-muted small">olarak müşteriye alacak yazılacaktır.</div>
+                                        <div class="mt-1 text-center text-muted small">{% tjs "olarak müşteriye alacak yazılacaktır." %}</div>
                                     </div>
                                  </div>`;
                 }
@@ -5556,22 +6703,22 @@
                 // Fiyat bulunamazsa genel uyarı
                 conversionMsg = `<div class="mt-3 alert alert-secondary small">
                                     <i class="bi bi-info-circle me-1"></i>
-                                    Güncel Has Altın kuru bulunamadığı için borçlandırma TL olarak takip edilebilir veya sistem varsayılanını kullanır.
+                                    {% tjs "Güncel Has Altın kuru bulunamadığı için borçlandırma TL olarak takip edilebilir veya sistem varsayılanını kullanır." %}
                                  </div>`;
             }
 
             if (Math.abs(remaining) > 0.01) {
                 Swal.fire({
-                    title: remaining > 0 ? 'Borçlandırma Onayı' : 'Alacaklandırma Onayı',
+                    title: remaining > 0 ? '{% tjs "Borçlandırma Onayı" %}' : '{% tjs "Alacaklandırma Onayı" %}',
                     html: `<div class="text-center mb-3">
-                                <div>Toplam Tutar: <b>${formatCurrencyForSummary(expectedTotal)}</b></div>` +
-                        (_appliedCommission > 0 ? `<div class="text-muted small">(Sepet: ${formatCurrencyForSummary(gross)} + Komisyon: ${formatCurrencyForSummary(_appliedCommission)})</div>` : '') +
-                        `<div>Ödenen: <b>${formatCurrencyForSummary(totalPaid)}</b></div>
+                                <div>{% tjs "Toplam Tutar:" %} <b>${formatCurrencyForSummary(expectedTotal)}</b></div>` +
+                        (_appliedCommission > 0 ? `<div class="text-muted small">{% tjs "(Sepet:" %} ${formatCurrencyForSummary(gross)} {% tjs "+ Komisyon:" %} ${formatCurrencyForSummary(_appliedCommission)})</div>` : '') +
+                        `<div>{% tjs "Ödenen:" %} <b>${formatCurrencyForSummary(totalPaid)}</b></div>
                            </div>` + conversionMsg,
                     icon: remaining > 0 ? 'warning' : 'info',
                     showCancelButton: true,
-                    confirmButtonText: 'Evet, Onayla ve Bitir',
-                    cancelButtonText: 'İptal',
+                    confirmButtonText: '{% tjs "Evet, Onayla ve Bitir" %}',
+                    cancelButtonText: '{% tjs "İptal" %}',
                     confirmButtonColor: remaining > 0 ? '#d33' : '#198754',
                     cancelButtonColor: '#6c757d',
                     reverseButtons: true,
@@ -5651,14 +6798,14 @@
                 return;
             }
 
-            pillsContainer.innerHTML = '<span class="text-muted small">Yukleniyor...</span>';
+            pillsContainer.innerHTML = '<span class="text-muted small">{% tjs "Yukleniyor..." %}</span>';
 
             var url = '/banking/bank-accounts?account_type=' + accountType + '&active_only=1';
             if (currency) url += '&currency=' + currency;
 
             fetch(url)
                 .then(function (resp) {
-                    if (!resp.ok) throw new Error('Banka hesaplari yuklenemedi');
+                    if (!resp.ok) throw new Error('{% tjs "Banka hesaplari yuklenemedi" %}');
                     return resp.json();
                 })
                 .then(function (data) {
@@ -5673,7 +6820,7 @@
                 })
                 .catch(function (err) {
                     console.error('Banka hesabi yukleme hatasi:', err);
-                    pillsContainer.innerHTML = '<span class="text-muted small">Hesap yuklenemedi</span>';
+                    pillsContainer.innerHTML = '<span class="text-muted small">{% tjs "Hesap yuklenemedi" %}</span>';
                 });
         }
 
@@ -5683,11 +6830,11 @@
             if (accounts.length === 0) {
                 // FAZ 18.4: Data attribute buton — event delegation ile yakalanır (stacking YOK)
                 var _accType = container.dataset.accountType || 'CASH';
-                var _labels = {'CASH': 'Nakit Kasa', 'POS': 'POS Hesabı', 'BANK': 'Banka Hesabı'};
-                var _label = _labels[_accType] || 'Hesap';
+                var _labels = {'CASH': '{% tjs "Nakit Kasa" %}', 'POS': '{% tjs "POS Hesabı" %}', 'BANK': '{% tjs "Banka Hesabı" %}'};
+                var _label = _labels[_accType] || '{% tjs "Hesap" %}';
                 container.innerHTML = '<button type="button" class="btn btn-sm btn-outline-primary js-quick-create-pill-retail" ' +
                     'data-acc-type="' + _accType + '" data-acc-label="' + _label + '">' +
-                    '<i class="bi bi-plus-circle me-1"></i> ' + _label + ' Oluştur</button>';
+                    '<i class="bi bi-plus-circle me-1"></i> ' + _label + ' {% tjs "Oluştur" %}</button>';
                 return;
             }
 
@@ -5866,10 +7013,10 @@
                             if (isManualMode) {
                                 var originalTotal = parseMoneyText($('#payment_grand_total_tl').text()) || 0;
                                 modalTotalEl.innerHTML = formatCurrencyForSummary(originalTotal) +
-                                    ' <small class="text-warning">(Kart komisyonu: +' + comm.toFixed(2) + ' ' + STORE_CURRENCY_SYMBOL + ')</small>';
+                                    ' <small class="text-warning">{% tjs "(Kart komisyonu: +" %}' + comm.toFixed(2) + ' ' + STORE_CURRENCY_SYMBOL + ')</small>';
                             } else {
                                 modalTotalEl.innerHTML = formatCurrencyForSummary(surchargedAmount) +
-                                    ' <small class="text-warning">(+' + comm.toFixed(2) + ' ' + STORE_CURRENCY_SYMBOL + ' komisyon)</small>';
+                                    ' <small class="text-warning">(+' + comm.toFixed(2) + ' ' + STORE_CURRENCY_SYMBOL + ' {% tjs "komisyon)" %}</small>';
                             }
                         }
                     } else {
@@ -6013,7 +7160,7 @@
                 if (cash > 0 && !cashSelect.value) {
                     e.stopImmediatePropagation();
                     _quickCreateLockRetail = true;
-                    _quickCreateAndContinueRetail('CASH', _btnCur, 'Nakit Kasa Adı Girin', 'Örn: Merkez ' + _btnCur + ' Kasası', function (newAcc) {
+                    _quickCreateAndContinueRetail('CASH', _btnCur, '{% tjs "Nakit Kasa Adı Girin" %}', '{% tjs "Örn: Merkez" %} ' + _btnCur + ' {% tjs "Kasası" %}', function (newAcc) {
                         _quickCreateLockRetail = false;
                         cashSelect.value = newAcc.id;
                         submitManualPaymentRetail(cash, card, transfer);
@@ -6023,7 +7170,7 @@
                 if (card > 0 && !cardSelect.value) {
                     e.stopImmediatePropagation();
                     _quickCreateLockRetail = true;
-                    _quickCreateAndContinueRetail('POS', _btnCur, 'POS / Banka Adı Girin', 'Örn: Sparkasse POS', function (newAcc) {
+                    _quickCreateAndContinueRetail('POS', _btnCur, '{% tjs "POS / Banka Adı Girin" %}', '{% tjs "Örn: Sparkasse POS" %}', function (newAcc) {
                         _quickCreateLockRetail = false;
                         cardSelect.value = newAcc.id;
                         submitManualPaymentRetail(cash, card, transfer);
@@ -6033,7 +7180,7 @@
                 if (transfer > 0 && !transferSelect.value) {
                     e.stopImmediatePropagation();
                     _quickCreateLockRetail = true;
-                    _quickCreateAndContinueRetail('BANK', _btnCur, 'Banka Hesabı Adı Girin', 'Örn: Deutsche Bank', function (newAcc) {
+                    _quickCreateAndContinueRetail('BANK', _btnCur, '{% tjs "Banka Hesabı Adı Girin" %}', '{% tjs "Örn: Deutsche Bank" %}', function (newAcc) {
                         _quickCreateLockRetail = false;
                         transferSelect.value = newAcc.id;
                         submitManualPaymentRetail(cash, card, transfer);
@@ -6072,8 +7219,8 @@
                 inputPlaceholder: placeholder,
                 icon: 'question',
                 showCancelButton: true,
-                confirmButtonText: '<i class="bi bi-plus-circle me-1"></i> Oluştur ve Devam Et',
-                cancelButtonText: 'İptal',
+                confirmButtonText: '<i class="bi bi-plus-circle me-1"></i> {% tjs "Oluştur ve Devam Et" %}',
+                cancelButtonText: '{% tjs "İptal" %}',
                 confirmButtonColor: '#0d6efd',
                 focusConfirm: false,
                 customClass: {popup: 'swal-over-modal'},
@@ -6084,7 +7231,7 @@
                     }, 100);
                 },
                 inputValidator: function (value) {
-                    if (!value || !value.trim()) return 'Hesap adı boş olamaz!';
+                    if (!value || !value.trim()) return '{% tjs "Hesap adı boş olamaz!" %}';
                 }
             }).then(function (result) {
                 // Focus trap geri aç
@@ -6102,7 +7249,7 @@
 
                 var accountName = result.value.trim();
                 Swal.fire({
-                    title: 'Oluşturuluyor...', allowOutsideClick: false, didOpen: function () {
+                    title: '{% tjs "Oluşturuluyor..." %}', allowOutsideClick: false, didOpen: function () {
                         Swal.showLoading();
                     }
                 });
@@ -6128,12 +7275,12 @@
                                 bank_name: ''
                             });
                         } else if (!res.result) {
-                            Swal.fire('Hata', res.msg || 'Hesap oluşturulamadı.', 'error');
+                            Swal.fire('{% tjs "Hata" %}', res.msg || '{% tjs "Hesap oluşturulamadı." %}', 'error');
                         }
                     },
                     error: function () {
                         _quickCreateLockRetail = false;
-                        Swal.fire('Hata', 'Sunucu hatası. Lütfen tekrar deneyin.', 'error');
+                        Swal.fire('{% tjs "Hata" %}', '{% tjs "Sunucu hatası. Lütfen tekrar deneyin." %}', 'error');
                     }
                 });
             });
@@ -6146,15 +7293,15 @@
             e.stopPropagation();
             var btn = $(this);
             var accType = btn.data('acc-type') || 'CASH';
-            var accLabel = btn.data('acc-label') || 'Hesap';
+            var accLabel = btn.data('acc-label') || '{% tjs "Hesap" %}';
             var _pillCur = (window.STORE_CURRENCY_CODE || 'EUR');
             var placeholders = {
-                'CASH': 'Örn: Merkez ' + _pillCur + ' Kasası',
-                'POS': 'Örn: Sparkasse POS',
-                'BANK': 'Örn: Deutsche Bank'
+                'CASH': '{% tjs "Örn: Merkez" %} ' + _pillCur + ' {% tjs "Kasası" %}',
+                'POS': '{% tjs "Örn: Sparkasse POS" %}',
+                'BANK': '{% tjs "Örn: Deutsche Bank" %}'
             };
 
-            _quickCreateAndContinueRetail(accType, _pillCur, accLabel + ' Adı Girin', placeholders[accType] || '', function (newAcc) {
+            _quickCreateAndContinueRetail(accType, _pillCur, accLabel + ' {% tjs "Adı Girin" %}', placeholders[accType] || '', function (newAcc) {
                 var cacheKey = accType + '_' + _pillCur;
                 if (!_bankAccountCacheRetail[cacheKey]) _bankAccountCacheRetail[cacheKey] = [];
                 _bankAccountCacheRetail[cacheKey].push(newAcc);
@@ -6307,19 +7454,19 @@
             if ($hint) {
                 if (rate <= 0) {
                     $hint.innerHTML = '<i class="fa-solid fa-triangle-exclamation text-warning me-1"></i>' +
-                        '<strong>' + ccy + 'TRY</strong> kuru tanımlı değil — lütfen elle giriniz.';
+                        '<strong>' + ccy + 'TRY</strong> {% tjs "kuru tanımlı değil — lütfen elle giriniz." %}';
                 } else {
-                    var matLabel = ctx.material_type === 'WATCH' ? 'Saat' : 'Pırlanta';
+                    var matLabel = ctx.material_type === 'WATCH' ? '{% tjs "Saat" %}' : '{% tjs "Pırlanta" %}';
                     var brandInfo = '';
                     if (ctx.material_type === 'WATCH' && ctx.watch_brand) {
                         brandInfo = ' · ' + ctx.watch_brand +
                                     (ctx.watch_reference_no ? ' (' + ctx.watch_reference_no + ')' : '');
                     } else if (ctx.material_type === 'DIAMOND' && ctx.mount_karat && ctx.mount_gram > 0) {
-                        brandInfo = ' · Montür: ' + ctx.mount_karat + ' / ' + ctx.mount_gram.toFixed(2) + 'gr';
+                        brandInfo = ' {% tjs "· Montür:" %} ' + ctx.mount_karat + ' / ' + ctx.mount_gram.toFixed(2) + 'gr';
                     }
                     $hint.innerHTML =
                         '<i class="fa-solid fa-globe me-1 text-info"></i>' +
-                        matLabel + ' — ' + ccy + ' bazlı fiyat' + brandInfo;
+                        matLabel + ' — ' + ccy + ' {% tjs "bazlı fiyat" %}' + brandInfo;
                 }
             }
 
@@ -6395,25 +7542,25 @@
             if (fxUnit <= 0) {
                 return {
                     valid: false,
-                    title: 'Birim Fiyat Eksik',
+                    title: '{% tjs "Birim Fiyat Eksik" %}',
                     html:
                         '<div style="font-size:1rem; line-height:1.5;">' +
-                        'Döviz cinsinden <b>Birim Fiyat</b> girilmelidir.<br><br>' +
-                        'Pırlanta/Saat satışında birim fiyat (<b>' + ccy + '</b>) ' +
-                        'sıfırdan büyük olmalıdır.' +
+                        '{% tjs "Döviz cinsinden" %} <b>{% tjs "Birim Fiyat" %}</b> girilmelidir.<br><br>' +
+                        '{% tjs "Pırlanta/Saat satışında birim fiyat (" %}<b>' + ccy + '</b>) ' +
+                        '{% tjs "sıfırdan büyük olmalıdır." %}' +
                         '</div>'
                 };
             }
             if (fxRate <= 0) {
                 return {
                     valid: false,
-                    title: 'Kur Bilgisi Eksik',
+                    title: '{% tjs "Kur Bilgisi Eksik" %}',
                     html:
                         '<div style="font-size:1rem; line-height:1.5;">' +
-                        '<b>' + ccy + 'TRY</b> kuru tanımlı değil veya 0.<br><br>' +
-                        'Sistemde <b>' + ccy + 'TRY</b> kaydı bulunmuyor olabilir. ' +
-                        'Lütfen <b>Günlük Kur</b> alanına geçerli bir değer girin ' +
-                        'veya ürünler modülünden <b>' + ccy + 'TRY</b> kaydı oluşturun.' +
+                        '<b>' + ccy + 'TRY</b> {% tjs "kuru tanımlı değil veya 0." %}<br><br>' +
+                        'Sistemde <b>' + ccy + 'TRY</b> {% tjs "kaydı bulunmuyor olabilir." %} ' +
+                        '{% tjs "Lütfen" %} <b>{% tjs "Günlük Kur" %}</b> {% tjs "alanına geçerli bir değer girin" %} ' +
+                        '{% tjs "veya ürünler modülünden" %} <b>' + ccy + 'TRY</b> {% tjs "kaydı oluşturun." %}' +
                         '</div>'
                 };
             }
@@ -6514,7 +7661,7 @@
                                 icon: 'warning',
                                 title: _fxCheck.title,
                                 html: _fxCheck.html,
-                                confirmButtonText: 'Tamam',
+                                confirmButtonText: '{% tjs "Tamam" %}',
                             });
                         }
                         return false;

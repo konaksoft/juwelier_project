@@ -157,6 +157,12 @@ def _fetch_template_schema(name: str) -> dict:
     return schema
 
 
+def _is_demo_store(store) -> bool:
+    """Demo hesabı mağazası mı? Demo mağaza WhatsApp'tan gerçek mesaj göndermez."""
+    from apps.stores.demo_mode import is_demo_account_store
+    return is_demo_account_store(store)
+
+
 def _get_store_settings(store: Stores) -> StoreWhatsAppSettings:
     obj, _ = StoreWhatsAppSettings.objects.get_or_create(store=store)
     return obj
@@ -261,9 +267,9 @@ def _store_inbound_msg(value: dict, msg: dict, store: Stores):
 
 # -------------------- Şablon liste + kullanım snapshot --------------------
 def list_message_templates_grouped() -> list[dict]:
-    waba_id = _get_waba_id()
     tok = getattr(settings, "META_ACCESS_TOKEN", None)
     if not tok: return []
+    waba_id = _get_waba_id()
     url = f"https://graph.facebook.com/{GRAPH_VER}/{waba_id}/message_templates"
     params = {"limit": 200, "fields": "name,language,status,category"}
     headers = {"Authorization": f"Bearer {tok}"}
@@ -370,9 +376,10 @@ def send_whatsapp_template_guarded(*,
     st = _get_store_settings(store)
     msg_type = guess_message_type(tpl)
 
-    # Mağaza/policy kontrolü
-    if not st.enabled or not st.is_template_allowed(tpl, msg_type):
-        reason = "DISABLED" if not st.enabled else "NOT_ALLOWED"
+    # Mağaza/policy kontrolü — demo mağaza gerçek müşteriye mesaj göndermez
+    is_demo = _is_demo_store(store)
+    if is_demo or not st.enabled or not st.is_template_allowed(tpl, msg_type):
+        reason = "DEMO" if is_demo else ("DISABLED" if not st.enabled else "NOT_ALLOWED")
         WhatsAppMessageLog.objects.create(
             store=store, user=user, customer=customer, to=str(to),
             template=tpl, language=language, msg_type=msg_type,
@@ -539,6 +546,11 @@ def send_whatsapp_text_guarded(
       Olası code: 'DISABLED', 'DAILY_LIMIT', 'MONTHLY_LIMIT', 'CONFIG', 'HTTP_ERROR', 'ERROR'
     """
     st = _get_store_settings(store)
+    if _is_demo_store(store):
+        _append_chat_out(store, user, customer, to, text, status="BLOCKED", error="demo")
+        if return_reason:
+            return False, "DEMO"
+        return False
     if not st.enabled:
         _append_chat_out(store, user, customer, to, text, status="BLOCKED", error="disabled")
         if return_reason:

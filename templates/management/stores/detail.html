@@ -1,10 +1,10 @@
 {% extends 'management/base.html' %}
+{% load i18n kp_i18n %}
 {% load static %}
 
 {% block header %}
-    <link rel="stylesheet" href="{% static 'management/plugins/custom/select2/select2.min.css' %}">
-    <script src="{% static 'management/plugins/custom/select2/select2.min.js' %}"></script>
 
+    <link href="{% static 'management/css/kp-detail.css' %}?v=20261214a" rel="stylesheet" type="text/css"/>
     <style>
         /* Select2 Yükseklik ve Hizalama */
         .form-floating .select2-container--default .select2-selection--single {
@@ -59,145 +59,118 @@
             padding-left: 0.25rem;
             font-weight: 600;
         }
+
+        /* ── Sayfa düzeni (yalnız görünüm) ── */
+        .kp-firm { padding: 16px; }
+        .kp-firm .kp-cd__avatar { width: 72px; height: 72px; border-radius: 14px; background: #f1f5f9; }
+        .kp-firm .kp-cd__name { font-size: 24px; margin-bottom: 8px; }
+        .kp-firm .kp-cd__panel .menu { font-size: 13px; }
+        .kp-firm .kp-cd__chips .kp-firm-chambers { max-width: 320px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+        .kp-firm .card-footer { display: flex; justify-content: flex-end; gap: 8px; }
+        .kp-cd-modal .modal-content > form:not(:has(.modal-body)) { padding: 18px 22px; }
+        .kp-firm .kp-firm-back { display: inline-flex; align-items: center; gap: 6px; font-size: 12.5px; font-weight: 600; color: #64748b; margin: 0 0 10px 2px; text-decoration: none; }
+        .kp-firm .kp-firm-back:hover { color: #2563eb; }
+        .kp-firm .kp-firm-ids { display: flex; flex-wrap: wrap; gap: 4px 16px; margin-top: 8px; font-size: 12px; color: #64748b; }
+        .kp-firm .kp-firm-ids b { color: #334155; font-weight: 600; }
+        [data-bs-theme="dark"] .kp-firm .kp-firm-ids b { color: #cbd5e1; }
+        @media (max-width: 991.98px) { .kp-firm { padding: 26px 12px 90px; } }
     </style>
 {% endblock header %}
 
 {% block body %}
-    <div class="card mb-5 mb-xl-10">
-        <div class="card-body pt-9 pb-0">
-            <div class="d-flex flex-wrap flex-sm-nowrap">
-                <div class="me-7 mb-4">
-                    <div class="symbol symbol-100px symbol-lg-160px symbol-fixed position-relative">
-                        {% if record.avatar %}
-                            <img src="{{ record.avatar.url }}" alt="{{ record.title|default:'Firma' }}">
-                        {% else %}
-                            <img src="{% static 'management/media/svg/files/blank-image.svg' %}" alt="logo">
-                        {% endif %}
-                        <div class="position-absolute translate-middle bottom-0 start-100 mb-6 bg-success rounded-circle border border-4 border-body h-20px w-20px"></div>
-                    </div>
+    <div class="kp-cd kp-firm">
+    <a href="{% url 'stores:index' %}" class="kp-firm-back"><i class="fa-solid fa-arrow-left"></i> {% trans "Firmalar'a Dön" %}</a>
+    <div class="kp-cd__panel">
+        <div class="kp-cd__hero align-items-center">
+            <div class="kp-cd__avatar">
+                {% if record.avatar %}
+                    <img src="{{ record.avatar.url }}" alt="{{ record.title|default:'Firma' }}">
+                {% else %}
+                    <img src="{% static 'management/media/svg/files/blank-image.svg' %}" alt="logo">
+                {% endif %}
+            </div>
+            <div class="kp-cd__ident">
+                <h1 class="kp-cd__name">{{ record.title|default:"Firma" }}</h1>
+                <div class="kp-cd__chips">
+                    {% if record.is_active %}
+                        <span class="kp-cd__chip kp-cd__chip--ok"><span class="kp-cd__dot"></span>{% trans "Aktif" %}</span>
+                    {% else %}
+                        <span class="kp-cd__chip kp-cd__chip--off"><span class="kp-cd__dot"></span>{% trans "Pasif" %}</span>
+                    {% endif %}
+                    <span class="kp-cd__meta-item"><i class="fa-solid fa-store"></i>{{ record.stores.count|default:"0" }} {% trans "bağlı mağaza" %}</span>
+                    <span class="kp-cd__meta-item"><i class="fa-solid fa-landmark"></i><span class="kp-firm-chambers"
+                          title="{% for c in record.chambers.all %}{{ c.name }}{% if not forloop.last %}, {% endif %}{% endfor %}">{% for chamber in record.chambers.all %}{{ chamber.name }}{% if not forloop.last %}, {% endif %}{% empty %}{% trans "Dernek tanımsız" %}{% endfor %}</span></span>
                 </div>
-
-                <div class="flex-grow-1">
-                    <div class="d-flex justify-content-between align-items-start flex-wrap mb-2">
-                        <div class="d-flex flex-column">
-                            <div class="d-flex align-items-center mb-2">
-                                <a href="#" class="text-gray-900 text-hover-primary fs-2 fw-bold me-1">
-                                    {{ record.title|default:"Firma" }}
-                                </a>
-                                <a href="#"><i class="ki-duotone ki-verify fs-1 text-primary"><span
-                                        class="path1"></span><span class="path2"></span></i></a>
-                            </div>
-                        </div>
-
+                <div class="kp-firm-ids">
+                    <span>{% trans "VKN:" %} <b>{{ record.tax_number|default:"-" }}</b></span>
+                    <span>{% trans "E-posta:" %} <b>{{ record.email|default:"-" }}</b></span>
+                    <span>{% trans "Telefon:" %} <b>{{ record.phone|default:"-" }}</b></span>
+                </div>
+            </div>
+            <div class="kp-cd__hero-acts">
+                <button type="button" class="kp-cd__btn kp-cd__btn--quiet kp-cd__btn--sm" title="{% trans "Derneğe Ata" %}"
+                                        onclick="$('a[href=\'#company_settings\']').tab('show'); setTimeout(() => $('#company_chambers').select2('open'), 200);">
+                                    <i class="fa-solid fa-link "></i> {% trans "Derneğe Ata" %}
+                                </button>
                         {% if request.user.is_superuser %}
-                            <div class="d-flex my-4">
+                            <div class="d-flex">
                                 <div class="me-0">
                                     <button class="btn btn-sm btn-icon btn-bg-light btn-active-color-primary"
                                             data-kt-menu-trigger="click" data-kt-menu-placement="bottom-end">
-                                        <i class="ki-solid ki-dots-horizontal fs-2x"></i>
+                                        <i class="fa-solid fa-ellipsis fs-3"></i>
                                     </button>
                                     <div class="menu menu-sub menu-sub-dropdown menu-column menu-rounded menu-gray-800 menu-state-bg-light-primary fw-semibold w-200px py-3"
                                          data-kt-menu="true">
                                         <div class="menu-item px-3">
+                                            <a href="#" class="menu-link px-3" id="kpFirmToggleStatus"
+                                               data-active="{{ record.is_active|yesno:'1,0' }}">
+                                                {% if record.is_active %}{% trans "Firmayı Pasife Al" %}{% else %}{% trans "Firmayı Aktifleştir" %}{% endif %}
+                                            </a>
+                                        </div>
+                                        <div class="menu-item px-3">
                                             <a href="#" onclick="hard_delete_company('{{ record.id }}')"
-                                               class="menu-link px-3">Firmayı Sil (Kalıcı)</a>
+                                               class="menu-link px-3">{% trans "Firmayı Sil (Kalıcı)" %}</a>
                                         </div>
                                     </div>
                                 </div>
                             </div>
                         {% endif %}
-                    </div>
-
-                    <div class="d-flex flex-wrap">
-                        <div class="rounded-3 p-4 me-6 mb-3"
-                             style="border:1px dashed #d1d5db;background:linear-gradient(180deg,#fafafa,#fff)">
-                            <div class="d-flex align-items-center gap-3">
-                                <div class="symbol symbol-40px">
-                                    <div class="symbol-label bg-light-primary">
-                                        <i class="fa-solid fa-store text-primary"></i>
-                                    </div>
-                                </div>
-                                <div>
-                                    <div class="fs-2 fw-bold">{{ record.stores.count|default:"0" }}</div>
-                                    <div class="fw-semibold text-muted">Bağlı Mağaza</div>
-                                </div>
-                            </div>
-                        </div>
-                        <div class="rounded-3 p-4 me-6 mb-3 d-flex align-items-center justify-content-between"
-                             style="border:1px dashed #d1d5db;background:linear-gradient(180deg,#fafafa,#fff); min-width: 300px;">
-                            <div class="d-flex align-items-center gap-3">
-                                <div class="symbol symbol-40px">
-                                    <div class="symbol-label bg-light-warning">
-                                        <i class="fa-solid fa-landmark text-warning"></i>
-                                    </div>
-                                </div>
-                                <div>
-                                    <div class="fs-4 fw-bold text-gray-800"
-                                         style="max-width: 200px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;"
-                                         title="
-
-
-
-                                                 {% for c in record.chambers.all %}{{ c.name }}{% if not forloop.last %}, {% endif %}{% endfor %}">
-                                        {% if record.chambers.exists %}
-                                            {% for chamber in record.chambers.all %}
-                                                {{ chamber.name }}{% if not forloop.last %}, {% endif %}
-                                            {% endfor %}
-                                        {% else %}
-                                            <span class="text-muted fs-6 fw-normal">Dernek Tanımsız</span>
-                                        {% endif %}
-                                    </div>
-                                    <div class="fw-semibold text-muted">Bağlı Olduğu Dernek</div>
-                                </div>
-                            </div>
-
-                            <div class="ms-4 border-start ps-4">
-                                <button type="button" class="btn btn-sm btn-light-primary" title="Derneğe Ata"
-                                        onclick="$('a[href=\'#company_settings\']').tab('show'); setTimeout(() => $('#company_chambers').select2('open'), 200);">
-                                    <i class="fa-solid fa-link fs-7 me-1"></i> Ata
-                                </button>
-                            </div>
-                        </div>
-                    </div>
-                </div>
             </div>
-
-            <ul class="nav nav-stretch nav-line-tabs nav-line-tabs-2x border-transparent fs-5 fw-bold">
-                <li class="nav-item mt-2">
-                    <a class="nav-link text-active-primary ms-0 me-10 py-5 active" data-bs-toggle="tab"
-                       href="#settings">Firma Bilgileri</a>
+        </div>
+        <div class="kp-cd__tabs">
+            <ul class="nav">
+                <li class="nav-item">
+                    <a class="nav-link active" data-bs-toggle="tab"
+                       href="#settings"><i class="fa-solid fa-building"></i>{% trans "Firma Bilgileri" %}</a>
                 </li>
-                <li class="nav-item mt-2">
-                    <a class="nav-link text-active-primary ms-0 me-10 py-5" data-bs-toggle="tab"
-                       href="#company_settings">Ayarlar</a>
+                <li class="nav-item">
+                    <a class="nav-link" data-bs-toggle="tab"
+                       href="#company_settings"><i class="fa-solid fa-sliders"></i>{% trans "Ayarlar" %}</a>
                 </li>
-                <li class="nav-item mt-2">
-                    <a class="nav-link text-active-primary ms-0 me-10 py-5" data-bs-toggle="tab" href="#stores">Mağazalar</a>
+                <li class="nav-item">
+                    <a class="nav-link" data-bs-toggle="tab" href="#stores"><i class="fa-solid fa-store"></i>{% trans "Mağazalar" %}</a>
                 </li>
                 {% if request.user.is_superuser %}
-                    <li class="nav-item mt-2">
-                        <a class="nav-link text-active-primary ms-0 me-10 py-5" data-bs-toggle="tab"
+                    <li class="nav-item">
+                        <a class="nav-link" data-bs-toggle="tab"
                            href="#backups_tab">
-                            <i class="ki-duotone ki-cloud-change fs-2 me-2"><span class="path1"></span><span
-                                    class="path2"></span></i>
-                            Yedekler
+                            <i class="fa-solid fa-database"></i>
+                            {% trans "Yedekler" %}
                         </a>
                     </li>
                 {% endif %}
-                <li class="nav-item mt-2">
-                    <a class="nav-link text-active-primary ms-0 me-10 py-5" data-bs-toggle="tab" href="#contracts_tab">
-                        <i class="ki-duotone ki-document fs-2 me-2"><span class="path1"></span><span
-                                class="path2"></span></i>
-                        Sözleşmeler
+                <li class="nav-item">
+                    <a class="nav-link" data-bs-toggle="tab" href="#contracts_tab">
+                        <i class="fa-solid fa-file-signature"></i>
+                        {% trans "Sözleşmeler" %}
                     </a>
                 </li>
                 {% if request.user.is_superuser %}
-                    <li class="nav-item mt-2">
-                        <a class="nav-link text-active-primary ms-0 me-10 py-5" data-bs-toggle="tab"
+                    <li class="nav-item">
+                        <a class="nav-link" data-bs-toggle="tab"
                            href="#esurec_tab">
-                            <i class="ki-duotone ki-cloud fs-2 me-2"><span class="path1"></span><span
-                                    class="path2"></span></i>
-                            e-Süreç
+                            <i class="fa-solid fa-cloud"></i>
+                            {% trans "e-Süreç" %}
                         </a>
                     </li>
                 {% endif %}
@@ -209,31 +182,26 @@
         <div class="tab-pane fade show active" id="settings" role="tabpanel">
             <div class="card mb-5 mb-xl-10" id="kt_profile_details_view">
                 <div class="card-header cursor-pointer">
-                    <div class="card-title m-0"><h3 class="fw-bold m-0">Firma Bilgileri</h3></div>
+                    <div class="card-title m-0"><h3 class="fw-bold m-0">{% trans "Firma Bilgileri" %}</h3></div>
                 </div>
                 <div class="card-body p-9">
-                    <div class="row mb-7">
-                        <label class="col-lg-4 fw-semibold text-muted">E-Posta</label>
-                        <div class="col-lg-8">
+                    <div class="kp-cd__facts"><div>
+                    <div class="row kp-cd__fact"><label class="kp-cd__fact-k">{% trans "E-Posta" %}</label>
+                        <div class="kp-cd__fact-v">
                             <span class="fw-semibold text-gray-800 fs-6">{{ record.email|default:'-' }}</span>
                         </div>
                     </div>
-                    <div class="row mb-7">
-                        <label class="col-lg-4 fw-semibold text-muted">Telefon</label>
-                        <div class="col-lg-8">
+                    <div class="row kp-cd__fact"><label class="kp-cd__fact-k">{% trans "Telefon" %}</label>
+                        <div class="kp-cd__fact-v">
                             <span class="fw-bold fs-6 text-gray-800">{{ record.phone|default:'-' }}</span>
                         </div>
                     </div>
-                    <div class="separator my-8"></div>
-                    <h5 class="mb-6">Ticari Bilgiler</h5>
-                    <div class="row mb-7">
-                        <label class="col-lg-4 fw-semibold text-muted">Ticari Unvan / Ad Soyad</label>
-                        <div class="col-lg-8"><span
+                    <div class="row kp-cd__fact"><label class="kp-cd__fact-k">{% trans "Ticari Unvan / Ad Soyad" %}</label>
+                        <div class="kp-cd__fact-v"><span
                                 class="fw-bold fs-6 text-gray-800">{{ record.title|default:'-' }}</span></div>
                     </div>
-                    <div class="row mb-7">
-                        <label class="col-lg-4 fw-semibold text-muted">Bağlı Olduğu Dernek / Oda</label>
-                        <div class="col-lg-8">
+                    <div class="row kp-cd__fact"><label class="kp-cd__fact-k">{% trans "Bağlı Olduğu Dernek / Oda" %}</label>
+                        <div class="kp-cd__fact-v">
                             {% if record.chambers.exists %}
                                 {% for chamber in record.chambers.all %}
                                     <span class="badge badge-light-primary fw-bold fs-7 me-1 mb-1">{{ chamber.name }}</span>
@@ -243,31 +211,29 @@
                             {% endif %}
                         </div>
                     </div>
-                    <div class="row mb-7">
-                        <label class="col-lg-4 fw-semibold text-muted">Adres</label>
-                        <div class="col-lg-8"><span
+                    </div><div>
+                    <div class="row kp-cd__fact"><label class="kp-cd__fact-k">{% trans "Adres" %}</label>
+                        <div class="kp-cd__fact-v"><span
                                 class="fw-bold fs-6 text-gray-800">{{ record.address|default:'-' }}</span></div>
                     </div>
-                    <div class="row mb-7">
-                        <label class="col-lg-4 fw-semibold text-muted">İl / İlçe / Posta Kodu</label>
-                        <div class="col-lg-8">
+                    <div class="row kp-cd__fact"><label class="kp-cd__fact-k">{% trans "İl / İlçe / Posta Kodu" %}</label>
+                        <div class="kp-cd__fact-v">
                             <span class="fw-bold fs-6 text-gray-800">{{ record.city|default:'-' }} / {{ record.district|default:'-' }} / {{ record.postal_code|default:'-' }}</span>
                         </div>
                     </div>
-                    <div class="row mb-7">
-                        <label class="col-lg-4 fw-semibold text-muted">Vergi Dairesi / VKN</label>
-                        <div class="col-lg-8">
+                    <div class="row kp-cd__fact"><label class="kp-cd__fact-k">{% trans "Vergi Dairesi / VKN" %}</label>
+                        <div class="kp-cd__fact-v">
                             <span class="fw-bold fs-6 text-gray-800">{{ record.tax_office|default:'-' }} / {{ record.tax_number|default:'-' }}</span>
                         </div>
                     </div>
-                    <div class="row mb-7">
-                        <label class="col-lg-4 fw-semibold text-muted">Durum</label>
-                        <div class="col-lg-8">
+                    <div class="row kp-cd__fact"><label class="kp-cd__fact-k">{% trans "Durum" %}</label>
+                        <div class="kp-cd__fact-v">
                             <span class="fw-bold fs-6 {% if record.is_active %}text-success{% else %}text-danger{% endif %}">
-                              {% if record.is_active %}Aktif{% else %}Pasif{% endif %}
+                              {% if record.is_active %}{% trans "Aktif" %}{% else %}{% trans "Pasif" %}{% endif %}
                             </span>
                         </div>
                     </div>
+                    </div></div>
                 </div>
             </div>
         </div>
@@ -275,7 +241,7 @@
         <div class="tab-pane fade" id="company_settings" role="tabpanel">
             <div class="card mb-5 mb-xl-10">
                 <div class="card-header border-0 cursor-pointer">
-                    <div class="card-title m-0"><h3 class="fw-bold m-0">Firma Bilgilerini Güncelle</h3></div>
+                    <div class="card-title m-0"><h3 class="fw-bold m-0">{% trans "Firma Bilgilerini Güncelle" %}</h3></div>
                 </div>
                 <div class="collapse show">
                     <form method="post" action="{% url 'stores:add' %}" enctype="multipart/form-data"
@@ -286,24 +252,23 @@
                                value="{{ record.tax_office_code|default:'' }}">
 
                         <div class="card-body border-top p-9">
+                            <div class="kp-cd__form-grid">
 
                             <div class="row mb-6">
-                                <label class="col-lg-4 col-form-label required fw-semibold fs-6">Ticari Unvan / Ad
-                                    Soyad</label>
+                                <label class="col-lg-4 col-form-label required fw-semibold fs-6">{% trans "Ticari Unvan / Ad Soyad" %}</label>
                                 <div class="col-lg-8 fv-row">
                                     <input type="text" name="company_title"
                                            class="form-control form-control-lg form-control-solid"
-                                           placeholder="Firma Unvanı" value="{{ record.title|default:'' }}" required>
+                                           placeholder="{% trans "Firma Unvanı" %}" value="{{ record.title|default:'' }}" required>
                                 </div>
                             </div>
 
                             <div class="row mb-6">
-                                <label class="col-lg-4 col-form-label fw-semibold fs-6">Bağlı Olduğu Dernek /
-                                    Oda</label>
+                                <label class="col-lg-4 col-form-label fw-semibold fs-6">{% trans "Bağlı Olduğu Dernek / Oda" %}</label>
                                 <div class="col-lg-8 fv-row">
                                     <select class="form-select form-select-solid" id="company_chambers" name="chambers"
                                             data-control="select2"
-                                            data-placeholder="Dernek Seçiniz (Çoklu Seçim Yapılabilir)"
+                                            data-placeholder="{% trans "Dernek Seçiniz (Çoklu Seçim Yapılabilir)" %}"
                                             data-allow-clear="true" multiple>
                                         <option value=""></option>
                                         {% for chamber in available_chambers %}
@@ -315,113 +280,111 @@
                                     </select>
                                     <div class="form-text mt-2">
                                         <i class="fas fa-info-circle me-1"></i>
-                                        Seçilen dernekler, bu firmaya ait olan tüm mağazaların fiyat kaynağı gibi
-                                        kurallarını otomatik belirler.
+                                        {% trans "Seçilen dernekler, bu firmaya ait olan tüm mağazaların fiyat kaynağı gibi kurallarını otomatik belirler." %}
                                     </div>
                                 </div>
                             </div>
 
                             <div class="row mb-6">
-                                <label class="col-lg-4 col-form-label fw-semibold fs-6">E-Posta</label>
+                                <label class="col-lg-4 col-form-label fw-semibold fs-6">{% trans "E-Posta" %}</label>
                                 <div class="col-lg-8 fv-row">
                                     <input type="email" name="company_email"
                                            class="form-control form-control-lg form-control-solid"
-                                           placeholder="E-Posta" value="{{ record.email|default:'' }}">
+                                           placeholder="{% trans "E-Posta" %}" value="{{ record.email|default:'' }}">
                                 </div>
                             </div>
 
                             <div class="row mb-6">
-                                <label class="col-lg-4 col-form-label fw-semibold fs-6">Telefon</label>
+                                <label class="col-lg-4 col-form-label fw-semibold fs-6">{% trans "Telefon" %}</label>
                                 <div class="col-lg-8 fv-row">
                                     <input type="text" name="company_phone"
                                            class="form-control form-control-lg form-control-solid"
-                                           placeholder="Telefon" value="{{ record.phone|default:'' }}">
+                                           placeholder="{% trans "Telefon" %}" value="{{ record.phone|default:'' }}">
                                 </div>
                             </div>
 
                             <div class="row mb-6">
-                                <label class="col-lg-4 col-form-label fw-semibold fs-6">Adres</label>
+                                <label class="col-lg-4 col-form-label fw-semibold fs-6">{% trans "Adres" %}</label>
                                 <div class="col-lg-8 fv-row">
                                     <textarea name="address" rows="3"
                                               class="form-control form-control-lg form-control-solid"
-                                              placeholder="Açık Adres">{{ record.address|default:'' }}</textarea>
+                                              placeholder="{% trans "Açık Adres" %}">{{ record.address|default:'' }}</textarea>
                                 </div>
                             </div>
 
                             <div class="row mb-6">
-                                <label class="col-lg-4 col-form-label required fw-semibold fs-6">Şehir / İlçe</label>
+                                <label class="col-lg-4 col-form-label required fw-semibold fs-6">{% trans "Şehir / İlçe" %}</label>
                                 <div class="col-lg-4 fv-row">
                                     <div class="form-floating">
                                         <select class="form-select form-select-solid geo-select" id="city" name="city"
-                                                data-placeholder="İl seçin" required>
+                                                data-placeholder="{% trans "İl seçin" %}" required>
                                         </select>
-                                        <label for="city">İl</label>
+                                        <label for="city">{% trans "İl" %}</label>
                                     </div>
                                 </div>
                                 <div class="col-lg-4 fv-row">
                                     <div class="form-floating">
                                         <select class="form-select form-select-solid geo-select" id="district"
-                                                name="district" data-placeholder="İlçe seçin" disabled required>
+                                                name="district" data-placeholder="{% trans "İlçe seçin" %}" disabled required>
                                         </select>
-                                        <label for="district">İlçe</label>
+                                        <label for="district">{% trans "İlçe" %}</label>
                                     </div>
                                 </div>
                             </div>
 
                             <div class="row mb-6">
-                                <label class="col-lg-4 col-form-label required fw-semibold fs-6">Vergi Dairesi</label>
+                                <label class="col-lg-4 col-form-label required fw-semibold fs-6">{% trans "Vergi Dairesi" %}</label>
                                 <div class="col-lg-8 fv-row">
                                     <div class="form-floating">
                                         <select class="form-select form-select-solid geo-select" id="tax_office"
-                                                name="tax_office" data-placeholder="Vergi Dairesi seçin" disabled
+                                                name="tax_office" data-placeholder="{% trans "Vergi Dairesi seçin" %}" disabled
                                                 required>
                                         </select>
-                                        <label for="tax_office">Vergi Dairesi</label>
+                                        <label for="tax_office">{% trans "Vergi Dairesi" %}</label>
                                     </div>
                                 </div>
                             </div>
                             <div class="row mb-6">
-                                <label class="col-lg-4 col-form-label fw-semibold fs-6">Posta Kodu / Ülke</label>
+                                <label class="col-lg-4 col-form-label fw-semibold fs-6">{% trans "Posta Kodu / Ülke" %}</label>
                                 <div class="col-lg-4 fv-row">
                                     <input type="text" name="postal_code"
                                            class="form-control form-control-lg form-control-solid"
-                                           placeholder="Posta Kodu" value="{{ record.postal_code|default:'' }}">
+                                           placeholder="{% trans "Posta Kodu" %}" value="{{ record.postal_code|default:'' }}">
                                 </div>
                                 <div class="col-lg-4 fv-row">
                                     <input type="text" name="country"
                                            class="form-control form-control-lg form-control-solid"
-                                           placeholder="Ülke" value="{{ record.country|default:'Türkiye' }}" readonly>
+                                           placeholder="{% trans "Ülke" %}" value="{{ record.country|default:'Türkiye' }}" readonly>
                                 </div>
                             </div>
 
                             <div class="row mb-6">
-                                <label class="col-lg-4 col-form-label required fw-semibold fs-6">VKN / TCKN</label>
+                                <label class="col-lg-4 col-form-label required fw-semibold fs-6">{% trans "VKN / TCKN" %}</label>
                                 <div class="col-lg-8 fv-row">
                                     <input type="text" name="tax_number"
                                            class="form-control form-control-lg form-control-solid"
-                                           placeholder="Vergi No veya T.C." value="{{ record.tax_number|default:'' }}"
+                                           placeholder="{% trans "Vergi No veya T.C." %}" value="{{ record.tax_number|default:'' }}"
                                            maxlength="11" required>
                                 </div>
                             </div>
 
                             <div class="row mb-6">
-                                <label class="col-lg-4 col-form-label fw-semibold fs-6">Mersis / Ticaret Sicil
-                                    No</label>
+                                <label class="col-lg-4 col-form-label fw-semibold fs-6">{% trans "Mersis / Ticaret Sicil No" %}</label>
                                 <div class="col-lg-4 fv-row">
                                     <input type="text" name="mersis_no"
                                            class="form-control form-control-lg form-control-solid"
-                                           placeholder="MERSİS No" value="{{ record.mersis_no|default:'' }}">
+                                           placeholder="{% trans "MERSİS No" %}" value="{{ record.mersis_no|default:'' }}">
                                 </div>
                                 <div class="col-lg-4 fv-row">
                                     <input type="text" name="trade_registry_no"
                                            class="form-control form-control-lg form-control-solid"
-                                           placeholder="Ticaret Sicil No"
+                                           placeholder="{% trans "Ticaret Sicil No" %}"
                                            value="{{ record.trade_registry_no|default:'' }}">
                                 </div>
                             </div>
 
                             <div class="row mb-6">
-                                <label class="col-lg-4 col-form-label fw-semibold fs-6">IBAN</label>
+                                <label class="col-lg-4 col-form-label fw-semibold fs-6">{% trans "IBAN" %}</label>
                                 <div class="col-lg-8 fv-row">
                                     <input type="text" name="iban"
                                            class="form-control form-control-lg form-control-solid"
@@ -430,44 +393,43 @@
                             </div>
 
                             <div class="row mb-6">
-                                <label class="col-lg-4 col-form-label fw-semibold fs-6">E-Fatura Senaryosu</label>
+                                <label class="col-lg-4 col-form-label fw-semibold fs-6">{% trans "E-Fatura Senaryosu" %}</label>
                                 <div class="col-lg-8 fv-row">
                                     <select name="e_invoice_type" class="form-select form-select-lg form-select-solid">
                                         <option value="TEMEL"
-                                                {% if record.e_invoice_type == 'TEMEL' %}selected{% endif %}>Temel
-                                            Fatura
+                                                {% if record.e_invoice_type == 'TEMEL' %}selected{% endif %}>{% trans "Temel Fatura" %}
                                         </option>
                                         <option value="TICARI"
-                                                {% if record.e_invoice_type == 'TICARI' %}selected{% endif %}>Ticari
-                                            Fatura
+                                                {% if record.e_invoice_type == 'TICARI' %}selected{% endif %}>{% trans "Ticari Fatura" %}
                                         </option>
                                     </select>
                                 </div>
                             </div>
 
                             <div class="row mb-6">
-                                <label class="col-lg-4 col-form-label fw-semibold fs-6">Logo / Avatar</label>
+                                <label class="col-lg-4 col-form-label fw-semibold fs-6">{% trans "Logo / Avatar" %}</label>
                                 <div class="col-lg-8 fv-row">
                                     <input type="file" name="avatar"
                                            class="form-control form-control-lg form-control-solid" accept="image/*">
-                                    <div class="form-text mt-2">Mevcut görseli değiştirmek istemiyorsanız boş bırakın.
+                                    <div class="form-text mt-2">{% trans "Mevcut görseli değiştirmek istemiyorsanız boş bırakın." %}
                                     </div>
                                 </div>
                             </div>
 
-                            <div class="row mb-6">
-                                <label class="col-lg-4 col-form-label fw-semibold fs-6">Açıklama</label>
+                            <div class="row mb-6 kp-cd__form-full">
+                                <label class="col-lg-4 col-form-label fw-semibold fs-6">{% trans "Açıklama" %}</label>
                                 <div class="col-lg-8 fv-row">
                                     <textarea name="description" rows="3"
                                               class="form-control form-control-lg form-control-solid">{{ record.description|default:'' }}</textarea>
                                 </div>
                             </div>
 
+                            </div>
                         </div>
 
                         <div class="card-footer d-flex justify-content-end py-6 px-9">
-                            <button type="reset" class="btn btn-light btn-active-light-primary me-2">İptal</button>
-                            <button type="submit" class="btn btn-primary" id="kt_company_settings_submit">Güncelle
+                            <button type="reset" class="btn btn-light btn-active-light-primary me-2">{% trans "İptal" %}</button>
+                            <button type="submit" class="btn btn-primary" id="kt_company_settings_submit">{% trans "Güncelle" %}
                             </button>
                         </div>
                     </form>
@@ -478,10 +440,10 @@
         <div class="tab-pane fade" id="stores" role="tabpanel">
             <div class="card mb-5 mb-xl-10">
                 <div class="card-header cursor-pointer align-items-center">
-                    <div class="card-title m-0"><h3 class="fw-bold m-0">Mağazalar</h3></div>
+                    <div class="card-title m-0"><h3 class="fw-bold m-0">{% trans "Mağazalar" %}</h3></div>
                     <div class="card-toolbar">
                         <button class="btn btn-sm btn-primary" data-bs-toggle="modal" data-bs-target="#storeAddModal">
-                            <i class="ki-duotone ki-plus fs-3 me-1"></i> Yeni Mağaza
+                            <i class="fa-solid fa-plus me-1"></i> {% trans "Yeni Mağaza" %}
                         </button>
                     </div>
                 </div>
@@ -494,13 +456,13 @@
                                     <input class="form-check-input" type="checkbox" data-kt-check="true">
                                 </div>
                             </th>
-                            <th>Mağaza</th>
-                            <th>Mağaza ID</th>
-                            <th>E-posta</th>
-                            <th>Telefon</th>
-                            <th>Abonelik Tarihi</th>
-                            <th>Durum</th>
-                            <th class="text-end">İşlemler</th>
+                            <th>{% trans "Mağaza" %}</th>
+                            <th>{% trans "Mağaza ID" %}</th>
+                            <th>{% trans "E-posta" %}</th>
+                            <th>{% trans "Telefon" %}</th>
+                            <th>{% trans "Abonelik Tarihi" %}</th>
+                            <th>{% trans "Durum" %}</th>
+                            <th class="text-end">{% trans "İşlemler" %}</th>
                         </tr>
                         </thead>
                         <tbody class="text-gray-600 fw-semibold"></tbody>
@@ -514,84 +476,82 @@
                 <div class="card mb-5 mb-xl-10">
                     <div class="card-header cursor-pointer align-items-center">
                         <div class="card-title m-0">
-                            <h3 class="fw-bold m-0">Firma Yedekleri</h3>
+                            <h3 class="fw-bold m-0">{% trans "Firma Yedekleri" %}</h3>
                         </div>
                         <div class="card-toolbar">
                             {# FAZ B + C/D — Yedek formatı + Smart Export/Restore #}
                             <div class="btn-group me-2">
-                                <button class="btn btn-sm btn-light-primary" onclick="triggerBackupCreate('json', false)" title="Klasik JSON yedek (geriye uyum)">
-                                    <i class="ki-duotone ki-file-up fs-2 me-1"><span class="path1"></span><span
-                                            class="path2"></span></i>
-                                    JSON Yedek
+                                <button class="btn btn-sm btn-light-primary" onclick="triggerBackupCreate('json', false)" title="{% trans "Klasik JSON yedek (geriye uyum)" %}">
+                                    <i class="fa-solid fa-file-arrow-up me-1"></i>
+                                    {% trans "JSON Yedek" %}
                                 </button>
-                                <button class="btn btn-sm btn-light-info" onclick="triggerBackupCreateZip()" title="ZIP yedek (multi-file + opsiyonel media)">
+                                <button class="btn btn-sm btn-light-info" onclick="triggerBackupCreateZip()" title="{% trans "ZIP yedek (multi-file + opsiyonel media)" %}">
                                     <i class="fa-solid fa-file-zipper me-1"></i>
-                                    ZIP Yedek
+                                    {% trans "ZIP Yedek" %}
                                 </button>
-                                <a class="btn btn-sm btn-light-success" href="{% url 'backups:export_xlsx' %}?company_id={{ store.company.id }}" target="_blank" title="Anlık Excel raporu indir (sadece okuma)">
+                                <a class="btn btn-sm btn-light-success" href="{% url 'backups:export_xlsx' %}?company_id={{ store.company.id }}" target="_blank" title="{% trans "Anlık Excel raporu indir (sadece okuma)" %}">
                                     <i class="fa-solid fa-file-excel me-1"></i>
-                                    Excel Raporu
+                                    {% trans "Excel Raporu" %}
                                 </a>
                             </div>
                             {# FAZ C/D — Smart Export & Restore #}
                             <div class="btn-group">
-                                <button class="btn btn-sm btn-light-warning dropdown-toggle" data-bs-toggle="dropdown" title="Smart Export — ilişkisel paket">
+                                <button class="btn btn-sm btn-light-warning dropdown-toggle" data-bs-toggle="dropdown" title="{% trans "Smart Export — ilişkisel paket" %}">
                                     <i class="fa-solid fa-box-archive me-1"></i>
                                     Smart Export
                                 </button>
                                 <ul class="dropdown-menu">
-                                    <li class="dropdown-header text-uppercase fs-8">Barkodlu Ürün Paketi</li>
+                                    <li class="dropdown-header text-uppercase fs-8">{% trans "Barkodlu Ürün Paketi" %}</li>
                                     <li><a class="dropdown-item" href="{% url 'backups:smart_export' %}?store_id={{ store.id }}&kind=gold_purchases&format=zip&include_media=true&optimize_media=true">
-                                        <i class="fa-solid fa-barcode me-2 text-warning"></i>Görseller Dahil <span class="badge badge-light-success ms-2">Optimize</span>
+                                        <i class="fa-solid fa-barcode me-2 text-warning"></i>{% trans "Görseller Dahil" %} <span class="badge badge-light-success ms-2">Optimize</span>
                                     </a></li>
                                     <li><a class="dropdown-item" href="{% url 'backups:smart_export' %}?store_id={{ store.id }}&kind=gold_purchases&format=zip&include_media=true&optimize_media=false">
-                                        <i class="fa-solid fa-barcode me-2 text-warning"></i>Görseller Dahil <span class="badge badge-light ms-2">Orijinal</span>
+                                        <i class="fa-solid fa-barcode me-2 text-warning"></i>{% trans "Görseller Dahil" %} <span class="badge badge-light ms-2">{% trans "Orijinal" %}</span>
                                     </a></li>
                                     <li><a class="dropdown-item" href="{% url 'backups:smart_export' %}?store_id={{ store.id }}&kind=gold_purchases&format=zip&include_media=false">
-                                        <i class="fa-solid fa-barcode me-2 text-warning"></i>Sadece Veri <span class="badge badge-light ms-2">DB</span>
+                                        <i class="fa-solid fa-barcode me-2 text-warning"></i>{% trans "Sadece Veri" %} <span class="badge badge-light ms-2">DB</span>
                                     </a></li>
                                     <li><hr class="dropdown-divider"></li>
-                                    <li class="dropdown-header text-uppercase fs-8">Müşteri Paketi</li>
+                                    <li class="dropdown-header text-uppercase fs-8">{% trans "Müşteri Paketi" %}</li>
                                     <li><a class="dropdown-item" href="{% url 'backups:smart_export' %}?store_id={{ store.id }}&kind=customers&format=zip&include_media=true&optimize_media=true">
-                                        <i class="fa-solid fa-users me-2 text-info"></i>Kimlikler Dahil <span class="badge badge-light-success ms-2">Optimize</span>
+                                        <i class="fa-solid fa-users me-2 text-info"></i>{% trans "Kimlikler Dahil" %} <span class="badge badge-light-success ms-2">Optimize</span>
                                     </a></li>
                                     <li><a class="dropdown-item" href="{% url 'backups:smart_export' %}?store_id={{ store.id }}&kind=customers&format=zip&include_media=true&optimize_media=false">
-                                        <i class="fa-solid fa-users me-2 text-info"></i>Kimlikler Dahil <span class="badge badge-light ms-2">Orijinal</span>
+                                        <i class="fa-solid fa-users me-2 text-info"></i>{% trans "Kimlikler Dahil" %} <span class="badge badge-light ms-2">{% trans "Orijinal" %}</span>
                                     </a></li>
                                     <li><a class="dropdown-item" href="{% url 'backups:smart_export' %}?store_id={{ store.id }}&kind=customers&format=zip&include_media=false">
-                                        <i class="fa-solid fa-users me-2 text-info"></i>Sadece Veri <span class="badge badge-light ms-2">DB</span>
+                                        <i class="fa-solid fa-users me-2 text-info"></i>{% trans "Sadece Veri" %} <span class="badge badge-light ms-2">DB</span>
                                     </a></li>
                                     <li><hr class="dropdown-divider"></li>
                                     <li><a class="dropdown-item" href="{% url 'backups:smart_export' %}?store_id={{ store.id }}&kind=settings&format=zip">
-                                        <i class="fa-solid fa-gears me-2 text-secondary"></i>Mağaza Ayarları Paketi
+                                        <i class="fa-solid fa-gears me-2 text-secondary"></i>{% trans "Mağaza Ayarları Paketi" %}
                                     </a></li>
                                 </ul>
-                                <button class="btn btn-sm btn-light-warning" onclick="triggerSmartRestore()" title="Smart Restore — paket dosyası yükle (merge)">
+                                <button class="btn btn-sm btn-light-warning" onclick="triggerSmartRestore()" title="{% trans "Smart Restore — paket dosyası yükle (merge)" %}">
                                     <i class="fa-solid fa-cloud-arrow-up me-1"></i>
-                                    Smart Restore
+                                    {% trans "Smart Restore" %}
                                 </button>
                             </div>
                         </div>
                     </div>
                     <div class="card-body">
                         <div class="alert alert-dismissible bg-light-danger border border-danger d-flex flex-column flex-sm-row p-5 mb-10">
-                            <i class="ki-duotone ki-shield-cross fs-2hx text-danger me-4 mb-5 mb-sm-0"><span
-                                    class="path1"></span><span class="path2"></span></i>
+                            <i class="fa-solid fa-shield-halved fs-2hx text-danger me-4 mb-5 mb-sm-0"></i>
                             <div class="d-flex flex-column pe-0 pe-sm-10">
-                                <h5 class="mb-1 text-danger">Kritik Uyarı</h5>
-                                <span>"Yükle" işlemi, firmanın <b>şu anki tüm verilerini siler</b> ve seçilen yedeği geri yükler. Bu işlem geri alınamaz!</span>
+                                <h5 class="mb-1 text-danger">{% trans "Kritik Uyarı" %}</h5>
+                                <span>{% trans '"Yükle" işlemi, firmanın' %} <b>{% trans "şu anki tüm verilerini siler" %}</b> {% trans "ve seçilen yedeği geri yükler. Bu işlem geri alınamaz!" %}</span>
                             </div>
                         </div>
 
                         <table id="backupsTable" class="table align-middle table-row-dashed fs-6 gy-5">
                             <thead>
                             <tr class="text-start text-gray-400 fw-bold fs-7 text-uppercase gs-0">
-                                <th>Tarih</th>
-                                <th>Not</th>
-                                <th>Format</th>{# FAZ B #}
-                                <th>Boyut</th>
-                                <th>Oluşturan</th>
-                                <th class="text-end">İşlemler</th>
+                                <th>{% trans "Tarih" %}</th>
+                                <th>{% trans "Not" %}</th>
+                                <th>{% trans "Format" %}</th>{# FAZ B #}
+                                <th>{% trans "Boyut" %}</th>
+                                <th>{% trans "Oluşturan" %}</th>
+                                <th class="text-end">{% trans "İşlemler" %}</th>
                             </tr>
                             </thead>
                             <tbody class="text-gray-600 fw-semibold"></tbody>
@@ -605,8 +565,8 @@
             <div class="card mb-5 mb-xl-10 shadow-sm border-dashed border-primary">
                 <div class="card-header border-0 pt-5">
                     <h3 class="card-title align-items-start flex-column">
-                        <span class="card-label fw-bold fs-3 mb-1 text-primary">Yeni Sözleşme Gönder</span>
-                        <span class="text-muted mt-1 fw-semibold fs-7">Gönderilmeye hazır sözleşme şablonları</span>
+                        <span class="card-label fw-bold fs-3 mb-1 text-primary">{% trans "Yeni Sözleşme Gönder" %}</span>
+                        <span class="text-muted mt-1 fw-semibold fs-7">{% trans "Gönderilmeye hazır sözleşme şablonları" %}</span>
                     </h3>
                 </div>
                 <div class="card-body py-3">
@@ -614,9 +574,9 @@
                         <table id="availableContractsTable" class="table align-middle table-row-dashed fs-6 gy-5">
                             <thead>
                             <tr class="text-start text-gray-400 fw-bold fs-7 text-uppercase gs-0">
-                                <th class="min-w-200px">Sözleşme Adı</th>
-                                <th class="min-w-125px">Oluşturulma</th>
-                                <th class="text-end min-w-100px">İşlem</th>
+                                <th class="min-w-200px">{% trans "Sözleşme Adı" %}</th>
+                                <th class="min-w-125px">{% trans "Oluşturulma" %}</th>
+                                <th class="text-end min-w-100px">{% trans "İşlem" %}</th>
                             </tr>
                             </thead>
                             <tbody class="text-gray-600 fw-semibold">
@@ -626,8 +586,7 @@
                                         <div class="d-flex align-items-center">
                                             <div class="symbol symbol-35px me-3">
                                             <span class="symbol-label bg-light-primary">
-                                                <i class="ki-duotone ki-document fs-2 text-primary"><span
-                                                        class="path1"></span><span class="path2"></span></i>
+                                                <i class="fa-solid fa-file-lines fs-2 text-primary"></i>
                                             </span>
                                             </div>
                                             <div class="d-flex flex-column">
@@ -640,7 +599,7 @@
                                     <td class="text-end">
                                         <button class="btn btn-sm btn-light-primary"
                                                 onclick="openContractModal('{{ c.id }}', '{{ c.name }}')">
-                                            <i class="fa-solid fa-paper-plane me-1"></i> Gönder
+                                            <i class="fa-solid fa-paper-plane me-1"></i> {% trans "Gönder" %}
                                         </button>
                                     </td>
                                 </tr>
@@ -654,8 +613,8 @@
             <div class="card mb-5 mb-xl-10 shadow-sm">
                 <div class="card-header border-0 pt-5">
                     <h3 class="card-title align-items-start flex-column">
-                        <span class="card-label fw-bold fs-3 mb-1">Sözleşme Geçmişi</span>
-                        <span class="text-muted mt-1 fw-semibold fs-7">Bu mağaza için başlatılan süreçler</span>
+                        <span class="card-label fw-bold fs-3 mb-1">{% trans "Sözleşme Geçmişi" %}</span>
+                        <span class="text-muted mt-1 fw-semibold fs-7">{% trans "Bu mağaza için başlatılan süreçler" %}</span>
                     </h3>
                 </div>
                 <div class="card-body py-3">
@@ -663,13 +622,13 @@
                         <table id="historyContractsTable" class="table align-middle table-row-dashed fs-6 gy-5">
                             <thead>
                             <tr class="text-start text-gray-400 fw-bold fs-7 text-uppercase gs-0">
-                                <th class="min-w-125px">Tarih</th>
-                                <th class="min-w-200px">Sözleşme Adı</th>
-                                <th class="min-w-125px">İlgili Teklif</th>
-                                <th class="min-w-125px">Durum</th>
-                                <th class="min-w-125px">İmzalanma</th>
-                                <th class="min-w-125px">İmzalayan IP</th>
-                                <th class="text-end min-w-70px">İşlem</th>
+                                <th class="min-w-125px">{% trans "Tarih" %}</th>
+                                <th class="min-w-200px">{% trans "Sözleşme Adı" %}</th>
+                                <th class="min-w-125px">{% trans "İlgili Teklif" %}</th>
+                                <th class="min-w-125px">{% trans "Durum" %}</th>
+                                <th class="min-w-125px">{% trans "İmzalanma" %}</th>
+                                <th class="min-w-125px">{% trans "İmzalayan IP" %}</th>
+                                <th class="text-end min-w-70px">{% trans "İşlem" %}</th>
                             </tr>
                             </thead>
                             <tbody class="text-gray-600 fw-semibold">
@@ -696,11 +655,11 @@
                                     </td>
                                     <td>
                                         {% if proc.status == 'PENDING' %}
-                                            <span class="badge badge-light-warning text-warning fw-bold">Onay Bekliyor</span>
+                                            <span class="badge badge-light-warning text-warning fw-bold">{% trans "Onay Bekliyor" %}</span>
                                         {% elif proc.status == 'SIGNED' %}
-                                            <span class="badge badge-light-success text-success fw-bold">İmzalandı</span>
+                                            <span class="badge badge-light-success text-success fw-bold">{% trans "İmzalandı" %}</span>
                                         {% elif proc.status == 'REJECTED' %}
-                                            <span class="badge badge-light-danger text-danger fw-bold">Reddedildi</span>
+                                            <span class="badge badge-light-danger text-danger fw-bold">{% trans "Reddedildi" %}</span>
                                         {% else %}
                                             <span class="badge badge-light-secondary text-muted fw-bold">{{ proc.get_status_display }}</span>
                                         {% endif %}
@@ -710,7 +669,7 @@
                                         <div class="d-flex flex-column">
                                             <span>{{ proc.signer_ip|default:"-" }}</span>
                                             {% if proc.sms_uuid %}
-                                                <span class="badge badge-light-info fs-9" title="SMS Doğrulama ID">SMS: Onaylı</span>
+                                                <span class="badge badge-light-info fs-9" title="{% trans "SMS Doğrulama ID" %}">{% trans "SMS: Onaylı" %}</span>
                                             {% endif %}
                                         </div>
                                     </td>
@@ -718,7 +677,7 @@
                                         {% if proc.status == 'PENDING' %}
                                             <button class="btn btn-icon btn-sm btn-light-primary me-1"
                                                     onclick="copyLink('{{ proc.url }}')" data-bs-toggle="tooltip"
-                                                    title="Linki Kopyala">
+                                                    title="{% trans "Linki Kopyala" %}">
                                                 <i class="fa-regular fa-copy fs-5"></i>
                                             </button>
                                         {% endif %}
@@ -726,13 +685,13 @@
                                         {% if proc.status == 'SIGNED' %}
                                             <a href="{% url 'contracts:download_pdf' proc.token %}" target="_blank"
                                                class="btn btn-icon btn-sm btn-light-success me-1"
-                                               data-bs-toggle="tooltip" title="İndir">
+                                               data-bs-toggle="tooltip" title="{% trans "İndir" %}">
                                                 <i class="fa-solid fa-file-pdf"></i>
                                             </a>
 
                                             <button class="btn btn-icon btn-sm btn-light-info"
                                                     onclick="resendMail('{{ proc.id }}')"
-                                                    data-bs-toggle="tooltip" title="Tekrar Mail Gönder">
+                                                    data-bs-toggle="tooltip" title="{% trans "Tekrar Mail Gönder" %}">
                                                 <i class="fa-solid fa-envelope"></i>
                                             </button>
                                         {% endif %}
@@ -752,13 +711,13 @@
                     <div class="card-header cursor-pointer align-items-center">
                         <div class="card-title m-0">
                             <h3 class="fw-bold m-0">
-                                <i class="ki-duotone ki-cloud fs-2 me-2 text-primary"><span class="path1"></span><span class="path2"></span></i>
-                                e-Süreç Entegrasyon Yönetimi
+                                <i class="fa-solid fa-cloud fs-2 me-2 text-primary"></i>
+                                {% trans "e-Süreç Entegrasyon Yönetimi" %}
                             </h3>
                         </div>
                         <div class="card-toolbar">
                             <span class="badge badge-light-info fs-7">
-                                VKN: {{ record.tax_number|default:"Tanımsız" }}
+                                {% trans "VKN:" %} {{ record.tax_number|default:"Tanımsız" }}
                             </span>
                         </div>
                     </div>
@@ -766,19 +725,18 @@
 
                         {% if not record.tax_number %}
                             <div class="alert alert-warning d-flex align-items-center p-5 mb-0">
-                                <i class="ki-duotone ki-information-5 fs-2hx text-warning me-4"><span class="path1"></span><span class="path2"></span><span class="path3"></span></i>
+                                <i class="fa-solid fa-circle-info fs-2hx text-warning me-4"></i>
                                 <div class="d-flex flex-column">
-                                    <h4 class="mb-1 text-warning">VKN Gerekli</h4>
-                                    <span>e-Süreç entegrasyonu için firmanın Vergi Kimlik Numarası (VKN) tanımlı olmalıdır.
-                                    Lütfen önce "Ayarlar" sekmesinden VKN giriniz.</span>
+                                    <h4 class="mb-1 text-warning">{% trans "VKN Gerekli" %}</h4>
+                                    <span>{% trans 'e-Süreç entegrasyonu için firmanın Vergi Kimlik Numarası (VKN) tanımlı olmalıdır. Lütfen önce "Ayarlar" sekmesinden VKN giriniz.' %}</span>
                                 </div>
                             </div>
                         {% elif not stores_integration %}
                             <div class="alert alert-info d-flex align-items-center p-5 mb-0">
-                                <i class="ki-duotone ki-information-5 fs-2hx text-info me-4"><span class="path1"></span><span class="path2"></span><span class="path3"></span></i>
+                                <i class="fa-solid fa-circle-info fs-2hx text-info me-4"></i>
                                 <div class="d-flex flex-column">
-                                    <h4 class="mb-1 text-info">Mağaza Bulunamadı</h4>
-                                    <span>Bu firmaya bağlı aktif mağaza bulunmamaktadır. Önce "Mağazalar" sekmesinden bir mağaza ekleyin.</span>
+                                    <h4 class="mb-1 text-info">{% trans "Mağaza Bulunamadı" %}</h4>
+                                    <span>{% trans 'Bu firmaya bağlı aktif mağaza bulunmamaktadır. Önce "Mağazalar" sekmesinden bir mağaza ekleyin.' %}</span>
                                 </div>
                             </div>
                         {% else %}
@@ -793,21 +751,21 @@
                                             </div>
                                             <div>
                                                 <h4 class="fw-bold mb-0">{{ item.store.title|default:"Mağaza" }}</h4>
-                                                <span class="text-muted fs-7">ID: {{ item.store.store_id }}</span>
+                                                <span class="text-muted fs-7">{% trans "ID:" %} {{ item.store.store_id }}</span>
                                             </div>
                                         </div>
 
                                         {% if item.has_token and item.is_active %}
                                             <span class="badge badge-light-success fs-7">
-                                                <i class="fa-solid fa-circle-check me-1"></i> Entegrasyon Aktif
+                                                <i class="fa-solid fa-circle-check me-1"></i> {% trans "Entegrasyon Aktif" %}
                                             </span>
                                         {% elif item.has_token and not item.is_active %}
                                             <span class="badge badge-light-warning fs-7">
-                                                <i class="fa-solid fa-pause me-1"></i> Devre Dışı
+                                                <i class="fa-solid fa-pause me-1"></i> {% trans "Devre Dışı" %}
                                             </span>
                                         {% else %}
                                             <span class="badge badge-light-secondary fs-7">
-                                                <i class="fa-solid fa-circle-minus me-1"></i> Entegrasyon Yok
+                                                <i class="fa-solid fa-circle-minus me-1"></i> {% trans "Entegrasyon Yok" %}
                                             </span>
                                         {% endif %}
                                     </div>
@@ -817,7 +775,7 @@
                                         <div class="row g-4 mb-4">
                                             <div class="col-md-3">
                                                 <div class="border rounded p-3 text-center h-100">
-                                                    <div class="fw-semibold text-gray-500 fs-7 mb-1">Bağlantı</div>
+                                                    <div class="fw-semibold text-gray-500 fs-7 mb-1">{% trans "Bağlantı" %}</div>
                                                     <span class="badge badge-light-{% if item.health_status == 'OK' %}success{% elif item.health_status == 'DEGRADED' %}warning{% elif item.health_status == 'ERROR' %}danger{% else %}secondary{% endif %} fs-7" id="health-badge-{{ item.store.id }}">
                                                         {{ item.health_status|default:"BİLİNMİYOR" }}
                                                     </span>
@@ -825,33 +783,33 @@
                                             </div>
                                             <div class="col-md-3">
                                                 <div class="border rounded p-3 text-center h-100">
-                                                    <div class="fw-semibold text-gray-500 fs-7 mb-1">e-Fatura</div>
+                                                    <div class="fw-semibold text-gray-500 fs-7 mb-1">{% trans "e-Fatura" %}</div>
                                                     {% if item.efatura_active %}
-                                                        <span class="badge badge-light-success fs-7">Aktif</span>
+                                                        <span class="badge badge-light-success fs-7">{% trans "Aktif" %}</span>
                                                     {% else %}
-                                                        <span class="badge badge-light-secondary fs-7">Pasif</span>
+                                                        <span class="badge badge-light-secondary fs-7">{% trans "Pasif" %}</span>
                                                     {% endif %}
                                                 </div>
                                             </div>
                                             <div class="col-md-3">
                                                 <div class="border rounded p-3 text-center h-100">
-                                                    <div class="fw-semibold text-gray-500 fs-7 mb-1">Bankacılık</div>
+                                                    <div class="fw-semibold text-gray-500 fs-7 mb-1">{% trans "Bankacılık" %}</div>
                                                     {% if item.banking_active %}
-                                                        <span class="badge badge-light-success fs-7">Aktif</span>
+                                                        <span class="badge badge-light-success fs-7">{% trans "Aktif" %}</span>
                                                     {% else %}
-                                                        <span class="badge badge-light-secondary fs-7">Pasif</span>
+                                                        <span class="badge badge-light-secondary fs-7">{% trans "Pasif" %}</span>
                                                     {% endif %}
                                                 </div>
                                             </div>
                                             <div class="col-md-3">
                                                 <div class="border rounded p-3 text-center h-100">
-                                                    <div class="fw-semibold text-gray-500 fs-7 mb-1">Token</div>
+                                                    <div class="fw-semibold text-gray-500 fs-7 mb-1">{% trans "Token" %}</div>
                                                     {% if item.token_expires_soon %}
-                                                        <span class="badge badge-light-warning fs-7">Süresi Yakın</span>
+                                                        <span class="badge badge-light-warning fs-7">{% trans "Süresi Yakın" %}</span>
                                                     {% elif item.token_valid %}
-                                                        <span class="badge badge-light-success fs-7">Geçerli</span>
+                                                        <span class="badge badge-light-success fs-7">{% trans "Geçerli" %}</span>
                                                     {% else %}
-                                                        <span class="badge badge-light-danger fs-7">Geçersiz</span>
+                                                        <span class="badge badge-light-danger fs-7">{% trans "Geçersiz" %}</span>
                                                     {% endif %}
                                                 </div>
                                             </div>
@@ -859,22 +817,22 @@
 
                                         {% if item.last_check %}
                                             <div class="text-muted fs-8 mb-3">
-                                                <i class="fa-regular fa-clock me-1"></i> Son kontrol: {{ item.last_check }}
+                                                <i class="fa-regular fa-clock me-1"></i> {% trans "Son kontrol:" %} {{ item.last_check }}
                                             </div>
                                         {% endif %}
 
                                         <div class="d-flex flex-wrap gap-2">
                                             <button type="button" class="btn btn-sm btn-light-primary"
                                                     onclick="esurec_testConnection('{{ item.store.id }}', this)">
-                                                <i class="fa-solid fa-satellite-dish me-1"></i> Bağlantıyı Test Et
+                                                <i class="fa-solid fa-satellite-dish me-1"></i> {% trans "Bağlantıyı Test Et" %}
                                             </button>
                                             <button type="button" class="btn btn-sm btn-light-info"
                                                     onclick="esurec_reprovision('{{ item.store.id }}', this)">
-                                                <i class="fa-solid fa-rotate me-1"></i> Token Yenile
+                                                <i class="fa-solid fa-rotate me-1"></i> {% trans "Token Yenile" %}
                                             </button>
                                             <button type="button" class="btn btn-sm btn-light-danger"
                                                     onclick="esurec_deactivate('{{ item.store.id }}', this)">
-                                                <i class="fa-solid fa-power-off me-1"></i> Devre Dışı Bırak
+                                                <i class="fa-solid fa-power-off me-1"></i> {% trans "Devre Dışı Bırak" %}
                                             </button>
                                         </div>
 
@@ -882,12 +840,12 @@
                                         <!-- ── Token var ama devre dışı ── -->
                                         <div class="alert alert-warning d-flex align-items-center p-4 mb-3">
                                             <i class="fa-solid fa-triangle-exclamation fs-4 text-warning me-3"></i>
-                                            <span>Bu mağazanın e-Süreç entegrasyonu devre dışı bırakılmış.</span>
+                                            <span>{% trans "Bu mağazanın e-Süreç entegrasyonu devre dışı bırakılmış." %}</span>
                                         </div>
                                         <div class="d-flex flex-wrap gap-2">
                                             <button type="button" class="btn btn-sm btn-light-success"
                                                     onclick="esurec_reprovision('{{ item.store.id }}', this)">
-                                                <i class="fa-solid fa-play me-1"></i> Yeniden Aktif Et (Token Yenile)
+                                                <i class="fa-solid fa-play me-1"></i> {% trans "Yeniden Aktif Et (Token Yenile)" %}
                                             </button>
                                         </div>
 
@@ -895,15 +853,15 @@
                                         <!-- ── Entegrasyon yok: Token oluştur butonu ── -->
                                         <div class="text-center py-3">
                                             <div class="mb-3">
-                                                <i class="ki-duotone ki-cloud-add fs-3x text-gray-300"><span class="path1"></span><span class="path2"></span></i>
+                                                <i class="fa-solid fa-cloud-arrow-up fs-3x text-gray-300"></i>
                                             </div>
                                             <p class="text-muted fs-6 mb-4">
-                                                Bu mağaza için henüz e-Süreç entegrasyonu kurulmamış.<br>
-                                                Token oluşturarak e-fatura ve bankacılık modüllerini kullanmaya başlayabilirsiniz.
+                                                {% trans "Bu mağaza için henüz e-Süreç entegrasyonu kurulmamış." %}<br>
+                                                {% trans "Token oluşturarak e-fatura ve bankacılık modüllerini kullanmaya başlayabilirsiniz." %}
                                             </p>
                                             <button type="button" class="btn btn-primary"
                                                     onclick="esurec_provision('{{ item.store.id }}', this)">
-                                                <i class="fa-solid fa-key me-2"></i> Entegrasyon Başlat (Token Oluştur)
+                                                <i class="fa-solid fa-key me-2"></i> {% trans "Entegrasyon Başlat (Token Oluştur)" %}
                                             </button>
                                         </div>
                                     {% endif %}
@@ -918,13 +876,15 @@
 
     </div>
 
-    <div class="modal fade" tabindex="-1" id="storeAddModal">
+    </div><!-- /.kp-firm -->
+
+    <div class="modal fade kp-cd-modal" tabindex="-1" id="storeAddModal">
         <div class="modal-dialog modal-dialog-centered mw-900px">
-            <div class="modal-content" style="padding:25px;">
+            <div class="modal-content">
                 <div class="modal-header">
-                    <h3 class="modal-title">Yeni Mağaza</h3>
+                    <h3 class="modal-title">{% trans "Yeni Mağaza" %}</h3>
                     <div class="btn btn-icon btn-sm btn-active-light-primary ms-2" data-bs-dismiss="modal"
-                         aria-label="Kapat">
+                         aria-label="{% trans "Kapat" %}">
                         <i class="ki-duotone ki-cross fs-1"><span class="path1"></span><span class="path2"></span></i>
                     </div>
                 </div>
@@ -935,8 +895,8 @@
                         <div class="col-md-6">
                             <div class="form-floating mb-3">
                                 <input type="text" class="form-control" id="s_title" name="title"
-                                       placeholder="Mağaza Adı" required>
-                                <label for="s_title">Mağaza Adı / Ekran Adı</label>
+                                       placeholder="{% trans "Mağaza Adı" %}" required>
+                                <label for="s_title">{% trans "Mağaza Adı / Ekran Adı" %}</label>
                             </div>
                         </div>
                     </div>
@@ -944,13 +904,13 @@
                         <div class="col-md-6">
                             <div class="form-floating mb-3">
                                 <input type="email" class="form-control" id="s_email" name="email" required/>
-                                <label for="s_email">E-posta</label>
+                                <label for="s_email">{% trans "E-posta" %}</label>
                             </div>
                         </div>
                         <div class="col-md-6">
                             <div class="form-floating mb-3">
                                 <input type="tel" class="form-control" id="s_phone" name="phone" required/>
-                                <label for="s_phone">Telefon</label>
+                                <label for="s_phone">{% trans "Telefon" %}</label>
                             </div>
                         </div>
                     </div>
@@ -959,18 +919,18 @@
                             <div class="form-floating mb-3">
                                 <input class="form-control" name="subscription_start" id="s_subscription_start"
                                        required/>
-                                <label for="s_subscription_start">Abonelik Başlangıç Tarihi</label>
+                                <label for="s_subscription_start">{% trans "Abonelik Başlangıç Tarihi" %}</label>
                             </div>
                         </div>
                         <div class="col-md-6">
                             <div class="form-floating mb-3">
                                 <select class="form-select" id="s_package_id" name="package_id">
-                                    <option value="" selected>Paket seçilmedi (Sadece modül)</option>
+                                    <option value="" selected>{% trans "Paket seçilmedi (Sadece modül)" %}</option>
                                     {% for pkg in packages %}
                                         <option value="{{ pkg.id }}">{{ pkg.name }}</option>
                                     {% endfor %}
                                 </select>
-                                <label for="s_package_id">Paket (Opsiyonel)</label>
+                                <label for="s_package_id">{% trans "Paket (Opsiyonel)" %}</label>
                             </div>
                         </div>
                     </div>
@@ -981,11 +941,11 @@
                             <div class="separator separator-dashed my-3"></div>
                             <label class="form-label fw-bold fs-6">
                                 <i class="fa-solid fa-cubes me-1 text-primary"></i>
-                                Modüller
+                                {% trans "Modüller" %}
                             </label>
                             <p class="text-muted fs-8 mb-3">
-                                Mağazaya vermek istediğiniz modülleri seçin.
-                                <span class="badge badge-light-success fs-9">Çekirdek</span> modüller her mağazaya dahildir.
+                                {% trans "Mağazaya vermek istediğiniz modülleri seçin." %}
+                                <span class="badge badge-light-success fs-9">{% trans "Çekirdek" %}</span> {% trans "modüller her mağazaya dahildir." %}
                             </p>
                             <div class="row g-2">
                                 {% for m in all_modules %}
@@ -1001,10 +961,10 @@
                                                 <i class="{{ m.icon|default:'fa-solid fa-cube' }} me-1 text-primary fs-7"></i>
                                                 {{ m.name }}
                                                 {% if m.is_core %}
-                                                    <span class="badge badge-light-success fs-9 ms-1">Çekirdek</span>
+                                                    <span class="badge badge-light-success fs-9 ms-1">{% trans "Çekirdek" %}</span>
                                                 {% endif %}
                                                 <br>
-                                                <small class="text-gray-500 fw-normal">{{ m.permissions.count }} yetki</small>
+                                                <small class="text-gray-500 fw-normal">{{ m.permissions.count }} {% trans "yetki" %}</small>
                                             </label>
                                         </div>
                                     </div>
@@ -1017,7 +977,7 @@
                     <div class="row align-items-end">
                         <div class="col-md-6">
                             <div class="mb-3">
-                                <label class="form-label" for="s_avatar">Avatar (logo)</label>
+                                <label class="form-label" for="s_avatar">{% trans "Avatar (logo)" %}</label>
                                 <input type="file" class="form-control" name="avatar" id="s_avatar" accept="image/*">
                             </div>
                         </div>
@@ -1025,7 +985,7 @@
                             <div class="form-floating mb-3">
                                 <textarea class="form-control" id="s_description" name="description"
                                           style="height:80px"></textarea>
-                                <label for="s_description">Açıklama</label>
+                                <label for="s_description">{% trans "Açıklama" %}</label>
                             </div>
                         </div>
                     </div>
@@ -1033,8 +993,8 @@
                         <div class="col-12">
                             <div class="d-md-flex align-items-center mt-3">
                                 <div class="ms-auto mt-3 mt-md-0">
-                                    <a href="#" class="btn btn-light-danger" data-bs-dismiss="modal">İptal</a>
-                                    <button type="button" id="btnStoreSave" class="btn btn-light-success">Kaydet
+                                    <a href="#" class="btn btn-light-danger" data-bs-dismiss="modal">{% trans "İptal" %}</a>
+                                    <button type="button" id="btnStoreSave" class="btn btn-light-success">{% trans "Kaydet" %}
                                     </button>
                                 </div>
                             </div>
@@ -1044,11 +1004,11 @@
             </div>
         </div>
     </div>
-    <div class="modal fade" id="contractSendModal" tabindex="-1" aria-hidden="true">
+    <div class="modal fade kp-cd-modal" id="contractSendModal" tabindex="-1" aria-hidden="true">
         <div class="modal-dialog modal-dialog-centered">
             <div class="modal-content">
                 <div class="modal-header">
-                    <h5 class="modal-title">Sözleşme Gönder</h5>
+                    <h5 class="modal-title">{% trans "Sözleşme Gönder" %}</h5>
                     <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
                 </div>
                 <div class="modal-body">
@@ -1058,15 +1018,15 @@
                         <div class="alert alert-dismissible bg-light-primary border border-primary p-5 mb-5">
                             <i class="fa-solid fa-file-contract fs-2 text-primary me-3"></i>
                             <div class="d-flex flex-column">
-                                <h5 class="mb-1 text-primary">Seçilen Şablon:</h5>
+                                <h5 class="mb-1 text-primary">{% trans "Seçilen Şablon:" %}</h5>
                                 <span id="modal_contract_name" class="fw-bold text-gray-800 fs-5">...</span>
                             </div>
                         </div>
 
                         <div class="mb-5">
-                            <label class="form-label fw-bold">İlgili Teklif (Opsiyonel):</label>
+                            <label class="form-label fw-bold">{% trans "İlgili Teklif (Opsiyonel):" %}</label>
                             <select class="form-select form-select-solid" id="modal_proposal_id" name="proposal_id">
-                                <option value="">-- Teklif Yok (Genel Sözleşme) --</option>
+                                <option value="">{% trans "-- Teklif Yok (Genel Sözleşme) --" %}</option>
                                 {% for p in company_proposals %}
                                     <option value="{{ p.id }}">
                                         {{ p.proposal_no }} - {{ p.title }} ({{ p.grand_total }} {{ p.currency }}) -
@@ -1076,25 +1036,25 @@
                             </select>
                             <div class="form-text text-muted mt-2">
                                 <i class="fas fa-info-circle me-1"></i>
-                                Eğer bir teklif seçerseniz, sözleşme içerisindeki <code>{{ '{' }}{{ '{' }}
-                                proposal.grand_total {{ '}' }}{{ '}' }}</code>
-                                gibi alanlar bu teklifin bilgileriyle otomatik doldurulur.
+                                {% trans "Eğer bir teklif seçerseniz, sözleşme içerisindeki" %} <code>{{ '{' }}{{ '{' }}
+                                {% trans "proposal.grand_total" %} {{ '}' }}{{ '}' }}</code>
+                                {% trans "gibi alanlar bu teklifin bilgileriyle otomatik doldurulur." %}
                             </div>
                         </div>
 
                         <div class="alert alert-warning d-flex align-items-center p-3 mb-0">
                             <i class="fa-solid fa-envelope-open-text fs-2 text-warning me-3"></i>
                             <span class="fs-7">
-                                "Gönder" dediğinizde firma yetkilisine E-posta ile güvenli imza linki iletilecektir.
+                                {% trans '"Gönder" dediğinizde firma yetkilisine E-posta ile güvenli imza linki iletilecektir.' %}
                             </span>
                         </div>
 
                     </form>
                 </div>
                 <div class="modal-footer">
-                    <button type="button" class="btn btn-light" data-bs-dismiss="modal">İptal</button>
+                    <button type="button" class="btn btn-light" data-bs-dismiss="modal">{% trans "İptal" %}</button>
                     <button type="button" class="btn btn-primary" onclick="submitSendContract()">
-                        <i class="fa-solid fa-paper-plane me-2"></i> Gönder
+                        <i class="fa-solid fa-paper-plane me-2"></i> {% trans "Gönder" %}
                     </button>
                 </div>
             </div>
@@ -1223,7 +1183,7 @@
             let searchStr = textToFind.toLocaleUpperCase('tr-TR').trim();
 
             // "VD" ve "VERGİ DAİRESİ" varyasyonlarını da arama ihtimaline karşı akıllandırıyoruz
-            let searchStrAlt = searchStr.replace(/\sVD\.?$/, ' VERGİ DAİRESİ');
+            let searchStrAlt = searchStr.replace(/\sVD\.?$/, ' {% tjs "VERGİ DAİRESİ" %}');
             let searchStrShort = searchStr.replace(/\sVERG[İI]\sDA[İI]RES[İI]/, ' VD');
 
             $select.find('option').each(function () {
@@ -1340,9 +1300,9 @@
                 if (!$('#city').val() || !$('#district').val() || !$('#tax_office').val()) {
                     Swal.fire({
                         icon: 'warning',
-                        title: 'Eksik Bilgi',
-                        text: 'Lütfen İl, İlçe ve Vergi Dairesi alanlarını doldurunuz.',
-                        confirmButtonText: 'Tamam'
+                        title: '{% tjs "Eksik Bilgi" %}',
+                        text: '{% tjs "Lütfen İl, İlçe ve Vergi Dairesi alanlarını doldurunuz." %}',
+                        confirmButtonText: '{% tjs "Tamam" %}'
                     });
                 }
                 return false;
@@ -1350,7 +1310,7 @@
 
             if (!$('#city').val() || !$('#district').val() || !$('#tax_office').val()) {
                 $form.addClass('was-validated');
-                Swal.fire('Eksik Bilgi', 'Lütfen İl, İlçe ve Vergi Dairesi seçiniz.', 'warning');
+                Swal.fire('{% tjs "Eksik Bilgi" %}', '{% tjs "Lütfen İl, İlçe ve Vergi Dairesi seçiniz." %}', 'warning');
                 return;
             }
 
@@ -1374,8 +1334,8 @@
                     $btn.prop("disabled", false);
                     if (data.result === true) {
                         Swal.fire({
-                            title: 'Başarılı',
-                            text: 'Firma bilgileri güncellendi',
+                            title: '{% tjs "Başarılı" %}',
+                            text: '{% tjs "Firma bilgileri güncellendi" %}',
                             icon: 'success',
                             timer: 1200,
                             showConfirmButton: false
@@ -1383,12 +1343,12 @@
                             window.location.reload();
                         });
                     } else {
-                        Swal.fire('Hata', data.error_msg || 'Bir hata oluştu.', 'error');
+                        Swal.fire('{% tjs "Hata" %}', data.error_msg || '{% tjs "Bir hata oluştu." %}', 'error');
                     }
                 },
                 error: function (xhr) {
                     $btn.prop("disabled", false);
-                    Swal.fire('Hata', 'Sunucu hatası: ' + xhr.status, 'error');
+                    Swal.fire('{% tjs "Hata" %}', '{% tjs "Sunucu hatası:" %} ' + xhr.status, 'error');
                 }
             });
         });
@@ -1398,7 +1358,7 @@
         // Tarih seçici
         $("#s_subscription_start").daterangepicker({
             singleDatePicker: true,
-            locale: {format: 'YYYY-MM-DD', applyLabel: 'Uygula', cancelLabel: 'İptal', firstDay: 1},
+            locale: {format: 'YYYY-MM-DD', applyLabel: '{% tjs "Uygula" %}', cancelLabel: '{% tjs "İptal" %}', firstDay: 1},
             showDropdowns: true, minYear: 1901, maxYear: parseInt(moment().format("YYYY"), 10)
         });
 
@@ -1427,10 +1387,10 @@
                 cache: false, contentType: false, processData: false
             }).done(function (data) {
                 if (data.result === true) {
-                    Swal.fire({icon: 'success', title: 'Mağaza eklendi', timer: 1000, showConfirmButton: false})
+                    Swal.fire({icon: 'success', title: '{% tjs "Mağaza eklendi" %}', timer: 1000, showConfirmButton: false})
                         .then(() => window.location.reload());
                 } else {
-                    Swal.fire('Hata', data.error_msg || 'Kaydedilemedi', 'error');
+                    Swal.fire('{% tjs "Hata" %}', data.error_msg || '{% tjs "Kaydedilemedi" %}', 'error');
                 }
             }).always(function () {
                 $('#btnStoreSave').prop('disabled', false);
@@ -1446,7 +1406,7 @@
                 dom: '<\'top d-flex justify-content-end\'f>rt<\'bottom d-flex justify-content-between align-items-center mb-4\'l p><\'clear\'>',
                 lengthMenu: [[-1, 10, 25, 50], ['Tümü', 10, 25, 50]], pageLength: -1, stateSave: true,
                 ajax: {
-                    url: "{% url 'stores:get-all' %}", type: "GET",
+                    url: "{% url 'stores:get-all' %}", type: "GET", dataSrc: kpEscapeRows,
                     data: function (d) {
                         d.company_id = COMPANY_ID;
                     }
@@ -1457,19 +1417,19 @@
                         orderable: false,
                         render: (d) => `<div class="form-check form-check-sm form-check-custom form-check-solid"><input class="form-check-input row-check" type="checkbox" value="${d}"></div>`
                     },
-                    {data: 'title', render: (d) => d || '(İsimsiz)'},
+                    {data: 'title', render: (d) => d || '{% tjs "(İsimsiz)" %}'},
                     {data: 'store_id', render: (d) => d || '-'},
-                    {data: 'email', defaultContent: '-'},
-                    {data: 'phone', defaultContent: '-'},
+                    {data: 'email', defaultContent: '-', render: kpText},
+                    {data: 'phone', defaultContent: '-', render: kpText},
                     {data: 'subscription_start', render: (d) => d ? new Date(d).toLocaleDateString('tr-TR') : 'N/A'},
                     {
                         data: 'is_active',
-                        render: (d) => d ? '<span class="badge bg-light-success text-success">Aktif</span>' : '<span class="badge bg-light-danger text-danger">Pasif</span>'
+                        render: (d) => d ? '<span class="badge bg-light-success text-success">{% tjs "Aktif" %}</span>' : '<span class="badge bg-light-danger text-danger">{% tjs "Pasif" %}</span>'
                     },
                     {
                         data: null, orderable: false, className: 'text-end',
                         render: (row) => `
-                            <a href="/stores/manage/${row.id}" class="btn btn-sm btn-light me-2">Detay</a>
+                            <a href="/stores/manage/${row.id}" class="btn btn-sm btn-light me-2">{% tjs "Detay" %}</a>
                             <button class="btn btn-sm btn-light-danger" onclick="deleteStore('${row.id}')"><i class="fa-solid fa-trash-can"></i></button>`
                     }
                 ],
@@ -1486,8 +1446,8 @@
         function deleteStore(id) {
             const CSRF = document.querySelector('input[name="csrfmiddlewaretoken"]')?.value;
             Swal.fire({
-                icon: 'warning', title: 'Mağaza silinsin mi?', text: 'Bu işlem mağazayı pasife alır.',
-                showCancelButton: true, confirmButtonText: 'Sil', cancelButtonText: 'Vazgeç'
+                icon: 'warning', title: '{% tjs "Mağaza silinsin mi?" %}', text: '{% tjs "Bu işlem mağazayı pasife alır." %}',
+                showCancelButton: true, confirmButtonText: '{% tjs "Sil" %}', cancelButtonText: '{% tjs "Vazgeç" %}'
             }).then(res => {
                 if (!res.isConfirmed) return;
                 $.ajax({
@@ -1497,23 +1457,43 @@
                     if (js.result) {
                         Swal.fire({
                             icon: 'success',
-                            title: 'Silindi',
+                            title: '{% tjs "Silindi" %}',
                             timer: 900,
                             showConfirmButton: false
                         }).then(() => storesDT.ajax.reload(null, false));
                     } else {
-                        Swal.fire('Hata', js.error_msg || 'Silinemedi', 'error');
+                        Swal.fire('{% tjs "Hata" %}', js.error_msg || '{% tjs "Silinemedi" %}', 'error');
                     }
                 });
             });
         }
 
+        // Firma durumunu değiştir (stores:change-status — Aktif ↔ Pasif)
+        $(document).on('click', '#kpFirmToggleStatus', function (e) {
+            e.preventDefault();
+            const toPassive = this.dataset.active === '1';
+            Swal.fire({
+                icon: 'question',
+                title: toPassive ? '{% tjs "Firma pasife alınsın mı?" %}' : '{% tjs "Firma aktifleştirilsin mi?" %}',
+                showCancelButton: true, confirmButtonText: '{% tjs "Evet" %}', cancelButtonText: '{% tjs "Vazgeç" %}'
+            }).then(res => {
+                if (!res.isConfirmed) return;
+                $.ajax({
+                    url: '{% url "stores:change-status" %}', type: 'POST',
+                    data: {'ids[]': ['{{ record.id }}'], csrfmiddlewaretoken: document.querySelector('input[name="csrfmiddlewaretoken"]')?.value}
+                }).done(js => {
+                    if (js.result) window.location.reload();
+                    else Swal.fire('{% tjs "Hata" %}', js.error_msg || '{% tjs "Durum değiştirilemedi" %}', 'error');
+                }).fail(() => Swal.fire('{% tjs "Hata" %}', '{% tjs "Sunucu hatası" %}', 'error'));
+            });
+        });
+
         // Firma Hard Delete
         function hard_delete_company(companyId) {
             const CSRF = document.querySelector('input[name="csrfmiddlewaretoken"]')?.value;
             Swal.fire({
-                icon: 'error', title: 'Firma kalıcı olarak silinsin mi?', text: 'Bu işlem geri alınamaz.',
-                showCancelButton: true, confirmButtonText: 'Kalıcı Sil', cancelButtonText: 'Vazgeç'
+                icon: 'error', title: '{% tjs "Firma kalıcı olarak silinsin mi?" %}', text: '{% tjs "Bu işlem geri alınamaz." %}',
+                showCancelButton: true, confirmButtonText: '{% tjs "Kalıcı Sil" %}', cancelButtonText: '{% tjs "Vazgeç" %}'
             }).then(res => {
                 if (!res.isConfirmed) return;
                 $.ajax({
@@ -1523,12 +1503,12 @@
                     if (js.result) {
                         Swal.fire({
                             icon: 'success',
-                            title: 'Silindi',
+                            title: '{% tjs "Silindi" %}',
                             timer: 1000,
                             showConfirmButton: false
                         }).then(() => window.location.href = '{% url "stores:index" %}');
                     } else {
-                        Swal.fire('Hata', js.error_msg || 'Silinemedi', 'error');
+                        Swal.fire('{% tjs "Hata" %}', js.error_msg || '{% tjs "Silinemedi" %}', 'error');
                     }
                 });
             });
@@ -1615,8 +1595,8 @@
             $('#contractSendModal').modal('hide');
 
             Swal.fire({
-                title: 'Gönderiliyor...',
-                text: `${contractName} hazırlanıyor, lütfen bekleyin...`,
+                title: '{% tjs "Gönderiliyor..." %}',
+                text: `${contractName} {% tjs "hazırlanıyor, lütfen bekleyin..." %}`,
                 allowOutsideClick: false,
                 didOpen: () => Swal.showLoading()
             });
@@ -1633,14 +1613,14 @@
             }).done(function (response) {
                 if (response.result) {
                     Swal.fire({
-                        icon: 'success', title: 'Başarılı', text: response.msg,
+                        icon: 'success', title: '{% tjs "Başarılı" %}', text: response.msg,
                         timer: 2000, showConfirmButton: false
                     }).then(() => window.location.reload());
                 } else {
-                    Swal.fire('Hata', response.msg || 'Bir hata oluştu.', 'error');
+                    Swal.fire('{% tjs "Hata" %}', response.msg || '{% tjs "Bir hata oluştu." %}', 'error');
                 }
             }).fail(function () {
-                Swal.fire('Hata', 'Sunucu ile iletişim kurulamadı.', 'error');
+                Swal.fire('{% tjs "Hata" %}', '{% tjs "Sunucu ile iletişim kurulamadı." %}', 'error');
             });
         }
 
@@ -1655,17 +1635,17 @@
                         toast.addEventListener('mouseleave', Swal.resumeTimer)
                     }
                 })
-                Toast.fire({icon: 'success', title: 'Link kopyalandı'})
+                Toast.fire({icon: 'success', title: '{% tjs "Link kopyalandı" %}'})
             }).catch(err => {
-                Swal.fire('Hata', 'Link kopyalanamadı', 'error');
+                Swal.fire('{% tjs "Hata" %}', '{% tjs "Link kopyalanamadı" %}', 'error');
             });
         }
 
         function resendMail(processId) {
             const CSRF = document.querySelector('input[name="csrfmiddlewaretoken"]').value;
             Swal.fire({
-                title: 'Mail Gönderilsin mi?', text: "İmzalı sözleşme kopyası firma yetkilisine tekrar gönderilecek.",
-                icon: 'question', showCancelButton: true, confirmButtonText: 'Evet, Gönder', cancelButtonText: 'İptal'
+                title: '{% tjs "Mail Gönderilsin mi?" %}', text: "{% tjs "İmzalı sözleşme kopyası firma yetkilisine tekrar gönderilecek." %}",
+                icon: 'question', showCancelButton: true, confirmButtonText: '{% tjs "Evet, Gönder" %}', cancelButtonText: '{% tjs "İptal" %}'
             }).then((result) => {
                 if (result.isConfirmed) {
                     Swal.showLoading();
@@ -1674,12 +1654,12 @@
                         type: "POST", data: {process_id: processId, csrfmiddlewaretoken: CSRF}
                     }).done(function (res) {
                         if (res.result) {
-                            Swal.fire('Başarılı', res.msg, 'success');
+                            Swal.fire('{% tjs "Başarılı" %}', res.msg, 'success');
                         } else {
-                            Swal.fire('Hata', res.msg, 'error');
+                            Swal.fire('{% tjs "Hata" %}', res.msg, 'error');
                         }
                     }).fail(function () {
-                        Swal.fire('Hata', 'Sunucu hatası.', 'error');
+                        Swal.fire('{% tjs "Hata" %}', '{% tjs "Sunucu hatası." %}', 'error');
                     });
                 }
             });
@@ -1703,6 +1683,7 @@
                     ajax: {
                         url: "{% url 'backups:get-all' %}",
                         type: "GET",
+                        dataSrc: kpEscapeRows,
                         data: {company_id: COMPANY_ID}
                     },
                     columns: [
@@ -1714,12 +1695,12 @@
                                 if (!d || d === '-') return '<span class="badge badge-light">-</span>';
                                 if (d === 'JSON') return '<span class="badge badge-light-primary">JSON</span>';
                                 if (d === 'ZIP (DB)') return '<span class="badge badge-light-info">ZIP (DB)</span>';
-                                if (d === 'ZIP + Media') return '<span class="badge badge-light-success">ZIP + Media</span>';
+                                if (d === 'ZIP + Media') return '<span class="badge badge-light-success">{% tjs "ZIP + Media" %}</span>';
                                 return '<span class="badge badge-light">' + d + '</span>';
                             }
                         },
                         {data: 'file_size'},
-                        {data: 'created_by'},
+                        {data: 'created_by', render: kpText},
                         {
                             data: null,
                             className: 'text-end',
@@ -1727,11 +1708,11 @@
                             render: function (data, type, row) {
                                 // Yükle butonu ve İndir butonu
                                 return `
-                                <a href="${row.download_url}" target="_blank" class="btn btn-sm btn-light-success btn-icon me-2" title="İndir">
+                                <a href="${row.download_url}" target="_blank" class="btn btn-sm btn-light-success btn-icon me-2" title="{% tjs "İndir" %}">
                                      <i class="fa-solid fa-download"></i>
                                 </a>
-                                <button onclick="triggerBackupRestore('${row.id}', '${row.created_at}')" class="btn btn-sm btn-light-danger" title="Bu yedeği dön">
-                                     <i class="fa-solid fa-rotate-left"></i> Yükle
+                                <button onclick="triggerBackupRestore('${row.id}', '${row.created_at}')" class="btn btn-sm btn-light-danger" title="{% tjs "Bu yedeği dön" %}">
+                                     <i class="fa-solid fa-rotate-left"></i> {% tjs "Yükle" %}
                                 </button>
                             `;
                             }
@@ -1752,16 +1733,16 @@
             function triggerBackupCreate(fmt, includeMedia) {
                 fmt = fmt || 'json';
                 includeMedia = includeMedia === true;
-                const fmtLabel = (fmt === 'zip') ? (includeMedia ? 'ZIP + Media' : 'ZIP (DB)') : 'JSON';
+                const fmtLabel = (fmt === 'zip') ? (includeMedia ? '{% tjs "ZIP + Media" %}' : 'ZIP (DB)') : 'JSON';
 
                 // 1. Not Al
                 Swal.fire({
-                    title: `Yedek Oluştur (${fmtLabel})`,
-                    text: "Bu yedek için bir not girin (Opsiyonel):",
+                    title: `{% tjs "Yedek Oluştur (" %}${fmtLabel})`,
+                    text: "{% tjs "Bu yedek için bir not girin (Opsiyonel):" %}",
                     input: 'text',
                     showCancelButton: true,
-                    confirmButtonText: 'Yedeklemeyi Başlat',
-                    cancelButtonText: 'İptal',
+                    confirmButtonText: '{% tjs "Yedeklemeyi Başlat" %}',
+                    cancelButtonText: '{% tjs "İptal" %}',
                     showLoaderOnConfirm: true,
                     preConfirm: (note) => {
                         const CSRF = document.querySelector('input[name="csrfmiddlewaretoken"]').value;
@@ -1777,10 +1758,10 @@
                                 csrfmiddlewaretoken: CSRF
                             }
                         }).then(response => {
-                            if (!response.result) throw new Error(response.error_msg || "Hata oluştu");
+                            if (!response.result) throw new Error(response.error_msg || "{% tjs "Hata oluştu" %}");
                             return response;
                         }).catch(error => {
-                            Swal.showValidationMessage(`Başlatılamadı: ${error}`);
+                            Swal.showValidationMessage(`{% tjs "Başlatılamadı:" %} ${error}`);
                         });
                     }
                 }).then((result) => {
@@ -1791,7 +1772,7 @@
                         let timerInterval;
                         Swal.fire({
                             title: 'Yedekleniyor...',
-                            html: 'Veriler işleniyor, lütfen bekleyin.<br>Bu işlem birkaç dakika sürebilir.<br><b>Hazırlanıyor...</b>',
+                            html: '{% tjs "Veriler işleniyor, lütfen bekleyin." %}<br>{% tjs "Bu işlem birkaç dakika sürebilir." %}<br><b>{% tjs "Hazırlanıyor..." %}</b>',
                             allowOutsideClick: false,
                             allowEscapeKey: false,
                             showConfirmButton: false,
@@ -1807,18 +1788,18 @@
                                                 clearInterval(timerInterval);
                                                 Swal.fire({
                                                     icon: 'success',
-                                                    title: 'Tamamlandı!',
-                                                    text: 'Yedek dosyası başarıyla oluşturuldu.',
+                                                    title: '{% tjs "Tamamlandı!" %}',
+                                                    text: '{% tjs "Yedek dosyası başarıyla oluşturuldu." %}',
                                                     timer: 2000,
                                                     showConfirmButton: false
                                                 });
                                                 if (backupsDT) backupsDT.ajax.reload();
                                             } else if (res.status === 'FAILED') {
                                                 clearInterval(timerInterval);
-                                                Swal.fire('Hata', res.error || 'Yedekleme sırasında hata oluştu.', 'error');
+                                                Swal.fire('{% tjs "Hata" %}', res.error || '{% tjs "Yedekleme sırasında hata oluştu." %}', 'error');
                                             } else {
                                                 // Hala devam ediyor
-                                                b.textContent = "İşleniyor... " + new Date().toLocaleTimeString();
+                                                b.textContent = "{% tjs "İşleniyor..." %} " + new Date().toLocaleTimeString();
                                             }
                                         })
                                         .fail(function () {
@@ -1837,17 +1818,17 @@
             // FAZ B — ZIP yedeği için media seçim modali
             function triggerBackupCreateZip() {
                 Swal.fire({
-                    title: 'ZIP Yedek Seçenekleri',
+                    title: '{% tjs "ZIP Yedek Seçenekleri" %}',
                     html: `
                         <div class="text-start">
                             <p class="text-muted mb-4">
-                                ZIP yedek <b>11 ayrı JSON</b> dosyası + <b>manifest.json</b> içerir.
+                                {% tjs "ZIP yedek" %} <b>{% tjs "11 ayrı JSON" %}</b> {% tjs "dosyası +" %} <b>manifest.json</b> içerir.
                                 Geri yüklemede otomatik tespit edilir.
                             </p>
                             <div class="form-check form-check-custom form-check-solid mb-3">
                                 <input class="form-check-input" type="checkbox" id="zipIncludeMedia" />
                                 <label class="form-check-label fw-semibold" for="zipIncludeMedia">
-                                    Media dosyalarını dahil et
+                                    {% tjs "Media dosyalarını dahil et" %}
                                     <small class="d-block text-muted">
                                         Ürün görselleri + müşteri kimlik resimleri + mağaza/firma avatar'ları.
                                         Yedek boyutu önemli ölçüde artar.
@@ -1857,8 +1838,8 @@
                         </div>
                     `,
                     showCancelButton: true,
-                    confirmButtonText: 'Devam',
-                    cancelButtonText: 'İptal',
+                    confirmButtonText: '{% tjs "Devam" %}',
+                    cancelButtonText: '{% tjs "İptal" %}',
                     focusConfirm: false,
                     preConfirm: () => {
                         return {
@@ -1876,36 +1857,37 @@
             // Akış: 1) Dosya seç → 2) Dry-run rapor → 3) Onay → gerçek restore
             function triggerSmartRestore() {
                 Swal.fire({
-                    title: 'Smart Restore — Paket Yükle',
+                    title: '{% tjs "Smart Restore — Paket Yükle" %}',
+                    kpTrusted: true,
                     html: `
                         <div class="text-start">
                             <p class="text-muted mb-3">
-                                <b>Smart Restore</b> mevcut veriye dokunmaz; eksik tedarikçi/müşteri/ürünleri
-                                <b>merge</b> ile ekler. <br/>
+                                <b>{% tjs "Smart Restore" %}</b> {% tjs "mevcut veriye dokunmaz; eksik tedarikçi/müşteri/ürünleri" %}
+                                <b>merge</b> {% tjs "ile ekler." %} <br/>
                                 <small>Karar 5 (Konservatif): TCKN/Vergi No olmadan eşleşme yapılmaz —
                                 yeni kayıt oluşturulur.</small>
                             </p>
                             <input type="file" id="smartRestoreFile" class="form-control" accept=".zip,.json"
                                    onchange="_pendingRestoreFile = (this.files && this.files[0]) ? this.files[0] : null;"/>
                             <p class="text-muted mt-2 mb-0"><small>
-                                <b>ZIP</b> paketler ürün/müşteri görsellerini de geri yükler.
-                                <b>JSON</b> dosyalar yalnızca veri (eski format).
+                                <b>ZIP</b> {% tjs "paketler ürün/müşteri görsellerini de geri yükler." %}
+                                <b>JSON</b> {% tjs "dosyalar yalnızca veri (eski format)." %}
                             </small></p>
                             <p class="text-muted mt-2 mb-0"><small>
                                 <i class="fa-solid fa-bolt me-1 text-warning"></i>
-                                <b>80 MB üstü</b> dosyalar otomatik <b>parça parça</b> yüklenir
+                                <b>{% tjs "80 MB üstü" %}</b> {% tjs "dosyalar otomatik" %} <b>{% tjs "parça parça" %}</b> yüklenir
                                 (Cloudflare 100 MB limiti by-pass) — ilerleme çubuğu gösterilir,
                                 istediğiniz zaman iptal edebilirsiniz.
                             </small></p>
                             <p class="text-muted mt-3 mb-0"><small>
-                                Önce <b>dry-run</b> yapılır (hiçbir şey yazılmaz).
+                                {% tjs "Önce" %} <b>dry-run</b> yapılır (hiçbir şey yazılmaz).
                                 Onaylarsanız gerçek restore başlar.
                             </small></p>
                         </div>
                     `,
                     showCancelButton: true,
-                    confirmButtonText: 'Dry-Run Çalıştır',
-                    cancelButtonText: 'İptal',
+                    confirmButtonText: '{% tjs "Dry-Run Çalıştır" %}',
+                    cancelButtonText: '{% tjs "İptal" %}',
                     focusConfirm: false,
                     preConfirm: () => {
                         // FAZ 60.2 FIX: File nesnesini SweetAlert2'nin result.value zincirinden
@@ -1917,7 +1899,7 @@
                             _pendingRestoreFile = fileInput.files[0];
                         }
                         if (!_pendingRestoreFile) {
-                            Swal.showValidationMessage('Lütfen bir paket dosyası seçin.');
+                            Swal.showValidationMessage('{% tjs "Lütfen bir paket dosyası seçin." %}');
                             return false;
                         }
                         // Sadece sinyal — gerçek File referansı modül seviyesinde tutuluyor.
@@ -1966,8 +1948,8 @@
                 fd.append('csrfmiddlewaretoken', CSRF);
 
                 Swal.fire({
-                    title: dryRun ? 'Dry-Run Çalışıyor...' : 'Smart Restore Çalışıyor...',
-                    html: 'Lütfen bekleyin.',
+                    title: dryRun ? '{% tjs "Dry-Run Çalışıyor..." %}' : '{% tjs "Smart Restore Çalışıyor..." %}',
+                    html: '{% tjs "Lütfen bekleyin." %}',
                     allowOutsideClick: false,
                     showConfirmButton: false,
                     didOpen: () => Swal.showLoading()
@@ -1983,12 +1965,12 @@
                     _handleSmartRestoreResponse(res, file, dryRun);
                 }).fail(function (xhr) {
                     if (xhr.status === 413) {
-                        Swal.fire('Hata',
-                            'Dosya çok büyük (Cloudflare 413). Lütfen Smart Export sırasında ' +
-                            '"Görsel Optimize" seçeneğini açın veya görselsiz paket alın.',
+                        Swal.fire('{% tjs "Hata" %}',
+                            '{% tjs "Dosya çok büyük (Cloudflare 413). Lütfen Smart Export sırasında" %} ' +
+                            '{% tjs '"Görsel Optimize" seçeneğini açın veya görselsiz paket alın.' %}',
                             'error');
                     } else {
-                        Swal.fire('Hata', 'İstek başarısız: ' + xhr.status, 'error');
+                        Swal.fire('{% tjs "Hata" %}', '{% tjs "İstek başarısız:" %} ' + xhr.status, 'error');
                     }
                 });
             }
@@ -2000,25 +1982,25 @@
 
                 // Progress modal — abort butonlu
                 Swal.fire({
-                    title: 'Paket Yükleniyor (Parçalı)',
+                    title: '{% tjs "Paket Yükleniyor (Parçalı)" %}',
                     html: `
                         <div class="text-start">
                             <p class="mb-2">
-                                <small>Dosya: <b>${_escapeHtml(file.name)}</b><br/>
-                                Boyut: <b>${(file.size / (1024*1024)).toFixed(1)} MB</b>
-                                · ${totalChunks} parça × ${(SMART_RESTORE_CHUNK_SIZE / (1024*1024)).toFixed(0)} MB</small>
+                                <small>{% tjs "Dosya:" %} <b>${_escapeHtml(file.name)}</b><br/>
+                                Boyut: <b>${(file.size / (1024*1024)).toFixed(1)} {% tjs "MB" %}</b>
+                                · ${totalChunks} {% tjs "parça ×" %} ${(SMART_RESTORE_CHUNK_SIZE / (1024*1024)).toFixed(0)} {% tjs "MB" %}</small>
                             </p>
                             <div class="progress" style="height:24px">
                                 <div id="chunkProgressBar" class="progress-bar progress-bar-striped progress-bar-animated bg-primary"
                                      role="progressbar" style="width: 0%">0%</div>
                             </div>
-                            <p id="chunkProgressLabel" class="text-muted mt-2 mb-0"><small>Hazırlanıyor...</small></p>
+                            <p id="chunkProgressLabel" class="text-muted mt-2 mb-0"><small>{% tjs "Hazırlanıyor..." %}</small></p>
                         </div>
                     `,
                     allowOutsideClick: false,
                     showConfirmButton: false,
                     showCancelButton: true,
-                    cancelButtonText: 'İptal',
+                    cancelButtonText: '{% tjs "İptal" %}',
                 });
                 // Cancel button click → abort
                 document.querySelector('.swal2-cancel').onclick = function () {
@@ -2033,7 +2015,7 @@
                             processData: false, contentType: false,
                         });
                     }
-                    Swal.fire('İptal Edildi', 'Yükleme durduruldu.', 'info');
+                    Swal.fire('{% tjs "İptal Edildi" %}', '{% tjs "Yükleme durduruldu." %}', 'info');
                 };
 
                 // 1) Init
@@ -2050,13 +2032,13 @@
                     processData: false, contentType: false,
                 }).done(function (initRes) {
                     if (!initRes.result) {
-                        Swal.fire('Hata', initRes.error_msg || 'Oturum başlatılamadı.', 'error');
+                        Swal.fire('{% tjs "Hata" %}', initRes.error_msg || '{% tjs "Oturum başlatılamadı." %}', 'error');
                         return;
                     }
                     _smartChunkedUploadId = initRes.upload_id;
                     _uploadChunksSequential(file, 0, totalChunks, CSRF, dryRun);
                 }).fail(function (xhr) {
-                    Swal.fire('Hata', 'Init başarısız: ' + xhr.status, 'error');
+                    Swal.fire('{% tjs "Hata" %}', '{% tjs "Init başarısız:" %} ' + xhr.status, 'error');
                 });
             }
 
@@ -2082,7 +2064,7 @@
                 }).done(function (res) {
                     if (_smartChunkedAborted) return;
                     if (!res.result) {
-                        Swal.fire('Hata', res.error_msg || ('Chunk ' + index + ' yazılamadı.'), 'error');
+                        Swal.fire('{% tjs "Hata" %}', res.error_msg || ('Chunk ' + index + ' {% tjs "yazılamadı." %}'), 'error');
                         return;
                     }
                     const pct = res.progress_percent || 0;
@@ -2091,20 +2073,20 @@
                     if (bar) { bar.style.width = pct + '%'; bar.textContent = pct + '%'; }
                     if (lbl) {
                         lbl.innerHTML = '<small>' +
-                            res.received_chunks + ' / ' + res.total_chunks + ' parça · ' +
-                            ((res.received_bytes || 0) / (1024 * 1024)).toFixed(1) + ' MB / ' +
-                            ((res.total_size || 0) / (1024 * 1024)).toFixed(1) + ' MB' +
+                            res.received_chunks + ' / ' + res.total_chunks + ' {% tjs "parça ·" %} ' +
+                            ((res.received_bytes || 0) / (1024 * 1024)).toFixed(1) + ' {% tjs "MB /" %} ' +
+                            ((res.total_size || 0) / (1024 * 1024)).toFixed(1) + ' {% tjs "MB" %}' +
                             '</small>';
                     }
                     _uploadChunksSequential(file, index + 1, totalChunks, CSRF, dryRun);
                 }).fail(function (xhr) {
                     if (xhr.status === 413) {
-                        Swal.fire('Hata',
-                            'Chunk hâlâ büyük (413). Chunk boyutu azaltılmalı.',
+                        Swal.fire('{% tjs "Hata" %}',
+                            '{% tjs "Chunk hâlâ büyük (413). Chunk boyutu azaltılmalı." %}',
                             'error');
                     } else {
-                        Swal.fire('Hata',
-                            'Chunk ' + index + ' başarısız: ' + xhr.status +
+                        Swal.fire('{% tjs "Hata" %}',
+                            'Chunk ' + index + ' {% tjs "başarısız:" %} ' + xhr.status +
                             (xhr.responseJSON ? ' — ' + xhr.responseJSON.error_msg : ''),
                             'error');
                     }
@@ -2114,8 +2096,8 @@
             function _smartRestoreFinalize(CSRF, dryRun, file) {
                 if (_smartChunkedAborted) return;
                 Swal.update({
-                    title: dryRun ? 'Dry-Run Çalışıyor...' : 'Smart Restore Çalışıyor...',
-                    html: '<p class="text-muted">Yükleme tamamlandı. Restore başlatılıyor...</p>',
+                    title: dryRun ? '{% tjs "Dry-Run Çalışıyor..." %}' : '{% tjs "Smart Restore Çalışıyor..." %}',
+                    html: '<p class="text-muted">{% tjs "Yükleme tamamlandı. Restore başlatılıyor..." %}</p>',
                     showCancelButton: false,
                 });
                 Swal.showLoading();
@@ -2132,8 +2114,8 @@
                 }).done(function (res) {
                     _handleSmartRestoreResponse(res, file, dryRun);
                 }).fail(function (xhr) {
-                    Swal.fire('Hata',
-                        'Finalize başarısız: ' + xhr.status +
+                    Swal.fire('{% tjs "Hata" %}',
+                        '{% tjs "Finalize başarısız:" %} ' + xhr.status +
                         (xhr.responseJSON ? ' — ' + xhr.responseJSON.error_msg : ''),
                         'error');
                 });
@@ -2142,7 +2124,7 @@
             // Ortak response handler — basit + chunked yollar aynı UI'ı kullanır
             function _handleSmartRestoreResponse(res, file, dryRun) {
                 if (!res.result) {
-                    Swal.fire('Hata', res.error_msg || 'Smart restore başarısız.', 'error');
+                    Swal.fire('{% tjs "Hata" %}', res.error_msg || '{% tjs "Smart restore başarısız." %}', 'error');
                     return;
                 }
                 const r = res.report || {};
@@ -2152,8 +2134,8 @@
                         title: 'Dry-Run Sonucu',
                         html: html,
                         showCancelButton: true,
-                        confirmButtonText: 'Onayla ve Gerçekten Yükle',
-                        cancelButtonText: 'İptal',
+                        confirmButtonText: '{% tjs "Onayla ve Gerçekten Yükle" %}',
+                        cancelButtonText: '{% tjs "İptal" %}',
                         confirmButtonColor: '#d97706',
                         width: 700,
                     }).then((conf) => {
@@ -2170,7 +2152,7 @@
                 } else {
                     Swal.fire({
                         icon: r.success ? 'success' : 'error',
-                        title: r.success ? 'Smart Restore Tamamlandı' : 'Hata',
+                        title: r.success ? '{% tjs "Smart Restore Tamamlandı" %}' : 'Hata',
                         html: html,
                         width: 700,
                     });
@@ -2193,55 +2175,55 @@
                 let html = '<div class="text-start" style="font-size:0.92rem">';
                 html += '<table class="table table-sm">';
                 if (dryRun) {
-                    html += `<tr><td>Yeni tedarikçi oluşturulacak</td><td><b>${r.will_create_suppliers || 0}</b></td></tr>`;
-                    html += `<tr><td>Mevcut tedarikçi ile eşleşecek</td><td><b>${r.will_match_suppliers || 0}</b></td></tr>`;
-                    html += `<tr><td>Yeni müşteri oluşturulacak</td><td><b>${r.will_create_customers || 0}</b></td></tr>`;
-                    html += `<tr><td>Mevcut müşteri ile eşleşecek</td><td><b>${r.will_match_customers || 0}</b></td></tr>`;
-                    html += `<tr><td>Yeni ürün oluşturulacak</td><td><b>${r.will_create_products || 0}</b></td></tr>`;
+                    html += `<tr><td>{% tjs "Yeni tedarikçi oluşturulacak" %}</td><td><b>${r.will_create_suppliers || 0}</b></td></tr>`;
+                    html += `<tr><td>{% tjs "Mevcut tedarikçi ile eşleşecek" %}</td><td><b>${r.will_match_suppliers || 0}</b></td></tr>`;
+                    html += `<tr><td>{% tjs "Yeni müşteri oluşturulacak" %}</td><td><b>${r.will_create_customers || 0}</b></td></tr>`;
+                    html += `<tr><td>{% tjs "Mevcut müşteri ile eşleşecek" %}</td><td><b>${r.will_match_customers || 0}</b></td></tr>`;
+                    html += `<tr><td>{% tjs "Yeni ürün oluşturulacak" %}</td><td><b>${r.will_create_products || 0}</b></td></tr>`;
                 } else {
-                    html += `<tr><td>Oluşturulan tedarikçi</td><td><b>${r.created_suppliers || 0}</b></td></tr>`;
-                    html += `<tr><td>Eşleşen tedarikçi</td><td><b>${r.matched_suppliers || 0}</b></td></tr>`;
-                    html += `<tr><td>Oluşturulan müşteri</td><td><b>${r.created_customers || 0}</b></td></tr>`;
-                    html += `<tr><td>Eşleşen müşteri</td><td><b>${r.matched_customers || 0}</b></td></tr>`;
-                    html += `<tr><td>Oluşturulan ürün</td><td><b>${r.created_products || 0}</b></td></tr>`;
-                    html += `<tr><td>Yazılan tedarikçi cari satırı</td><td><b>${r.created_supplier_ledger_entries || 0}</b></td></tr>`;
-                    html += `<tr><td>Yazılan müşteri cari satırı</td><td><b>${r.created_customer_ledger_entries || 0}</b></td></tr>`;
+                    html += `<tr><td>{% tjs "Oluşturulan tedarikçi" %}</td><td><b>${r.created_suppliers || 0}</b></td></tr>`;
+                    html += `<tr><td>{% tjs "Eşleşen tedarikçi" %}</td><td><b>${r.matched_suppliers || 0}</b></td></tr>`;
+                    html += `<tr><td>{% tjs "Oluşturulan müşteri" %}</td><td><b>${r.created_customers || 0}</b></td></tr>`;
+                    html += `<tr><td>{% tjs "Eşleşen müşteri" %}</td><td><b>${r.matched_customers || 0}</b></td></tr>`;
+                    html += `<tr><td>{% tjs "Oluşturulan ürün" %}</td><td><b>${r.created_products || 0}</b></td></tr>`;
+                    html += `<tr><td>{% tjs "Yazılan tedarikçi cari satırı" %}</td><td><b>${r.created_supplier_ledger_entries || 0}</b></td></tr>`;
+                    html += `<tr><td>{% tjs "Yazılan müşteri cari satırı" %}</td><td><b>${r.created_customer_ledger_entries || 0}</b></td></tr>`;
                     if (r.media_attached) {
-                        html += `<tr class="table-success"><td><i class="fa-solid fa-images me-1"></i>Çıkarılan görsel dosyası</td><td><b>${r.media_extracted || 0}</b></td></tr>`;
+                        html += `<tr class="table-success"><td><i class="fa-solid fa-images me-1"></i>{% tjs "Çıkarılan görsel dosyası" %}</td><td><b>${r.media_extracted || 0}</b></td></tr>`;
                         if (r.attached_product_images) {
-                            html += `<tr><td class="ps-4">↳ Ürün görseli bağlanan</td><td><b>${r.attached_product_images}</b></td></tr>`;
+                            html += `<tr><td class="ps-4">{% tjs "↳ Ürün görseli bağlanan" %}</td><td><b>${r.attached_product_images}</b></td></tr>`;
                         }
                         if (r.attached_customer_images) {
-                            html += `<tr><td class="ps-4">↳ Müşteri kimlik görseli bağlanan</td><td><b>${r.attached_customer_images}</b></td></tr>`;
+                            html += `<tr><td class="ps-4">{% tjs "↳ Müşteri kimlik görseli bağlanan" %}</td><td><b>${r.attached_customer_images}</b></td></tr>`;
                         }
                     }
                 }
-                html += `<tr><td class="text-warning">⚠ Idempotency atlandı</td><td><b>${skip}</b></td></tr>`;
-                html += `<tr><td class="text-warning">⚠ Barkod çakışması</td><td><b>${conf}</b></td></tr>`;
-                html += `<tr><td class="text-warning">⚠ Şüpheli benzerlik</td><td><b>${warn}</b></td></tr>`;
+                html += `<tr><td class="text-warning">{% tjs "⚠ Idempotency atlandı" %}</td><td><b>${skip}</b></td></tr>`;
+                html += `<tr><td class="text-warning">{% tjs "⚠ Barkod çakışması" %}</td><td><b>${conf}</b></td></tr>`;
+                html += `<tr><td class="text-warning">{% tjs "⚠ Şüpheli benzerlik" %}</td><td><b>${warn}</b></td></tr>`;
                 html += '</table>';
 
                 if (conf > 0 && r.barcode_conflicts) {
-                    html += '<div class="alert alert-warning mt-2"><b>Barkod Çakışmaları:</b><ul class="mb-0">';
+                    html += '<div class="alert alert-warning mt-2"><b>{% tjs "Barkod Çakışmaları:" %}</b><ul class="mb-0">';
                     (r.barcode_conflicts.slice(0, 5)).forEach(b => {
                         html += `<li>${b.original} → <b>${b.resolved}</b></li>`;
                     });
-                    if (conf > 5) html += `<li>... ve ${conf - 5} adet daha</li>`;
+                    if (conf > 5) html += `<li>... ve ${conf - 5} {% tjs "adet daha" %}</li>`;
                     html += '</ul></div>';
                 }
 
                 if (warn > 0 && r.similarity_warnings) {
-                    html += '<div class="alert alert-info mt-2"><b>Manuel İnceleme Önerilen:</b><ul class="mb-0">';
+                    html += '<div class="alert alert-info mt-2"><b>{% tjs "Manuel İnceleme Önerilen:" %}</b><ul class="mb-0">';
                     (r.similarity_warnings.slice(0, 5)).forEach(s => {
                         const matchCount = (s.matches || []).length;
-                        html += `<li>${s.kind}: <b>${s.incoming}</b> — ${matchCount} benzer kayıt mevcut DB'de</li>`;
+                        html += `<li>${s.kind}: <b>${s.incoming}</b> — ${matchCount} {% tjs "benzer kayıt mevcut DB'de" %}</li>`;
                     });
-                    if (warn > 5) html += `<li>... ve ${warn - 5} adet daha</li>`;
+                    if (warn > 5) html += `<li>... ve ${warn - 5} {% tjs "adet daha" %}</li>`;
                     html += '</ul></div>';
                 }
 
                 if (r.error) {
-                    html += `<div class="alert alert-danger mt-2"><b>Hata:</b> ${r.error}</div>`;
+                    html += `<div class="alert alert-danger mt-2"><b>{% tjs "Hata:" %}</b> ${r.error}</div>`;
                 }
                 html += '</div>';
                 return html;
@@ -2255,19 +2237,19 @@
                 const CSRF = document.querySelector('input[name="csrfmiddlewaretoken"]').value;
 
                 Swal.fire({
-                    title: 'EMİN MİSİNİZ?',
-                    html: `Bu işlem firmanın <b>TÜM GÜNCEL VERİLERİNİ SİLECEK</b> ve <br/><b>${dateStr}</b> tarihli yedeği geri yükleyecektir.<br/><br/>Bu işlem geri alınamaz!`,
+                    title: '{% tjs "EMİN MİSİNİZ?" %}',
+                    html: `{% tjs "Bu işlem firmanın" %} <b>{% tjs "TÜM GÜNCEL VERİLERİNİ SİLECEK" %}</b> {% tjs "ve" %} <br/><b>${dateStr}</b> {% tjs "tarihli yedeği geri yükleyecektir." %}<br/><br/>{% tjs "Bu işlem geri alınamaz!" %}`,
                     icon: 'warning',
                     showCancelButton: true,
                     confirmButtonColor: '#d33',
                     cancelButtonColor: '#3085d6',
-                    confirmButtonText: 'Evet, Her Şeyi Sil ve Yükle!',
-                    cancelButtonText: 'İptal'
+                    confirmButtonText: '{% tjs "Evet, Her Şeyi Sil ve Yükle!" %}',
+                    cancelButtonText: '{% tjs "İptal" %}'
                 }).then((result) => {
                     if (result.isConfirmed) {
                         Swal.fire({
-                            title: 'Son Onay',
-                            text: "Veriler siliniyor... Onaylıyor musunuz?",
+                            title: '{% tjs "Son Onay" %}',
+                            text: "{% tjs "Veriler siliniyor... Onaylıyor musunuz?" %}",
                             icon: 'question',
                             showCancelButton: true,
                             confirmButtonText: 'ONAYLIYORUM',
@@ -2291,9 +2273,9 @@
                             if (finalRes.isConfirmed) {
                                 Swal.fire({
                                     icon: 'success',
-                                    title: 'Başarılı',
-                                    text: finalRes.value.msg || 'Yedek başarıyla yüklendi.',
-                                    confirmButtonText: 'Tamam'
+                                    title: '{% tjs "Başarılı" %}',
+                                    text: finalRes.value.msg || '{% tjs "Yedek başarıyla yüklendi." %}',
+                                    confirmButtonText: '{% tjs "Tamam" %}'
                                 }).then(() => {
                                     window.location.reload();
                                 });
@@ -2319,7 +2301,7 @@
             function _esurec_ajax(url, storeId, btn, successMsg) {
                 var $btn = $(btn);
                 var origHtml = $btn.html();
-                $btn.prop('disabled', true).html('<span class="spinner-border spinner-border-sm me-1"></span> İşleniyor...');
+                $btn.prop('disabled', true).html('<span class="spinner-border spinner-border-sm me-1"></span> {% tjs "İşleniyor..." %}');
 
                 $.ajax({
                     url: url,
@@ -2331,7 +2313,7 @@
                         if (res.result) {
                             Swal.fire({
                                 icon: 'success',
-                                title: 'Başarılı',
+                                title: '{% tjs "Başarılı" %}',
                                 text: res.msg || successMsg,
                                 timer: 2000,
                                 showConfirmButton: false
@@ -2339,14 +2321,14 @@
                                 window.location.reload();
                             });
                         } else {
-                            Swal.fire('Hata', res.msg || 'İşlem başarısız.', 'error');
+                            Swal.fire('{% tjs "Hata" %}', res.msg || '{% tjs "İşlem başarısız." %}', 'error');
                             $btn.prop('disabled', false).html(origHtml);
                         }
                     },
                     error: function(xhr) {
-                        var msg = 'Sunucu hatası.';
+                        var msg = '{% tjs "Sunucu hatası." %}';
                         try { msg = xhr.responseJSON.msg || msg; } catch(e) {}
-                        Swal.fire('Hata', msg, 'error');
+                        Swal.fire('{% tjs "Hata" %}', msg, 'error');
                         $btn.prop('disabled', false).html(origHtml);
                     }
                 });
@@ -2354,20 +2336,20 @@
 
             function esurec_provision(storeId, btn) {
                 Swal.fire({
-                    title: 'Entegrasyon Başlat',
-                    html: 'Bu mağaza için e-Süreç\'ten otomatik token talep edilecektir.<br>' +
-                          '<small class="text-muted">VKN: <b>{{ record.tax_number|default:"" }}</b></small>',
+                    title: '{% tjs "Entegrasyon Başlat" %}',
+                    html: '{% tjs "Bu mağaza için e-Süreç'ten otomatik token talep edilecektir." %}<br>' +
+                          '<small class="text-muted">{% tjs "VKN:" %} <b>{{ record.tax_number|default:"" }}</b></small>',
                     icon: 'question',
                     showCancelButton: true,
-                    confirmButtonText: '<i class="fa-solid fa-key me-1"></i> Token Oluştur',
-                    cancelButtonText: 'İptal',
+                    confirmButtonText: '<i class="fa-solid fa-key me-1"></i> {% tjs "Token Oluştur" %}',
+                    cancelButtonText: '{% tjs "İptal" %}',
                     confirmButtonColor: '#009ef7'
                 }).then(function(result) {
                     if (result.isConfirmed) {
                         _esurec_ajax(
                             "{% url 'stores:esurec_provision' %}",
                             storeId, btn,
-                            'Token başarıyla oluşturuldu.'
+                            '{% tjs "Token başarıyla oluşturuldu." %}'
                         );
                     }
                 });
@@ -2375,20 +2357,20 @@
 
             function esurec_reprovision(storeId, btn) {
                 Swal.fire({
-                    title: 'Token Yenile',
-                    html: 'Mevcut token geçersiz kılınacak ve yeni bir token oluşturulacaktır.<br>' +
-                          '<small class="text-muted">7 günlük geçiş süreci boyunca eski token da geçerli kalır.</small>',
+                    title: '{% tjs "Token Yenile" %}',
+                    html: '{% tjs "Mevcut token geçersiz kılınacak ve yeni bir token oluşturulacaktır." %}<br>' +
+                          '<small class="text-muted">{% tjs "7 günlük geçiş süreci boyunca eski token da geçerli kalır." %}</small>',
                     icon: 'warning',
                     showCancelButton: true,
-                    confirmButtonText: '<i class="fa-solid fa-rotate me-1"></i> Yenile',
-                    cancelButtonText: 'İptal',
+                    confirmButtonText: '<i class="fa-solid fa-rotate me-1"></i> {% tjs "Yenile" %}',
+                    cancelButtonText: '{% tjs "İptal" %}',
                     confirmButtonColor: '#ffc700'
                 }).then(function(result) {
                     if (result.isConfirmed) {
                         _esurec_ajax(
                             "{% url 'stores:esurec_provision' %}",
                             storeId, btn,
-                            'Token başarıyla yenilendi.'
+                            '{% tjs "Token başarıyla yenilendi." %}'
                         );
                     }
                 });
@@ -2398,25 +2380,25 @@
                 _esurec_ajax(
                     "{% url 'stores:esurec_test' %}",
                     storeId, btn,
-                    'Bağlantı başarılı.'
+                    '{% tjs "Bağlantı başarılı." %}'
                 );
             }
 
             function esurec_deactivate(storeId, btn) {
                 Swal.fire({
-                    title: 'Entegrasyonu Kapat',
-                    text: 'Bu mağazanın e-Süreç entegrasyonu devre dışı bırakılacaktır. Devam etmek istiyor musunuz?',
+                    title: '{% tjs "Entegrasyonu Kapat" %}',
+                    text: '{% tjs "Bu mağazanın e-Süreç entegrasyonu devre dışı bırakılacaktır. Devam etmek istiyor musunuz?" %}',
                     icon: 'warning',
                     showCancelButton: true,
-                    confirmButtonText: '<i class="fa-solid fa-power-off me-1"></i> Devre Dışı Bırak',
-                    cancelButtonText: 'İptal',
+                    confirmButtonText: '<i class="fa-solid fa-power-off me-1"></i> {% tjs "Devre Dışı Bırak" %}',
+                    cancelButtonText: '{% tjs "İptal" %}',
                     confirmButtonColor: '#f1416c'
                 }).then(function(result) {
                     if (result.isConfirmed) {
                         _esurec_ajax(
                             "{% url 'stores:esurec_deactivate' %}",
                             storeId, btn,
-                            'Entegrasyon devre dışı bırakıldı.'
+                            '{% tjs "Entegrasyon devre dışı bırakıldı." %}'
                         );
                     }
                 });

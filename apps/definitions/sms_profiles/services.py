@@ -1,3 +1,4 @@
+from apps.helpers.errors import error_text
 import requests
 import json
 import base64
@@ -77,4 +78,4 @@ class NetgsmService:
                 }
 
         except Exception as e:
-            return {"result": False, "msg": f"Bağlantı Hatası: {str(e)}"}
+            return {"result": False, "msg": f"Bağlantı Hatası: {error_text(e)}"}

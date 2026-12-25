@@ -34,9 +34,9 @@ class SupportPriority(models.TextChoices):
 
 class PersonelSupport(models.Model):
     CATEGORY_TYPES = (
-        ('error', 'Hata'),
-        ('developer', 'Geliştirme'),
-        ('support', 'Teknik Destek')
+        ('error', _('Hata')),
+        ('developer', _('Geliştirme')),
+        ('support', _('Teknik Destek'))
     )
 
     id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)

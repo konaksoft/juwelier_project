@@ -9,7 +9,7 @@ FAZ 19 — Hızlı Onboarding (Fast-Track) için gerekli VERİ kayıtlarını ü
        → Permissions opsiyoneldir; ihtiyaç olan yetkiler admin'den eklenir.
 
   2. Packages(code='demo', is_demo=True, is_active=True, price_license=0.00)
-       → Gölge sipariş mekanizmasının iliştirildiği 0 TL'lik sanal demo paketi.
+       → Gölge sipariş mekanizmasının iliştirildiği 0 EUR'luk sanal demo paketi.
        → Satış arayüzlerinde gizlenir (is_demo=True filtresi).
 
 İdempotent: Her iki kayıt da get_or_create ile oluşturulur; mevcut veri korunur.
@@ -53,7 +53,7 @@ class Command(BaseCommand):
                 ),
                 'icon': 'fa-solid fa-clock',
                 'license_price': Decimal('0.00'),
-                'currency': 'TRY',
+                'currency': 'EUR',
                 'is_core': False,
                 'order': 9999,
                 'is_active': True,
@@ -87,7 +87,7 @@ class Command(BaseCommand):
             defaults={
                 'name': 'Demo Paketi',
                 'order': 9999,
-                'currency': 'TRY',
+                'currency': 'EUR',
                 'price_license': Decimal('0.00'),
                 'maintenance_percent': Decimal('0.00'),
                 'is_active': True,

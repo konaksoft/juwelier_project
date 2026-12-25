@@ -1,6 +1,7 @@
 from django.contrib.auth.decorators import login_required
 from django.views.decorators.http import require_POST
 from django.http import JsonResponse
+from apps.helpers.errors import error_text
 from apps.stores.models import Stores
 from apps.settings.models import StoreConfiguration, StoreLabelSettings
 
@@ -122,7 +123,7 @@ def update_configuration(request):
     except Stores.DoesNotExist:
         return JsonResponse({'success': False, 'error': 'Mağaza bulunamadı.'})
     except Exception as e:
-        return JsonResponse({'success': False, 'error': str(e)})
+        return JsonResponse({'success': False, 'error': error_text(e)})
 
 
 @login_required
@@ -168,7 +169,7 @@ def update_store_display(request):
     except Stores.DoesNotExist:
         return JsonResponse({'success': False, 'error': 'Mağaza bulunamadı.'})
     except Exception as e:
-        return JsonResponse({'success': False, 'error': str(e)})
+        return JsonResponse({'success': False, 'error': error_text(e)})
 
 
 @login_required
@@ -276,4 +277,4 @@ def update_label_settings(request):
         return JsonResponse({'success': True})
 
     except Exception as e:
-        return JsonResponse({'success': False, 'error': str(e)})
+        return JsonResponse({'success': False, 'error': error_text(e)})

@@ -32,6 +32,7 @@ if not SECRET_KEY:
     raise ImproperlyConfigured("SECRET_KEY .env içinde tanımlı olmalı!")
 
 META_VERIFY_TOKEN = os.getenv("META_VERIFY_TOKEN", "")
+META_APP_SECRET = os.getenv("META_APP_SECRET", "")  # boşsa gelen mesajlar reddedilir
 META_PHONE_NUMBER_ID = os.getenv("META_PHONE_NUMBER_ID", "")
 META_ACCESS_TOKEN = os.getenv("META_ACCESS_TOKEN", "")
 META_WABA_ID = os.getenv("META_WABA_ID", "")
@@ -133,6 +134,7 @@ MIDDLEWARE = [
     'django.middleware.security.SecurityMiddleware', 'django.contrib.sessions.middleware.SessionMiddleware',
     'django.middleware.common.CommonMiddleware', 'django.middleware.csrf.CsrfViewMiddleware',
     'django.contrib.auth.middleware.AuthenticationMiddleware',
+    'apps.accounts.middleware.AccountAccessMiddleware',
     'apps.settings.middleware.StoreLanguageMiddleware',
     'django.contrib.messages.middleware.MessageMiddleware',
     'django.middleware.clickjacking.XFrameOptionsMiddleware',
@@ -159,6 +161,12 @@ WSGI_APPLICATION = 'juwelier_project.wsgi.application'
 SESSION_COOKIE_AGE = 86400
 SESSION_EXPIRE_AT_BROWSER_CLOSE = False
 SESSION_SAVE_EVERY_REQUEST = True
+
+# HTTPS çerez / vekil sunucu bayrakları: varsayılan kapalı, canlıda env ile açılır.
+SESSION_COOKIE_SECURE = env_bool('SESSION_COOKIE_SECURE', False)
+CSRF_COOKIE_SECURE = env_bool('CSRF_COOKIE_SECURE', False)
+if env_bool('SECURE_PROXY_SSL_HEADER_ENABLED', False):
+    SECURE_PROXY_SSL_HEADER = ('HTTP_X_FORWARDED_PROTO', 'https')
 LOGIN_URL = "/login/"
 LOGIN_REDIRECT_URL = "/"
 
@@ -192,6 +200,15 @@ CELERY_BEAT_SCHEDULE = {
     'rates-sync-fx-from-ecb-hourly': {
         'task': 'definitions.rates.sync_fx_rates_from_ecb',
         'schedule': crontab(minute=10),  # Her saatin 10'unda
+        'options': {'queue': 'juwelier_default'},
+    },
+
+    # ==== Demo mağaza süre bitimi ====
+    # Bitiş tarihi geçmiş DEMO mağazaları EXPIRED yapar; giriş ve yetki kapısı bunu
+    # zaten anında uygular, görev statüyü listeye yansıtır.
+    'stores-expire-demo-stores-hourly': {
+        'task': 'stores.expire_demo_stores',
+        'schedule': crontab(minute=20),  # Her saatin 20'sinde
         'options': {'queue': 'juwelier_default'},
     },
 

@@ -10,6 +10,7 @@ from apps.accounts.models import *
 from apps.scraps.models import *
 from apps.stores.models import Stores
 from apps.accounts.models import Users
+from django.utils.translation import gettext_lazy as _lazy
 
 
 class Inventories(models.Model):
@@ -21,25 +22,25 @@ class Inventories(models.Model):
     incoming_stock_pieces = models.IntegerField(default=0)
     incoming_stock_weight = models.DecimalField(max_digits=10, decimal_places=3, default=0)
     # Mağaza Özel Fiyatlandırma Ayarları
-    use_custom_pricing = models.BooleanField(default=False, verbose_name="Özel Fiyat Kullan")
+    use_custom_pricing = models.BooleanField(default=False, verbose_name=_lazy("Özel Fiyat Kullan"))
     weighted_buy_price_hs = models.DecimalField(max_digits=10, decimal_places=3, default=Decimal('0.000'))
 
     # Eğer mağaza bu ürünü global değerden farklı bir has maliyetiyle alıyorsa:
     custom_buy_price_hs = models.DecimalField(
         max_digits=10, decimal_places=4, default=Decimal('0.0000'),
-        null=True, blank=True, verbose_name="Özel Alış Has"
+        null=True, blank=True, verbose_name=_lazy("Özel Alış Has")
     )
 
     # Eğer mağaza bu ürünü global değerden farklı bir has satış değeriyle satıyorsa:
     custom_sale_price_hs = models.DecimalField(
         max_digits=10, decimal_places=4, default=Decimal('0.0000'),
-        null=True, blank=True, verbose_name="Özel Satış Has"
+        null=True, blank=True, verbose_name=_lazy("Özel Satış Has")
     )
 
     # İsteğe bağlı: Sabit işçilik de mağazaya göre değişebilir
     custom_fixed_labor = models.DecimalField(
         max_digits=12, decimal_places=2, default=Decimal('0.00'),
-        null=True, blank=True, verbose_name="Özel Sabit İşçilik"
+        null=True, blank=True, verbose_name=_lazy("Özel Sabit İşçilik")
     )
     created_by = models.ForeignKey(Users, on_delete=models.CASCADE, null=True, blank=True)
     created_on = models.DateTimeField(auto_now_add=True)
@@ -56,10 +57,10 @@ class Inventories(models.Model):
 
 class InventoryMovement(models.Model):
     MOVEMENT_TYPES = (
-        ('entry', 'Giriş'),
-        ('exit', 'Çıkış'),
-        ('transfer', 'Transfer'),
-        ('update', 'Manuel Güncelleme'),
+        ('entry', _lazy('Giriş')),
+        ('exit', _lazy('Çıkış')),
+        ('transfer', _lazy('Transfer')),
+        ('update', _lazy('Manuel Güncelleme')),
     )
 
     id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)

@@ -1,8 +1,11 @@
+import json
+
 from django.db import models
 from apps.accounts.models import *
 from apps.products.models import *
 from apps.suppliers.models import Suppliers
 from django.utils import timezone
+from django.utils.translation import gettext_lazy as _lazy
 
 
 class ProductCategory(models.Model):
@@ -39,10 +42,10 @@ class BarcodeTemplate(models.Model):
         geriye dönük tam uyumlu korundu. Pırlanta/Saat şablonlarında boş kalır.
     """
     MATERIAL_TYPE_CHOICES = [
-        ('GOLD', 'Altın'),
-        ('SILVER', 'Gümüş'),
-        ('DIAMOND', 'Pırlanta'),
-        ('WATCH', 'Saat'),
+        ('GOLD', _lazy('Altın')),
+        ('SILVER', _lazy('Gümüş')),
+        ('DIAMOND', _lazy('Pırlanta')),
+        ('WATCH', _lazy('Saat')),
     ]
 
     id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
@@ -53,7 +56,7 @@ class BarcodeTemplate(models.Model):
         choices=MATERIAL_TYPE_CHOICES,
         default='GOLD',
         db_index=True,
-        help_text="Şablonun ait olduğu ürün tipi — form tabları bu değere göre filtrelenir.",
+        help_text=_lazy("Şablonun ait olduğu ürün tipi — form tabları bu değere göre filtrelenir."),
     )
     jewelry_type = models.CharField(max_length=100, blank=True, default='')
     gold_rate = models.CharField(max_length=10, blank=True, default='')
@@ -61,8 +64,8 @@ class BarcodeTemplate(models.Model):
     labor_mileage = models.DecimalField(max_digits=10, decimal_places=4, default=0)
     piece_labor = models.DecimalField(max_digits=10, decimal_places=4, default=0)
     profit = models.DecimalField(max_digits=5, decimal_places=2, default=0)
-    ring_size = models.CharField(max_length=10, blank=True, default='', verbose_name="Alyans Numarası")
-    process_supplier_ledger = models.BooleanField(default=False, verbose_name="Tedarikçi Carisine İşle")
+    ring_size = models.CharField(max_length=10, blank=True, default='', verbose_name=_lazy("Alyans Numarası"))
+    process_supplier_ledger = models.BooleanField(default=False, verbose_name=_lazy("Tedarikçi Carisine İşle"))
     supplier = models.ForeignKey(Suppliers, on_delete=models.SET_NULL, null=True, blank=True)
     extra_data = models.JSONField(
         default=dict,
@@ -88,12 +91,17 @@ class BarcodeTemplate(models.Model):
     def __str__(self):
         return f"{self.template_name} ({self.get_material_type_display()})"
 
+    @property
+    def extra_json(self):
+        """Ekrandaki şablon düğmesinin okuduğu JSON metni."""
+        return json.dumps(self.extra_data or {}, ensure_ascii=False)
+
 
 class GoldPurchases(models.Model):
     COUNT_STATUS_CHOICES = [
-        (0, 'Yapılmadı'),
-        (1, 'Yapıldı'),
-        (2, 'Hatalı'),
+        (0, _lazy('Yapılmadı')),
+        (1, _lazy('Yapıldı')),
+        (2, _lazy('Hatalı')),
     ]
     id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
     product = models.ForeignKey(Products, on_delete=models.CASCADE, null=True, blank=True, related_name='product')
@@ -110,7 +118,7 @@ class GoldPurchases(models.Model):
     is_status = models.BooleanField(default=True, null=True, blank=True)
     is_active = models.BooleanField(default=True, null=True, blank=True)
     is_deleted = models.BooleanField(default=False, null=True, blank=True)
-    is_labeled = models.BooleanField(default=False, verbose_name="Etiket Basıldı")
+    is_labeled = models.BooleanField(default=False, verbose_name=_lazy("Etiket Basıldı"))
 
     class Meta:
         db_table = 'GoldPurchases'

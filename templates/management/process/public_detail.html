@@ -1,9 +1,10 @@
+{% load i18n kp_i18n %}
 {% load static %}
 <!doctype html>
-<html lang="tr">
+{% get_current_language as KP_LC %}<html lang="{{ KP_LC }}">
 <head>
     <meta charset="utf-8">
-    <title>{{ title }}</title>
+    <title>{{ title|kp_num }}</title>
     <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=5">
     <meta name="robots" content="noindex,nofollow">
     <meta name="theme-color" content="#1e293b">
@@ -368,8 +369,8 @@
     {# ─── Geçersiz/Bulunamayan Token ──────────────────────── #}
     <div class="pp-error">
         <i class="fa-solid fa-link-slash"></i>
-        <h2>Bağlantı Geçersiz</h2>
-        <p>Bu link süresi dolmuş veya hatalı olabilir. Lütfen mağazanız ile iletişime geçin.</p>
+        <h2>{% trans "Bağlantı Geçersiz" %}</h2>
+        <p>{% trans "Bu link süresi dolmuş veya hatalı olabilir. Lütfen mağazanız ile iletişime geçin." %}</p>
     </div>
 {% else %}
 
@@ -378,28 +379,28 @@
         <div class="pp-store-row">
             <div class="pp-logo">
                 {% if store.logo_url %}
-                    <img src="{{ store.logo_url }}" alt="{{ store.name }}"
+                    <img src="{{ store.logo_url }}" alt="{{ store.name|kp_num }}"
                          onerror="this.style.display='none';this.parentNode.innerHTML='<i class=&quot;fa-solid fa-store pp-logo-fallback&quot;></i>';">
                 {% else %}
                     <i class="fa-solid fa-store pp-logo-fallback"></i>
                 {% endif %}
             </div>
             <div style="flex-grow:1;min-width:0;">
-                <div class="pp-store-name">{{ store.name }}</div>
+                <div class="pp-store-name">{{ store.name|kp_num }}</div>
                 <div class="pp-store-meta">
-                    Sayın <strong style="color:#fff;">{{ customer_name }}</strong>, işlem özetiniz hazır.
+                    {% trans "Sayın" %} <strong style="color:#fff;">{{ customer_name|kp_num }}</strong>{% trans ", işlem özetiniz hazır." %}
                 </div>
             </div>
         </div>
         {% if store.phone or store.address %}
             <div class="pp-store-contact">
                 {% if store.phone %}
-                    <a href="tel:{{ store.phone }}"><i class="fa-solid fa-phone"></i> {{ store.phone }}</a>
+                    <a href="tel:{{ store.phone|kp_num }}"><i class="fa-solid fa-phone"></i> {{ store.phone|kp_num }}</a>
                 {% endif %}
                 {% if store.city %}
-                    <span><i class="fa-solid fa-location-dot"></i> {{ store.city }}{% if store.address %} · {{ store.address|truncatechars:35 }}{% endif %}</span>
+                    <span><i class="fa-solid fa-location-dot"></i> {{ store.city|kp_num }}{% if store.address %} · {{ store.address|truncatechars:35|kp_num }}{% endif %}</span>
                 {% elif store.address %}
-                    <span><i class="fa-solid fa-location-dot"></i> {{ store.address|truncatechars:50 }}</span>
+                    <span><i class="fa-solid fa-location-dot"></i> {{ store.address|truncatechars:50|kp_num }}</span>
                 {% endif %}
             </div>
         {% endif %}
@@ -407,18 +408,18 @@
 
     {# ─── Process Hero ─────────────────────────────────────── #}
     <div class="pp-hero">
-        <div class="pp-hero-label">İşlem No</div>
-        <div class="pp-process-no">{{ process_no }}</div>
+        <div class="pp-hero-label">{% trans "İşlem No" %}</div>
+        <div class="pp-process-no">{{ process_no|kp_num }}</div>
         <div class="pp-hero-meta">
-            <span class="pp-chip"><i class="fa-solid fa-calendar-day"></i> {{ date }}</span>
-            <span class="pp-chip"><i class="fa-solid fa-cube"></i> {{ items|length }} kalem</span>
+            <span class="pp-chip"><i class="fa-solid fa-calendar-day"></i> {{ date|kp_num }}</span>
+            <span class="pp-chip"><i class="fa-solid fa-cube"></i> {{ items|length|kp_num }} {% trans "kalem" %}</span>
             {% if payments %}
-                <span class="pp-chip"><i class="fa-solid fa-receipt"></i> {{ payments|length }} ödeme</span>
+                <span class="pp-chip"><i class="fa-solid fa-receipt"></i> {{ payments|length|kp_num }} {% trans "ödeme" %}</span>
             {% endif %}
         </div>
         {% if is_canceled %}
             <div class="pp-cancel-banner">
-                <i class="fa-solid fa-ban"></i> Bu işlem iptal edilmiştir.
+                <i class="fa-solid fa-ban"></i> {% trans "Bu işlem iptal edilmiştir." %}
             </div>
         {% endif %}
     </div>
@@ -427,70 +428,70 @@
     <div class="pp-balance">
         <div class="pp-balance-grid">
             <div class="pp-balance-item">
-                <div class="lbl">Toplam Tutar</div>
-                <div class="val">{{ summary.net_total }} ₺</div>
+                <div class="lbl">{% trans "Toplam Tutar" %}</div>
+                <div class="val">{{ summary.net_total|kp_num }} ₺</div>
             </div>
             <div class="pp-balance-item">
-                <div class="lbl">Ödenen</div>
-                <div class="val" style="color:var(--success);">{{ summary.paid_total }} ₺</div>
+                <div class="lbl">{% trans "Ödenen" %}</div>
+                <div class="val" style="color:var(--success);">{{ summary.paid_total|kp_num }} ₺</div>
             </div>
             <div class="pp-balance-item" style="grid-column: 1 / -1;">
-                <div class="lbl">Kalan Bakiye</div>
+                <div class="lbl">{% trans "Kalan Bakiye" %}</div>
                 <div class="val" style="font-size:1.35rem;
                     {% if summary.balance_raw > 0 %}color:var(--danger);
                     {% elif summary.balance_raw < 0 %}color:var(--warning);
                     {% else %}color:var(--success);{% endif %}">
-                    {{ summary.balance }} ₺
+                    {{ summary.balance|kp_num }} ₺
                 </div>
             </div>
         </div>
-        <div class="pp-status {{ balance_state.cls }}">
-            <i class="fa-solid {{ balance_state.icon }}"></i>
-            {{ balance_state.text }}
+        <div class="pp-status {{ balance_state.cls|kp_num }}">
+            <i class="fa-solid {{ balance_state.icon|kp_num }}"></i>
+            {{ balance_state.text|kp_num }}
         </div>
     </div>
 
     {# ─── İşlem Kalemleri ──────────────────────────────────── #}
     <div class="pp-card">
         <div class="pp-card-head">
-            <i class="fa-solid fa-gem"></i> İşlem Kalemleri
-            <span class="pp-count">{{ items|length }}</span>
+            <i class="fa-solid fa-gem"></i> {% trans "İşlem Kalemleri" %}
+            <span class="pp-count">{{ items|length|kp_num }}</span>
         </div>
         {% if items %}
             {% for it in items %}
                 <div class="pp-item">
                     {% if it.image_url %}
-                        <img src="{{ it.image_url }}" class="pp-item-img" alt="{{ it.name }}"
+                        <img src="{{ it.image_url }}" class="pp-item-img" alt="{{ it.name|kp_num }}"
                              onerror="this.outerHTML='<div class=&quot;pp-item-imgph&quot;><i class=&quot;fa-solid fa-gem&quot;></i></div>';">
                     {% else %}
                         <div class="pp-item-imgph"><i class="fa-solid fa-gem"></i></div>
                     {% endif %}
                     <div class="pp-item-body">
                         <div class="pp-item-name">
-                            <span>{{ it.name }}</span>
+                            <span>{{ it.name|kp_num }}</span>
                             {% if it.is_entry %}
-                                <span class="pp-tx-badge pp-tx-purchase">{{ it.transaction_label }}</span>
+                                <span class="pp-tx-badge pp-tx-purchase">{{ it.transaction_label|kp_num }}</span>
                             {% else %}
-                                <span class="pp-tx-badge pp-tx-sale">{{ it.transaction_label }}</span>
+                                <span class="pp-tx-badge pp-tx-sale">{{ it.transaction_label|kp_num }}</span>
                             {% endif %}
                         </div>
                         {% if it.jewelry_type or it.karat_label or it.barcode %}
                             <div class="pp-item-meta">
-                                {% if it.jewelry_type %}<span class="pp-mini-pill">{{ it.jewelry_type }}</span>{% endif %}
-                                {% if it.karat_label %}<span class="pp-mini-pill gold">{{ it.karat_label }}</span>{% endif %}
+                                {% if it.jewelry_type %}<span class="pp-mini-pill">{{ it.jewelry_type|kp_num }}</span>{% endif %}
+                                {% if it.karat_label %}<span class="pp-mini-pill gold">{{ it.karat_label|kp_num }}</span>{% endif %}
                                 {% if it.barcode %}<span class="pp-mini-pill" style="font-family:monospace;">{{ it.barcode }}</span>{% endif %}
                             </div>
                         {% endif %}
                         <div class="pp-item-fin">
                             <div>
-                                <div class="pp-item-qty">{{ it.qty_display }}</div>
+                                <div class="pp-item-qty">{{ it.qty_display|kp_num }}</div>
                             </div>
                             <div style="text-align:right;">
                                 <div class="pp-item-total">
-                                    {{ it.amount_eur|floatformat:2 }}<span class="cur"> ₺</span>
+                                    {{ it.amount_eur|floatformat:2|kp_num }}<span class="cur"> ₺</span>
                                 </div>
                                 {% if it.unit_price %}
-                                    <div class="pp-item-unit">{{ it.unit_price|floatformat:2 }} ₺ / birim</div>
+                                    <div class="pp-item-unit">{{ it.unit_price|floatformat:2|kp_num }} {% trans "₺ / birim" %}</div>
                                 {% endif %}
                             </div>
                         </div>
@@ -500,7 +501,7 @@
         {% else %}
             <div class="pp-empty">
                 <i class="fa-solid fa-box-open"></i>
-                Kalem bulunamadı
+                {% trans "Kalem bulunamadı" %}
             </div>
         {% endif %}
     </div>
@@ -508,8 +509,8 @@
     {# ─── Ödeme Hareketleri ─────────────────────────────────── #}
     <div class="pp-card">
         <div class="pp-card-head">
-            <i class="fa-solid fa-wallet"></i> Ödeme Hareketleri
-            {% if payments %}<span class="pp-count">{{ payments|length }}</span>{% endif %}
+            <i class="fa-solid fa-wallet"></i> {% trans "Ödeme Hareketleri" %}
+            {% if payments %}<span class="pp-count">{{ payments|length|kp_num }}</span>{% endif %}
         </div>
         {% if payments %}
             {% for pay in payments %}
@@ -526,23 +527,23 @@
                     </div>
                     <div class="pp-pay-body">
                         <div class="pp-pay-method">
-                            {{ pay.label }}
+                            {{ pay.label|kp_num }}
                             {% if pay.installment %}
-                                <span class="pp-mini-pill" style="margin-left:6px;">{{ pay.installment }} taksit</span>
+                                <span class="pp-mini-pill" style="margin-left:6px;">{{ pay.installment|kp_num }} {% trans "taksit" %}</span>
                             {% endif %}
                         </div>
-                        <div class="pp-pay-date">{{ pay.date }}</div>
+                        <div class="pp-pay-date">{{ pay.date|kp_num }}</div>
                     </div>
                     <div class="pp-pay-amount {% if pay.is_refund %}out{% else %}in{% endif %}">
-                        {% if pay.is_refund %}−{% else %}+{% endif %}{{ pay.amount }} ₺
+                        {% if pay.is_refund %}−{% else %}+{% endif %}{{ pay.amount|kp_num }} ₺
                     </div>
                 </div>
             {% endfor %}
         {% else %}
             <div class="pp-empty">
                 <i class="fa-solid fa-circle-info"></i>
-                Henüz ödeme kaydı yok
-                <div class="sub">Tüm tutar veresiye / cari hesabınızda görünüyor.</div>
+                {% trans "Henüz ödeme kaydı yok" %}
+                <div class="sub">{% trans "Tüm tutar veresiye / cari hesabınızda görünüyor." %}</div>
             </div>
         {% endif %}
     </div>
@@ -550,19 +551,19 @@
     {# ─── CTA Butonları ─────────────────────────────────────── #}
     <div class="pp-cta">
         <button onclick="window.print()" class="btn btn-print">
-            <i class="fa-solid fa-print"></i> Yazdır / PDF
+            <i class="fa-solid fa-print"></i> {% trans "Yazdır / PDF" %}
         </button>
         {% if store.phone %}
-            <a href="tel:{{ store.phone }}" class="btn btn-call">
-                <i class="fa-solid fa-phone"></i> Mağazayı Ara
+            <a href="tel:{{ store.phone|kp_num }}" class="btn btn-call">
+                <i class="fa-solid fa-phone"></i> {% trans "Mağazayı Ara" %}
             </a>
         {% endif %}
     </div>
 
     {# ─── Footer ────────────────────────────────────────────── #}
     <div class="pp-footer">
-        Bu özet bilgilendirme amaçlıdır, resmi fatura yerine geçmez.<br>
-        <span class="brand">{{ store.name }}</span> · KuyumPlus Otomasyon
+        {% trans "Bu özet bilgilendirme amaçlıdır, resmi fatura yerine geçmez." %}<br>
+        <span class="brand">{{ store.name|kp_num }}</span> {% trans "· KuyumPlus Otomasyon" %}
     </div>
 
 {% endif %}

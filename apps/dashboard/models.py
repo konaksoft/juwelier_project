@@ -3,6 +3,7 @@ from decimal import Decimal
 
 from django.db import models
 from django.utils import timezone
+from django.utils.translation import gettext_lazy as _lazy
 
 
 # ============================================================================
@@ -39,106 +40,106 @@ class DailyStoreReport(models.Model):
         'stores.Stores',
         on_delete=models.CASCADE,
         related_name='daily_reports',
-        verbose_name='Mağaza',
+        verbose_name=_lazy('Mağaza'),
     )
 
     report_date = models.DateField(
-        verbose_name='Rapor Tarihi',
+        verbose_name=_lazy('Rapor Tarihi'),
         db_index=True,
     )
 
     # --- Satış Metrikleri ---
     total_sales_eur = models.DecimalField(
         max_digits=18, decimal_places=2, default=Decimal('0.00'),
-        verbose_name='Toplam Satış (TL)',
+        verbose_name=_lazy('Toplam Satış (TL)'),
     )
     total_sales_hs = models.DecimalField(
         max_digits=14, decimal_places=4, default=Decimal('0.0000'),
-        verbose_name='Toplam Satış (Has)',
+        verbose_name=_lazy('Toplam Satış (Has)'),
     )
     sale_count = models.IntegerField(
-        default=0, verbose_name='Satış Adet',
+        default=0, verbose_name=_lazy('Satış Adet'),
     )
     unique_customers = models.IntegerField(
-        default=0, verbose_name='Tekil Müşteri Sayısı',
+        default=0, verbose_name=_lazy('Tekil Müşteri Sayısı'),
     )
 
     # --- Alış Metrikleri ---
     total_purchases_eur = models.DecimalField(
         max_digits=18, decimal_places=2, default=Decimal('0.00'),
-        verbose_name='Toplam Alış (TL)',
+        verbose_name=_lazy('Toplam Alış (TL)'),
     )
     total_purchases_hs = models.DecimalField(
         max_digits=14, decimal_places=4, default=Decimal('0.0000'),
-        verbose_name='Toplam Alış (Has)',
+        verbose_name=_lazy('Toplam Alış (Has)'),
     )
     purchase_count = models.IntegerField(
-        default=0, verbose_name='Alış Adet',
+        default=0, verbose_name=_lazy('Alış Adet'),
     )
 
     # --- İade Metrikleri ---
     total_returns_eur = models.DecimalField(
         max_digits=18, decimal_places=2, default=Decimal('0.00'),
-        verbose_name='Toplam İade (TL)',
+        verbose_name=_lazy('Toplam İade (TL)'),
     )
     return_count = models.IntegerField(
-        default=0, verbose_name='İade Adet',
+        default=0, verbose_name=_lazy('İade Adet'),
     )
 
     # --- Kâr Metrikleri ---
     total_gross_profit = models.DecimalField(
         max_digits=18, decimal_places=2, default=Decimal('0.00'),
-        verbose_name='Toplam Brüt Kâr (TL)',
+        verbose_name=_lazy('Toplam Brüt Kâr (TL)'),
     )
     total_net_profit = models.DecimalField(
         max_digits=18, decimal_places=2, default=Decimal('0.00'),
-        verbose_name='Toplam Net Kâr (TL)',
+        verbose_name=_lazy('Toplam Net Kâr (TL)'),
     )
 
     # --- Kasa Metrikleri (Payment tablosundan) ---
     cash_in = models.DecimalField(
         max_digits=18, decimal_places=2, default=Decimal('0.00'),
-        verbose_name='Nakit Giriş (TL)',
+        verbose_name=_lazy('Nakit Giriş (TL)'),
     )
     cash_out = models.DecimalField(
         max_digits=18, decimal_places=2, default=Decimal('0.00'),
-        verbose_name='Nakit Çıkış (TL)',
+        verbose_name=_lazy('Nakit Çıkış (TL)'),
     )
     card_in = models.DecimalField(
         max_digits=18, decimal_places=2, default=Decimal('0.00'),
-        verbose_name='Kredi Kartı Giriş (TL)',
+        verbose_name=_lazy('Kredi Kartı Giriş (TL)'),
     )
     card_out = models.DecimalField(
         max_digits=18, decimal_places=2, default=Decimal('0.00'),
-        verbose_name='Kredi Kartı Çıkış (TL)',
+        verbose_name=_lazy('Kredi Kartı Çıkış (TL)'),
     )
     transfer_in = models.DecimalField(
         max_digits=18, decimal_places=2, default=Decimal('0.00'),
-        verbose_name='Havale Giriş (TL)',
+        verbose_name=_lazy('Havale Giriş (TL)'),
     )
     transfer_out = models.DecimalField(
         max_digits=18, decimal_places=2, default=Decimal('0.00'),
-        verbose_name='Havale Çıkış (TL)',
+        verbose_name=_lazy('Havale Çıkış (TL)'),
     )
     commission_total = models.DecimalField(
         max_digits=18, decimal_places=2, default=Decimal('0.00'),
-        verbose_name='Toplam Komisyon (TL)',
+        verbose_name=_lazy('Toplam Komisyon (TL)'),
     )
 
     # --- Personel Metrikleri ---
     transaction_count = models.IntegerField(
-        default=0, verbose_name='Toplam İşlem Sayısı',
+        default=0, verbose_name=_lazy('Toplam İşlem Sayısı'),
     )
 
     # --- Stok Değer Snapshot (Altın - Mevcut) ---
     stock_value_eur = models.DecimalField(
         max_digits=18, decimal_places=2, default=Decimal('0.00'),
-        verbose_name='Stok Değeri (WAC TL)',
-        help_text='Gün sonunda StockSnapshot WAC bazlı toplam stok değeri.',
+        verbose_name=_lazy('Stok Değeri (WAC TL)'),
+        help_text=_lazy('Gün sonunda StockSnapshot WAC bazlı toplam stok değeri.'),
     )
     stock_value_hs = models.DecimalField(
         max_digits=14, decimal_places=4, default=Decimal('0.0000'),
-        verbose_name='Stok Değeri (WAC Has)',
+        verbose_name=_lazy('Stok Değeri (WAC Has)'),
     )
 
     # ========================================================================
@@ -153,58 +154,58 @@ class DailyStoreReport(models.Model):
     silver_stock_gram = models.DecimalField(
         max_digits=14, decimal_places=4,
         null=True, blank=True, default=None,
-        verbose_name='Gümüş Stok (Gram)',
-        help_text='Material_type=SILVER ürünlerin toplam gramı.',
+        verbose_name=_lazy('Gümüş Stok (Gram)'),
+        help_text=_lazy('Material_type=SILVER ürünlerin toplam gramı.'),
     )
     silver_stock_value_hg = models.DecimalField(
         max_digits=14, decimal_places=4,
         null=True, blank=True, default=None,
-        verbose_name='Gümüş Stok Değeri (Has Gümüş)',
-        help_text='Material_type=SILVER WAC Has Gümüş cinsinden toplam değer.',
+        verbose_name=_lazy('Gümüş Stok Değeri (Has Gümüş)'),
+        help_text=_lazy('Material_type=SILVER WAC Has Gümüş cinsinden toplam değer.'),
     )
     silver_stock_value_eur = models.DecimalField(
         max_digits=18, decimal_places=2,
         null=True, blank=True, default=None,
-        verbose_name='Gümüş Stok Değeri (TL)',
-        help_text='Material_type=SILVER WAC TL cinsinden toplam değer.',
+        verbose_name=_lazy('Gümüş Stok Değeri (TL)'),
+        help_text=_lazy('Material_type=SILVER WAC TL cinsinden toplam değer.'),
     )
 
     # --- Pırlanta Stok ---
     diamond_stock_pieces = models.IntegerField(
         null=True, blank=True, default=None,
-        verbose_name='Pırlanta Stok (Adet)',
-        help_text='Material_type=DIAMOND ürünlerin toplam adedi.',
+        verbose_name=_lazy('Pırlanta Stok (Adet)'),
+        help_text=_lazy('Material_type=DIAMOND ürünlerin toplam adedi.'),
     )
     diamond_stock_value_eur = models.DecimalField(
         max_digits=18, decimal_places=2,
         null=True, blank=True, default=None,
-        verbose_name='Pırlanta Stok Değeri (TL)',
-        help_text='Material_type=DIAMOND WAC TL cinsinden toplam değer.',
+        verbose_name=_lazy('Pırlanta Stok Değeri (TL)'),
+        help_text=_lazy('Material_type=DIAMOND WAC TL cinsinden toplam değer.'),
     )
 
     # --- Saat Stok ---
     watch_stock_pieces = models.IntegerField(
         null=True, blank=True, default=None,
-        verbose_name='Saat Stok (Adet)',
-        help_text='Material_type=WATCH ürünlerin toplam adedi.',
+        verbose_name=_lazy('Saat Stok (Adet)'),
+        help_text=_lazy('Material_type=WATCH ürünlerin toplam adedi.'),
     )
     watch_stock_value_eur = models.DecimalField(
         max_digits=18, decimal_places=2,
         null=True, blank=True, default=None,
-        verbose_name='Saat Stok Değeri (TL)',
-        help_text='Material_type=WATCH WAC TL cinsinden toplam değer.',
+        verbose_name=_lazy('Saat Stok Değeri (TL)'),
+        help_text=_lazy('Material_type=WATCH WAC TL cinsinden toplam değer.'),
     )
 
     # --- Meta ---
     computed_at = models.DateTimeField(
-        verbose_name='Hesaplandığı Zaman',
-        help_text='Son hesaplama zamanı. Delta güncellemeler bu alanı günceller.',
+        verbose_name=_lazy('Hesaplandığı Zaman'),
+        help_text=_lazy('Son hesaplama zamanı. Delta güncellemeler bu alanı günceller.'),
     )
 
     class Meta:
         db_table = 'DailyStoreReport'
-        verbose_name = 'Günlük Mağaza Raporu'
-        verbose_name_plural = 'Günlük Mağaza Raporları'
+        verbose_name = _lazy('Günlük Mağaza Raporu')
+        verbose_name_plural = _lazy('Günlük Mağaza Raporları')
         ordering = ['-report_date']
         constraints = [
             models.UniqueConstraint(
@@ -255,7 +256,7 @@ class DailyEmployeeReport(models.Model):
         'accounts.Users',
         on_delete=models.CASCADE,
         related_name='daily_reports',
-        verbose_name='Personel',
+        verbose_name=_lazy('Personel'),
     )
     report_date = models.DateField(db_index=True)
 
@@ -284,8 +285,8 @@ class DailyEmployeeReport(models.Model):
 
     class Meta:
         db_table = 'DailyEmployeeReport'
-        verbose_name = 'Personel Günlük Raporu'
-        verbose_name_plural = 'Personel Günlük Raporları'
+        verbose_name = _lazy('Personel Günlük Raporu')
+        verbose_name_plural = _lazy('Personel Günlük Raporları')
         ordering = ['-report_date']
         constraints = [
             models.UniqueConstraint(
@@ -312,22 +313,22 @@ class GeneratedReports(models.Model):
     """Arka planda Celery ile üretilen raporları saklar."""
 
     STATUS_CHOICES = [
-        ('PENDING', 'Beklemede'),
-        ('SUCCESS', 'Tamamlandı'),
-        ('FAILED', 'Hata'),
+        ('PENDING', _lazy('Beklemede')),
+        ('SUCCESS', _lazy('Tamamlandı')),
+        ('FAILED', _lazy('Hata')),
     ]
 
-    task_id = models.CharField(max_length=255, unique=True, verbose_name="Celery Task ID")
-    report_type = models.CharField(max_length=64, verbose_name="Rapor Tipi")
-    file = models.FileField(upload_to='reports/%Y/%m/', null=True, blank=True, verbose_name="PDF Dosyası")
+    task_id = models.CharField(max_length=255, unique=True, verbose_name=_lazy("Celery Task ID"))
+    report_type = models.CharField(max_length=64, verbose_name=_lazy("Rapor Tipi"))
+    file = models.FileField(upload_to='reports/%Y/%m/', null=True, blank=True, verbose_name=_lazy("PDF Dosyası"))
     status = models.CharField(max_length=20, choices=STATUS_CHOICES, default='PENDING')
     created_at = models.DateTimeField(default=timezone.now)
-    error_message = models.TextField(null=True, blank=True, verbose_name="Hata Mesajı")
+    error_message = models.TextField(null=True, blank=True, verbose_name=_lazy("Hata Mesajı"))
 
     class Meta:
         db_table = 'GeneratedReports'
-        verbose_name = "Üretilen Rapor"
-        verbose_name_plural = "Üretilen Raporlar"
+        verbose_name = _lazy("Üretilen Rapor")
+        verbose_name_plural = _lazy("Üretilen Raporlar")
         ordering = ['-created_at']
         indexes = [
             models.Index(fields=['task_id'], name='genrep_task_id_idx'),

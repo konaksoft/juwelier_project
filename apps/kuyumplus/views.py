@@ -8,6 +8,8 @@ from django.http import JsonResponse
 from django.shortcuts import render
 from django.views.decorators.http import require_http_methods
 
+from apps.helpers.errors import error_text
+from apps.helpers.attempts import FORM_LIMIT, FORM_LIMIT_MESSAGE, try_attempt
 from apps.testimonials.models import *
 from apps.crm.packages.models import Packages, PackagePermissionMatrix, SaaSModule
 from apps.crm.leads.models import Lead, PackageApplication
@@ -247,6 +249,8 @@ def basvuru_view(request):
 
 @require_http_methods(["POST"])
 def basvuru_submit(request):
+    if not try_attempt(f"application_form_{request.META.get('REMOTE_ADDR')}", FORM_LIMIT):
+        return JsonResponse({'result': False, 'error_msg': FORM_LIMIT_MESSAGE}, status=429)
     try:
         first_name = (request.POST.get('first_name') or '').strip()
         last_name = (request.POST.get('last_name') or '').strip()
@@ -297,12 +301,11 @@ def basvuru_submit(request):
                     category='store',
                 )
             else:
-                lead.full_name = f"{first_name} {last_name}"
-                lead.business_name = business_name
-                if email:
-                    lead.email = email
-                if city:
-                    lead.city = city
+                # Herkese açık form kayıtlı bilgiyi ezmez, yalnız boş alanları doldurur
+                lead.full_name = lead.full_name or f"{first_name} {last_name}"
+                lead.business_name = lead.business_name or business_name
+                lead.email = lead.email or email or None
+                lead.city = lead.city or city or None
                 lead.save(update_fields=['full_name', 'business_name', 'email', 'city', 'updated_on'])
 
             application = PackageApplication.objects.create(
@@ -329,5 +332,5 @@ def basvuru_submit(request):
     except Exception as e:
         return JsonResponse({
             'result': False,
-            'error_msg': f'Bir hata oluştu: {str(e)}'
+            'error_msg': f'Bir hata oluştu: {error_text(e)}'
         }, status=500)

@@ -1,10 +1,14 @@
+from django.utils.translation import gettext as _
 import uuid
 from django.contrib.auth.decorators import login_required
-from django.http import JsonResponse
+from django.http import HttpResponse, JsonResponse
 from django.shortcuts import render, get_object_or_404
 from django.utils import timezone
+from apps.helpers.errors import error_text
 from apps.contact_forms.models import ContactForms
 from apps.activity_logs.views import write_log
+from apps.helpers.attempts import FORM_LIMIT, FORM_LIMIT_MESSAGE, try_attempt
+from apps.stores.access import platform_admin_required
 
 from django.conf import settings
 from django.core.mail import send_mail
@@ -67,6 +71,8 @@ def _send_contact_notification(cf: ContactForms, request=None):
 def contact_page(request):
     success = False
     if request.method == 'POST':
+        if not try_attempt(f"contact_form_{request.META.get('REMOTE_ADDR')}", FORM_LIMIT):
+            return HttpResponse(FORM_LIMIT_MESSAGE, status=429)
         cf = ContactForms(
             full_name=(request.POST.get('full_name', '') or '').strip(),
             email=(request.POST.get('email', '') or '').strip(),
@@ -89,6 +95,7 @@ def contact_page(request):
 
 
 @login_required(login_url='login')
+@platform_admin_required
 def contact_forms_view(request):
     context = {
         'title': 'İletişim Formu',
@@ -98,9 +105,10 @@ def contact_forms_view(request):
 
 
 @login_required(login_url='login')
+@platform_admin_required
 def add_contact_form(request):
     if request.method != 'POST':
-        return JsonResponse({'result': False, 'error': True, 'error_msg': 'Geçersiz istek.'})
+        return JsonResponse({'result': False, 'error': True, 'error_msg': _('Geçersiz istek.')})
 
     record_id = request.POST.get('record_id')
     full_name = request.POST.get('full_name')
@@ -129,10 +137,11 @@ def add_contact_form(request):
         write_log(request, 'iletişim formu', f'İletişim formu {action}. ID={record.id}')
         return JsonResponse({'result': True})
     except Exception as exc:  # pragma: no cover
-        return JsonResponse({'result': False, 'error': True, 'error_msg': str(exc)})
+        return JsonResponse({'result': False, 'error': True, 'error_msg': error_text(exc)})
 
 
 @login_required(login_url='login')
+@platform_admin_required
 def get_all(request):
     draw = int(request.GET.get('draw', 0))
     length = int(request.GET.get('length', 10))
@@ -171,22 +180,24 @@ def get_all(request):
 
 
 @login_required(login_url='login')
+@platform_admin_required
 def delete(request):
     if request.method != 'POST':
-        return JsonResponse({'result': False, 'error': True, 'error_msg': 'Geçersiz istek.'})
+        return JsonResponse({'result': False, 'error': True, 'error_msg': _('Geçersiz istek.')})
 
     ids = request.POST.getlist('ids[]') or request.POST.getlist('ids')
     try:
         ContactForms.objects.filter(id__in=ids).update(is_deleted=True)
         return JsonResponse({'result': True})
     except Exception as exc:
-        return JsonResponse({'result': False, 'error': True, 'error_msg': str(exc)})
+        return JsonResponse({'result': False, 'error': True, 'error_msg': error_text(exc)})
 
 
 @login_required(login_url='login')
+@platform_admin_required
 def change_status(request):
     if request.method != 'POST':
-        return JsonResponse({'result': False, 'error': True, 'error_msg': 'Geçersiz istek.'})
+        return JsonResponse({'result': False, 'error': True, 'error_msg': _('Geçersiz istek.')})
 
     ids = request.POST.getlist('ids[]') or request.POST.getlist('ids')
 
@@ -196,4 +207,4 @@ def change_status(request):
             cf.save()
         return JsonResponse({'result': True})
     except Exception as exc:
-        return JsonResponse({'result': False, 'error': True, 'error_msg': str(exc)})
+        return JsonResponse({'result': False, 'error': True, 'error_msg': error_text(exc)})
