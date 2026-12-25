@@ -1234,7 +1234,7 @@
                             <!-- ========== 6. GRUP: CRM ========== -->
 
                             <!-- BAŞLIK KONTROLÜ: Superuser ise VEYA altındaki menülerden en az birine yetkisi varsa -->
-                            {% if request.user.is_superuser or request.user|menu_allowed:'ABC9010D' or request.user|menu_allowed:'ABC9011D' or request.user|menu_allowed:'ABC9012D' or request.user|menu_allowed:'ABC9013D' %}
+                            {% if request.user.is_superuser or request.user|menu_allowed:'ABC9010D' or request.user|menu_allowed:'ABC9011D' or request.user|menu_allowed:'ABC9012D' or request.user|menu_allowed:'ABC9013D' or request.user|can_manage_demos %}
                                 <div class="menu-item pt-2.25 pb-px mt-4">
                                     <span class="menu-heading uppercase text-2sm font-medium text-gray-500 ps-[10px] pe-[10px]">CRM</span>
                                 </div>
@@ -1254,6 +1254,16 @@
                                         <a href="{% url 'stores:index' %}" class="menu-link">
                                             <span class="menu-icon"><i class="fa-solid fa-building fs-2"></i></span>
                                             <span class="menu-title">{% trans "Firmalar" %}</span>
+                                        </a>
+                                    </div>
+                                {% endif %}
+
+                                <!-- Demo Mağazalar (yalnız platform yönetimi) -->
+                                {% if request.user|can_manage_demos %}
+                                    <div class="menu-item">
+                                        <a href="{% url 'stores:demo-list' %}" class="menu-link">
+                                            <span class="menu-icon"><i class="fa-solid fa-flask-vial fs-2"></i></span>
+                                            <span class="menu-title">{% trans "Demo Mağazalar" %}</span>
                                         </a>
                                     </div>
                                 {% endif %}
@@ -2475,6 +2485,9 @@
                 {% endif %}
                 {% if request.user.is_superuser or request.user|menu_allowed:'ABC9010D' %}
                     {icon: 'fa-building fs-2', text: '{% tjs "Firmalar" %}', url: "{% url 'stores:index' %}"},
+                {% endif %}
+                {% if request.user|can_manage_demos %}
+                    {icon: 'fa-flask-vial', text: '{% tjs "Demo Mağazalar" %}', url: "{% url 'stores:demo-list' %}"},
                 {% endif %}
                 {% if request.user.is_superuser or request.user|menu_allowed:'ABC9011D' %}
                     {icon: 'fa-file-invoice', text: '{% tjs "Teklifler" %}', url: "{% url 'proposals:index' %}"},

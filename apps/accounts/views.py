@@ -267,6 +267,23 @@ class ImageUploadForm(forms.Form):
     )
 
 
+def demo_login_block_reason(user):
+    """Demo mağazanın süresi dolduysa girişte gösterilecek mesaj; değilse ''."""
+    if user is None or getattr(user, 'is_superuser', False) or not getattr(user, 'store_id', None):
+        return ''
+    from apps.stores.demo_mode import is_demo_account_store, is_demo_time_over
+    store = Stores.objects.filter(pk=user.store_id).only(
+        'status', 'demo_expires_at', 'onboarding_source', 'demo_converted_at').first()
+    if store is None or not is_demo_account_store(store):
+        return ''
+    if store.status == 'EXPIRED' or is_demo_time_over(store):
+        if store.demo_expires_at:
+            return _('Demo kullanım süreniz %(date)s tarihinde sona ermiştir. Devam etmek için lütfen Kuyum Plus ile iletişime geçin.') % {
+                'date': timezone.localtime(store.demo_expires_at).strftime('%d.%m.%Y')}
+        return _('Demo kullanım süreniz sona ermiştir. Devam etmek için lütfen Kuyum Plus ile iletişime geçin.')
+    return ''
+
+
 def login_view(request):
     context = {
         'title': 'Giriş',
@@ -352,6 +369,12 @@ def login_view(request):
                 user.failed_login_attempts = 0
                 user.blocked_until = None
                 user.save(update_fields=['failed_login_attempts', 'blocked_until'])
+
+                # --- Süresi dolmuş demo mağaza girişe kapalı ---
+                demo_block = demo_login_block_reason(user_info)
+                if demo_block:
+                    messages.error(request, demo_block)
+                    return redirect('login')
 
                 # --- 2FA KONTROLÜ ---
                 if user.activate_2fa:

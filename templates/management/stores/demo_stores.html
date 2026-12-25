@@ -1,0 +1,456 @@
+{% extends 'management/base.html' %}
+{% load i18n kp_i18n %}
+{% load static %}
+
+{% block header %}
+    <style>
+        .ds-stat {
+            border-radius: 10px;
+            padding: 14px 18px;
+            border: 1px solid var(--kp-border, #e4e6ef);
+            background: var(--kp-white, #fff);
+        }
+
+        .ds-stat .ds-num {
+            font-size: 1.5rem;
+            font-weight: 700;
+            line-height: 1.1;
+        }
+
+        .ds-cred {
+            font-family: ui-monospace, Menlo, Consolas, monospace;
+            font-weight: 700;
+        }
+
+        .ds-pass-hidden {
+            letter-spacing: 2px;
+            color: #a1a5b7;
+        }
+
+        .ds-row-expired {
+            background: #fff5f5 !important;
+        }
+
+        .ds-table td, .ds-table th {
+            vertical-align: middle;
+        }
+
+        .ds-ext-chips .btn.active {
+            background: var(--bs-primary);
+            color: #fff;
+        }
+    </style>
+{% endblock header %}
+
+{% block body %}
+    <div class="app-main flex-column flex-row-fluid" id="kt_app_main">
+        <div class="d-flex flex-column flex-column-fluid">
+            <div id="kt_app_content" class="app-content flex-column-fluid">
+                <div id="kt_app_content_container" class="container-fluid">
+
+                    <div class="card mb-5 shadow-sm">
+                        <div class="card-body py-4 d-flex flex-wrap justify-content-between align-items-center gap-3">
+                            <div>
+                                <h2 class="mb-1">
+                                    <i class="fa-solid fa-flask-vial text-warning me-2"></i>{% trans "Demo Mağazalar" %}
+                                </h2>
+                                <p class="text-muted mb-0">
+                                    {% trans "Demo hesapları, kalan süreleri ve giriş bilgilerini buradan yönetin." %}
+                                </p>
+                            </div>
+                            <a href="{% url 'stores:create-demo' %}" class="btn btn-warning fw-bold">
+                                <i class="fa-solid fa-bolt me-1"></i>{% trans "Yeni Demo Aç" %}
+                            </a>
+                        </div>
+                    </div>
+
+                    <div class="row g-4 mb-5">
+                        <div class="col-6 col-lg-3">
+                            <div class="ds-stat">
+                                <div class="text-muted fs-7">{% trans "Toplam" %}</div>
+                                <div class="ds-num text-gray-900">{{ total_count }}</div>
+                            </div>
+                        </div>
+                        <div class="col-6 col-lg-3">
+                            <div class="ds-stat">
+                                <div class="text-muted fs-7">{% trans "Aktif Demo" %}</div>
+                                <div class="ds-num text-success" id="dsActiveCount">{{ active_count }}</div>
+                            </div>
+                        </div>
+                        <div class="col-6 col-lg-3">
+                            <div class="ds-stat">
+                                <div class="text-muted fs-7">{% trans "Süresi Dolmuş" %}</div>
+                                <div class="ds-num text-danger" id="dsExpiredCount">{{ expired_count }}</div>
+                            </div>
+                        </div>
+                        <div class="col-6 col-lg-3">
+                            <form method="get" class="d-flex gap-2">
+                                <input type="text" name="q" value="{{ search }}"
+                                       class="form-control form-control-sm" placeholder="{% trans "Ara..." %}">
+                                <select name="status" class="form-select form-select-sm" style="max-width:130px;">
+                                    <option value="">{% trans "Tümü" %}</option>
+                                    <option value="ACTIVE" {% if status_filter == 'ACTIVE' %}selected{% endif %}>{% trans "Aktif" %}</option>
+                                    <option value="EXPIRED" {% if status_filter == 'EXPIRED' %}selected{% endif %}>{% trans "Dolmuş" %}</option>
+                                    <option value="SUSPENDED" {% if status_filter == 'SUSPENDED' %}selected{% endif %}>{% trans "Askıda" %}</option>
+                                </select>
+                                <button class="btn btn-sm btn-light-primary" type="submit" title="{% trans "Ara" %}">
+                                    <i class="fa-solid fa-magnifying-glass"></i>
+                                </button>
+                            </form>
+                        </div>
+                    </div>
+
+                    <div class="card shadow-sm">
+                        <div class="card-body p-0">
+                            <div class="table-responsive">
+                                <table class="table table-row-dashed align-middle ds-table mb-0">
+                                    <thead>
+                                    <tr class="fw-bold text-muted fs-7 text-uppercase">
+                                        <th class="ps-5">{% trans "Mağaza" %}</th>
+                                        <th>{% trans "Paket" %}</th>
+                                        <th>{% trans "Durum" %}</th>
+                                        <th>{% trans "Bitiş Tarihi" %}</th>
+                                        <th>{% trans "Kalan Süre" %}</th>
+                                        <th>{% trans "Giriş Bilgileri" %}</th>
+                                        <th>{% trans "E-posta" %}</th>
+                                        <th class="text-end pe-5">{% trans "İşlemler" %}</th>
+                                    </tr>
+                                    </thead>
+                                    <tbody>
+                                    {% for row in rows %}
+                                        <tr data-store="{{ row.store.id }}"
+                                            class="{% if row.state == 'EXPIRED' %}ds-row-expired{% endif %}">
+                                            <td class="ps-5">
+                                                <div class="fw-bold text-gray-900">{{ row.store.title|default:"—" }}</div>
+                                                <div class="text-muted fs-8">
+                                                    {{ row.store.store_id }}
+                                                    {% if row.store.company.phone %}· {{ row.store.company.phone }}{% endif %}
+                                                </div>
+                                            </td>
+                                            <td>
+                                                <span class="badge badge-light-primary">{{ row.store.package.name|default:"—" }}</span>
+                                            </td>
+                                            <td data-cell="state">
+                                                {% if row.state == 'SUSPENDED' %}
+                                                    <span class="badge badge-light-warning fw-bold">{% trans "Askıda" %}</span>
+                                                {% elif row.state == 'EXPIRED' %}
+                                                    <span class="badge badge-light-danger fw-bold">{% trans "Süresi Doldu" %}</span>
+                                                {% else %}
+                                                    <span class="badge badge-light-success fw-bold">{% trans "Aktif Demo" %}</span>
+                                                {% endif %}
+                                            </td>
+                                            <td>
+                                                <div class="fw-semibold" data-cell="expires">
+                                                    {% if row.store.demo_expires_at %}{{ row.store.demo_expires_at|date:"d.m.Y H:i" }}{% else %}—{% endif %}
+                                                </div>
+                                                {% if row.last_extension %}
+                                                    <div class="text-muted fs-8" data-cell="lastext">
+                                                        {% trans "Son:" %} +{{ row.last_extension.days }} {% trans "gün" %} ·
+                                                        {{ row.last_extension.created_at|date:"d.m.Y" }}
+                                                        {% if row.last_extension.performed_by %}· {{ row.last_extension.performed_by.username }}{% endif %}
+                                                    </div>
+                                                {% endif %}
+                                            </td>
+                                            <td data-cell="days">
+                                                {% if row.state == 'ACTIVE' %}
+                                                    <span class="fw-bold">{{ row.days_left }}</span> <span class="text-muted fs-8">{% trans "gün" %}</span>
+                                                {% else %}
+                                                    <span class="text-muted">0 {% trans "gün" %}</span>
+                                                {% endif %}
+                                            </td>
+                                            <td>
+                                                {% if row.access and row.access.username %}
+                                                    <div class="ds-cred text-gray-900">{{ row.access.username }}</div>
+                                                    <div class="ds-cred ds-pass-hidden" data-pass-cell="{{ row.store.id }}">••••••••</div>
+                                                {% else %}
+                                                    <span class="text-muted fs-8">{% trans "Kullanıcı yok" %}</span>
+                                                {% endif %}
+                                            </td>
+                                            <td>
+                                                {% if not row.user_email %}
+                                                    <span class="badge badge-light">{% trans "E-posta yok" %}</span>
+                                                {% elif row.access.email_sent %}
+                                                    <span class="badge badge-light-success">{% trans "Gönderildi" %}</span>
+                                                {% else %}
+                                                    <span class="badge badge-light-danger">{% trans "Gönderilemedi" %}</span>
+                                                {% endif %}
+                                            </td>
+                                            <td class="text-end pe-5">
+                                                <div class="d-flex gap-1 justify-content-end flex-wrap">
+                                                    <button type="button" class="btn btn-sm btn-light-primary"
+                                                            data-act="show" data-store="{{ row.store.id }}"
+                                                            title="{% trans "Şifreyi göster" %}">
+                                                        <i class="fa-solid fa-eye"></i>
+                                                    </button>
+                                                    <button type="button" class="btn btn-sm btn-light-success"
+                                                            data-act="wa" data-store="{{ row.store.id }}"
+                                                            title="{% trans "WhatsApp ile gönder" %}">
+                                                        <i class="fa-brands fa-whatsapp"></i>
+                                                    </button>
+                                                    <button type="button" class="btn btn-sm btn-light-warning"
+                                                            data-act="resend" data-store="{{ row.store.id }}"
+                                                            title="{% trans "E-postayı tekrar gönder" %}">
+                                                        <i class="fa-solid fa-envelope"></i>
+                                                    </button>
+                                                    <button type="button" class="btn btn-sm btn-light-danger"
+                                                            data-act="rotate" data-store="{{ row.store.id }}"
+                                                            title="{% trans "Yeni şifre üret" %}">
+                                                        <i class="fa-solid fa-key"></i>
+                                                    </button>
+                                                    {% if row.state != 'SUSPENDED' %}
+                                                    <button type="button" class="btn btn-sm btn-light-info fw-bold"
+                                                            data-act="extend" data-store="{{ row.store.id }}"
+                                                            data-title="{{ row.store.title|default:row.store.store_id }}"
+                                                            data-expired="{% if row.state == 'EXPIRED' %}1{% else %}0{% endif %}"
+                                                            title="{% trans "Süreyi uzat" %}">
+                                                        <i class="fa-solid fa-calendar-plus me-1"></i>{% trans "Süreyi Uzat" %}
+                                                    </button>
+                                                    {% endif %}
+                                                </div>
+                                            </td>
+                                        </tr>
+                                    {% empty %}
+                                        <tr>
+                                            <td colspan="8" class="text-center text-muted py-10">
+                                                <i class="fa-solid fa-inbox fs-2x d-block mb-3 opacity-50"></i>
+                                                {% trans "Henüz demo mağaza yok." %}
+                                            </td>
+                                        </tr>
+                                    {% endfor %}
+                                    </tbody>
+                                </table>
+                            </div>
+                        </div>
+                    </div>
+
+                </div>
+            </div>
+        </div>
+    </div>
+    {% csrf_token %}
+{% endblock body %}
+
+{% block footer %}
+    <script>
+        (function () {
+            var csrfEl = document.querySelector('[name=csrfmiddlewaretoken]');
+            if (!csrfEl) return;
+            var CSRF = csrfEl.value;
+            var T = {
+                day: '{% tjs "gün" %}',
+                activeDemo: '{% tjs "Aktif Demo" %}',
+                extendTitle: '{% tjs "Süreyi Uzat" %}',
+                expiredHint: '{% tjs "Süre dolmuş: yeni bitiş şu andan itibaren hesaplanır ve giriş yeniden açılır." %}',
+                activeHint: '{% tjs "Süre dolmamış: gün sayısı mevcut bitiş tarihine eklenir." %}',
+                customDays: '{% tjs "Özel gün sayısı" %}',
+                extend: '{% tjs "Uzat" %}',
+                cancel: '{% tjs "Vazgeç" %}',
+                daysRange: '{% tjs "Gün sayısı izin verilen aralıkta olmalı." %}',
+                extended: '{% tjs "Demo süresi uzatıldı" %}',
+                newEnd: '{% tjs "Yeni bitiş" %}',
+                left: '{% tjs "Kalan Süre" %}',
+                creds: '{% tjs "Giriş Bilgileri" %}',
+                username: '{% tjs "Kullanıcı adı" %}',
+                password: '{% tjs "Şifre" %}',
+                loginUrl: '{% tjs "Giriş adresi" %}',
+                end: '{% tjs "Bitiş Tarihi" %}',
+                sendWa: '{% tjs "WhatsApp ile Gönder" %}',
+                close: '{% tjs "Kapat" %}',
+                error: '{% tjs "Hata" %}',
+                failed: '{% tjs "İşlem tamamlanamadı." %}',
+                rotateQ: '{% tjs "Yeni şifre üretilsin mi?" %}',
+                rotateText: '{% tjs "Kuyumcunun mevcut şifresi geçersiz olacak." %}',
+                rotateYes: '{% tjs "Evet, yenile" %}',
+                rotated: '{% tjs "Yeni Şifre Üretildi" %}',
+                mailSent: '{% tjs "E-posta Gönderildi" %}',
+                mailFail: '{% tjs "E-posta gönderilemedi" %}',
+                mailFailHint: '{% tjs "Bilgileri WhatsApp ile paylaşabilirsiniz." %}',
+                noWa: '{% tjs "WhatsApp bağlantısı oluşturulamadı." %}'
+            };
+
+            function esc(v) {
+                return String(v == null ? '' : v)
+                    .replace(/&/g, '&amp;').replace(/</g, '&lt;')
+                    .replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+            }
+
+            var EXT_PRESETS = [{% for d in extend_presets %}{{ d }}{% if not forloop.last %}, {% endif %}{% endfor %}];
+            var EXT_MIN = {{ demo_min_days|default:1 }}, EXT_MAX = {{ demo_max_days|default:365 }};
+
+            function fail(msg) {
+                Swal.fire(T.error, msg || T.failed, 'error');
+            }
+
+            function applyExtension(storeId, r) {
+                var row = document.querySelector('tr[data-store="' + storeId + '"]');
+                if (!row) { location.reload(); return; }
+                row.classList.remove('ds-row-expired');
+                var st = row.querySelector('[data-cell="state"]');
+                if (st) st.innerHTML = '<span class="badge badge-light-success fw-bold">' + esc(T.activeDemo) + '</span>';
+                var ex = row.querySelector('[data-cell="expires"]');
+                if (ex) ex.textContent = r.new_expires_at_display || '-';
+                var dd = row.querySelector('[data-cell="days"]');
+                if (dd) dd.innerHTML = '<span class="fw-bold">' + esc(r.days_remaining) + '</span> <span class="text-muted fs-8">' + esc(T.day) + '</span>';
+                var btn = row.querySelector('[data-act="extend"]');
+                if (btn && btn.getAttribute('data-expired') === '1') {
+                    var a = document.getElementById('dsActiveCount');
+                    var x = document.getElementById('dsExpiredCount');
+                    if (a) a.textContent = (parseInt(a.textContent, 10) || 0) + 1;
+                    if (x) x.textContent = Math.max(0, (parseInt(x.textContent, 10) || 0) - 1);
+                }
+                if (btn) btn.setAttribute('data-expired', '0');
+            }
+
+            function openExtend(storeId, title, expired) {
+                var chips = EXT_PRESETS.map(function (d) {
+                    return '<button type="button" class="btn btn-sm btn-light-primary fw-bold' +
+                        (d === 14 ? ' active' : '') + '" data-days="' + d + '">' + d + ' ' + esc(T.day) + '</button>';
+                }).join('');
+                Swal.fire({
+                    title: T.extendTitle,
+                    html:
+                        '<div class="text-start">' +
+                        '<div class="fw-bold mb-1">' + esc(title) + '</div>' +
+                        '<div class="text-muted fs-7 mb-3">' + esc(expired ? T.expiredHint : T.activeHint) + '</div>' +
+                        '<div class="d-flex flex-wrap gap-2 mb-3 ds-ext-chips">' + chips + '</div>' +
+                        '<label class="form-label fs-7">' + esc(T.customDays) + ' (' + EXT_MIN + '-' + EXT_MAX + ')</label>' +
+                        '<input type="number" id="dsExtDays" class="form-control" min="' + EXT_MIN +
+                        '" max="' + EXT_MAX + '" value="14">' +
+                        '</div>',
+                    showCancelButton: true,
+                    confirmButtonText: T.extend,
+                    cancelButtonText: T.cancel,
+                    customClass: {confirmButton: 'btn btn-primary', cancelButton: 'btn btn-light'},
+                    didOpen: function (pop) {
+                        var inp = pop.querySelector('#dsExtDays');
+                        pop.querySelectorAll('.ds-ext-chips [data-days]').forEach(function (b) {
+                            b.addEventListener('click', function () {
+                                pop.querySelectorAll('.ds-ext-chips [data-days]').forEach(function (x) { x.classList.remove('active'); });
+                                b.classList.add('active');
+                                if (inp) inp.value = b.getAttribute('data-days');
+                            });
+                        });
+                    },
+                    preConfirm: function () {
+                        var inp = Swal.getPopup().querySelector('#dsExtDays');
+                        var n = parseInt((inp && inp.value) || '', 10);
+                        if (!isFinite(n) || n < EXT_MIN || n > EXT_MAX) {
+                            Swal.showValidationMessage(T.daysRange + ' (' + EXT_MIN + '-' + EXT_MAX + ')');
+                            return false;
+                        }
+                        return n;
+                    }
+                }).then(function (res) {
+                    if (!res.isConfirmed) return;
+                    var fd = new FormData();
+                    fd.append('extra_days', res.value);
+                    fetch('/stores/demo-extend/' + storeId, {
+                        method: 'POST', body: fd,
+                        headers: {'X-CSRFToken': CSRF, 'X-Requested-With': 'XMLHttpRequest'}
+                    }).then(function (r) { return r.json(); })
+                        .then(function (r) {
+                            if (r.error) { fail(r.error_msg); return; }
+                            applyExtension(storeId, r);
+                            Swal.fire({
+                                icon: 'success',
+                                title: T.extended,
+                                html: esc(T.newEnd) + ': <b>' + esc(r.new_expires_at_display) + '</b><br>' +
+                                    esc(T.left) + ': <b>' + esc(r.days_remaining) + ' ' + esc(T.day) + '</b>'
+                            });
+                        }).catch(function () { fail(); });
+                });
+            }
+
+            function post(storeId, action) {
+                var fd = new FormData();
+                fd.append('action', action);
+                return fetch('/stores/demo-stores/' + storeId + '/credentials', {
+                    method: 'POST',
+                    body: fd,
+                    headers: {'X-CSRFToken': CSRF, 'X-Requested-With': 'XMLHttpRequest'}
+                }).then(function (r) { return r.json(); });
+            }
+
+            function openWa(r) {
+                if (r.whatsapp_url) window.open(r.whatsapp_url, '_blank', 'noopener');
+            }
+
+            function showCreds(r, titleText) {
+                Swal.fire({
+                    icon: 'success',
+                    title: titleText || T.creds,
+                    html:
+                        '<div style="text-align:left;font-size:.95rem;line-height:1.9">' +
+                        '<div><b>' + esc(T.username) + ':</b> <code>' + esc(r.username || '-') + '</code></div>' +
+                        '<div><b>' + esc(T.password) + ':</b> <code>' + esc(r.password || '-') + '</code></div>' +
+                        '<div><b>' + esc(T.loginUrl) + ':</b> <code>' + esc(r.login_url || '-') + '</code></div>' +
+                        '<div><b>' + esc(T.end) + ':</b> ' + esc(r.expires_at_display || '-') + '</div>' +
+                        '</div>',
+                    showCancelButton: true,
+                    confirmButtonText: '<i class="fa-brands fa-whatsapp"></i> ' + esc(T.sendWa),
+                    cancelButtonText: T.close,
+                    customClass: {confirmButton: 'btn btn-success', cancelButton: 'btn btn-light'}
+                }).then(function (res) { if (res.isConfirmed) openWa(r); });
+
+                var cell = document.querySelector('[data-pass-cell="' + r.store_uuid + '"]');
+                if (cell && r.password) {
+                    cell.textContent = r.password;
+                    cell.classList.remove('ds-pass-hidden');
+                }
+            }
+
+            document.querySelectorAll('[data-act]').forEach(function (btn) {
+                btn.addEventListener('click', function () {
+                    var storeId = btn.getAttribute('data-store');
+                    var act = btn.getAttribute('data-act');
+                    if (!storeId) return;
+
+                    if (act === 'extend') {
+                        openExtend(storeId, btn.getAttribute('data-title') || '', btn.getAttribute('data-expired') === '1');
+                        return;
+                    }
+
+                    if (act === 'rotate') {
+                        Swal.fire({
+                            icon: 'warning',
+                            title: T.rotateQ,
+                            text: T.rotateText,
+                            showCancelButton: true,
+                            confirmButtonText: T.rotateYes,
+                            cancelButtonText: T.cancel,
+                            customClass: {confirmButton: 'btn btn-danger', cancelButton: 'btn btn-light'}
+                        }).then(function (res) {
+                            if (!res.isConfirmed) return;
+                            post(storeId, 'rotate').then(function (r) {
+                                if (r.error) { fail(r.error_msg); return; }
+                                showCreds(r, T.rotated);
+                            }).catch(function () { fail(); });
+                        });
+                        return;
+                    }
+
+                    post(storeId, act === 'resend' ? 'resend' : 'show').then(function (r) {
+                        if (r.error) { fail(r.error_msg); return; }
+                        if (act === 'wa') {
+                            if (r.whatsapp_url) openWa(r); else fail(T.noWa);
+                            return;
+                        }
+                        if (act === 'resend' && !r.email_sent) {
+                            Swal.fire({
+                                icon: 'warning',
+                                title: T.mailFail,
+                                html: esc(T.mailFailHint),
+                                showCancelButton: true,
+                                confirmButtonText: '<i class="fa-brands fa-whatsapp"></i> WhatsApp',
+                                cancelButtonText: T.close,
+                                customClass: {confirmButton: 'btn btn-success', cancelButton: 'btn btn-light'}
+                            }).then(function (res) { if (res.isConfirmed) openWa(r); });
+                            return;
+                        }
+                        showCreds(r, act === 'resend' ? T.mailSent : T.creds);
+                    }).catch(function () { fail(); });
+                });
+            });
+        })();
+    </script>
+{% endblock footer %}

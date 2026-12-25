@@ -1,5 +1,6 @@
 # FILE: apps/stores/services.py
 from decimal import Decimal, ROUND_HALF_UP
+from django.utils.translation import gettext as _kpt
 from django.db import transaction
 from apps.products.models import Products
 from apps.stores.access import price_products
@@ -255,7 +256,7 @@ def auto_create_store_from_proposal(proposal):
         city=company.city or None,
         district=company.district or None,
         postal_code=company.postal_code or None,
-        country=company.country or "Türkiye",
+        country=company.country or "Deutschland",
         is_active=False,
     )
 
@@ -343,9 +344,13 @@ def create_demo_store(
     module_ids=None,
     created_by=None,
     duration_days: int = DEMO_DEFAULT_DURATION_DAYS,
+    package=None,
 ):
     """
     FAZ 19 — Fast-Track ana servisi.
+
+    package: yönetici bir paket seçtiyse demo mağaza o paketin ekranlarını görür;
+    seçilmediyse demo paketi kullanılır.
 
     Gölge Lead + Gölge Proposal + Stores(status='DEMO') üretir. Mevcut
     `auto_create_store_from_proposal()` akışını yeniden kullanır; böylece
@@ -374,7 +379,7 @@ def create_demo_store(
 
     if not phone or not business_name:
         return {'store': None, 'proposal': None, 'lead': None,
-                'is_new': False, 'error': 'phone ve business_name zorunlu.'}
+                'is_new': False, 'error': _kpt('Telefon ve firma/mağaza adı zorunludur.')}
 
     duration_days = int(duration_days or DEMO_DEFAULT_DURATION_DAYS)
     if duration_days < 1:
@@ -382,6 +387,8 @@ def create_demo_store(
 
     demo_package = _get_or_resolve_demo_package()
     demo_module = _get_demo_module()
+    selected_package = package if getattr(package, 'pk', None) else None
+    target_package = selected_package or demo_package
 
     # Modül listesi: explicit verilmediyse demo-access modülü kullanılır
     requested_module_ids = list(module_ids) if module_ids else []
@@ -402,22 +409,31 @@ def create_demo_store(
             return {
                 'store': existing_store, 'proposal': None, 'lead': None,
                 'is_new': False,
-                'error': 'Bu firmaya ait zaten aktif/demo bir mağaza var.'
+                'error': _kpt('Bu telefona ait zaten aktif bir demo ya da gerçek bir mağaza var. Demo ise Demo Mağazalar ekranından süresini uzatın.')
             }
 
         # EXPIRED mağaza varsa reaktive et (yeni kayıt açma)
         if existing_store and existing_store.status == 'EXPIRED':
+            from apps.stores.models import DemoStoreExtension
+            old_expires_at, old_status = existing_store.demo_expires_at, existing_store.status
             existing_store.status = 'DEMO'
             existing_store.is_active = True
             existing_store.demo_expires_at = timezone.now() + timezone.timedelta(days=duration_days)
             existing_store.demo_converted_at = None
             existing_store.onboarding_source = 'fast_track'
-            if demo_package:
-                existing_store.package = demo_package
+            if target_package:
+                existing_store.package = target_package
             existing_store.save(update_fields=[
                 'status', 'is_active', 'demo_expires_at',
                 'demo_converted_at', 'onboarding_source', 'package',
             ])
+            DemoStoreExtension.objects.create(
+                store=existing_store, action=DemoStoreExtension.ACTION_REACTIVATE,
+                days=duration_days, old_expires_at=old_expires_at,
+                new_expires_at=existing_store.demo_expires_at, old_status=old_status,
+                new_status=existing_store.status,
+                performed_by=created_by if getattr(created_by, 'pk', None) else None,
+            )
             if requested_module_ids:
                 sync_store_modules(existing_store, requested_module_ids)
             log.info(
@@ -436,7 +452,7 @@ def create_demo_store(
                 phone=phone or None,
                 email=email or None,
                 city=city or None,
-                country='Türkiye',
+                country='Deutschland',
             )
 
         # ── Adım 3: Gölge Lead Oluştur ──
@@ -537,7 +553,7 @@ def create_demo_store(
                 email=email or None,
                 phone=phone or None,
                 city=city or None,
-                country='Türkiye',
+                country='Deutschland',
                 is_active=False,
             )
             if requested_module_ids:
@@ -545,13 +561,13 @@ def create_demo_store(
 
         if not store:
             return {'store': None, 'proposal': proposal, 'lead': lead,
-                    'is_new': False, 'error': 'Mağaza oluşturulamadı.'}
+                    'is_new': False, 'error': _kpt('Mağaza oluşturulamadı.')}
 
         # ── Adım 6: Demo Statüsü Atama ──
         store.status = 'DEMO'
         store.is_active = True
-        if demo_package:
-            store.package = demo_package
+        if target_package:
+            store.package = target_package
         store.demo_expires_at = timezone.now() + timezone.timedelta(days=duration_days)
         store.onboarding_source = 'fast_track'
         store.save(update_fields=[
@@ -726,3 +742,225 @@ def expire_demo_stores():
         )
 
     return {'expired_count': len(expired_ids), 'store_ids': expired_ids}
+
+
+# ─────────────────────────────────────────────────────────────────────────────
+#  DEMO SÜRE UZATMA + DEMO PERSONELİ
+#
+#  Demo mağaza açılırken tek bir personel (mağaza yöneticisi) kullanıcısı açılır,
+#  `secrets` ile güçlü bir parola üretilir; Users.password hash'li, platform
+#  yöneticisi için paylaşılacak kopya DemoStoreAccess'te şifreli tutulur.
+# ─────────────────────────────────────────────────────────────────────────────
+import logging as _demo_logging
+
+_demo_log = _demo_logging.getLogger(__name__)
+
+#: Demo personeline verilecek rol: gerçek mağazalardaki ortak mağaza yöneticisi rolü
+DEMO_ROLE_NAMES = ('Mağaza Admin', 'Mağaza Yöneticisi')
+DEMO_STORE_ROLE_NAME = 'Mağaza Yöneticisi'
+
+
+class DemoExtendError(ValueError):
+    """Uzatma reddedildi; mesaj kullanıcıya gösterilebilir."""
+
+
+def extend_demo_store(store_pk, days, *, performed_by=None):
+    """Demo süresini uzatır; her uzatma DemoStoreExtension'a yazılır.
+
+    - Süre dolmamışsa mevcut bitişe eklenir, dolmuşsa şimdiden başlar.
+    - EXPIRED demo yeniden DEMO olur ve girişe açılır.
+    - Askıya alınmış demo ve demo olmayan (gerçek) mağaza uzatılmaz.
+    Satır kilitlenir; iki eşzamanlı uzatma birbirini ezmez.
+    """
+    from datetime import timedelta
+    from django.utils import timezone
+    from apps.stores.demo_mode import DEMO_MAX_DAYS, DEMO_MIN_DAYS, is_demo_account_store
+    from apps.stores.models import DemoStoreExtension
+
+    try:
+        days = int(days)
+    except (TypeError, ValueError):
+        raise DemoExtendError(_kpt('Geçersiz gün sayısı.'))
+    if days < DEMO_MIN_DAYS or days > DEMO_MAX_DAYS:
+        raise DemoExtendError(_kpt('Uzatma süresi %(min)s ile %(max)s gün arasında olmalıdır.') % {'min': DEMO_MIN_DAYS, 'max': DEMO_MAX_DAYS})
+
+    with transaction.atomic():
+        store = Stores.objects.select_for_update().filter(pk=store_pk, is_deleted=False).first()
+        if store is None:
+            raise DemoExtendError(_kpt('Mağaza bulunamadı.'))
+        if not is_demo_account_store(store):
+            raise DemoExtendError(_kpt('Yalnız demo mağazaların süresi uzatılabilir.'))
+        if store.status == 'SUSPENDED':
+            raise DemoExtendError(_kpt('Bu demo mağaza askıya alınmış; süre uzatma askıyı kaldırmaz.'))
+
+        now = timezone.now()
+        old_expires_at, old_status = store.demo_expires_at, store.status
+        if store.status == 'DEMO' and old_expires_at and old_expires_at > now:
+            new_expires_at = old_expires_at + timedelta(days=days)
+        else:
+            new_expires_at = now + timedelta(days=days)
+
+        update_fields = ['demo_expires_at']
+        store.demo_expires_at = new_expires_at
+        if store.status == 'EXPIRED':
+            store.status = 'DEMO'
+            store.is_active = True
+            update_fields += ['status', 'is_active']
+        store.save(update_fields=update_fields)
+
+        record = DemoStoreExtension.objects.create(
+            store=store, action=DemoStoreExtension.ACTION_EXTEND, days=days,
+            old_expires_at=old_expires_at, new_expires_at=new_expires_at,
+            old_status=old_status, new_status=store.status,
+            performed_by=performed_by if getattr(performed_by, 'pk', None) else None,
+            created_at=now,
+        )
+
+    _demo_log.info("extend_demo_store: store_id=%s +%s gün %s -> %s",
+                   store.store_id, days, old_expires_at, new_expires_at)
+    return record
+
+
+# Karışması kolay karakterler (0/O, 1/l/I) yok: parola telefonda okunup elle yazılabilir.
+_DEMO_PWD_ALPHABET = 'ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnpqrstuvwxyz23456789'
+DEMO_USERNAME_RE = r'^[a-z0-9][a-z0-9._-]{2,29}$'
+
+
+def generate_demo_password(length: int = 10) -> str:
+    """Kriptografik olarak güvenli, okunabilir demo parolası."""
+    import secrets
+    return ''.join(secrets.choice(_DEMO_PWD_ALPHABET) for _ in range(length))
+
+
+def validate_demo_username(raw: str):
+    """Yöneticinin girdiği demo kullanıcı adını doğrular → (ad, hata).
+
+    Boş girdi ('', '') döner: otomatik üretilir. '@' yasak; e-posta biçimli bir
+    kullanıcı adı başkasının e-postayla girişini gölgeleyebilir. Benzersizlik
+    büyük/küçük harf duyarsız ve silinmiş kullanıcılar dahil.
+    """
+    import re
+    from apps.accounts.models import Users
+
+    name = (raw or '').strip().lower()
+    if not name:
+        return '', ''
+    if not re.match(DEMO_USERNAME_RE, name):
+        return name, _kpt('Kullanıcı adı 3-30 karakter olmalı; yalnız küçük harf, rakam, nokta, alt çizgi ve tire içerebilir ve harf/rakamla başlamalıdır.')
+    if Users.objects.filter(username__iexact=name).exists():
+        return name, _kpt('Bu kullanıcı adı zaten kullanımda.')
+    return name, ''
+
+
+def _unique_demo_username(base: str) -> str:
+    """Çakışmayan bir kullanıcı adı üretir."""
+    import re
+    import secrets
+    import uuid as _uuid
+    from apps.accounts.models import Users
+
+    slug = re.sub(r'[^a-z0-9]+', '', (base or '').lower())[:20] or 'demo'
+    if len(slug) < 3:
+        slug = f'demo{slug}'
+    candidate = slug
+    if not Users.objects.filter(username__iexact=candidate).exists():
+        return candidate
+    for _ in range(20):
+        candidate = f"{slug}{secrets.randbelow(9000) + 1000}"
+        if not Users.objects.filter(username__iexact=candidate).exists():
+            return candidate
+    return f"{slug}{_uuid.uuid4().hex[:8]}"
+
+
+def _demo_store_role(store):
+    """Demo personelinin rolü.
+
+    Gerçek mağazalar ortak 'Mağaza Admin' rolünü kullanır; demo da aynısını alır,
+    böylece demo kullanıcı satın alacağı paketin ekranlarını görür (paket havuzu
+    ayrıca mağaza düzeyinde sınırlar). Ortak rol yoksa mağazaya özel bir rol açılır
+    ve yetkileri mağazanın paket havuzuyla doldurulur.
+    """
+    from apps.roles.models import Roles, RoleDetail
+
+    role = (Roles.objects.filter(category='STORE', store__isnull=True, is_active=True,
+                                 is_deleted=False, name__in=DEMO_ROLE_NAMES)
+            .order_by('name').first())
+    if role is not None:
+        return role
+
+    role, _ = Roles.objects.get_or_create(
+        name=DEMO_STORE_ROLE_NAME, category='STORE', store=store,
+        defaults={'is_active': True, 'is_deleted': False},
+    )
+    pool_ids = set(get_store_effective_permission_ids(store) or set())
+    have = set(RoleDetail.objects.filter(role=role).values_list('permission_id', flat=True))
+    RoleDetail.objects.bulk_create(
+        [RoleDetail(role=role, permission_id=pid, status=True) for pid in pool_ids - have],
+        ignore_conflicts=True)
+    RoleDetail.objects.filter(role=role, permission_id__in=pool_ids).update(status=True)
+    return role
+
+
+def ensure_demo_store_personnel(store, *, first_name='', last_name='', email='', phone='',
+                                rotate_password=False, desired_username=''):
+    """Demo mağaza için tek personel kullanıcısını garanti eder.
+
+    rotate_password=True mevcut kullanıcının parolasını yeniler. desired_username
+    yalnız yeni kullanıcı açılırken kullanılır (önce validate_demo_username).
+    E-posta isteğe bağlıdır; boşsa sahte adres üretilmez.
+
+    Döner: {access, user, username, password, created, error}; password düz
+    parola olarak yalnız bu çağrıya döner (ekran/e-posta için).
+    """
+    from apps.accounts.models import Users
+    from apps.stores.models import DemoStoreAccess
+
+    if store is None:
+        return {'access': None, 'user': None, 'username': '', 'password': '',
+                'created': False, 'error': 'store'}
+
+    with transaction.atomic():
+        access, _ = DemoStoreAccess.objects.select_for_update().get_or_create(store=store)
+        user = access.user
+        if user is None or user.is_deleted:
+            user = (Users.objects.filter(store=store, is_deleted=False)
+                    .order_by('date_joined').first())
+
+        raw_password = generate_demo_password()
+        created = False
+        role = _demo_store_role(store)
+
+        if user is None:
+            username = (desired_username or '').strip().lower() or _unique_demo_username(
+                (store.title or '').replace(' ', '') or (store.store_id or 'demo'))
+            user = Users(
+                username=username,
+                email=(email or store.email or '').strip(),
+                first_name=(first_name or '').strip(),
+                last_name=(last_name or '').strip(),
+                mobile_phone=(phone or '').strip() or None,
+                store=store, role=role,
+                is_active=True, is_staff=False, is_superuser=False,
+            )
+            user.set_password(raw_password)
+            user.save()
+            created = True
+        else:
+            if rotate_password or not access.password:
+                user.set_password(raw_password)
+                user.save(update_fields=['password'])
+            else:
+                raw_password = access.password
+            if user.role_id is None:
+                user.role = role
+                user.save(update_fields=['role'])
+
+        access.user = user
+        access.username = user.username
+        access.password = raw_password
+        access.save(update_fields=['user', 'username', 'password_enc', 'updated_at'])
+
+    _demo_log.info("ensure_demo_store_personnel: store_id=%s user=%s created=%s",
+                   store.store_id, user.username, created)
+    return {'access': access, 'user': user, 'username': user.username,
+            'password': raw_password, 'created': created, 'error': None}

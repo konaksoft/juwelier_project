@@ -334,20 +334,22 @@ def add_store(request):
 @login_required(login_url='login')
 def create_demo_store_view(request):
     """
-    POST /stores/create-demo
-    Hızlı Onboarding ile DEMO mağaza açar.
+    GET  /stores/create-demo → form
+    POST /stores/create-demo → DEMO mağaza + tek personel + giriş bilgisi.
+    Yalnız platform yönetimi.
     """
-    if not _can_admin_store(request.user):
+    from apps.stores.demo_mode import DEMO_MAX_DAYS, DEMO_MIN_DAYS, can_manage_demo_stores
+    if not can_manage_demo_stores(request.user):
         return HttpResponseForbidden(_kpt("Yetkiniz bulunmamaktadır."))
 
     if request.method == "GET":
-        context = {
-            "title": "Demo Mağaza Aç",
-            "available_modules": SaaSModule.objects.filter(is_active=True)
-                .exclude(slug='demo-access').order_by('order', 'name'),
+        return render(request, 'management/stores/demo_create.html', {
+            "title": _kpt("Demo Mağaza Aç"),
+            "available_packages": Packages.objects.filter(is_active=True).order_by('is_demo', 'order', 'name'),
             "default_duration": 14,
-        }
-        return render(request, 'management/stores/demo_create.html', context)
+            "demo_min_days": DEMO_MIN_DAYS,
+            "demo_max_days": DEMO_MAX_DAYS,
+        })
 
     if request.method != "POST":
         return JsonResponse({"error": True, "error_msg": _kpt("Geçersiz istek.")})
@@ -358,56 +360,213 @@ def create_demo_store_view(request):
     email         = (request.POST.get("email") or "").strip()
     business_name = (request.POST.get("business_name") or "").strip()
     city          = (request.POST.get("city") or "").strip()
-    module_ids    = request.POST.getlist("module_ids[]") or request.POST.getlist("module_ids")
+    package_id    = (request.POST.get("package_id") or "").strip()
+    username      = (request.POST.get("username") or "").strip()
     duration_days = request.POST.get("duration_days") or 14
 
     if not phone:
-        return JsonResponse({"error": True, "error_msg": "Telefon zorunludur."})
+        return JsonResponse({"error": True, "error_msg": _kpt("Telefon zorunludur.")})
     if not business_name:
         return JsonResponse({"error": True, "error_msg": _kpt("Firma/mağaza adı zorunludur.")})
+    if email:
+        try:
+            from django.core.validators import validate_email
+            validate_email(email)
+        except ValidationError:
+            return JsonResponse({"error": True, "error_msg": _kpt("Geçersiz e-posta adresi.")})
+
+    from apps.stores.services import validate_demo_username
+    username, username_error = validate_demo_username(username)
+    if username_error:
+        return JsonResponse({"error": True, "error_msg": username_error, "field": "username"})
 
     try:
         duration_days = int(duration_days)
     except (TypeError, ValueError):
         duration_days = 14
+    if duration_days < DEMO_MIN_DAYS or duration_days > DEMO_MAX_DAYS:
+        return JsonResponse({"error": True, "error_msg": _kpt("Demo süresi %(min)s ile %(max)s gün arasında olmalıdır.") % {'min': DEMO_MIN_DAYS, 'max': DEMO_MAX_DAYS}})
 
+    selected_package = None
+    if package_id:
+        selected_package = Packages.objects.filter(id=package_id, is_active=True).first()
+        if selected_package is None:
+            return JsonResponse({"error": True, "error_msg": _kpt("Seçilen paket bulunamadı veya pasif.")})
+
+    # Mağaza ve personel tek işlemde: biri olmazsa hiçbiri kalmaz.
+    from django.db import IntegrityError
+    from apps.stores.services import create_demo_store, ensure_demo_store_personnel
+
+    class _Abort(Exception):
+        pass
+
+    result, access_info = {}, {}
     try:
-        from apps.stores.services import create_demo_store
-        result = create_demo_store(
-            first_name=first_name,
-            last_name=last_name,
-            phone=phone,
-            email=email or '',
-            business_name=business_name,
-            city=city or '',
-            module_ids=module_ids or None,
-            created_by=request.user,
-            duration_days=duration_days,
-        )
-    except Exception as exc:
-        log.exception("create_demo_store_view: servis çağrısı başarısız.")
-        return JsonResponse({"error": True, "error_msg": error_text(exc)})
+        with transaction.atomic():
+            result = create_demo_store(
+                first_name=first_name, last_name=last_name, phone=phone, email=email,
+                business_name=business_name, city=city, module_ids=None,
+                created_by=request.user, duration_days=duration_days, package=selected_package,
+            )
+            if result.get('error') or not result.get('store'):
+                raise _Abort()
+            access_info = ensure_demo_store_personnel(
+                result['store'], first_name=first_name, last_name=last_name,
+                email=email, phone=phone, desired_username=username,
+            )
+    except _Abort:
+        return JsonResponse({"error": True, "error_msg": result.get('error') or _kpt("Mağaza oluşturulamadı.")})
+    except IntegrityError:
+        return JsonResponse({"error": True, "field": "username",
+                             "error_msg": _kpt("Bu kullanıcı adı zaten kullanımda.")})
+    except Exception:
+        log.exception("create_demo_store_view: demo açılamadı.")
+        return JsonResponse({"error": True, "error_msg": _kpt("Demo mağaza açılamadı; hiçbir kayıt oluşturulmadı.")})
 
-    if result.get('error'):
-        return JsonResponse({"error": True, "error_msg": result['error']})
-
-    store = result.get('store')
-    if not store:
-        return JsonResponse({"error": True, "error_msg": _kpt("Mağaza oluşturulamadı.")})
+    store = result['store']
+    demo_user = access_info.get('user')
+    if demo_user is not None and (demo_user.email or '').strip():
+        _send_demo_credentials_email(store, {**access_info, 'login_url': _demo_login_url(request)})
 
     write_log(
         request, "Demo",
         f"DEMO MAĞAZA AÇILDI: {store.store_id} | Firma: {business_name} | "
-        f"Süre: {duration_days} gün | Yeni: {result.get('is_new')}"
+        f"Paket: {getattr(store.package, 'code', '-')} | Süre: {duration_days} gün | "
+        f"Kullanıcı: {access_info.get('username')} | Yeni: {result.get('is_new')}"
     )
 
-    return JsonResponse({
+    access = access_info.get('access')
+    payload = _demo_credentials_payload(request, store, access_info)
+    payload.update({
         "result": True,
+        "is_new": bool(result.get('is_new')),
+        "email_given": bool(email),
+        "username_ignored": bool(username) and access_info.get('username') != username,
+        "email_sent": bool(getattr(access, 'email_sent', False)),
+        "email_error": getattr(access, 'email_error', '') or '',
+    })
+    return JsonResponse(payload)
+
+
+# ── Demo giriş bilgisi yardımcıları ──
+
+def _demo_login_url(request) -> str:
+    """Kuyumcuya paylaşılacak giriş adresi: APP_DOMAIN varsa o, yoksa istekten."""
+    from django.conf import settings
+    from django.urls import NoReverseMatch, reverse
+    try:
+        path = reverse('login')
+    except NoReverseMatch:
+        path = '/login/'
+    base = (getattr(settings, 'APP_DOMAIN', '') or '').strip().rstrip('/')
+    if base and '127.0.0.1' not in base and 'localhost' not in base:
+        return f'{base}{path}'
+    try:
+        return request.build_absolute_uri(path)
+    except Exception:
+        return path
+
+
+def _demo_expiry_display(store) -> str:
+    dt = getattr(store, 'demo_expires_at', None)
+    if not dt:
+        return ''
+    try:
+        return timezone.localtime(dt).strftime('%d.%m.%Y')
+    except Exception:
+        return dt.strftime('%d.%m.%Y')
+
+
+def _demo_share_text(store, access_info, login_url: str) -> str:
+    """WhatsApp/kopyala metni, mağazanın dilinde. Parola içerir — yalnız yönetici görür."""
+    from django.utils import translation
+    from apps.settings.language import store_language
+    expires = _demo_expiry_display(store)
+    with translation.override(store_language(store)):
+        lines = [
+            _kpt("Merhaba %(name)s,") % {'name': store.title or ''},
+            "",
+            _kpt("Kuyum Plus demo hesabınız hazır."),
+            "",
+            f"{_kpt('Giriş adresi')}: {login_url}",
+            f"{_kpt('Kullanıcı adı')}: {access_info.get('username', '')}",
+            f"{_kpt('Şifre')}: {access_info.get('password', '')}",
+        ]
+        if expires:
+            lines.append(f"{_kpt('Demo bitiş tarihi')}: {expires}")
+        lines += ["", _kpt("İyi çalışmalar dileriz.")]
+    return "\n".join(lines)
+
+
+def _demo_whatsapp_url(store, share_text: str) -> str:
+    from urllib.parse import quote
+    raw = (getattr(store.company, 'phone', '') or store.phone or '')
+    phone = re.sub(r'\D', '', raw)
+    if phone.startswith('00'):
+        phone = phone[2:]
+    elif phone.startswith('0'):
+        phone = '49' + phone[1:]  # Almanya'da yerel numara 0 ile başlar
+    return f"https://wa.me/{phone}?text={quote(share_text)}" if len(phone) >= 8 \
+        else f"https://wa.me/?text={quote(share_text)}"
+
+
+def _demo_credentials_payload(request, store, access_info) -> dict:
+    """Ekranda gösterilecek giriş bilgisi (parola dahil — yalnız yönetici)."""
+    login_url = _demo_login_url(request)
+    share_text = _demo_share_text(store, access_info, login_url)
+    return {
         "store_id": store.store_id,
         "store_uuid": str(store.id),
+        "package_name": getattr(store.package, 'name', '') or '',
         "expires_at": store.demo_expires_at.isoformat() if store.demo_expires_at else None,
-        "is_new": bool(result.get('is_new')),
-    })
+        "expires_at_display": _demo_expiry_display(store),
+        "username": access_info.get('username', ''),
+        "password": access_info.get('password', ''),
+        "login_url": login_url,
+        "share_text": share_text,
+        "whatsapp_url": _demo_whatsapp_url(store, share_text),
+    }
+
+
+def _send_demo_credentials_email(store, access_info) -> bool:
+    """Giriş bilgisini kuyumcuya e-postayla yollar, sonucu DemoStoreAccess'e yazar.
+
+    EmailService gönderimi arka planda yapar; True "kuyruğa alındı" demektir, teslim
+    garantisi değildir. Bu yüzden ekranda her zaman WhatsApp/kopyala yedeği vardır.
+    """
+    from django.utils.translation import gettext_lazy as _lz
+    access, user = access_info.get('access'), access_info.get('user')
+    if access is None or user is None:
+        return False
+    ok, err = False, ''
+    if not (user.email or '').strip():
+        err = 'no-email'
+    else:
+        try:
+            subject = _lz('Kuyum Plus Demo Hesabınız')
+            ok = bool(EmailService.send(
+                user=user, subject=subject,
+                template_name='management/mail_templates/demo_welcome.html',
+                context={
+                    'subject': subject,
+                    'store_id': store.store_id,
+                    'store_title': store.title or '',
+                    'username': access_info.get('username', ''),
+                    'password': access_info.get('password', ''),
+                    'login_url': access_info.get('login_url', '/login/'),
+                    'expires_display': _demo_expiry_display(store),
+                },
+            ))
+            if not ok:
+                err = 'not-sent'
+        except Exception as exc:
+            log.exception('demo e-posta gönderilemedi: store=%s', store.store_id)
+            err = type(exc).__name__
+    access.email_sent = ok
+    access.email_sent_at = timezone.now() if ok else None
+    access.email_error = '' if ok else err[:255]
+    access.save(update_fields=['email_sent', 'email_sent_at', 'email_error', 'updated_at'])
+    return ok
 
 
 @login_required(login_url='login')
@@ -476,62 +635,145 @@ def demo_convert_view(request, store_id):
 @login_required(login_url='login')
 @require_POST
 def demo_extend_view(request, store_id):
-    """
-    POST /stores/demo-extend/<store_id>
-    DEMO mağazanın süresini uzatır (1-90 gün arası).
-    """
-    if not _can_admin_store(request.user):
+    """POST /stores/demo-extend/<store_id> — demo süresini uzatır (kural: services.extend_demo_store)."""
+    from apps.stores.demo_mode import can_manage_demo_stores, demo_days_left
+    if not can_manage_demo_stores(request.user):
         return HttpResponseForbidden(_kpt("Yetkiniz bulunmamaktadır."))
 
+    from apps.stores.services import DemoExtendError, extend_demo_store
     try:
-        store = Stores.objects.get(id=store_id, is_deleted=False)
-    except Stores.DoesNotExist:
-        return JsonResponse({"error": True, "error_msg": _kpt("Mağaza bulunamadı.")})
+        record = extend_demo_store(store_id, request.POST.get("extra_days"), performed_by=request.user)
+    except DemoExtendError as exc:
+        return JsonResponse({"error": True, "error_msg": str(exc)}, status=400)
+    except Exception:
+        log.exception("demo_extend_view: uzatma başarısız. store=%s", store_id)
+        return JsonResponse({"error": True, "error_msg": _kpt("Süre uzatılamadı; değişiklik yapılmadı.")}, status=500)
 
-    if store.status != 'DEMO':
-        return JsonResponse({
-            "error": True,
-            "error_msg": _kpt("Sadece DEMO statüsündeki mağazalar uzatılabilir.")
-        })
-
-    try:
-        extra_days = int(request.POST.get("extra_days") or 0)
-    except (TypeError, ValueError):
-        return JsonResponse({"error": True, "error_msg": _kpt("Geçersiz gün sayısı.")})
-
-    if extra_days < 1 or extra_days > 90:
-        return JsonResponse({
-            "error": True,
-            "error_msg": _kpt("Uzatma süresi 1 ile 90 gün arasında olmalıdır.")
-        })
-
-    try:
-        with transaction.atomic():
-            base = store.demo_expires_at or timezone.now()
-            # Süresi geçmişse şimdiden başlat
-            if base < timezone.now():
-                base = timezone.now()
-            store.demo_expires_at = base + timedelta(days=extra_days)
-            # Süresi dolmuşsa mağazayı yeniden DEMO'ya çek
-            if not store.is_active:
-                store.is_active = True
-            store.save(update_fields=['demo_expires_at', 'is_active'])
-    except Exception as exc:
-        log.exception("demo_extend_view: uzatma başarısız. store_id=%s", store.store_id)
-        return JsonResponse({"error": True, "error_msg": error_text(exc)})
-
+    store = record.store
     write_log(
         request, "Demo",
-        f"DEMO UZATILDI: {store.store_id} | +{extra_days} gün | "
-        f"Yeni Bitiş: {store.demo_expires_at.isoformat()}"
+        f"DEMO UZATILDI: {store.store_id} | +{record.days} gün | "
+        f"Eski Bitiş: {record.old_expires_at.isoformat() if record.old_expires_at else '-'} | "
+        f"Yeni Bitiş: {record.new_expires_at.isoformat()} | Statü: {record.old_status} → {record.new_status}"
     )
-
     return JsonResponse({
         "result": True,
         "store_id": store.store_id,
-        "new_expires_at": store.demo_expires_at.isoformat(),
-        "days_remaining": store.demo_days_remaining,
+        "store_uuid": str(store.id),
+        "new_expires_at": record.new_expires_at.isoformat(),
+        "new_expires_at_display": _demo_expiry_display(store),
+        "days_remaining": demo_days_left(store),
     })
+
+
+@login_required(login_url='login')
+def demo_stores_view(request):
+    """GET /stores/demo-stores — demo mağaza listesi (yalnız platform yönetimi)."""
+    from apps.stores.demo_mode import (
+        DEMO_MAX_DAYS, DEMO_MIN_DAYS, can_manage_demo_stores, demo_days_left, demo_store_q)
+    from apps.stores.models import DemoStoreAccess, DemoStoreExtension
+    if not can_manage_demo_stores(request.user):
+        return HttpResponseForbidden(_kpt("Yetkiniz bulunmamaktadır."))
+
+    qs = (Stores.objects.filter(is_deleted=False).filter(demo_store_q())
+          .select_related('company', 'package').order_by('-demo_expires_at', '-id'))
+    search = (request.GET.get('q') or '').strip()
+    if search:
+        qs = qs.filter(
+            Q(title__icontains=search) | Q(store_id__icontains=search)
+            | Q(company__title__icontains=search) | Q(company__phone__icontains=search)
+            | Q(email__icontains=search) | Q(demo_access__username__icontains=search))
+    status_filter = (request.GET.get('status') or '').strip().upper()
+
+    stores = list(qs)
+    access_map = {a.store_id: a for a in DemoStoreAccess.objects.filter(store__in=stores).select_related('user')}
+    last_ext = {}
+    for ev in DemoStoreExtension.objects.filter(store__in=stores).select_related('performed_by').order_by('-created_at'):
+        last_ext.setdefault(ev.store_id, ev)
+
+    now = timezone.now()
+    rows = []
+    for store in stores:
+        access = access_map.get(store.id)
+        if store.status == 'SUSPENDED':
+            state = 'SUSPENDED'
+        elif store.status == 'EXPIRED' or (store.demo_expires_at and store.demo_expires_at <= now):
+            state = 'EXPIRED'
+        else:
+            state = 'ACTIVE'
+        rows.append({
+            'store': store,
+            'access': access,
+            'state': state,
+            'days_left': demo_days_left(store, now) if state == 'ACTIVE' else 0,
+            'last_extension': last_ext.get(store.id),
+            'user_email': (getattr(getattr(access, 'user', None), 'email', '') or '').strip(),
+        })
+
+    all_rows = rows
+    if status_filter in ('ACTIVE', 'EXPIRED', 'SUSPENDED'):
+        rows = [r for r in rows if r['state'] == status_filter]
+
+    return render(request, 'management/stores/demo_stores.html', {
+        'title': _kpt('Demo Mağazalar'),
+        'rows': rows,
+        'status_filter': status_filter,
+        'search': search,
+        'total_count': len(all_rows),
+        'active_count': sum(1 for r in all_rows if r['state'] == 'ACTIVE'),
+        'expired_count': sum(1 for r in all_rows if r['state'] == 'EXPIRED'),
+        'extend_presets': (7, 14, 30, 60),
+        'demo_min_days': DEMO_MIN_DAYS,
+        'demo_max_days': DEMO_MAX_DAYS,
+        'packages': Packages.objects.filter(is_active=True, is_demo=False).order_by('order', 'name'),
+    })
+
+
+@login_required(login_url='login')
+@require_POST
+def demo_store_credentials_view(request, store_id):
+    """
+    POST /stores/demo-stores/<store_id>/credentials
+    action=show → bilgileri gösterir; rotate → yeni şifre; resend → e-postayı yeniden yollar.
+    Yanıt parola içerir: yalnız platform yönetimi, yalnız demo mağaza.
+    """
+    from apps.stores.demo_mode import can_manage_demo_stores, is_demo_account_store
+    if not can_manage_demo_stores(request.user):
+        return HttpResponseForbidden(_kpt("Yetkiniz bulunmamaktadır."))
+
+    store = Stores.objects.filter(id=store_id, is_deleted=False).select_related('company', 'package').first()
+    if store is None:
+        return JsonResponse({"error": True, "error_msg": _kpt("Mağaza bulunamadı.")}, status=404)
+    if not is_demo_account_store(store):
+        return JsonResponse({"error": True, "error_msg": _kpt("Bu ekran yalnız demo mağazalar içindir.")}, status=400)
+
+    action = (request.POST.get('action') or 'show').strip().lower()
+    if action not in ('show', 'rotate', 'resend'):
+        return JsonResponse({"error": True, "error_msg": _kpt("Geçersiz istek.")}, status=400)
+
+    try:
+        from apps.stores.services import ensure_demo_store_personnel
+        access_info = ensure_demo_store_personnel(
+            store, email=store.email or '', phone=store.phone or '', rotate_password=(action == 'rotate'))
+    except Exception:
+        log.exception("demo_store_credentials_view: hata store=%s", store.store_id)
+        return JsonResponse({"error": True, "error_msg": _kpt("Giriş bilgileri hazırlanamadı.")}, status=500)
+
+    if action == 'resend':
+        _send_demo_credentials_email(store, {**access_info, 'login_url': _demo_login_url(request)})
+    if action in ('rotate', 'resend'):
+        write_log(request, "Demo", f"DEMO KİMLİK {action.upper()}: {store.store_id} | "
+                                   f"Kullanıcı: {access_info.get('username')}")
+
+    access = access_info.get('access')
+    payload = _demo_credentials_payload(request, store, access_info)
+    payload.update({
+        "result": True,
+        "action": action,
+        "email_sent": bool(getattr(access, 'email_sent', False)),
+        "email_error": getattr(access, 'email_error', '') or '',
+    })
+    return JsonResponse(payload)
 
 
 @login_required

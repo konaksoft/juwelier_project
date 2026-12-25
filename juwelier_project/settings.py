@@ -203,6 +203,15 @@ CELERY_BEAT_SCHEDULE = {
         'options': {'queue': 'juwelier_default'},
     },
 
+    # ==== Demo mağaza süre bitimi ====
+    # Bitiş tarihi geçmiş DEMO mağazaları EXPIRED yapar; giriş ve yetki kapısı bunu
+    # zaten anında uygular, görev statüyü listeye yansıtır.
+    'stores-expire-demo-stores-hourly': {
+        'task': 'stores.expire_demo_stores',
+        'schedule': crontab(minute=20),  # Her saatin 20'sinde
+        'options': {'queue': 'juwelier_default'},
+    },
+
     # ==== FAZ E — Yedekleme Otomasyonu ====
     # Karar 2 (Onaylı): Otomatik yedeklerde include_media=False (DB-only).
     # Haftada 1 kez full (media dahil).

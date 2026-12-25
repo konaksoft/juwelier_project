@@ -164,9 +164,9 @@ def _get_effective_perm_codes(user):
 
     FAZ 19 — Mağaza Yaşam Döngüsü Davranışı:
         store.status == 'DEMO':
-            Yetki kümesi DEMO SaaSModule (slug='demo-access') üzerinden gelir.
-            Demo modülü sistemde yoksa boş set döner; kullanıcı pkg_missing
-            sayfasına yönlendirilir.
+            demo-access modülünün yetkileri ∪ mağazanın standart havuzu (seçilen
+            paket + çekirdek + StoreModule). Bitiş tarihi geçmişse (gece görevi
+            henüz EXPIRED yapmamış olsa bile) boş set döner.
         store.status in ('EXPIRED', 'SUSPENDED'):
             Boş set döner. Tüm işlevsel yetkiler reddedilir; kullanıcı
             "Demo süreniz doldu / mağazanız askıda" sayfasına düşer.
@@ -196,18 +196,24 @@ def _get_effective_perm_codes(user):
 
     # ── FAZ 19: DEMO → yetkiler doğrudan demo-access modülünden gelir ──
     if status == 'DEMO':
+        from apps.stores.demo_mode import is_demo_time_over
+        if is_demo_time_over(store):
+            user._eff_codes = set()
+            return user._eff_codes
         try:
             from apps.crm.packages.models import SaaSModule
+            from apps.stores.services import get_store_effective_permission_ids
+            pool_ids = set(get_store_effective_permission_ids(store) or set())
             demo_module = SaaSModule.objects.filter(
                 slug='demo-access', is_active=True
             ).first()
             if demo_module:
-                demo_perm_ids = demo_module.collect_all_permissions()
-                if demo_perm_ids:
-                    codes = set(
-                        Permission.objects.filter(id__in=demo_perm_ids)
-                        .values_list('code', flat=True)
-                    )
+                pool_ids |= set(demo_module.collect_all_permissions() or [])
+            if pool_ids:
+                codes = set(
+                    Permission.objects.filter(id__in=pool_ids)
+                    .values_list('code', flat=True)
+                )
         except Exception:
             codes = set()
         user._eff_codes = codes

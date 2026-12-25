@@ -135,3 +135,12 @@ def menu_allowed(user, perm_code: str) -> bool:
     # 4. Mağaza personeli + işlevsel kod → sadece efektif havuz
     store_perms = _package_perm_codes(user)
     return perm_code in store_perms
+
+@register.filter
+def can_manage_demos(user) -> bool:
+    """Demo Mağazalar menüsü: yalnız platform yönetimi (demo_mode.can_manage_demo_stores)."""
+    from apps.stores.demo_mode import can_manage_demo_stores
+    try:
+        return can_manage_demo_stores(user)
+    except Exception:
+        return False

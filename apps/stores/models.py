@@ -298,3 +298,99 @@ class StorePriceCache(models.Model):
 
     class Meta:
         db_table = 'StorePriceCache'
+
+
+# ─────────────────────────────────────────────────────────────────────────────
+#  DEMO MAĞAZA ERİŞİM BİLGİSİ
+#  Demo mağaza açılırken üretilen tek personel kullanıcısının giriş bilgisi.
+#  Users.password her zaman hash'lidir; buradaki kopya yalnız demo mağazalar
+#  içindir ve SECRET_KEY'den türetilen Fernet anahtarıyla ŞİFRELİ tutulur, böylece
+#  platform yöneticisi bilgileri tekrar paylaşabilir. Gerçek mağazalarda kullanılmaz.
+# ─────────────────────────────────────────────────────────────────────────────
+class DemoStoreAccess(models.Model):
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    store = models.OneToOneField(
+        Stores, on_delete=models.CASCADE, related_name='demo_access',
+        verbose_name=_lazy('Demo Mağaza'),
+    )
+    user = models.ForeignKey(
+        'accounts.Users', on_delete=models.SET_NULL, null=True, blank=True,
+        related_name='demo_access_records', verbose_name=_lazy('Demo Personeli'),
+    )
+    username = models.CharField(_lazy('Kullanıcı Adı'), max_length=150, blank=True, default='')
+    password_enc = models.TextField(_lazy('Şifreli Parola'), blank=True, default='')
+    email_sent = models.BooleanField(_lazy('E-posta Gönderildi'), default=False)
+    email_sent_at = models.DateTimeField(_lazy('E-posta Zamanı'), null=True, blank=True)
+    email_error = models.CharField(_lazy('E-posta Hatası'), max_length=255, blank=True, default='')
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        db_table = 'DemoStoreAccess'
+        verbose_name = _lazy('Demo Mağaza Erişimi')
+        verbose_name_plural = _lazy('Demo Mağaza Erişimleri')
+
+    def __str__(self):
+        return f"{self.store_id} — {self.username or '-'}"
+
+    @staticmethod
+    def _fernet():
+        import base64
+        import hashlib
+        from cryptography.fernet import Fernet
+        from django.conf import settings as _s
+        secret = getattr(_s, 'SECRET_KEY', '') or ''
+        if not secret:
+            raise ValueError('SECRET_KEY tanımlı değil.')
+        key = base64.urlsafe_b64encode(hashlib.sha256(('demo-access:' + secret).encode()).digest())
+        return Fernet(key)
+
+    @property
+    def password(self) -> str:
+        """Çözülmüş parola; çözülemezse boş döner."""
+        if not self.password_enc:
+            return ''
+        try:
+            return self._fernet().decrypt(self.password_enc.encode()).decode()
+        except Exception:
+            return ''
+
+    @password.setter
+    def password(self, raw: str):
+        self.password_enc = self._fernet().encrypt(raw.encode()).decode() if raw else ''
+
+
+# ─────────────────────────────────────────────────────────────────────────────
+#  DEMO SÜRE KAYDI — demo bitiş tarihini değiştiren her işlem bir satır bırakır.
+#  Yalnız eklenir; güncellenmez, silinmez.
+# ─────────────────────────────────────────────────────────────────────────────
+class DemoStoreExtension(models.Model):
+    ACTION_EXTEND = 'EXTEND'
+    ACTION_REACTIVATE = 'REACTIVATE'
+    ACTION_CHOICES = [
+        (ACTION_EXTEND, _lazy('Süre Uzatma')),
+        (ACTION_REACTIVATE, _lazy('Yeniden Açma')),
+    ]
+
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    store = models.ForeignKey(
+        Stores, on_delete=models.CASCADE, related_name='demo_extensions',
+        verbose_name=_lazy('Demo Mağaza'),
+    )
+    action = models.CharField(max_length=12, choices=ACTION_CHOICES, default=ACTION_EXTEND)
+    days = models.PositiveIntegerField(_lazy('Eklenen Gün'))
+    old_expires_at = models.DateTimeField(_lazy('Eski Bitiş'), null=True, blank=True)
+    new_expires_at = models.DateTimeField(_lazy('Yeni Bitiş'))
+    old_status = models.CharField(max_length=20, blank=True, default='')
+    new_status = models.CharField(max_length=20, blank=True, default='')
+    performed_by = models.ForeignKey(
+        'accounts.Users', on_delete=models.SET_NULL, null=True, blank=True,
+        related_name='demo_extensions_performed', verbose_name=_lazy('İşlemi Yapan'),
+    )
+    created_at = models.DateTimeField(default=timezone.now, db_index=True)
+
+    class Meta:
+        db_table = 'DemoStoreExtension'
+        verbose_name = _lazy('Demo Süre Kaydı')
+        verbose_name_plural = _lazy('Demo Süre Kayıtları')
+        ordering = ['-created_at']
