@@ -359,7 +359,7 @@ def _revert_process_stock(p: Process, user) -> dict:
                 Products.objects.filter(id=p.product.id).update(
                     gram=_Greatest(_F('gram') - _gram_dec, Decimal('0')),
                 )
-            elif tx_type == 'SALE':
+            elif tx_type in ('SALE', 'SUPPLIER_RETURN'):
                 Products.objects.filter(id=p.product.id).update(
                     gram=_F('gram') + _gram_dec,
                 )
@@ -384,7 +384,7 @@ def _revert_process_stock(p: Process, user) -> dict:
     # PURCHASE iptalinde zaten False olduğundan dokunmuyoruz.
     # ────────────────────────────────────────────────────────────────
     try:
-        if tx_type in ('SALE', 'ORDER_IN'):
+        if tx_type in ('SALE', 'ORDER_IN', 'SUPPLIER_RETURN'):
             Products.objects.filter(
                 id=p.product.id,
                 is_completed=True,
@@ -401,6 +401,17 @@ def _revert_process_stock(p: Process, user) -> dict:
     # bunlar idempotent yan etkiler; ana stok reversal başarısı zaten
     # yukarıdaki bloklarda set edildi.
     return result
+
+
+def _wholesale_line_payment_ids(p: Process) -> list:
+    """Toptan fişteki tek kasa satırının ödemesi; ürün satırının ödemesi yoktur."""
+    if p.bank_account_id is None:
+        return []
+    from apps.process.wholesale_engine import is_out
+    return list(Payment.objects.filter(
+        process_no=p.process_no, is_cancelled=False, bank_account_id=p.bank_account_id, is_output=is_out(p),
+    ).filter(Q(currency_amount=p.amount) | Q(currency_amount__isnull=True, amount=p.amount))
+        .values_list('pk', flat=True)[:1])
 
 
 def _mark_process_canceled(p: Process) -> None:
@@ -1213,10 +1224,11 @@ def cancel_row(request):
                                     )
 
                     # --- FAZ 15: Payment Rollback ---
-                    _cancelled_payment_count = Payment.objects.filter(
-                        process_no=p.process_no,
-                        is_cancelled=False,
-                    ).update(
+                    _payments = Payment.objects.filter(process_no=p.process_no, is_cancelled=False)
+                    if p.process_type == 'WHOLESALE':
+                        # Fişteki her kasa satırının kendi ödemesi vardır; diğerlerine dokunulmaz.
+                        _payments = _payments.filter(pk__in=_wholesale_line_payment_ids(p))
+                    _cancelled_payment_count = _payments.update(
                         is_cancelled=True,
                         cancelled_at=timezone.now(),
                     )
@@ -1313,6 +1325,7 @@ def cancel_row(request):
                                 p.id, getattr(p.product, 'id', None),
                             )
 
+            _sync_wholesale_receipt(request, p.process_no)
             return JsonResponse({"result": True, "msg": _kpt("Ürün işlemi iptal edildi.")})
 
         # =========================================================
@@ -1371,8 +1384,13 @@ def cancel_row(request):
 
                         if meta_data and supplier_obj:
                             f_cur = str(meta_data.get("from_cur", ""))
-                            f_amt = Decimal(str(meta_data.get("from_amt", "0")))
                             orig_tx_type = meta_data.get("tx_type")  # Asıl kaynağın yönü (ENTRY veya EXIT)
+                            # Eski sürüm kapatma satırını tüketirdi; yalnız tüketilen kısım geri yazılır.
+                            # Hâlâ aktif olan kısım aşağıda pasifleşince kendiliğinden geri döner.
+                            f_amt = Decimal(str(meta_data.get("from_amt", "0"))) - sum(
+                                (r.amount_value for r in group_rows
+                                 if r.is_active and r.currency == f_cur and r.transaction_type != orig_tx_type),
+                                Decimal('0'))
 
                             if f_cur and f_amt > 0 and orig_tx_type:
                                 # Kayıp bakiyeyi sisteme "İptal İadesi" olarak geri ekliyoruz
@@ -1392,6 +1410,7 @@ def cancel_row(request):
                     ).update(is_active=False)
 
                 if updated_count > 0:
+                    _sync_wholesale_receipt(request, target_process_no)
                     return JsonResponse(
                         {"result": True, "msg": _kpt('İşlem grubu temizlendi (%(updated_count)s satır).') % {'updated_count': updated_count}})
                 else:
@@ -1435,7 +1454,11 @@ def cancel_group(request):
     pn = (request.POST.get("process_no") or "").strip()
     if not pn:
         return JsonResponse({"result": False, "error_msg": _kpt("İşlem Numarası zorunlu.")}, status=400)
+    return cancel_process_group(request, pn)
 
+
+def cancel_process_group(request, pn):
+    """Bir işlem numarasının stok, kasa ve cari hareketlerini tek işlemde geri alır (yetki çağırandadır)."""
     # Kayıtları Bul
     rows = list(scope_to_store(Process.objects.filter(process_no=pn), request.user))
     ledger_rows = list(scope_to_store(
@@ -1676,7 +1699,15 @@ def cancel_group(request):
             "stock_reversal_failed": True,
         }, status=409)
 
+    _sync_wholesale_receipt(request, pn)
     return JsonResponse({"result": True, "count": len(rows) + len(ledger_rows)})
+
+
+def _sync_wholesale_receipt(request, process_no):
+    from apps.process.wholesale_engine import sync_status
+    store = _current_store(request)
+    if store and process_no:
+        sync_status(process_no, store.pk)
 
 
 # Yardımcı fonksiyonlar

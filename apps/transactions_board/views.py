@@ -83,20 +83,9 @@ def wholesale_index_view(request):
 
     context['title'] = 'Toptan İşlem'
 
-    # FAZ 21: Toptancı ekranına kasa listesi ekle (Kasa Seçimi dropdown için)
-    import json
-    from apps.banking.models import BankAccount
-    store = context.get('store')
-    bank_accounts_list = []
-    if store:
-        ba_qs = BankAccount.objects.filter(
-            store=store, is_deleted=False, is_active=True,
-        ).values('id', 'name', 'account_type', 'currency')
-        bank_accounts_list = list(ba_qs)
-        # UUID'leri string'e çevir
-        for ba in bank_accounts_list:
-            ba['id'] = str(ba['id'])
-    context['bank_accounts_json'] = json.dumps(bank_accounts_list)
+    from apps.process.models import WholesaleReceipt
+    context['ws_kinds'] = [[value, str(label)] for value, label in WholesaleReceipt.Kind.choices]
+    context['ws_statuses'] = [[value, str(label)] for value, label in WholesaleReceipt.Status.choices]
 
     return render(request, 'management/transactions_board/wholesale_index.html', context)
 
