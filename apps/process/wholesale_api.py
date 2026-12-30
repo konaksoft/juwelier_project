@@ -440,6 +440,30 @@ def _detail(receipt):
     return data
 
 
+def _invoice(user, receipt, lines):
+    """Detay penceresinin fatura sekmesi. Yalnız kendi satışımıza fatura kesilir; alışın faturasını tedarikçi keser."""
+    from apps.invoices import services
+    from apps.invoices.models import Invoice
+    sold = [line for line in lines if line['type'] == 'SALE' and not line['cash']]
+    if not sold:
+        return {'state': 'NONE'}
+    if user.store_id != receipt.store_id or not has_menu(user, services.MENU_BANK):
+        return {'state': 'DENIED'}
+    documents = Invoice.objects.filter(store=receipt.store, process_no=receipt.process_no).defer('pdf', 'xml')
+    data = {'state': 'READY', 'documents': [{
+        'label': d.get_kind_display(), 'no': d.number or '—', 'status': d.get_status_display(),
+        'at': f'{d.issue_date:%d.%m.%Y}' if d.issue_date else '', 'total': _num(d.total),
+        'url': reverse('invoices:detail', args=[d.pk]), 'stale': services.sale_is_cancelled(d),
+    } for d in documents.order_by('created_at')]}
+    live = [line for line in sold if not line['canceled']]
+    if not live or services.active_invoice(receipt.store, receipt.process_no):
+        return data
+    # Hasla fiyatlanan satırın para tutarı yoktur; fatura tutarını kullanıcı belirler.
+    priced = services.sale_rows(receipt.store, receipt.process_no).count()
+    data['can_draft'], data['unpriced'] = priced == len(live), priced != len(live)
+    return data
+
+
 @_screen
 @require_GET
 def ws_receipt(request, pk):
@@ -452,6 +476,7 @@ def ws_receipt(request, pk):
         text = _('%(store)s, işlem fişiniz %(no)s: %(link)s') % {
             'store': receipt.store.title or '', 'no': receipt.process_no, 'link': link}
         phone = whatsapp_phone(receipt.supplier.phone) if receipt.supplier else ''
+        data['invoice'] = _invoice(request.user, receipt, data['lines'])
         data.update(share=link, whatsapp=f'https://wa.me/{phone}?{urlencode({"text": text}, quote_via=quote)}')
     return JsonResponse({'result': True, 'receipt': data})
 

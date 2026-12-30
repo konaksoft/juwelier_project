@@ -1,13 +1,14 @@
 """Toptan işlem ekranının uçları: uçtan uca akış, mağaza izolasyonu ve yetki."""
 import json
 import tempfile
+from unittest.mock import patch
 
 from django.test import override_settings
 from django.urls import reverse
 
 from apps.backups.services import BackupService
 from apps.crm.packages.models import PackagePermissionMatrix
-from apps.process import wholesale_engine as eng
+from apps.process import wholesale_api, wholesale_engine as eng
 from apps.process.models import WholesaleReceipt
 from apps.process.tests_wholesale_engine import WholesaleTestCase
 from apps.roles.models import Permission, RoleDetail
@@ -62,6 +63,33 @@ class ApiTests(WholesaleTestCase):
         self.client.logout()
         self.assertContains(self.client.get(detail['share']), detail['no'])
         self.assertEqual(self.client.get(detail['share'][:-2]).status_code, 404)
+
+    def test_invoice_tab(self):
+        def deal(*prices, direction='OUT'):
+            rid = self._do('open', supplier_id=self.sup.pk)['receipt']['id']
+            for price in prices:
+                self._do('goods', receipt_id=rid, product_id=self.gram.pk, direction=direction, gram='10', mileage='750',
+                         **({'price_currency': 'EUR', 'price': price} if price else {}))
+            return self._do('complete', receipt_id=rid)['receipt']['id']
+
+        def tab(rid):
+            return self._get('receipt', rid)['receipt']['invoice']
+
+        self.assertEqual(tab(deal(None, None, None, None, direction='IN')), {'state': 'NONE'})
+        # Has fiyatlı satırın para tutarı yok: eksik tutarlı taslak önerilmez.
+        for prices in ((None,), ('900', None)):
+            self.assertEqual({k: v for k, v in tab(deal(*prices)).items() if k != 'state'},
+                             {'documents': [], 'can_draft': False, 'unpriced': True})
+        rid = deal('900')
+        self.assertTrue(tab(rid)['can_draft'])
+        receipt = WholesaleReceipt.objects.get(pk=rid)
+        self.client.post(reverse('invoices:from-sale'), {'process_no': receipt.process_no})
+        shown = tab(rid)
+        self.assertNotIn('can_draft', shown)
+        self.assertEqual([d['total'] for d in shown['documents']], ['900'])
+        self.assertEqual(self.client.get(shown['documents'][0]['url']).status_code, 200)
+        with patch('apps.process.wholesale_api.has_menu', return_value=False):
+            self.assertEqual(wholesale_api._invoice(self.user, receipt, [{'type': 'SALE', 'cash': False}]), {'state': 'DENIED'})
 
     def test_pools_groups_and_filters(self):
         rid = self._do('open', supplier_id=self.sup.pk, date='2020-02-03')['receipt']['id']

@@ -745,6 +745,29 @@
     const tone = value => (value < 0 ? 'wtd-tone-debt' : value > 0 ? 'wtd-tone-credit' : 'wtd-tone-idle');
     const boundText = l => (l.bound ? `${_('Karşılığı')}: ${text(l.bound.amount, l.bound.currency)} (${_('kur')} ${fmt(l.bound.rate)})` : '');
     const stockSign = l => (l.out ? '−' : '+');
+    function detailTab(invoice) {
+        [['wtdTabReceipt', 'wtdPaneReceipt', !invoice], ['wtdTabInvoice', 'wtdPaneInvoice', invoice]].forEach(([tab, pane, active]) => {
+            $id(tab).classList.toggle('is-active', active);
+            $id(tab).setAttribute('aria-selected', active);
+            $id(pane).classList.toggle('is-active', active);
+        });
+    }
+    function detailInvoice(r) {
+        const inv = r.invoice || {state: 'NONE'}, tab = $id('wtdTabInvoice');
+        tab.disabled = inv.state !== 'READY';
+        tab.title = inv.state === 'NONE' ? _('Bu kayıt türünde fatura kesilmez; fatura yalnız verdiğimiz mal içindir.') : inv.state === 'DENIED' ? _('Fatura için yetkiniz yok.') : '';
+        detailTab(false);
+        if (tab.disabled) return html('wtdInvoice', '');
+        const row = (k, v) => (v ? `<div class="wtd-inv-row"><span>${esc(k)}</span><b>${esc(v)}</b></div>` : '');
+        const link = (url, name, title) => `<a class="wtd-inv-link" href="${esc(url)}" target="_blank" rel="noopener">${icon(name)} ${esc(title)}</a>`;
+        const info = message => `<div class="wtd-empty" style="padding:.4rem 0">${esc(message)}</div>`;
+        let box = inv.documents.map(d => `<div class="wtd-inv-doc">${row(_('Belge'), d.label)}${row(_('Belge No'), d.no)}${row(_('Tarih'), d.at)}${row(_('Durum'), d.status)}${row(_('Tutar'), text(d.total, 'EUR'))}
+            ${d.stale ? info(_('Satış iptal edilmiş; faturanın da iptal edilmesi gerekir.')) : ''}${link(d.url, 'fa-arrow-up-right-from-square', _('Belgeyi Aç'))}</div>`).join('');
+        if (!inv.documents.length) box += info(_('Bu fiş için henüz fatura düzenlenmemiş.'));
+        if (inv.can_draft) box += `<form method="post" action="${esc(cfg.urls.invoiceFromSale)}" target="_blank"><input type="hidden" name="csrfmiddlewaretoken" value="${esc(cfg.csrf)}"><input type="hidden" name="process_no" value="${esc(r.no)}"><button class="wtd-inv-link">${icon('fa-file-signature')} ${e_('Fatura Hazırla')}</button></form>`;
+        if (inv.unpriced) box += info(_('Fişte hasla fiyatlanmış satır var; para tutarı olmadığı için fatura otomatik hazırlanamaz. Tutarı serbest faturada siz yazın.')) + link(cfg.urls.invoiceNew, 'fa-file-circle-plus', _('Serbest Fatura'));
+        return html('wtdInvoice', box);
+    }
     async function openDetail(id) {
         const r = (await run(null, () => read(receiptUrl(cfg.urls.receipt, id))) || {}).receipt;
         if (!r) return;
@@ -784,6 +807,7 @@
         label('wtdNote', note);
         show('wtdBtnUndo', S.can.cancel && !r.blocked && r.status !== 'DRAFT');
         html('wtdAudit', `${icon('fa-lock')} ${e_('Bu işlem {at} tarihinde {who} tarafından oluşturuldu.', {at: r.at, who: r.employee || '—'})}`);
+        detailInvoice(r);
         $id('wtdBackdrop').classList.add('is-open');
         paper($id('wtdPaper'), r.id);
     }
@@ -821,6 +845,8 @@
         ['wtdBtnX', 'wtdBtnClose', 'wstrBtnX', 'wstrBtnClose'].forEach(id => on(id, 'click', closeAll));
         ['wtdBackdrop', 'wstrBackdrop'].forEach(id => on(id, 'click', event => { if (event.target.id === id) closeAll(); }));
         document.addEventListener('keydown', event => { if (event.key === 'Escape' && document.querySelector('.wtd-backdrop.is-open,.wstr-backdrop.is-open')) { event.stopPropagation(); closeAll(); } }, true);
+        on('wtdTabReceipt', 'click', () => detailTab(false));
+        on('wtdTabInvoice', 'click', () => detailTab(true));
         on('wtdBtnPrint', 'click', () => printFrame('wtdPaper'));
         on('wstrBtnPrint', 'click', () => printFrame('wstrPaper'));
         on('wstrBtnWa', 'click', () => window.open(S.result.whatsapp, '_blank', 'noopener'));
