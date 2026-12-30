@@ -161,6 +161,11 @@ class InvoiceTests(TwoStoreTestCase):
         self.assertTrue(fonts and all('/FontFile2' in f['/FontDescriptor'] for f in fonts))
         self.assertIn('<fx:ConformanceLevel>EN 16931', reader.trailer['/Root']['/Metadata'].get_data().decode())
 
+    def test_cancellation_has_no_negative_zero_tax(self):
+        invoice = services.issue(self.free([(1, '450', TaxTreatment.MARGIN)]).pk, self.store_a)
+        storno = services.cancel(invoice.pk, self.store_a, self.user)
+        self.assertEqual(self.xml(storno, 'ram:ApplicableTradeTax/ram:CalculatedAmount'), ['0.00'])
+
     def test_screens(self):
         self.sale()
         for name in ('index', 'new', 'settings'):

@@ -20,7 +20,8 @@ CENT = Decimal('0.01')
 
 
 def money(value):
-    return Decimal(value).quantize(CENT, rounding=ROUND_HALF_UP)
+    # + 0: iptal faturasında -0.00 oluşmasını önler (EN 16931 BR-E-09 reddeder)
+    return Decimal(value).quantize(CENT, rounding=ROUND_HALF_UP) + 0
 
 
 class TaxTreatment(models.TextChoices):
