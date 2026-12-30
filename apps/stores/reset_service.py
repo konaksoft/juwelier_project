@@ -174,8 +174,9 @@ def count_bucket_a(store):
         pass
 
     try:
-        from apps.process.models import Process, Payment
+        from apps.process.models import Process, Payment, WholesaleReceipt
         counts['Process'] = _safe_count(Process.objects.filter(store=store))
+        counts['WholesaleReceipt'] = _safe_count(WholesaleReceipt.objects.filter(store=store))
         counts['Payment'] = _safe_count(
             Payment.objects.filter(process_group__store=store)
         )
@@ -485,7 +486,8 @@ def delete_bucket_a(store):
 
     # 4. İşlem zinciri (Payment → Process)  ProcessGroup Grup D'de silinir
     try:
-        from apps.process.models import Payment, Process
+        from apps.process.models import Payment, Process, WholesaleReceipt
+        WholesaleReceipt.objects.filter(store=store).delete()
         Payment.objects.filter(process_group__store=store).delete()
         process_nos = list(
             Process.objects.filter(store=store)

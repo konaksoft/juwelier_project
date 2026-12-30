@@ -266,6 +266,15 @@ def has_menu(user, *codes):
     return bool(user.role_id) and role_codes(user).filter(permission__code__in=codes).exists()
 
 
+def user_has_permission(user, code):
+    """`role_required` alt işlem kuralının (Katman 3) sorgu hali."""
+    if user.is_superuser:
+        return True
+    if user.is_staff:
+        return _check_role_detail(user, code)
+    return code in _get_effective_perm_codes(user)
+
+
 def menu_required(*codes):
     """Ekranı ve arkasındaki işlemleri, rolünde bu menülerden biri açık olanlara verir.
 

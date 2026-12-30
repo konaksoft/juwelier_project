@@ -1492,8 +1492,11 @@
                                 class="form-select form-select-sm w-100px ">
                             <option value="">{% trans "Döviz" %}</option>
                             <option value="HS">HS</option>
-                            <option value="TRY">{% trans "TRY" %}</option>
+                            <option value="EUR">EUR</option>
                             <option value="USD">USD</option>
+                            <option value="GBP">GBP</option>
+                            <option value="CHF">CHF</option>
+                            <option value="TRY">{% trans "TRY" %}</option>
                         </select>
                     </div>
                     <div class="table-responsive">
@@ -2277,9 +2280,9 @@
                     },
                     {
                         data: 'transaction_type',
-                        render: function (d) {
+                        render: function (d, type, row) {
                             // Backend'den gelen transaction_type kodlarına göre renklendirme
-                            if (['PURCHASE', 'STOCK_IN', 'ORDER_IN', 'ENTRY'].includes(d))
+                            if (row.direction === 'ENTRY')
                                 return `<span class="badge badge-light-danger fw-bolder px-2 py-1"><i class="bi bi-arrow-down-short text-danger"></i> {% tjs "GİRİŞ" %}</span>`;
                             return `<span class="badge badge-light-success fw-bolder px-2 py-1"><i class="bi bi-arrow-up-short text-success"></i> {% tjs "ÇIKIŞ" %}</span>`;
                         }
@@ -2325,7 +2328,7 @@
                     {
                         data: 'amount_paid_tl',
                         className: 'text-end',
-                        render: d => d > 0 ? `<span class="text-gray-900 fw-bolder">${fmt(d, 2)}</span> <span class="text-muted fs-9">€</span>` : '-'
+                        render: (d, t, r) => d > 0 ? `<span class="text-gray-900 fw-bolder">${fmt(d, 2)}</span> <span class="text-muted fs-9">${kpEscape(r.amount_unit)}</span>` : '-'
                     }
                 ],
                 language: {
@@ -2452,8 +2455,7 @@
                 if (res.process_rows && res.process_rows.length > 0) {
                     const $tb = $('#pdmProcessTbody');
                     res.process_rows.forEach(p => {
-                        const txClass = ['PURCHASE','STOCK_IN','ORDER_IN','ENTRY']
-                                        .includes(p.transaction_type)
+                        const txClass = p.direction === 'ENTRY'
                                         ? 'pdm-pill-entry' : 'pdm-pill-exit';
                         $tb.append(`
                             <tr>

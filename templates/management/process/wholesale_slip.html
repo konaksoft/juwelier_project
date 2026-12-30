@@ -1,0 +1,92 @@
+{% load i18n kp_i18n %}
+<!doctype html>
+{% get_current_language as KP_LC %}<html lang="{{ KP_LC }}">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="robots" content="noindex,nofollow">
+    <meta name="referrer" content="no-referrer">
+    <title>{{ receipt.no }}</title>
+    <style>
+        * { box-sizing: border-box; }
+        body { margin: 0; background: #eef1f5; color: #1e293b; font: 14px/1.5 system-ui, 'Segoe UI', sans-serif; }
+        .slip { max-width: 760px; margin: 24px auto; background: #fff; border-radius: 12px; padding: 32px; }
+        header { display: flex; justify-content: space-between; gap: 24px; border-bottom: 2px solid #1e293b; padding-bottom: 16px; }
+        h1 { font-size: 20px; margin: 0; }
+        h2 { font-size: 14px; margin: 24px 0 8px; }
+        .meta { text-align: right; }
+        .muted { color: #64748b; }
+        .stamp { color: #b91c1c; font-weight: 700; }
+        .scroll { overflow-x: auto; }
+        table { width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums; }
+        th { text-align: left; font-weight: 600; color: #64748b; font-size: 12px; }
+        th, td { padding: 8px 6px; border-bottom: 1px solid #e2e8f0; vertical-align: top; }
+        .n { text-align: right; white-space: nowrap; }
+        button { font: inherit; padding: 8px 20px; border: 0; border-radius: 8px; background: #1e293b; color: #fff; cursor: pointer; }
+        .actions { text-align: center; margin: 0 0 32px; }
+        @media (max-width: 600px) { .slip { margin: 0; border-radius: 0; padding: 20px; } header { flex-direction: column; gap: 8px; } .meta { text-align: left; } }
+        @media print { body { background: #fff; } .slip { margin: 0; padding: 0; max-width: none; } .actions { display: none; } }
+    </style>
+</head>
+<body>
+<main class="slip">
+    <header>
+        <div>
+            <h1>{{ store.title|default:"" }}</h1>
+            <div>{{ receipt.supplier }}{% if receipt.target %} – {{ receipt.target }}{% endif %}</div>
+        </div>
+        <div class="meta">
+            <strong>{{ receipt.kind_label }}</strong><br>
+            {{ receipt.no }}<br>
+            <span class="muted">{{ receipt.at }}</span>
+            {% if receipt.status != 'COMPLETED' %}<br><span class="stamp">{{ receipt.status_label }}</span>{% endif %}
+        </div>
+    </header>
+
+    {% if lines %}
+        <h2>{% trans "Satırlar" %}</h2>
+        <div class="scroll">
+        <table>
+            <thead><tr>
+                <th>{% trans "Açıklama" %}</th><th class="n">{% trans "Adet" %}</th><th class="n">{% trans "Gram" %}</th>
+                <th class="n">{% trans "Milyem" %}</th><th class="n">{% trans "Tutar" %}</th>
+            </tr></thead>
+            <tbody>
+            {% for l in lines %}
+                <tr>
+                    <td>{{ l.name }}<br><span class="muted">{{ l.label }}{% if l.note %} · {{ l.note }}{% endif %}</span></td>
+                    <td class="n">{% if not l.cash and l.piece %}{{ l.piece }}{% endif %}</td>
+                    <td class="n">{% if not l.cash and l.gram != '0' %}{{ l.gram|kp_plain }}{% endif %}</td>
+                    <td class="n">{% if not l.cash and l.mileage != '0' %}{{ l.mileage|kp_plain }}{% endif %}</td>
+                    <td class="n">{% if l.cash %}{{ l.cash_text }}{% if l.cash_currency != l.effect_unit %}<br><span class="muted">{{ l.effect_text }}</span>{% endif %}{% else %}{{ l.effect_text }}{% endif %}</td>
+                </tr>
+            {% endfor %}
+            </tbody>
+        </table>
+        </div>
+    {% endif %}
+
+    {% if exchange %}
+        <h2>{% trans "Çevirme" %}</h2>
+        <p>{{ exchange.from_text }} = {{ exchange.to_text }}
+            <span class="muted">({% trans "Kur" %}: {{ exchange.rate|kp_plain }}{% if exchange.unit == 'kg' %} / kg{% endif %}{% if exchange.factor != '1' %} · × {{ exchange.factor|kp_plain }}{% endif %})</span></p>
+    {% endif %}
+
+    {% if balances and receipt.status == 'COMPLETED' %}
+        <h2>{% trans "Hesap durumu" %}</h2>
+        <div class="scroll">
+        <table>
+            <thead><tr><th>{% trans "Birim" %}</th><th class="n">{% trans "Önceki bakiye" %}</th><th class="n">{% trans "Yeni bakiye" %}</th></tr></thead>
+            <tbody>
+            {% for b in balances %}<tr><td>{{ b.unit }}</td><td class="n">{{ b.before }}</td><td class="n">{{ b.after }}</td></tr>{% endfor %}
+            </tbody>
+        </table>
+        </div>
+        <p class="muted">{% trans "Artı bakiye mağazanın alacağı, eksi bakiye mağazanın borcudur." %}</p>
+    {% endif %}
+    {% if receipt.note %}<h2>{% trans "Not" %}</h2><p>{{ receipt.note }}</p>{% endif %}
+    {% if not public %}<p class="muted">{{ receipt.employee }}</p>{% endif %}
+</main>
+<div class="actions"><button type="button" onclick="window.print()">{% trans "Yazdır" %}</button></div>
+</body>
+</html>
