@@ -162,7 +162,7 @@ def _qty_display(p: Process) -> str:
 
 def update_product_stock(product, transaction_type, quantity_pieces, quantity_weight, waiting_stock, user=None,
                          description=None, process_no=None, unit_cost_hs=Decimal('0.000'),
-                         process_id=None):
+                         process_id=None, unit_cost_eur=None):
     """
     FAZ 3 REFACTORED: Artik dogrudan Inventories tablosuna yazmak yerine
     StockService.record_entry() / record_exit() kullanir.
@@ -233,8 +233,12 @@ def update_product_stock(product, transaction_type, quantity_pieces, quantity_we
         pass
 
     # TL maliyet hesapla
-    unit_cost_eur = Decimal('0.00')
-    if hs_rate_eur > 0 and unit_cost_hs > 0:
+    # unit_cost_eur verilmisse alista fiilen odenen birim tutardir; piyasa kurundan turetilmez.
+    if unit_cost_eur is not None:
+        unit_cost_eur = Decimal(str(unit_cost_eur)).quantize(Decimal('0.01'), rounding=ROUND_HALF_UP)
+    else:
+        unit_cost_eur = Decimal('0.00')
+    if not unit_cost_eur and hs_rate_eur > 0 and unit_cost_hs > 0:
         unit_cost_eur = (Decimal(str(unit_cost_hs)) * hs_rate_eur).quantize(Decimal('0.01'), rounding=ROUND_HALF_UP)
 
     # Reason mapping: description'dan en uygun StockLedger.Reason'i sec

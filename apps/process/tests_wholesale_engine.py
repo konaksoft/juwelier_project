@@ -101,6 +101,19 @@ class EngineTests(WholesaleTestCase):
             eng.complete(receipt.pk, user=self.user)
         self.assertEqual(Process.objects.get(process_no=receipt.process_no).cost_amount_hs, D('6.45'))
 
+    def test_priced_goods_seal_profit(self):
+        def trade(direction, piece, price):
+            receipt = self._draft()
+            eng.add_goods(receipt.pk, user=self.user, data={
+                'product_id': self.watch.pk, 'direction': direction, 'piece': piece,
+                'price_currency': 'EUR', 'price': price})
+            eng.complete(receipt.pk, user=self.user)
+            return Process.objects.get(process_no=receipt.process_no)
+        trade('IN', '2', '3000')
+        trade('IN', '1', '1800')
+        sold = trade('OUT', '1', '2000')
+        self.assertEqual((sold.cost_amount_eur, sold.gross_profit, sold.net_profit), (D('1600'), D('400'), D('400')))
+
     def test_priced_in_currency(self):
         receipt = self._draft()
         eng.add_goods(receipt.pk, user=self.user, data={

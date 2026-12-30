@@ -626,20 +626,33 @@ def _post_stock(p, user, table):
             reweigh(product=p.product, store=p.store, new_gram=p.gram, new_mileage=mileage)
     if not incoming:
         _seal_profit(p, table)
+    paid = p.amount / quantity if incoming and p.ledger_currency and quantity else None
+    before = _stock_of(p) if paid and not p.gram else None
     update_product_stock(
         p.product, 'ENTRY' if incoming else 'EXIT', p.piece, p.gram, False, user, 'Toptan işlem', p.process_no,
-        unit_cost_hs=(p.price_hs or ZERO) / quantity if quantity else ZERO, process_id=p.pk)
+        unit_cost_hs=(p.price_hs or ZERO) / quantity if quantity else ZERO, process_id=p.pk,
+        unit_cost_eur=paid)
+    if before and before.stock_pieces > 0:
+        # Stok servisi ortalamayı gramla kurar; gramsız üründe (saat, pırlanta) adetle kurulur.
+        after = _stock_of(p)
+        total = before.stock_pieces * before.weighted_avg_cost_eur + p.piece * paid
+        after.weighted_avg_cost_eur = quant(total / (before.stock_pieces + p.piece), 'EUR')
+        after.save(update_fields=['weighted_avg_cost_eur'])
     if p.product.barcode and not p.product.is_scrap:
         p.product.is_completed = not incoming
         p.product.save(update_fields=['is_completed'])
+
+
+def _stock_of(p):
+    from apps.stock_management.models import StockSnapshot
+    return StockSnapshot.objects.filter(product=p.product, store=p.store).first()
 
 
 def _seal_profit(p, table):
     """Satış anındaki maliyet ve kâr satıra yazılır; sonraki kur değişimi geçmişi değiştirmez."""
     if p.transaction_type != 'SALE':
         return
-    from apps.stock_management.models import StockSnapshot
-    snap = StockSnapshot.objects.filter(product=p.product, store=p.store).first()
+    snap = _stock_of(p)
     unit = (snap.weighted_avg_cost_hs if snap else None) or ZERO
     if p.product.barcode and p.product.buy_price_hs:
         cost = Decimal(p.product.buy_price_hs)
@@ -648,6 +661,13 @@ def _seal_profit(p, table):
         cost = unit * (p.gram if p.gram > 0 else p.piece)
     rate = table['HS']['sell'] or table['HS']['buy']
     if cost <= 0:
+        # Has değeri olmayan ürün (saat, pırlanta): alışta ödenen ana para tutarı maliyettir.
+        cost_eur = (snap.weighted_avg_cost_eur if snap else ZERO) * p.piece
+        if cost_eur <= 0 and p.product.barcode:
+            cost_eur = Decimal(p.product.buy_price_eur or 0)
+        if cost_eur > 0 and p.ledger_currency:
+            p.cost_amount_eur = quant(cost_eur, 'EUR')
+            p.gross_profit = p.net_profit = quant(p.amount - cost_eur, 'EUR')
         return
     p.cost_amount_hs, p.hs_rate_sale_eur = quant(cost, 'HS'), rate or None
     if rate:
