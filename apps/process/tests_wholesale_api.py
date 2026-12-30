@@ -62,6 +62,39 @@ class ApiTests(WholesaleTestCase):
         self.assertContains(self.client.get(detail['share']), detail['no'])
         self.assertEqual(self.client.get(detail['share'][:-2]).status_code, 404)
 
+    def test_pools_groups_and_filters(self):
+        rid = self._do('open', supplier_id=self.sup.pk, date='2020-02-03')['receipt']['id']
+        good = {'pool': 'SCRAP', 'name': '14 Ayar', 'gram': '10', 'mileage': '585'}
+        self._do('pools', 400, receipt_id=rid, items=[good, {**good, 'gram': '0'}])
+        self._do('pools', 400, receipt_id=rid, items=[])
+        self.assertEqual(self._get('receipt', rid)['receipt']['lines'], [])
+        lines = self._do('pools', receipt_id=rid, items=[
+            good, {'pool': 'BRACELET', 'name': 'Reif', 'gram': '20', 'mileage': '916', 'labor_hs': '0.5'}])['receipt']['lines']
+        self.assertEqual([(x['hs'], x['labor_hs']) for x in lines], [('5.85', '0'), ('18.82', '0.5')])
+        done = self._do('complete', receipt_id=rid)['receipt']
+        self.assertEqual((done['slip_date'], done['group']), ('03.02.2020', 'alis'))
+        self._do('goods', 400, receipt_id=rid, product_id=self.gram.pk, direction='OUT', gram='1')
+        pay = self._do('settle', supplier_id=self.sup.pk, axis='HS', currency='EUR', rate='100', amount='1',
+                       account_id=self.eur.pk)['receipt']
+        rows = {g: [r['no'] for r in self._get('receipts', supplier=self.sup.pk, group=g)['data']]
+                for g in ('alis', 'satis', 'iade', 'cari', 'bagla', 'wm', '')}
+        self.assertEqual(rows, {'alis': [done['no']], 'satis': [], 'iade': [], 'cari': [pay['no']], 'bagla': [],
+                                'wm': [done['no']], '': [pay['no'], done['no']]})
+        row = self._get('receipts', supplier=self.sup.pk, group='cari')['data'][0]
+        self.assertEqual((row['balances'], row['lines'][0]['cash_amount']), ({'HS': ['-24.67', '-23.67']}, '100'))
+
+        def names(**query):
+            return {p['name'] for p in self._get('products', **query)['data']}
+        self.assertEqual(names(group='BRACELET'), {'Reif'})
+        self.assertEqual(len(names(group='SCRAP', stock='1')), 1)
+        self.assertEqual(names(group='PLAIN'), {'Gram', 'Coin', 'Uhr'})
+        self.assertEqual(names(group='PLAIN', stock='1'), set())
+
+    def test_opening_needs_right(self):
+        body = {'supplier_id': self.sup.pk, 'currency': 'EUR', 'amount': '5', 'side': 'PAYABLE'}
+        self._do('opening', 400, **body)
+        self.assertFalse(self._get('state')['can']['opening'])
+
     def test_cancel_everything(self):
         rid = self._receipt()
         self._do('cash', receipt_id=rid, settle=True, axis='EUR', currency='EUR', amount='1800', account_id=self.eur.pk)
