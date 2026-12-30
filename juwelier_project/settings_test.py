@@ -14,6 +14,7 @@ Kural: Bu dosyaya hiçbir zaman gerçek kimlik bilgisi ekleme.
 from __future__ import annotations
 
 from datetime import timedelta
+from decimal import Decimal
 from pathlib import Path
 
 BASE_DIR = Path(__file__).resolve().parent.parent
@@ -79,6 +80,7 @@ INSTALLED_APPS = [
     "apps.supports",
     "apps.chambers",
     "apps.banking",
+    "apps.invoices",
     "apps.stock_management.apps.StockManagementConfig",
     "apps.store_transfers.apps.StoreTransfersConfig",
 ]
@@ -176,6 +178,8 @@ FIRST_DAY_OF_WEEK = 1
 
 CELERY_TIMEZONE = 'Europe/Berlin'
 CELERY_ENABLE_UTC = True
+
+VAT_RATE = Decimal("0.19")
 
 STATIC_URL = "/static/"
 STATICFILES_DIRS = (str(BASE_DIR / "static"),)

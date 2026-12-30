@@ -1,0 +1,25 @@
+{% extends 'management/base.html' %}
+{% load i18n %}
+{% block body %}
+<div class="app-main flex-column flex-row-fluid p-5" id="kt_app_main">
+    {% trans "Fatura Ayarları" as heading %}{% include 'management/invoices/_head.html' %}
+    <form method="post" class="card" novalidate><div class="card-body">{% csrf_token %}
+        <fieldset {% if not can_edit %}disabled{% endif %}><div class="row g-4">
+            {% for field in form %}
+                {% if field.name == 'small_business' %}
+                    <div class="col-12"><label class="form-check form-check-custom gap-2">{{ field }}<span class="form-check-label">{{ field.label }}</span></label>
+                {% else %}
+                    <div class="col-md-6"><label class="form-label" for="{{ field.id_for_label }}">{{ field.label }}</label>{{ field }}
+                {% endif %}
+                {% if field.help_text %}<div class="form-text">{{ field.help_text }}</div>{% endif %}
+                {% for error in field.errors %}<div class="text-danger fs-7">{{ error }}</div>{% endfor %}
+                </div>
+            {% endfor %}
+        </div>
+        <div class="d-flex justify-content-between align-items-center mt-5">
+            <span class="text-muted">{% trans "Numara biçimi:" %} {{ form.number_prefix.value }}-{{ year }}-00001</span>
+            {% if can_edit %}<button class="btn btn-primary">{% trans "Kaydet" %}</button>{% endif %}
+        </div></fieldset>
+    </div></form>
+</div>
+{% endblock body %}

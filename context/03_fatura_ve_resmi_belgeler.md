@@ -1,3 +1,18 @@
+# Almanya Faturası (`apps/invoices`)
+
+> Bu bölüm Almanya sürümünün çalışan fatura modülüdür. Altındaki e-Fatura / GİB notları Türkiye sürümünden kalmadır, bu projede karşılığı yoktur.
+
+- Akış: satış → taslak (`services.draft_from_sale`) → `services.issue` → gerekirse `services.cancel` (Stornorechnung, yeni numara, eksi miktar). Satışa bağlı olmayan boş fatura da yazılabilir.
+- Kesilmiş fatura değişmez ve silinmez: satıcı bilgisi, XML ve PDF kesim anında kayda yazılır. Bir satışın aynı anda tek geçerli faturası olur; numara `Process.invoice_no` alanına yazılır, iptalde temizlenir.
+- Numara: `ön ek-yıl-00001`, mağaza ve yıl başına `InvoiceCounter`. Aynı firmanın şubeleri aynı ön eki kullanamaz.
+- Satıştan gelen tutar KDV dahildir; net tutar ondan bulunur, kuruş farkı `rounding` alanına gider. Fatura toplamı müşterinin ödediğiyle aynı kalır.
+- KDV türleri (`TaxTreatment`): normal %19, §25a fark vergilendirmesi, §25c yatırım altını, §13b KDV alıcıda, §19 küçük işletme. Zorunlu Almanca ibareler `TAX_NOTES` içindedir, çevrilmez.
+- 250 € üstünde alıcının adı ve adresi zorunludur (§33 UStDV).
+- E-fatura: PDF içine gömülü `factur-x.xml` (ZUGFeRD, EN 16931) ve ayrı XRechnung 3.0 dosyası (`einvoice.py`). Resmi doğrulayıcılarla (KoSIT, veraPDF) ve PostgreSQL üzerinde henüz denenmedi.
+- Yetki: ekranlar `ABC1706D`; iptal ve ayarlar ayrıca mağaza yönetimi ister. Yalnız kullanıcının kendi mağazası.
+- Yedek: faturalar yedeğe girer; yedekten sonra kesilmiş fatura varsa geri yükleme durur.
+- Kapsam dışı: TSE (KassenSichV), e-posta ile gönderim, §25a marj kaydı.
+
 ## E-Fatura Genel Kurallar
 
 - `NIHAI_TUKETICI_THRESHOLD_TL = 30,000 TL`
