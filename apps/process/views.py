@@ -675,6 +675,9 @@ def delete(request):
                 is_status='IN_PROGRESS', employee=request.user).exists():
             return JsonResponse({'result': False, 'error': True, 'error_msg':
                                  _('Yalnız kendi tamamlanmamış satışınızı silebilirsiniz.')}, status=403)
+        if selection.filter(customer_order_deliveries__is_reversed=False).exists():
+            return JsonResponse({'result': False, 'error': True, 'error_msg':
+                                 _('Bu satış bir sipariş teslimidir. Lütfen İşlemler ekranından iptal edin.')}, status=400)
         try:
             with _txn.atomic():
                 records = selection.filter(is_deleted=False).select_for_update(of=('self',)).select_related(

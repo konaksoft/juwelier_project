@@ -1,0 +1,537 @@
+{% load i18n kp_i18n %}
+<script>
+(function () {
+    'use strict';
+    const CFG = JSON.parse(document.getElementById('coConfig').textContent);
+    const ROOT = "{% url 'customer_orders:index' %}";
+    const URLS = {list: "{% url 'customer_orders:list' %}", products: "{% url 'customer_orders:products' %}", save: "{% url 'customer_orders:save' %}",
+        customers: "{% url 'customers:get-customers' %}", addCustomer: "{% url 'customers:add' %}"};
+    const BADGE = {CREATED: 'primary', PREPARING: 'warning', READY: 'success', PARTIALLY_DELIVERED: 'info', DELIVERED: 'success', CANCELED: 'danger',
+        WAITING_SUPPLY: 'warning'};
+    const $id = id => document.getElementById(id);
+    const esc = kpEscape;
+    const state = {tab: 'open', order: null, editing: null, key: null, cash: null, paper: '80', customers: null};
+
+    // ------------------------------------------------ yardımcılar
+    const newKey = () => (window.crypto && crypto.randomUUID) ? crypto.randomUUID() : Date.now() + '-' + Math.random().toString(16).slice(2);
+    const modal = id => bootstrap.Modal.getOrCreateInstance($id(id));
+    const money = (value, code) => kpFmtNum(value) + ' ' + (CFG.symbols[code] || code);
+    const amountText = value => kpFmtNum(value).replace(window.KP_THOUS_RE, '');
+    const qtyText = value => Number(value || 0).toLocaleString(window.KP_LOCALE, {maximumFractionDigits: 3, useGrouping: false});
+    const badge = (status, text) => `<span class="badge badge-light-${BADGE[status] || 'secondary'}">${esc(text)}</span>`;
+    const round2 = n => Math.round((n + Number.EPSILON) * 100) / 100;
+
+    // Sunucudaki kuralla aynı: en sağdaki ayırıcı ondalıktır
+    function num(text) {
+        let s = String(text ?? '').replace(/[\s\u00a0]/g, '');
+        if (s.includes(',') && s.includes('.')) {
+            s = s.lastIndexOf(',') > s.lastIndexOf('.') ? s.replace(/\./g, '').replace(',', '.') : s.replace(/,/g, '');
+        } else { s = s.replace(',', '.'); }
+        const n = Number(s);
+        return s && isFinite(n) ? n : 0;
+    }
+
+    function convert(amount, from, to) {
+        const a = Number(CFG.rates[from]), b = Number(CFG.rates[to]);
+        return from === to ? amount : (a > 0 && b > 0 ? round2(amount * a / b) : null);
+    }
+
+    function csrf() {
+        const input = document.querySelector('[name=csrfmiddlewaretoken]');
+        return input ? input.value : '{{ csrf_token }}';
+    }
+
+    function showError(message) {
+        Swal.fire({icon: 'error', title: '{% tjs "Hata" %}', text: message || '{% tjs "Beklenmeyen bir hata oluştu. Lütfen tekrar deneyin." %}', confirmButtonText: '{% tjs "Tamam" %}'});
+    }
+
+    async function api(url, body) {
+        const options = {headers: {'X-Requested-With': 'XMLHttpRequest', 'Accept': 'application/json'}, credentials: 'same-origin'};
+        if (body) Object.assign(options, {method: 'POST', body: JSON.stringify(body),
+            headers: {...options.headers, 'Content-Type': 'application/json', 'X-CSRFToken': csrf()}});
+        let response, data = null;
+        try {
+            response = await fetch(url, options);
+            data = await response.json();
+        } catch (e) { data = null; }
+        if (!response || !response.ok || !data || data.error) {
+            showError(data && (data.error_msg || data.message));
+            return null;
+        }
+        return data;
+    }
+
+    async function send(button, url, body) {
+        button.disabled = true;
+        try {
+            const data = await api(url, body);
+            if (data) {
+                Swal.fire({icon: 'success', text: data.message, timer: 1800, showConfirmButton: false});
+                table.ajax.reload(null, false);
+            }
+            return data;
+        } finally { button.disabled = false; }
+    }
+
+    const actionUrl = (id, name) => `${ROOT}${id}/${name}/`;
+
+    async function confirmBox(title, text, extra) {
+        const answer = await Swal.fire({icon: 'warning', title, text, showCancelButton: true, confirmButtonText: '{% tjs "Evet" %}',
+            cancelButtonText: '{% tjs "Vazgeç" %}', ...extra});
+        return answer;
+    }
+
+    // ------------------------------------------------ liste
+    const table = $('#coTable').DataTable({
+        processing: true, serverSide: true, searching: true, info: false, autoWidth: false, order: [[0, 'desc']], pageLength: 25,
+        lengthMenu: [10, 25, 50, 100], dom: 'rt<"d-flex justify-content-between align-items-center flex-wrap"lp>',
+        language: {url: '/static/management/plugins/custom/datatables/TR.json'},
+        ajax: {
+            url: URLS.list,
+            data: d => { d.tab = state.tab; d.supply = $id('coSupply').value; },
+            dataSrc: json => { showCounts(json); return json.data || []; },
+            error: xhr => { if (xhr.statusText !== 'abort') showError(xhr.responseJSON && xhr.responseJSON.error_msg); },
+        },
+        columns: [
+            {data: null, render: r => `<a href="#" class="fw-bold" data-open="${r.id}">${esc(r.order_no)}</a><span class="co-sub">${esc(r.created_at)}</span>`},
+            {data: null, render: r => `${esc(r.customer)}<span class="co-sub">${esc(r.customer_phone)}</span>`},
+            {data: null, orderable: false, render: r => r.items.map(i => `<div class="${i.status === 'CANCELED' ? 'co-reversed' : ''}">${esc(qtyText(i.quantity))} ${esc(i.unit)} · ${esc(i.name)}</div>`).join('') +
+                (r.item_count > r.items.length ? `<span class="co-sub">+${r.item_count - r.items.length} {% tjs "ürün daha" %}</span>` : '')},
+            {data: null, className: 'num', render: paymentCell},
+            {data: null, render: processCell},
+            {data: null, render: r => badge(r.status, r.status_display)},
+            {data: null, orderable: false, className: 'text-end', render: actionCell},
+        ],
+    });
+
+    function paymentCell(r) {
+        const total = Number(r.total), paid = Number(r.collected) + Number(r.transferred);
+        const percent = total > 0 ? Math.min(100, Math.max(0, paid / total * 100)) : 0;
+        let note = Number(r.remaining) > 0 ? `{% tjs "Kalan" %}: ${money(r.remaining, r.currency)}` : (r.status === 'CANCELED' ? '' : '{% tjs "Ödendi" %}');
+        if (Number(r.refundable) > 0) note = `{% tjs "İade edilebilir" %}: ${money(r.refundable, r.currency)}`;
+        return `<b>${money(r.total, r.currency)}</b><span class="co-sub">${note}</span><div class="co-bar"><i style="width:${percent}%"></i></div>`;
+    }
+
+    function processCell(r) {
+        const day = r.estimated_delivery ? new Date(r.estimated_delivery + 'T00:00').toLocaleDateString(window.KP_LOCALE) : '';
+        const supply = r.status === 'CANCELED' ? '' : `${r.ready_count}/${r.live_count} {% tjs "hazır" %} · ${r.delivered_count}/${r.live_count} {% tjs "teslim" %}`;
+        return `${supply}<span class="co-sub ${r.overdue ? 'co-late' : ''}">${day ? '{% tjs "Teslim Tarihi" %}: ' + esc(day) : ''}</span>`;
+    }
+
+    function actionCell(r) {
+        const open = !['DELIVERED', 'CANCELED'].includes(r.status);
+        const button = (action, icon, title, color) => `<button type="button" class="btn btn-sm btn-icon btn-light-${color}" data-act="${action}" data-id="${r.id}" title="${title}" aria-label="${title}"><i class="fa-solid ${icon}"></i></button>`;
+        return `<div class="co-actions">
+            ${open ? button('deliver', 'fa-box-open', '{% tjs "Teslim Et" %}', 'success') : ''}
+            ${Number(r.remaining) > 0 ? button('collect', 'fa-wallet', '{% tjs "Tahsilat Al" %}', 'warning') : ''}
+            ${button('receipt', 'fa-receipt', '{% tjs "Sipariş Fişi" %}', 'info')}
+            ${button('open', 'fa-eye', '{% tjs "Detay" %}', 'primary')}</div>`;
+    }
+
+    function showCounts(json) {
+        document.querySelectorAll('[data-count]').forEach(el => { el.textContent = (json.counts || {})[el.dataset.count] || 0; });
+        $id('coOverdueBox').classList.toggle('is-alert', (json.counts || {}).overdue > 0);
+        const rows = Object.entries(json.receivable || {}).filter(([, value]) => Number(value) > 0);
+        $id('coReceivable').textContent = rows.length ? rows.map(([code, value]) => money(value, code)).join(' + ') : money(0, CFG.primary);
+    }
+
+    $id('coTabs').addEventListener('click', e => {
+        const button = e.target.closest('[data-tab]');
+        if (!button) return;
+        document.querySelectorAll('#coTabs .nav-link').forEach(el => el.classList.toggle('active', el === button));
+        state.tab = button.dataset.tab;
+        table.ajax.reload();
+    });
+    $id('coSupply').addEventListener('change', () => table.ajax.reload());
+    let searchTimer;
+    $id('coSearch').addEventListener('input', e => { clearTimeout(searchTimer); searchTimer = setTimeout(() => table.search(e.target.value).draw(), 300); });
+    $id('coTable').addEventListener('click', async e => {
+        const link = e.target.closest('[data-open]'), button = e.target.closest('[data-act]');
+        if (link) { e.preventDefault(); return openDetail(link.dataset.open); }
+        if (!button) return;
+        const id = button.dataset.id;
+        if (button.dataset.act === 'open') return openDetail(id);
+        if (button.dataset.act === 'receipt') return openReceipt(id);
+        const order = await load(id);
+        if (!order) return;
+        if (button.dataset.act === 'deliver') openDeliver(order); else openCash(order, 'collect');
+    });
+
+    async function load(id) {
+        const data = await api(`${ROOT}${id}/`);
+        return data && data.order;
+    }
+
+    // ------------------------------------------------ kasa seçimi
+    function setupPay(box, currency, limit, prefill) {
+        const select = box.querySelector('[data-cashbox]'), input = box.querySelector('[data-amount]');
+        select.innerHTML = '<option value="">{% tjs "Kasa seçin" %}</option>' + CFG.cashboxes.map(c => `<option value="${c.id}" data-currency="${esc(c.currency)}">${esc(c.name)} (${esc(c.currency)})</option>`).join('');
+        const first = CFG.cashboxes.find(c => c.currency === currency && c.type === 'CASH') || CFG.cashboxes.find(c => c.currency === currency) || CFG.cashboxes[0];
+        select.value = first ? first.id : '';
+        box.coPay = {currency, limit, touched: false};
+        input.value = '';
+        const code = () => (select.selectedOptions[0] && select.selectedOptions[0].dataset.currency) || currency;
+        const fill = () => { const value = convert(box.coPay.limit(), box.coPay.currency, code()); if (prefill && !box.coPay.touched) input.value = value ? amountText(value) : ''; };
+        const equal = () => {
+            const other = convert(num(input.value), code(), box.coPay.currency);
+            box.querySelector('[data-equal]').textContent = code() !== box.coPay.currency && num(input.value) && other !== null ? '≈ ' + money(other, box.coPay.currency) : '';
+        };
+        box.coRefresh = () => { fill(); equal(); };
+        select.onchange = box.coRefresh;
+        input.oninput = () => { box.coPay.touched = true; equal(); };
+        box.coRefresh();
+    }
+    const readPay = box => ({cashbox: box.querySelector('[data-cashbox]').value, amount: String(num(box.querySelector('[data-amount]').value) || '')});
+
+    // ------------------------------------------------ sipariş formu
+    async function loadCustomers(selected) {
+        if (!state.customers) state.customers = await api(URLS.customers);
+        const rows = Array.isArray(state.customers) ? state.customers : [];
+        const select = $id('coCustomer');
+        select.innerHTML = '<option value=""></option>' + rows.map(c => `<option value="${c.id}">${esc(c.first_name)} ${esc(c.last_name)}${c.phone ? ' · ' + esc(c.phone) : ''}</option>`).join('');
+        select.value = selected || '';
+        $(select).select2({dropdownParent: $('#coFormModal'), placeholder: '{% tjs "Müşteri seçin" %}', width: '100%'});
+    }
+
+    function productSelect(select, parent, onPick, initial) {
+        if (initial && initial.id) select.innerHTML = `<option value="${initial.id}" selected>${esc(initial.text)}</option>`;
+        $(select).select2({
+            dropdownParent: $(parent), width: '100%', allowClear: true, placeholder: '{% tjs "Ürün adı veya barkod" %}',
+            ajax: {url: URLS.products, delay: 250, data: p => ({q: p.term || ''}), processResults: d => ({results: d.results || []})},
+            templateResult: p => p.id ? $('<span>').text(`${p.barcode ? p.barcode + ' · ' : ''}${p.text} — ${qtyText(p.stock)} ${p.unit === 'GRAM' ? '{% tjs "gram" %}' : '{% tjs "adet" %}'}`) : p.text,
+        });
+        if (onPick) $(select).on('select2:select', e => onPick(e.params.data));
+    }
+
+    function addItem(item) {
+        const node = $id('coItemTpl').content.firstElementChild.cloneNode(true);
+        const field = name => node.querySelector(`[data-f="${name}"]`);
+        node.coField = field;
+        node.querySelector('[data-vat-rate]').textContent = '%' + kpFmtNum(Number(CFG.vatRate) * 100, 0);
+        $id('coItems').appendChild(node);
+        const data = item || {unit: 'PIECE', order_type: 'JEWELRY', quantity: '1', vat: true};
+        ['name', 'order_type', 'karat', 'unit', 'supplier', 'description'].forEach(name => { field(name).value = data[name] ?? ''; });
+        field('quantity').value = data.quantity ? qtyText(data.quantity) : '';
+        field('gram').value = data.gram ? qtyText(data.gram) : '';
+        field('unit_price').value = data.unit_price ? amountText(data.unit_price) : '';
+        field('vat').checked = !!data.vat;
+        field('ready').checked = !!item && data.status !== 'WAITING_SUPPLY';
+        productSelect(field('product'), '#coFormModal', p => {
+            field('name').value = p.text;
+            field('unit').value = p.unit;
+            if (p.barcode) field('quantity').value = '1';
+            if (p.unit === 'PIECE' && Number(p.gram) > 0) field('gram').value = qtyText(p.gram);
+            const price = convert(Number(p.price), CFG.primary, $id('coCurrency').value);
+            if (price) field('unit_price').value = amountText(price);
+            field('ready').checked = Number(p.stock) > 0;
+            totals();
+        }, {id: data.product, text: data.product_name});
+        totals();
+    }
+
+    function lineTotal(node) {
+        const net = round2(num(node.coField('quantity').value) * num(node.coField('unit_price').value));
+        const vat = node.coField('vat').checked ? round2(net * Number(CFG.vatRate)) : 0;
+        return {vat, total: round2(net + vat)};
+    }
+
+    function totals() {
+        const code = $id('coCurrency').value;
+        let total = 0, vat = 0;
+        document.querySelectorAll('#coItems .co-item').forEach(node => {
+            const line = lineTotal(node);
+            total += line.total; vat += line.vat;
+            node.querySelector('[data-line-total]').textContent = money(line.total, code);
+            node.querySelector('[data-weight]').hidden = node.coField('unit').value === 'GRAM';
+        });
+        $id('coTotal').textContent = money(total, code);
+        $id('coVat').textContent = money(vat, code);
+        $id('coRate').textContent = code === CFG.primary ? '' : (Number(CFG.rates[code]) > 0 ? `1 ${code} = ${kpFmtNum(CFG.rates[code], 4)} ${CFG.primary}` : '{% tjs "Döviz kuru alınamadı" %}');
+        return total;
+    }
+
+    async function openForm(order) {
+        state.editing = order || null;
+        state.key = newKey();
+        $id('coFormTitle').textContent = order ? `${order.order_no} · {% tjs "Siparişi Düzenle" %}` : '{% tjs "Yeni Sipariş" %}';
+        $id('coCurrency').value = order ? order.currency : CFG.primary;
+        $id('coCurrency').disabled = !!order;
+        $id('coDate').value = order ? order.estimated_delivery : '';
+        $id('coNotes').value = order ? order.notes : '';
+        $id('coItems').innerHTML = '';
+        const locked = !!(order && order.items_locked);
+        $id('coLocked').hidden = !locked;
+        $id('coItems').hidden = $id('coAddItem').hidden = locked;
+        $id('coDepositBox').hidden = !!order;
+        modal('coFormModal').show();
+        await loadCustomers(order && order.customer_id);
+        $id('coCustomer').disabled = locked;
+        if (order) order.items.forEach(addItem); else addItem();
+        setupPay($id('coDepositBox').querySelector('[data-pay]'), $id('coCurrency').value, () => 0, false);
+        totals();
+    }
+
+    $id('coNew').addEventListener('click', () => openForm());
+    $id('coAddItem').addEventListener('click', () => addItem());
+    $id('coItems').addEventListener('input', totals);
+    $id('coItems').addEventListener('change', totals);
+    $id('coItems').addEventListener('click', e => {
+        const button = e.target.closest('[data-remove]');
+        if (!button) return;
+        if (document.querySelectorAll('#coItems .co-item').length === 1) return showError('{% tjs "Siparişe en az bir ürün ekleyin." %}');
+        button.closest('.co-item').remove();
+        totals();
+    });
+    let lastCurrency = CFG.primary;
+    $id('coCurrency').addEventListener('focus', e => { lastCurrency = e.target.value; });
+    $id('coCurrency').addEventListener('change', e => {
+        // Yazılmış fiyatlar yeni para birimine çevrilir
+        document.querySelectorAll('#coItems .co-item').forEach(node => {
+            const price = convert(num(node.coField('unit_price').value), lastCurrency, e.target.value);
+            if (price) node.coField('unit_price').value = amountText(price);
+        });
+        lastCurrency = e.target.value;
+        setupPay($id('coDepositBox').querySelector('[data-pay]'), lastCurrency, () => 0, false);
+        totals();
+    });
+
+    $id('coSave').addEventListener('click', async e => {
+        const items = [...document.querySelectorAll('#coItems .co-item')].map(node => {
+            const value = name => node.coField(name).value;
+            return {product: value('product') || '', name: value('name').trim(), order_type: value('order_type'), karat: value('karat'),
+                unit: value('unit'), quantity: String(num(value('quantity'))), gram: num(value('gram')) ? String(num(value('gram'))) : '',
+                unit_price: String(num(value('unit_price'))), supplier: value('supplier'), description: value('description').trim(),
+                vat: node.coField('vat').checked, ready: node.coField('ready').checked};
+        });
+        if (!$id('coCustomer').value) return showError('{% tjs "Lütfen bir müşteri seçin." %}');
+        if (items.some(i => !i.name)) return showError('{% tjs "Ürün adı boş olamaz." %}');
+        if (items.some(i => Number(i.unit_price) <= 0)) {
+            const answer = await confirmBox('{% tjs "Fiyatı girilmemiş ürün var" %}', '{% tjs "Fiyatsız ürünle devam edilsin mi?" %}');
+            if (!answer.isConfirmed) return;
+        }
+        const body = {customer: $id('coCustomer').value, currency: $id('coCurrency').value, estimated_delivery: $id('coDate').value,
+            notes: $id('coNotes').value, items, request_key: state.key};
+        if (state.editing) body.id = state.editing.id; else body.deposit = readPay($id('coDepositBox').querySelector('[data-pay]'));
+        const data = await send(e.currentTarget || $id('coSave'), URLS.save, body);
+        if (data) { modal('coFormModal').hide(); openDetail(data.id); }
+    });
+
+    $id('coAddCustomer').addEventListener('click', () => { $id('coCustomerForm').reset(); modal('coCustomerModal').show(); });
+    $id('coCustomerForm').addEventListener('submit', async e => {
+        e.preventDefault();
+        const form = new FormData(e.target);
+        let data = null;
+        try {
+            const response = await fetch(URLS.addCustomer, {method: 'POST', body: form, credentials: 'same-origin',
+                headers: {'X-CSRFToken': csrf(), 'X-Requested-With': 'XMLHttpRequest'}});
+            data = await response.json();
+        } catch (error) { data = null; }
+        if (!data || !data.result) return showError(data && data.error_msg);
+        state.customers = null;
+        await loadCustomers(data.customer_id);
+        modal('coCustomerModal').hide();
+    });
+
+    // ------------------------------------------------ detay
+    async function openDetail(id) {
+        const order = await load(id);
+        if (!order) return;
+        state.order = order;
+        $id('coDetailTitle').textContent = `${order.order_no} · ${order.customer}`;
+        $id('coDetailSub').textContent = `${order.created_at} · ${order.created_by}`;
+        $id('coDetailBody').innerHTML = detailHtml(order);
+        $id('coDetailActions').innerHTML = detailActions(order);
+        modal('coDetailModal').show();
+    }
+
+    function detailHtml(o) {
+        const box = (label, value) => `<div><span>${label}</span><b>${value}</b></div>`;
+        const open = !['CANCELED'].includes(o.status);
+        const items = o.items.map(i => `<tr class="${i.status === 'CANCELED' ? 'co-reversed' : ''}">
+            <td><b>${esc(i.name)}</b><span class="co-sub">${[i.order_type_display, i.karat ? i.karat + ' {% tjs "ayar" %}' : '', i.gram ? '≈ ' + qtyText(i.gram) + ' g' : '', i.supplier_name, i.description].filter(Boolean).map(esc).join(' · ')}</span></td>
+            <td class="num">${qtyText(i.quantity)} ${esc(i.unit_display)}${Number(i.delivered) > 0 ? `<span class="co-sub">{% tjs "Teslim" %}: ${qtyText(i.delivered)}</span>` : ''}</td>
+            <td class="num">${money(i.unit_price, o.currency)}</td><td class="num">${money(i.vat_amount, o.currency)}</td><td class="num"><b>${money(i.total, o.currency)}</b></td>
+            <td>${badge(i.status, i.status_display)}${open && ['WAITING_SUPPLY', 'READY'].includes(i.status) ? `<button type="button" class="btn btn-sm btn-link d-block p-0 mt-1 fs-8" data-do="ready" data-item="${i.id}" data-ready="${i.status === 'WAITING_SUPPLY' ? 1 : ''}">${i.status === 'WAITING_SUPPLY' ? '{% tjs "Ürün geldi" %}' : '{% tjs "Tedarik bekliyor yap" %}'}</button>` : ''}</td>
+            <td><div class="co-row-actions">
+                ${CFG.canManage && open && Number(i.open) > 0 ? `<button type="button" class="btn btn-sm btn-light-danger" data-do="cancel-item" data-item="${i.id}" title="{% tjs "Teslim edilmeyen kısmı iptal et" %}" aria-label="{% tjs "Teslim edilmeyen kısmı iptal et" %}"><i class="fa-solid fa-ban"></i></button>` : ''}</div></td></tr>`).join('');
+        const payments = o.payments.map(p => {
+            const out = ['REFUND', 'LEDGER_REVERSAL'].includes(p.kind);
+            const canReverse = CFG.canManage && !p.reversed && !p.is_counter && ['COLLECTION', 'REFUND'].includes(p.kind);
+            return `<tr class="${p.reversed ? 'co-reversed' : ''}"><td>${esc(p.at)}</td><td>${esc(p.kind_display)}${p.is_counter ? ' ({% tjs "iptal" %})' : ''}</td><td>${esc(p.cashbox)}</td>
+                <td class="num">${out ? '−' : ''}${money(p.amount, p.currency)}${p.currency !== o.currency ? `<span class="co-sub">${money(p.amount_order, o.currency)}</span>` : ''}</td><td>${esc(p.user)}</td>
+                <td class="text-end">${canReverse ? `<button type="button" class="btn btn-sm btn-light-danger" data-do="reverse" data-payment="${p.id}">{% tjs "İptal et" %}</button>` : ''}</td></tr>`;
+        }).join('');
+        const deliveries = o.deliveries.map(d => `<tr class="${d.reversed ? 'co-reversed' : ''}"><td>${esc(d.at)}</td><td>${esc(d.item)}</td><td class="num">${qtyText(d.quantity)} ${esc(d.unit)}</td><td class="num">${money(d.amount, o.currency)}</td><td>${esc(d.process_no)}</td><td>${esc(d.user)}</td></tr>`).join('');
+        const events = o.events.map(e => `<li><b>${esc(e.action)}</b>${e.detail ? ' · ' + esc(e.detail) : ''}<span class="co-sub">${esc(e.at)} · ${esc(e.user)} · ${esc(e.status)}</span></li>`).join('');
+        const section = (title, head, rows) => rows ? `<div class="co-section">${title}</div><div class="table-responsive"><table class="co-lines"><thead><tr>${head.map(h => `<th>${h}</th>`).join('')}</tr></thead><tbody>${rows}</tbody></table></div>` : '';
+        const steps = o.manual ? `<div class="kp-fm-seg mb-3">${[['CREATED', '{% tjs "Sipariş Alındı" %}'], ['PREPARING', '{% tjs "Hazırlanıyor" %}'], ['READY', '{% tjs "Teslime Hazır" %}']].map(([code, label]) => `<button type="button" data-do="status" data-status="${code}" aria-pressed="${o.status === code}">${label}</button>`).join('')}</div>` : '';
+        return `<div class="co-detail-grid">
+            ${box('{% tjs "Durum" %}', badge(o.status, o.status_display))}
+            ${box('{% tjs "Toplam" %}', money(o.total, o.currency))}
+            ${box('{% tjs "Tahsil Edilen" %}', money(o.collected, o.currency))}
+            ${Number(o.transferred) > 0 ? box('{% tjs "Cariye Aktarılan" %}', money(o.transferred, o.currency)) : ''}
+            ${box('{% tjs "Kalan" %}', money(o.remaining, o.currency))}
+            ${Number(o.refundable) > 0 ? box('{% tjs "İade edilebilir" %}', `<span class="co-late">${money(o.refundable, o.currency)}</span>`) : ''}
+            ${o.estimated_delivery ? box('{% tjs "Tahmini Teslim Tarihi" %}', new Date(o.estimated_delivery + 'T00:00').toLocaleDateString(window.KP_LOCALE)) : ''}
+            ${o.currency !== CFG.primary ? box('{% tjs "Sipariş Kuru" %}', kpFmtNum(o.fx_rate, 4)) : ''}</div>
+            ${steps}${o.notes ? `<p class="mb-2"><b>{% tjs "Not" %}:</b> ${esc(o.notes)}</p>` : ''}
+            ${section('{% tjs "Ürünler" %}', ['{% tjs "Ürün" %}', '{% tjs "Miktar" %}', '{% tjs "Birim Fiyat" %}', '{% tjs "KDV" %}', '{% tjs "Toplam" %}', '{% tjs "Durum" %}', ''], items)}
+            ${section('{% tjs "Para Hareketleri" %}', ['{% tjs "Tarih" %}', '{% tjs "Hareket" %}', '{% tjs "Kasa" %}', '{% tjs "Tutar" %}', '{% tjs "Personel" %}', ''], payments)}
+            ${section('{% tjs "Teslimler" %}', ['{% tjs "Tarih" %}', '{% tjs "Ürün" %}', '{% tjs "Miktar" %}', '{% tjs "Tutar" %}', '{% tjs "İşlem No" %}', '{% tjs "Personel" %}'], deliveries)}
+            <div class="co-section">{% tjs "Geçmiş" %}</div><ul class="co-log">${events}</ul>`;
+    }
+
+    function detailActions(o) {
+        const button = (action, icon, text, color) => `<button type="button" class="btn btn-sm btn-light-${color}" data-do="${action}"><i class="fa-solid ${icon}"></i> ${text}</button>`;
+        const open = !['DELIVERED', 'CANCELED'].includes(o.status), remaining = Number(o.remaining) > 0;
+        const delivered = o.deliveries.some(d => !d.reversed);
+        return [
+            CFG.canManage && o.status !== 'CANCELED' && !delivered ? button('cancel', 'fa-ban', '{% tjs "Siparişi İptal Et" %}', 'danger') : '',
+            CFG.canManage && Number(o.refundable) > 0 ? button('refund', 'fa-rotate-left', '{% tjs "Müşteriye İade" %}', 'danger') : '',
+            o.whatsapp ? `<a class="btn btn-sm btn-light-success" href="${esc(o.whatsapp)}" target="_blank" rel="noopener"><i class="fa-brands fa-whatsapp"></i> WhatsApp</a>` : '',
+            `<a class="btn btn-sm btn-light" href="${esc(o.track_url)}" target="_blank" rel="noopener"><i class="fa-solid fa-link"></i> {% tjs "Takip Sayfası" %}</a>`,
+            button('receipt', 'fa-receipt', '{% tjs "Sipariş Fişi" %}', 'info'),
+            o.status !== 'CANCELED' ? button('edit', 'fa-pen', '{% tjs "Düzenle" %}', 'primary') : '',
+            remaining && delivered ? button('transfer', 'fa-book', '{% tjs "Kalanı Cariye Aktar" %}', 'warning') : '',
+            remaining ? button('collect', 'fa-wallet', '{% tjs "Tahsilat Al" %}', 'warning') : '',
+            open ? button('deliver', 'fa-box-open', '{% tjs "Teslim Et" %}', 'success') : '',
+        ].join('');
+    }
+
+    async function detailClick(e) {
+        const button = e.target.closest('[data-do]');
+        if (!button) return;
+        const o = state.order, action = button.dataset.do;
+        const post = async (name, body) => { if (await send(button, actionUrl(o.id, name), body)) openDetail(o.id); };
+        const leave = next => { const el = $id('coDetailModal'); el.addEventListener('hidden.bs.modal', next, {once: true}); modal('coDetailModal').hide(); };
+        if (action === 'receipt') return openReceipt(o.id);
+        if (action === 'edit') return leave(() => openForm(o));
+        if (action === 'deliver') return leave(() => openDeliver(o));
+        if (action === 'collect' || action === 'refund') return leave(() => openCash(o, action));
+        if (action === 'status') return button.getAttribute('aria-pressed') === 'true' ? null : post('status', {status: button.dataset.status});
+        if (action === 'ready') return post('item-ready', {item: button.dataset.item, ready: !!button.dataset.ready});
+        if (action === 'transfer') {
+            const answer = await confirmBox('{% tjs "Kalanı Cariye Aktar" %}', `${money(o.remaining, o.currency)} {% tjs "müşterinin borcuna yazılacak." %}`);
+            return answer.isConfirmed ? post('transfer', {request_key: newKey()}) : null;
+        }
+        if (action === 'reverse') {
+            const answer = await confirmBox('{% tjs "Hareketi iptal et" %}', '{% tjs "Kasaya karşı kayıt yazılacak. Devam edilsin mi?" %}');
+            return answer.isConfirmed ? post('reverse-payment', {payment: button.dataset.payment}) : null;
+        }
+        if (action === 'cancel-item') {
+            const answer = await confirmBox('{% tjs "Ürünü iptal et" %}', '{% tjs "Ürünün teslim edilmeyen kısmı siparişten düşülecek." %}');
+            return answer.isConfirmed ? post('cancel-item', {item: button.dataset.item}) : null;
+        }
+        if (action === 'cancel') {
+            const paid = Number(o.collected) > 0;
+            const answer = await confirmBox('{% tjs "Siparişi İptal Et" %}', paid ? `{% tjs "Alınan tahsilat" %}: ${money(o.collected, o.currency)}` : '{% tjs "Sipariş iptal edilecek. Bu işlem geri alınamaz." %}',
+                paid ? {input: 'radio', inputOptions: {refund: '{% tjs "Müşteriye iade et (alındığı kasadan)" %}', keep: '{% tjs "Kapora mağazada kalsın" %}'}, inputValidator: value => value ? undefined : '{% tjs "Bir seçenek işaretleyin." %}'} : {});
+            return answer.isConfirmed ? post('cancel', {refund: answer.value === 'refund'}) : null;
+        }
+    }
+    $id('coDetailBody').addEventListener('click', detailClick);
+    $id('coDetailActions').addEventListener('click', detailClick);
+
+    // ------------------------------------------------ tahsilat ve iade
+    function openCash(order, mode) {
+        state.cash = {order, mode, key: newKey()};
+        const limit = mode === 'refund' ? order.refundable : order.remaining;
+        $id('coCashTitle').textContent = `${order.order_no} · ${mode === 'refund' ? '{% tjs "Müşteriye İade" %}' : '{% tjs "Tahsilat Al" %}'}`;
+        $id('coCashSub').textContent = `${mode === 'refund' ? '{% tjs "İade edilebilir" %}' : '{% tjs "Kalan" %}'}: ${money(limit, order.currency)}`;
+        setupPay($id('coCashModal').querySelector('[data-pay]'), order.currency, () => Number(limit), true);
+        modal('coCashModal').show();
+    }
+    $id('coCashSave').addEventListener('click', async () => {
+        const {order, mode, key} = state.cash;
+        const data = await send($id('coCashSave'), actionUrl(order.id, mode), {...readPay($id('coCashModal')), request_key: key});
+        if (data) { modal('coCashModal').hide(); openDetail(order.id); }
+    });
+
+    // ------------------------------------------------ teslim
+    function openDeliver(order) {
+        state.order = order;
+        state.key = newKey();
+        $id('coDeliverTitle').textContent = `${order.order_no} · {% tjs "Teslim Et" %}`;
+        const list = $id('coDeliverItems');
+        list.innerHTML = '';
+        order.items.filter(i => Number(i.open) > 0).forEach(item => {
+            const node = $id('coDeliverTpl').content.firstElementChild.cloneNode(true);
+            const field = name => node.querySelector(`[data-f="${name}"]`);
+            node.coField = field; node.coItem = item;
+            node.querySelector('[data-name]').textContent = item.name;
+            node.querySelector('[data-open]').textContent = `{% tjs "Kalan Miktar" %}: ${qtyText(item.open)} ${item.unit_display}`;
+            node.querySelector('[data-unit]').textContent = item.unit_display;
+            field('quantity').value = qtyText(item.open);
+            node.querySelector('[data-gram]').classList.toggle('d-none', item.unit !== 'GRAM');
+            field('final').checked = item.unit === 'GRAM';
+            list.appendChild(node);
+            productSelect(field('product'), '#coDeliverModal', () => deliverTotals(), {id: item.product, text: item.product_name});
+            field('product').disabled = Number(item.delivered) > 0;
+            const noStock = () => { node.querySelector('[data-nostock]').hidden = !!field('product').value; };
+            $(field('product')).on('change', noStock);
+            noStock();
+        });
+        const pay = $id('coDeliverModal').querySelector('[data-pay]');
+        setupPay(pay, order.currency, () => state.due || 0, true);
+        deliverTotals();
+        modal('coDeliverModal').show();
+    }
+
+    // Seçilen teslimden sonra siparişin kalan tutarı ve siparişin tamamen kapanıp kapanmadığı
+    function deliverTotals() {
+        const o = state.order;
+        let change = 0, closes = true, any = false;
+        document.querySelectorAll('#coDeliverItems .co-item').forEach(node => {
+            const on = node.coField('on').checked, item = node.coItem, qty = num(node.coField('quantity').value);
+            const final = item.unit === 'GRAM' && node.coField('final').checked;
+            any = any || on;
+            if (!on || (!final && qty < Number(item.open) - 0.0005)) { closes = false; return; }
+            if (final && node.coField('adjust_price').checked) {
+                const net = round2((Number(item.delivered) + qty) * Number(item.unit_price));
+                change += round2(net + (item.vat ? round2(net * Number(CFG.vatRate)) : 0)) - Number(item.total);
+            }
+        });
+        state.due = Math.max(0, round2(Number(o.total) + change - Number(o.collected) - Number(o.transferred)));
+        $id('coDeliverRemaining').textContent = money(state.due, o.currency);
+        $id('coSettle').hidden = state.due <= 0;
+        const later = document.querySelector('[name=coSettle][value=later]');
+        later.disabled = closes;
+        const current = document.querySelector('[name=coSettle]:checked');
+        if (!current || (closes && current.value === 'later')) document.querySelector(`[name=coSettle][value=${closes ? 'collect' : 'later'}]`).checked = true;
+        const pay = $id('coDeliverModal').querySelector('[data-pay]');
+        pay.hidden = document.querySelector('[name=coSettle]:checked').value !== 'collect';
+        if (pay.coRefresh) pay.coRefresh();
+        $id('coDeliverSave').disabled = !any;
+    }
+    $id('coDeliverModal').addEventListener('input', e => { if (!e.target.closest('[data-pay]')) deliverTotals(); });
+    $id('coDeliverModal').addEventListener('change', e => { if (!e.target.closest('[data-pay]')) deliverTotals(); });
+
+    $id('coDeliverSave').addEventListener('click', async () => {
+        const o = state.order;
+        const items = [...document.querySelectorAll('#coDeliverItems .co-item')].filter(n => n.coField('on').checked).map(n => ({
+            item: n.coItem.id, quantity: String(num(n.coField('quantity').value)), product: n.coField('product').value || '',
+            final: n.coItem.unit === 'GRAM' && n.coField('final').checked, adjust_price: n.coItem.unit === 'GRAM' && n.coField('adjust_price').checked,
+        }));
+        const settle = state.due > 0 ? document.querySelector('[name=coSettle]:checked').value : 'later';
+        const body = {items, request_key: state.key, to_ledger: settle === 'ledger'};
+        if (settle === 'collect') body.payment = readPay($id('coDeliverModal').querySelector('[data-pay]'));
+        const data = await send($id('coDeliverSave'), actionUrl(o.id, 'deliver'), body);
+        if (data) { modal('coDeliverModal').hide(); openDetail(o.id); }
+    });
+
+    // ------------------------------------------------ fiş
+    function openReceipt(id) {
+        state.receipt = id;
+        $id('coReceiptFrame').contentWindow.location.replace(`${ROOT}${id}/receipt/?paper=${state.paper}`);
+        modal('coReceiptModal').show();
+    }
+    $id('coPaper').addEventListener('click', e => {
+        const button = e.target.closest('[data-paper]');
+        if (!button) return;
+        state.paper = button.dataset.paper;
+        document.querySelectorAll('#coPaper button').forEach(el => el.setAttribute('aria-pressed', el === button));
+        openReceipt(state.receipt);
+    });
+    $id('coPrint').addEventListener('click', () => { const w = $id('coReceiptFrame').contentWindow; w.focus(); w.print(); });
+})();
+</script>

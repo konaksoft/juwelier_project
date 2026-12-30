@@ -27,6 +27,7 @@ SECTION_MENUS = {
     'workshops': (MENU_WORKSHOPS,),
     'customers': CUSTOMER_FACING,
     'custody': (MENU_CUSTODY, MENU_CUSTOMERS),
+    'customer_orders': (MENU_RETAIL, MENU_CUSTOMERS),
     'process': SALES,
     'store_transfers': ('STORE_TRANSFERS_TRANSFER_INDEX',),
     'supports': (MENU_SUPPORTS,),
@@ -67,6 +68,8 @@ MANAGER_VIEWS = {
     'customers:delete', 'customers:cari-reverse', 'customers:cari-reverse-product-collection',
     'custody:delete', 'custody:reverse', 'custody:to_stock_reverse',
     'process:cancel_group', 'process:cancel_row',
+    'customer_orders:cancel', 'customer_orders:cancel-item', 'customer_orders:refund',
+    'customer_orders:reverse-payment',
 }
 
 # Yazma isteği olmasa da denetlenen ekranlar

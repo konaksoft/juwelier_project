@@ -403,13 +403,16 @@ def _revert_process_stock(p: Process, user) -> dict:
     return result
 
 
-def _mark_process_canceled(p: Process) -> None:
+def _mark_process_canceled(p: Process, user=None) -> None:
     """Process tablosundaki kaydı 'İPTAL' olarak işaretler."""
     if hasattr(p, "is_status"):
         p.is_status = "CANCELED"
     if hasattr(p, "is_deleted"):
         p.is_deleted = True
     p.save(update_fields=["is_status", "is_deleted"])
+    # Satış bir müşteri siparişinin teslimiyse ürün siparişte yeniden açılır
+    from apps.customer_orders.services import on_process_canceled
+    on_process_canceled(p, user)
 
 
 def _reverse_cashbox_for_process(*, process_no: str, audit: dict) -> int:
@@ -1018,7 +1021,7 @@ def cancel_row(request):
                             + "İşlem iptal edilmedi; lütfen stok durumunu "
                             + "kontrol edin veya teknik destekle iletişime geçin."
                         )
-                    _mark_process_canceled(p)
+                    _mark_process_canceled(p, request.user)
 
                     # FAZ 21 / Bug 2B — Satır-bazlı SupplierLedger pasifleştirme.
                     # FAZ 51 (R-02): Append-only REVERSAL helper'ına yönlendirildi.
@@ -1570,7 +1573,7 @@ def cancel_group(request):
                         )
                         transaction.set_rollback(True)
                         break  # iç for loop — sonraki satırları işleme
-                    _mark_process_canceled(p)
+                    _mark_process_canceled(p, request.user)
 
         # 2. Cari Satırlarını Kapat (Hepsini Pasife Çek)
         # FAZ 52: stok başarısızlığı varsa SL/CL/Payment'ı atla — set_rollback(True)

@@ -56,7 +56,7 @@ INSTALLED_APPS = [
     'apps.definitions.sms_profiles', 'apps.definitions.email_profiles', 'apps.definitions.brands',
     'apps.stores', 'apps.definitions.currencies', 'apps.definitions.contracts', 'apps.definitions.rates',
     'apps.crm.packages',
-    'apps.process', 'apps.repairs', 'apps.workshops', 'apps.counts', 'apps.custody',
+    'apps.process', 'apps.repairs', 'apps.customer_orders', 'apps.workshops', 'apps.counts', 'apps.custody',
     'apps.contact_forms', 'apps.whatsapp', "apps.settings.apps.SettingsConfig", "apps.bracelets", "django_celery_beat",
     'apps.crm.leads', 'rest_framework',
     'rest_framework.authtoken', 'apps.testimonials',

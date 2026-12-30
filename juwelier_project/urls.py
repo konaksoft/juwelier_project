@@ -41,6 +41,7 @@ urlpatterns = [
     path('transactions-board/', include('apps.transactions_board.urls'), name='transactions-board'),
     path('process/', include('apps.process.urls'), name='process'),
     path('repairs/', include('apps.repairs.urls'), name='repairs'),
+    path('customer-orders/', include('apps.customer_orders.urls'), name='customer_orders'),
     path('workshops/', include('apps.workshops.urls'), name='workshops'),
     path('counts/', include('apps.counts.urls'), name='counts'),
     path('custody/', include('apps.custody.urls'), name='custody'),
