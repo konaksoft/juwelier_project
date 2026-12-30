@@ -4,10 +4,10 @@
     'use strict';
     const CFG = JSON.parse(document.getElementById('coConfig').textContent);
     const ROOT = "{% url 'customer_orders:index' %}";
-    const URLS = {list: "{% url 'customer_orders:list' %}", products: "{% url 'customer_orders:products' %}", save: "{% url 'customer_orders:save' %}",
+    const URLS = {list: "{% url 'customer_orders:list' %}", products: "{% url 'customer_orders:products' %}", basket: "{% url 'customer_orders:basket' %}", save: "{% url 'customer_orders:save' %}",
         customers: "{% url 'customers:get-customers' %}", addCustomer: "{% url 'customers:add' %}"};
     const BADGE = {CREATED: 'primary', PREPARING: 'warning', READY: 'success', PARTIALLY_DELIVERED: 'info', DELIVERED: 'success', CANCELED: 'danger',
-        WAITING_SUPPLY: 'warning'};
+        WAITING_SUPPLY: 'warning', BOUND: 'warning', RECEIVED: 'success'};
     const $id = id => document.getElementById(id);
     const esc = kpEscape;
     const state = {tab: 'open', order: null, editing: null, key: null, cash: null, paper: '80', customers: null};
@@ -19,7 +19,8 @@
     const amountText = value => kpFmtNum(value).replace(window.KP_THOUS_RE, '');
     const qtyText = value => Number(value || 0).toLocaleString(window.KP_LOCALE, {maximumFractionDigits: 3, useGrouping: false});
     const badge = (status, text) => `<span class="badge badge-light-${BADGE[status] || 'secondary'}">${esc(text)}</span>`;
-    const round2 = n => Math.round((n + Number.EPSILON) * 100) / 100;
+    const round2 = n => Math.sign(n) * Math.round((Math.abs(n) + 1e-9) * 100) / 100;
+    const round3 = n => Math.sign(n) * Math.round((Math.abs(n) + 1e-9) * 1000) / 1000;
 
     // Sunucudaki kuralla aynı: en sağdaki ayırıcı ondalıktır
     function num(text) {
@@ -47,7 +48,8 @@
 
     async function api(url, body) {
         const options = {headers: {'X-Requested-With': 'XMLHttpRequest', 'Accept': 'application/json'}, credentials: 'same-origin'};
-        if (body) Object.assign(options, {method: 'POST', body: JSON.stringify(body),
+        if (body instanceof FormData) Object.assign(options, {method: 'POST', body, headers: {...options.headers, 'X-CSRFToken': csrf()}});
+        else if (body) Object.assign(options, {method: 'POST', body: JSON.stringify(body),
             headers: {...options.headers, 'Content-Type': 'application/json', 'X-CSRFToken': csrf()}});
         let response, data = null;
         try {
@@ -207,6 +209,7 @@
         const node = $id('coItemTpl').content.firstElementChild.cloneNode(true);
         const field = name => node.querySelector(`[data-f="${name}"]`);
         node.coField = field;
+        node.dataset.item = (item && item.id) || '';
         node.querySelector('[data-vat-rate]').textContent = '%' + kpFmtNum(Number(CFG.vatRate) * 100, 0);
         $id('coItems').appendChild(node);
         const data = item || {unit: 'PIECE', order_type: 'JEWELRY', quantity: '1', vat: true};
@@ -214,6 +217,11 @@
         field('quantity').value = data.quantity ? qtyText(data.quantity) : '';
         field('gram').value = data.gram ? qtyText(data.gram) : '';
         field('unit_price').value = data.unit_price ? amountText(data.unit_price) : '';
+        field('fineness').value = data.fineness ? qtyText(data.fineness) : '';
+        field('labor_per_gram').value = Number(data.labor_per_gram) ? amountText(data.labor_per_gram) : '';
+        field('karat').addEventListener('change', () => { field('fineness').value = CFG.karats[field('karat').value] || ''; });
+        if (!data.fineness && data.karat) field('fineness').value = CFG.karats[data.karat] || '';
+        field('ready').disabled = field('supplier').disabled = !!data.supply;
         field('vat').checked = !!data.vat;
         field('ready').checked = !!item && data.status !== 'WAITING_SUPPLY';
         productSelect(field('product'), '#coFormModal', p => {
@@ -221,6 +229,7 @@
             field('unit').value = p.unit;
             if (p.barcode) field('quantity').value = '1';
             if (p.unit === 'PIECE' && Number(p.gram) > 0) field('gram').value = qtyText(p.gram);
+            if (p.fineness) field('fineness').value = qtyText(p.fineness);
             const price = convert(Number(p.price), CFG.primary, $id('coCurrency').value);
             if (price) field('unit_price').value = amountText(price);
             field('ready').checked = Number(p.stock) > 0;
@@ -242,7 +251,9 @@
             const line = lineTotal(node);
             total += line.total; vat += line.vat;
             node.querySelector('[data-line-total]').textContent = money(line.total, code);
-            node.querySelector('[data-weight]').hidden = node.coField('unit').value === 'GRAM';
+            const byGram = node.coField('unit').value === 'GRAM';
+            node.querySelector('[data-weight]').hidden = byGram;
+            node.querySelectorAll('[data-gram-only]').forEach(el => { el.hidden = !byGram; });
         });
         $id('coTotal').textContent = money(total, code);
         $id('coVat').textContent = money(vat, code);
@@ -250,8 +261,10 @@
         return total;
     }
 
-    async function openForm(order) {
+    // draft: perakende sepetinden gelen satırlar {items, rows, customer}
+    async function openForm(order, draft) {
         state.editing = order || null;
+        state.basket = draft ? draft.rows : [];
         state.key = newKey();
         $id('coFormTitle').textContent = order ? `${order.order_no} · {% tjs "Siparişi Düzenle" %}` : '{% tjs "Yeni Sipariş" %}';
         $id('coCurrency').value = order ? order.currency : CFG.primary;
@@ -264,9 +277,9 @@
         $id('coItems').hidden = $id('coAddItem').hidden = locked;
         $id('coDepositBox').hidden = !!order;
         modal('coFormModal').show();
-        await loadCustomers(order && order.customer_id);
+        await loadCustomers(order ? order.customer_id : draft && draft.customer);
         $id('coCustomer').disabled = locked;
-        if (order) order.items.forEach(addItem); else addItem();
+        if (order || draft) (order || draft).items.filter(i => i.status !== 'CANCELED').forEach(i => addItem(i)); else addItem();
         setupPay($id('coDepositBox').querySelector('[data-pay]'), $id('coCurrency').value, () => 0, false);
         totals();
     }
@@ -284,11 +297,14 @@
     });
     let lastCurrency = CFG.primary;
     $id('coCurrency').addEventListener('focus', e => { lastCurrency = e.target.value; });
+    $id('coFormModal').addEventListener('show.bs.modal', () => { lastCurrency = $id('coCurrency').value; });
     $id('coCurrency').addEventListener('change', e => {
         // Yazılmış fiyatlar yeni para birimine çevrilir
         document.querySelectorAll('#coItems .co-item').forEach(node => {
             const price = convert(num(node.coField('unit_price').value), lastCurrency, e.target.value);
             if (price) node.coField('unit_price').value = amountText(price);
+            const labor = convert(num(node.coField('labor_per_gram').value), lastCurrency, e.target.value);
+            if (labor) node.coField('labor_per_gram').value = amountText(labor);
         });
         lastCurrency = e.target.value;
         setupPay($id('coDepositBox').querySelector('[data-pay]'), lastCurrency, () => 0, false);
@@ -298,7 +314,8 @@
     $id('coSave').addEventListener('click', async e => {
         const items = [...document.querySelectorAll('#coItems .co-item')].map(node => {
             const value = name => node.coField(name).value;
-            return {product: value('product') || '', name: value('name').trim(), order_type: value('order_type'), karat: value('karat'),
+            return {id: node.dataset.item, fineness: num(value('fineness')) ? String(num(value('fineness'))) : '',
+                labor_per_gram: String(num(value('labor_per_gram'))), product: value('product') || '', name: value('name').trim(), order_type: value('order_type'), karat: value('karat'),
                 unit: value('unit'), quantity: String(num(value('quantity'))), gram: num(value('gram')) ? String(num(value('gram'))) : '',
                 unit_price: String(num(value('unit_price'))), supplier: value('supplier'), description: value('description').trim(),
                 vat: node.coField('vat').checked, ready: node.coField('ready').checked};
@@ -310,11 +327,34 @@
             if (!answer.isConfirmed) return;
         }
         const body = {customer: $id('coCustomer').value, currency: $id('coCurrency').value, estimated_delivery: $id('coDate').value,
-            notes: $id('coNotes').value, items, request_key: state.key};
+            notes: $id('coNotes').value, items, request_key: state.key, basket: state.basket};
         if (state.editing) body.id = state.editing.id; else body.deposit = readPay($id('coDepositBox').querySelector('[data-pay]'));
         const data = await send(e.currentTarget || $id('coSave'), URLS.save, body);
-        if (data) { modal('coFormModal').hide(); openDetail(data.id); }
+        if (!data) return;
+        // Resimler sipariş kaydedildikten sonra, satır sırasına göre yüklenir
+        for (const [index, node] of (data.items || []).length ? [...document.querySelectorAll('#coItems .co-item')].entries() : []) {
+            const file = node.coField('image').files[0];
+            if (file) await api(actionUrl(data.id, 'item-image'), imageForm(data.items[index], file));
+        }
+        modal('coFormModal').hide();
+        openDetail(data.id);
     });
+
+    function imageForm(item, file) {
+        const form = new FormData();
+        form.append('item', item);
+        if (file) form.append('image', file); else form.append('remove', '1');
+        return form;
+    }
+
+    // Perakende ekranındaki "Siparişe Çevir" buraya ?basket=1 ile gelir
+    (async () => {
+        const params = new URLSearchParams(location.search);
+        if (!params.has('basket')) return;
+        history.replaceState(null, '', location.pathname);
+        const data = await api(URLS.basket);
+        if (data) openForm(null, {...data, customer: params.get('customer')});
+    })();
 
     $id('coAddCustomer').addEventListener('click', () => { $id('coCustomerForm').reset(); modal('coCustomerModal').show(); });
     $id('coCustomerForm').addEventListener('submit', async e => {
@@ -344,15 +384,28 @@
         modal('coDetailModal').show();
     }
 
+    const signed = value => (Number(value) > 0 ? '+' : '') + qtyText(value);
+    const iconButton = (action, icon, title, color, item) => `<button type="button" class="btn btn-sm btn-icon btn-light-${color}" data-do="${action}" data-item="${item}" title="${title}" aria-label="${title}"><i class="fa-solid ${icon}"></i></button>`;
+    const supplyMoney = s => s.currency === 'HS' ? `${qtyText(s.amount)} g {% tjs "has" %}` : money(s.amount, s.currency);
+    function supplyHtml(i) {
+        const s = i.supply;
+        if (!s) return '';
+        return `<div class="co-supply">${badge(s.status, s.status_display)} ${[s.supplier_name, s.amount ? supplyMoney(s) : '', s.process_no, s.note].filter(Boolean).map(esc).join(' · ')}</div>`;
+    }
+
     function detailHtml(o) {
         const box = (label, value) => `<div><span>${label}</span><b>${value}</b></div>`;
         const open = !['CANCELED'].includes(o.status);
         const items = o.items.map(i => `<tr class="${i.status === 'CANCELED' ? 'co-reversed' : ''}">
-            <td><b>${esc(i.name)}</b><span class="co-sub">${[i.order_type_display, i.karat ? i.karat + ' {% tjs "ayar" %}' : '', i.gram ? '≈ ' + qtyText(i.gram) + ' g' : '', i.supplier_name, i.description].filter(Boolean).map(esc).join(' · ')}</span></td>
+            <td><div class="co-prod">${i.image ? `<a href="${esc(i.image)}" target="_blank" rel="noopener"><img class="co-thumb" src="${esc(i.image)}" alt="${esc(i.name)}"></a>` : ''}<div><b>${esc(i.name)}</b><span class="co-sub">${[i.order_type_display, i.karat ? i.karat + ' {% tjs "ayar" %}' : '', i.gram ? '≈ ' + qtyText(i.gram) + ' g' : '', i.fineness ? qtyText(i.fineness) + ' ‰ · ' + qtyText(i.right_has) + ' g {% tjs "has" %}' : '', i.supply ? '' : i.supplier_name, i.description].filter(Boolean).map(esc).join(' · ')}</span>${supplyHtml(i)}</div></div></td>
             <td class="num">${qtyText(i.quantity)} ${esc(i.unit_display)}${Number(i.delivered) > 0 ? `<span class="co-sub">{% tjs "Teslim" %}: ${qtyText(i.delivered)}</span>` : ''}</td>
             <td class="num">${money(i.unit_price, o.currency)}</td><td class="num">${money(i.vat_amount, o.currency)}</td><td class="num"><b>${money(i.total, o.currency)}</b></td>
-            <td>${badge(i.status, i.status_display)}${open && ['WAITING_SUPPLY', 'READY'].includes(i.status) ? `<button type="button" class="btn btn-sm btn-link d-block p-0 mt-1 fs-8" data-do="ready" data-item="${i.id}" data-ready="${i.status === 'WAITING_SUPPLY' ? 1 : ''}">${i.status === 'WAITING_SUPPLY' ? '{% tjs "Ürün geldi" %}' : '{% tjs "Tedarik bekliyor yap" %}'}</button>` : ''}</td>
+            <td>${badge(i.status, i.status_display)}${open && !i.supply && ['WAITING_SUPPLY', 'READY'].includes(i.status) ? `<button type="button" class="btn btn-sm btn-link d-block p-0 mt-1 fs-8" data-do="ready" data-item="${i.id}" data-ready="${i.status === 'WAITING_SUPPLY' ? 1 : ''}">${i.status === 'WAITING_SUPPLY' ? '{% tjs "Ürün geldi" %}' : '{% tjs "Tedarik bekliyor yap" %}'}</button>` : ''}</td>
             <td><div class="co-row-actions">
+                ${CFG.canProcure && open && i.status !== 'CANCELED' && (i.supply ? i.supply.status === 'BOUND' : Number(i.open) > 0) ? iconButton('supply', 'fa-truck', '{% tjs "Tedarikçiden Al" %}', 'primary', i.id) : ''}
+                ${CFG.canManage && i.supply ? iconButton('supply-cancel', 'fa-truck-ramp-box', '{% tjs "Tedarikçi kaydını iptal et" %}', 'warning', i.id) : ''}
+                ${open ? iconButton('image', 'fa-camera', i.image ? '{% tjs "Resmi değiştir" %}' : '{% tjs "Resim ekle" %}', 'info', i.id) : ''}
+                ${open && i.image ? iconButton('image-remove', 'fa-image', '{% tjs "Resmi kaldır" %}', 'secondary', i.id) : ''}
                 ${CFG.canManage && open && Number(i.open) > 0 ? `<button type="button" class="btn btn-sm btn-light-danger" data-do="cancel-item" data-item="${i.id}" title="{% tjs "Teslim edilmeyen kısmı iptal et" %}" aria-label="{% tjs "Teslim edilmeyen kısmı iptal et" %}"><i class="fa-solid fa-ban"></i></button>` : ''}</div></td></tr>`).join('');
         const payments = o.payments.map(p => {
             const out = ['REFUND', 'LEDGER_REVERSAL'].includes(p.kind);
@@ -361,7 +414,7 @@
                 <td class="num">${out ? '−' : ''}${money(p.amount, p.currency)}${p.currency !== o.currency ? `<span class="co-sub">${money(p.amount_order, o.currency)}</span>` : ''}</td><td>${esc(p.user)}</td>
                 <td class="text-end">${canReverse ? `<button type="button" class="btn btn-sm btn-light-danger" data-do="reverse" data-payment="${p.id}">{% tjs "İptal et" %}</button>` : ''}</td></tr>`;
         }).join('');
-        const deliveries = o.deliveries.map(d => `<tr class="${d.reversed ? 'co-reversed' : ''}"><td>${esc(d.at)}</td><td>${esc(d.item)}</td><td class="num">${qtyText(d.quantity)} ${esc(d.unit)}</td><td class="num">${money(d.amount, o.currency)}</td><td>${esc(d.process_no)}</td><td>${esc(d.user)}</td></tr>`).join('');
+        const deliveries = o.deliveries.map(d => `<tr class="${d.reversed ? 'co-reversed' : ''}"><td>${esc(d.at)}</td><td>${esc(d.item)}</td><td class="num">${qtyText(d.quantity)} ${esc(d.unit)}${d.metal_has ? `<span class="co-sub">${qtyText(d.fineness)} ‰ · ${qtyText(d.metal_has)} g {% tjs "has" %}</span>` : ''}</td><td class="num">${money(d.amount, o.currency)}${d.has_diff !== null ? `<span class="co-sub">{% tjs "Has farkı" %}: ${signed(d.has_diff)} g · ${money(Number(d.metal_diff) + Number(d.labor_diff), o.currency)}</span>` : ''}</td><td>${esc(d.process_no)}</td><td>${esc(d.user)}</td></tr>`).join('');
         const events = o.events.map(e => `<li><b>${esc(e.action)}</b>${e.detail ? ' · ' + esc(e.detail) : ''}<span class="co-sub">${esc(e.at)} · ${esc(e.user)} · ${esc(e.status)}</span></li>`).join('');
         const section = (title, head, rows) => rows ? `<div class="co-section">${title}</div><div class="table-responsive"><table class="co-lines"><thead><tr>${head.map(h => `<th>${h}</th>`).join('')}</tr></thead><tbody>${rows}</tbody></table></div>` : '';
         const steps = o.manual ? `<div class="kp-fm-seg mb-3">${[['CREATED', '{% tjs "Sipariş Alındı" %}'], ['PREPARING', '{% tjs "Hazırlanıyor" %}'], ['READY', '{% tjs "Teslime Hazır" %}']].map(([code, label]) => `<button type="button" data-do="status" data-status="${code}" aria-pressed="${o.status === code}">${label}</button>`).join('')}</div>` : '';
@@ -410,6 +463,22 @@
         if (action === 'collect' || action === 'refund') return leave(() => openCash(o, action));
         if (action === 'status') return button.getAttribute('aria-pressed') === 'true' ? null : post('status', {status: button.dataset.status});
         if (action === 'ready') return post('item-ready', {item: button.dataset.item, ready: !!button.dataset.ready});
+        if (action === 'supply') return leave(() => openSupply(o, o.items.find(i => i.id === button.dataset.item)));
+        if (action === 'supply-cancel') {
+            const received = o.items.find(i => i.id === button.dataset.item).supply.status === 'RECEIVED';
+            const answer = await confirmBox('{% tjs "Tedarikçi kaydını iptal et" %}', received ? '{% tjs "Stok girişi ve tedarikçi carisindeki borç geri alınacak." %}' : '{% tjs "Tedarikçiyle yapılan anlaşma kapatılacak." %}');
+            return answer.isConfirmed ? post('procure-cancel', {item: button.dataset.item}) : null;
+        }
+        if (action === 'image') {
+            const input = $id('coImageInput');
+            input.value = '';
+            input.onchange = () => { if (input.files[0]) post('item-image', imageForm(button.dataset.item, input.files[0])); };
+            return input.click();
+        }
+        if (action === 'image-remove') {
+            const answer = await confirmBox('{% tjs "Resmi kaldır" %}', '{% tjs "Ürün resmi silinecek." %}');
+            return answer.isConfirmed ? post('item-image', imageForm(button.dataset.item)) : null;
+        }
         if (action === 'transfer') {
             const answer = await confirmBox('{% tjs "Kalanı Cariye Aktar" %}', `${money(o.remaining, o.currency)} {% tjs "müşterinin borcuna yazılacak." %}`);
             return answer.isConfirmed ? post('transfer', {request_key: newKey()}) : null;
@@ -447,6 +516,34 @@
         if (data) { modal('coCashModal').hide(); openDetail(order.id); }
     });
 
+    // ------------------------------------------------ tedarikçi
+    function openSupply(order, item) {
+        const s = item.supply || {};
+        state.supply = {order, item, key: newKey()};
+        $id('coSupplySub').textContent = `${order.order_no} · ${item.name}`;
+        $id('coSupplySupplier').value = s.supplier || item.supplier || '';
+        $id('coSupplyUnit').textContent = item.unit_display;
+        $id('coSupplyQty').value = qtyText(s.quantity || item.quantity);
+        $id('coSupplyCurrency').value = s.currency || (item.right_has ? 'HS' : order.currency);
+        $id('coSupplyAmount').value = s.amount ? (s.currency === 'HS' ? qtyText(s.amount) : amountText(s.amount)) : (item.right_has ? qtyText(item.right_has) : '');
+        $id('coSupplyNote').value = s.note || '';
+        const product = $id('coSupplyProduct');
+        if ($(product).hasClass('select2-hidden-accessible')) $(product).select2('destroy');
+        product.innerHTML = '';
+        productSelect(product, '#coSupplyModal', null, {id: s.product || item.product, text: s.product_name || item.product_name});
+        modal('coSupplyModal').show();
+    }
+    async function saveSupply(button, receive) {
+        const {order, item, key} = state.supply;
+        if (!$id('coSupplySupplier').value) return showError('{% tjs "Tedarikçi seçin" %}');
+        const data = await send(button, actionUrl(order.id, 'procure'), {
+            item: item.id, supplier: $id('coSupplySupplier').value, product: $id('coSupplyProduct').value || '', quantity: String(num($id('coSupplyQty').value)),
+            amount: String(num($id('coSupplyAmount').value)), currency: $id('coSupplyCurrency').value, note: $id('coSupplyNote').value.trim(), receive, request_key: key});
+        if (data) { modal('coSupplyModal').hide(); openDetail(order.id); }
+    }
+    $id('coSupplyBind').addEventListener('click', e => saveSupply(e.currentTarget, false));
+    $id('coSupplyReceive').addEventListener('click', e => saveSupply(e.currentTarget, true));
+
     // ------------------------------------------------ teslim
     function openDeliver(order) {
         state.order = order;
@@ -462,7 +559,9 @@
             node.querySelector('[data-open]').textContent = `{% tjs "Kalan Miktar" %}: ${qtyText(item.open)} ${item.unit_display}`;
             node.querySelector('[data-unit]').textContent = item.unit_display;
             field('quantity').value = qtyText(item.open);
-            node.querySelector('[data-gram]').classList.toggle('d-none', item.unit !== 'GRAM');
+            node.querySelectorAll('[data-gram]').forEach(el => el.classList.toggle('d-none', item.unit !== 'GRAM'));
+            field('fineness').value = item.fineness ? qtyText(item.fineness) : '';
+            field('settle').querySelector('[value=has]').disabled = !item.right_has;
             field('final').checked = item.unit === 'GRAM';
             list.appendChild(node);
             productSelect(field('product'), '#coDeliverModal', () => deliverTotals(), {id: item.product, text: item.product_name});
@@ -477,6 +576,27 @@
         modal('coDeliverModal').show();
     }
 
+    // Teslim edilen has ile sipariş edilen has arasındaki fark ve sipariş parasındaki karşılığı (sunucudaki kuralla aynı)
+    function hasSettlement(node) {
+        const o = state.order, item = node.coItem, qty = num(node.coField('quantity').value);
+        const has = round3(qty * num(node.coField('fineness').value) / 1000);
+        const diff = round3(Number(item.delivered_has) + has - Number(item.right_has));
+        const rate = Number(diff >= 0 ? o.has_rates.sale : o.has_rates.buy);
+        const labor = round2((Number(item.delivered) + qty - Number(item.quantity)) * Number(item.labor_per_gram));
+        return {has, diff, rate, labor, amount: round2(round2(diff * rate) + labor)};
+    }
+    function showHas(node) {
+        const o = state.order, item = node.coItem, info = node.querySelector('[data-has-info]');
+        const final = node.coField('final').checked;
+        node.coField('settle').disabled = !final;
+        if (item.unit !== 'GRAM' || !item.right_has) { info.textContent = ''; return; }
+        const s = hasSettlement(node);
+        let text = `{% tjs "Sipariş edilen has" %}: ${qtyText(item.right_has)} g · {% tjs "Teslim edilen has" %}: ${qtyText(round3(Number(item.delivered_has) + s.has))} g`;
+        if (final) text += ` · {% tjs "Fark" %}: ${signed(s.diff)} g`;
+        if (final && node.coField('settle').value === 'has') text += ` × ${money(s.rate, o.currency)}${s.labor ? ` + {% tjs "işçilik" %} ${money(s.labor, o.currency)}` : ''} = ${money(s.amount, o.currency)}`;
+        info.textContent = text;
+    }
+
     // Seçilen teslimden sonra siparişin kalan tutarı ve siparişin tamamen kapanıp kapanmadığı
     function deliverTotals() {
         const o = state.order;
@@ -485,9 +605,12 @@
             const on = node.coField('on').checked, item = node.coItem, qty = num(node.coField('quantity').value);
             const final = item.unit === 'GRAM' && node.coField('final').checked;
             any = any || on;
+            showHas(node);
             if (!on || (!final && qty < Number(item.open) - 0.0005)) { closes = false; return; }
-            if (final && node.coField('adjust_price').checked) {
-                const net = round2((Number(item.delivered) + qty) * Number(item.unit_price));
+            const settle = final ? node.coField('settle').value : 'agreed';
+            if (settle !== 'agreed') {
+                const net = settle === 'weight' ? round2((Number(item.delivered) + qty) * Number(item.unit_price))
+                    : round2(round2(Number(item.quantity) * Number(item.unit_price)) + hasSettlement(node).amount);
                 change += round2(net + (item.vat ? round2(net * Number(CFG.vatRate)) : 0)) - Number(item.total);
             }
         });
@@ -510,7 +633,8 @@
         const o = state.order;
         const items = [...document.querySelectorAll('#coDeliverItems .co-item')].filter(n => n.coField('on').checked).map(n => ({
             item: n.coItem.id, quantity: String(num(n.coField('quantity').value)), product: n.coField('product').value || '',
-            final: n.coItem.unit === 'GRAM' && n.coField('final').checked, adjust_price: n.coItem.unit === 'GRAM' && n.coField('adjust_price').checked,
+            final: n.coItem.unit === 'GRAM' && n.coField('final').checked, adjust_price: n.coItem.unit === 'GRAM' && n.coField('settle').value === 'weight',
+            settle_has: n.coItem.unit === 'GRAM' && n.coField('settle').value === 'has', fineness: n.coItem.unit === 'GRAM' && num(n.coField('fineness').value) ? String(num(n.coField('fineness').value)) : '',
         }));
         const settle = state.due > 0 ? document.querySelector('[name=coSettle]:checked').value : 'later';
         const body = {items, request_key: state.key, to_ledger: settle === 'ledger'};

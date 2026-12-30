@@ -46,6 +46,7 @@ from apps.stock_management.models import StockSnapshot, StockLedger
 from apps.process.models import Process, Payment, ProcessGroup
 from apps.customer_orders.models import (
     CustomerOrder, CustomerOrderDelivery, CustomerOrderEvent, CustomerOrderItem, CustomerOrderPayment,
+    CustomerOrderProcurement,
 )
 from apps.repairs.models import Repairs
 from apps.suppliers.models import Suppliers, SupplierLedger
@@ -416,6 +417,7 @@ class BackupService:
         order_rows = [
             *orders, *CustomerOrderItem.objects.filter(order__in=orders),
             *CustomerOrderDelivery.objects.filter(item__order__in=orders),
+            *CustomerOrderProcurement.objects.filter(item__order__in=orders),
             # Karşı satır (parent) aslından sonra yüklenmeli
             *order_payments.filter(parent__isnull=True), *order_payments.filter(parent__isnull=False),
             *CustomerOrderEvent.objects.filter(order__in=orders),
@@ -1034,6 +1036,7 @@ class BackupService:
             BankTransaction, CustomerLedger, SupplierLedger, CashboxLedger, IncomeExpenseLedger,
             CustomerCustodyLedger, Repairs,
             CustomerOrder, CustomerOrderItem, CustomerOrderDelivery, CustomerOrderPayment, CustomerOrderEvent,
+            CustomerOrderProcurement,
         ]
         if DIAMOND_WATCH_AVAILABLE:
             models += [DiamondDetail, DiamondStone, WatchDetail]

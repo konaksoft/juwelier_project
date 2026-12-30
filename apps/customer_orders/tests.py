@@ -1,16 +1,22 @@
+import io
 import json
+import tempfile
 import uuid
 from datetime import timedelta
 from decimal import Decimal
 from unittest.mock import patch
 
+from django.core.files.uploadedfile import SimpleUploadedFile
+from django.test import override_settings
 from django.urls import reverse
 from django.utils import timezone
+from PIL import Image
 
 from apps.accounts.models import Users
 from apps.banking.models import BankAccount, CashboxLedger
 from apps.customer_orders.models import (
     CustomerOrder, CustomerOrderDelivery, CustomerOrderEvent, CustomerOrderItem, CustomerOrderPayment,
+    CustomerOrderProcurement,
 )
 from apps.customers.models import CustomerLedger, Customers
 from apps.gold_purchases.models import GoldPurchases
@@ -20,6 +26,7 @@ from apps.roles.models import Permission, RoleDetail, Roles
 from apps.stock_management.models import StockLedger, StockSnapshot
 from apps.stock_management.services.stock_service import StockService
 from apps.stores.testing import TwoStoreTestCase
+from apps.suppliers.models import Suppliers
 
 D = Decimal
 
@@ -32,6 +39,7 @@ class OrderTestCase(TwoStoreTestCase):
                 ('apps.customer_orders.services.get_current_fx_rate', D('0.80')),
                 ('apps.customer_orders.views.get_current_fx_rate', D('0.80')),
                 ('apps.customers.services.collection.get_current_fx_rate', D('0.80')),
+                ('apps.customer_orders.procurement.compute_store_has_tl', (D('98.00'), D('100.00'))),
                 ('apps.customer_orders.services.compute_store_has_tl', (D('98.00'), D('100.00')))):
             patcher = patch(target, return_value=value)
             patcher.start()
@@ -434,7 +442,10 @@ class AccessTests(OrderTestCase):
         for name, data in (('status', {'status': 'READY'}), ('item-ready', {'item': str(item.pk), 'ready': True}),
                            ('collect', self.pay(self.eur, 1)), ('transfer', {}), ('refund', self.pay(self.eur, 1)),
                            ('deliver', {'items': [{'item': str(item.pk), 'quantity': '1'}]}), ('cancel', {}),
-                           ('reverse-payment', {'payment': str(payment.pk)}), ('cancel-item', {'item': str(item.pk)})):
+                           ('reverse-payment', {'payment': str(payment.pk)}), ('cancel-item', {'item': str(item.pk)}),
+                           ('procure-cancel', {'item': str(item.pk)}), ('procure', {
+                               'item': str(item.pk), 'quantity': '1', 'amount': '1', 'currency': 'EUR', 'supplier': str(
+                                   Suppliers.objects.create(company_name='S', store=self.store_a).pk)})):
             with self.subTest(name=name):
                 self.post(name, order, 400, **data)
         self.assertEqual((order.status, order.collected), ('CREATED', D('10.00')))
@@ -459,13 +470,300 @@ class AccessTests(OrderTestCase):
         order = self.order(deposit=(self.eur, '10'))
         self.staff('ABC1310D')
         self.post('collect', order, **self.pay(self.eur, 5))
-        for name in ('cancel', 'cancel-item', 'refund', 'reverse-payment'):
+        for name in ('cancel', 'cancel-item', 'refund', 'reverse-payment', 'procure', 'procure-cancel'):
             self.post(name, order, 403)
+        supplier = Suppliers.objects.create(company_name='S', store=self.store_a)
+        bind = {'item': str(order.items.get().pk), 'supplier': str(supplier.pk), 'quantity': '1', 'amount': '40',
+                'currency': 'EUR'}
+        self.staff('ABC1310D', 'ABC1030D')
+        self.post('procure', order, **bind)
+        self.staff('ABC1310D')
+        detail = self.client.get(reverse('customer_orders:detail', args=[order.pk])).json()['order']['items'][0]
+        self.assertNotIn('amount', detail['supply'])
         self.staff('ABC1003D')
         self.post('collect', order, 403, **self.pay(self.eur, 5))
         self.assertEqual(self.client.get(reverse('customer_orders:list')).status_code, 403)
         self.client.logout()
         self.assertEqual(self.client.get(reverse('customer_orders:list')).status_code, 302)
+
+
+class SupplyTests(OrderTestCase):
+    def setUp(self):
+        super().setUp()
+        self.supplier = Suppliers.objects.create(company_name='Grosshandel', store=self.store_a)
+
+    def balance(self, currency):
+        """Tedarikçiye borç."""
+        return -self.supplier.balance_summary().get(currency, {'net': D('0')})['net']
+
+    def procure(self, order, expected=200, **fields):
+        return self.post('procure', order, expected, **{
+            'item': str(order.items.get().pk), 'supplier': str(self.supplier.pk), 'quantity': '1', 'amount': '400',
+            'currency': 'EUR', **fields})
+
+    def stock(self, product):
+        return StockSnapshot.objects.filter(product=product).values_list('stock_pieces', 'stock_gram').first() or (0, 0)
+
+    def test_binding_moves_nothing(self):
+        product = self.make_product()
+        order = self.order()
+        self.procure(order, product=str(product.pk))
+        self.procure(order, product=str(product.pk), amount='450', currency='USD')
+        supply = CustomerOrderProcurement.objects.get()
+        self.assertEqual((supply.status, supply.amount, supply.currency), ('BOUND', D('450'), 'USD'))
+        self.assertFalse(Process.objects.exists())
+        self.assertEqual(self.supplier.balance_summary(), {})
+        self.assertEqual(self.stock(product)[0], 0)
+        self.post('item-ready', order, 400, item=str(order.items.get().pk), ready=True)
+        self.post('status', order, 400, status='READY')
+
+    def test_receiving_fills_stock_and_supplier_account(self):
+        product = self.make_product()
+        order = self.order(self.line(quantity='2'))
+        key = str(uuid.uuid4())
+        for _attempt in range(2):
+            self.procure(order, product=str(product.pk), quantity='2', amount='500', currency='USD', receive=True,
+                         request_key=key)
+        self.assertEqual(order.status, 'READY')
+        self.assertEqual(self.balance('USD'), D('500'))
+        process = Process.objects.get()
+        self.assertEqual((process.process_type, process.transaction_type, process.amount, process.unit_price),
+                         ('WHOLESALE', 'PURCHASE', D('400.00'), D('200.00')))
+        snapshot = StockSnapshot.objects.get(product=product)
+        self.assertEqual((snapshot.stock_pieces, snapshot.weighted_avg_cost_eur), (2, D('200.00')))
+        self.procure(order, 400)
+        self.deliver(order, {'item': order.items.get(), 'quantity': 2}, payment=self.pay(self.eur, '200'))
+        self.assertEqual(self.stock(product)[0], 0)
+        self.post('procure-cancel', order, 400, item=str(order.items.get().pk))
+
+    def test_gold_debt_for_a_gram_item(self):
+        product = self.make_product(gram=D('5'))
+        order = self.order(self.line(unit='GRAM', quantity='10', karat='22'))
+        self.procure(order, product=str(product.pk), quantity='10.5', amount='9,618', currency='HS', receive=True)
+        self.assertEqual(self.balance('HS'), D('9.618'))
+        self.assertEqual(self.stock(product)[1], D('15.5'))
+        self.assertEqual(Process.objects.get().amount, D('942.56'))  # 9,618 × 98
+
+    def test_cancel_after_receiving(self):
+        product = self.make_product(pieces=1)
+        order = self.order()
+        self.procure(order, product=str(product.pk), receive=True)
+        self.post('procure-cancel', order, item=str(order.items.get().pk))
+        self.assertEqual((order.status, order.items.get().status), ('PREPARING', 'WAITING_SUPPLY'))
+        self.assertEqual((self.balance('EUR'), self.stock(product)[0]), (0, 1))
+        self.assertEqual(Process.objects.get().is_status, 'CANCELED')
+        self.procure(order, product=str(product.pk), receive=True)
+        self.assertEqual((self.balance('EUR'), self.stock(product)[0]), (D('400'), 2))
+
+    def test_cancel_keeps_a_payment_made_in_between(self):
+        from apps.process.wholesale_views import book_supplier_tx
+        order = self.order()
+        self.procure(order, receive=True)
+        book_supplier_tx(supplier=self.supplier, transaction_type='EXIT', amount_value=D('150'), currency='EUR',
+                         process_no='P1')
+        self.assertEqual(self.balance('EUR'), D('250'))
+        self.post('procure-cancel', order, item=str(order.items.get().pk))
+        self.assertEqual(self.balance('EUR'), D('-150'))
+
+    def test_purchase_canceled_from_operations(self):
+        product = self.make_product()
+        order = self.order()
+        self.procure(order, product=str(product.pk), receive=True)
+        process = Process.objects.get()
+        response = self.client.post(reverse('process:delete'), {'ids[]': [str(process.pk)]})
+        self.assertEqual(response.status_code, 400)
+        response = self.client.post(reverse('process:cancel_row'), {'row_id': str(process.pk), 'row_type': 'PROC'})
+        self.assertTrue(response.json()['result'], response.content)
+        order.refresh_from_db()
+        self.assertEqual(CustomerOrderProcurement.objects.get().status, 'CANCELED')
+        self.assertEqual((order.items.get().status, self.balance('EUR'), self.stock(product)[0]), ('WAITING_SUPPLY', 0, 0))
+
+    def test_sold_goods_block_the_cancel(self):
+        product = self.make_product()
+        order = self.order()
+        self.procure(order, product=str(product.pk), receive=True)
+        StockService.record_exit(product=product, store=self.store_a, quantity_pieces=1, quantity_gram=D('0'),
+                                 reason=StockLedger.Reason.SALE, ref_type='test', ref_id='x')
+        self.post('procure-cancel', order, 400, item=str(order.items.get().pk))
+        self.assertEqual(CustomerOrderProcurement.objects.get().status, 'RECEIVED')
+        self.assertEqual(self.balance('EUR'), D('400'))
+
+    def test_editing_keeps_the_link(self):
+        order = self.order(self.line(), self.line(name='Kolye'))
+        first, second = order.items.all()
+        self.post('procure', order, item=str(first.pk), supplier=str(self.supplier.pk), quantity='1', amount='10',
+                  currency='EUR')
+        body = {'id': str(order.pk), 'customer': str(self.customer.pk)}
+        self.post('save', None, 400, **body, items=[self.line(name='Kolye', id=str(second.pk))])
+        self.post('save', None, 400, **body, items=[self.line(id=str(first.pk), unit='GRAM')])
+        self.post('save', **body, items=[self.line(id=str(first.pk), unit_price='120')])
+        item = order.items.get()
+        self.assertEqual((item.pk, item.unit_price, item.procurements.count()), (first.pk, D('120'), 1))
+        self.post('cancel', order)
+        self.assertEqual(CustomerOrderProcurement.objects.get().status, 'CANCELED')
+
+    def test_refused_input(self):
+        order = self.order()
+        foreign = Suppliers.objects.create(company_name='Fremd', store=self.store_b)
+        barcoded = self.make_product(barcode='B1', is_gram_bullion=False)
+        for fields in ({'supplier': str(foreign.pk)}, {'supplier': ''}, {'amount': '0'}, {'quantity': '1,5'},
+                       {'currency': 'GBP'}, {'product': str(barcoded.pk)},
+                       {'product': str(self.make_product(gram=D('1')).pk)}):
+            self.procure(order, 400, receive=True, **fields)
+        self.assertFalse(CustomerOrderProcurement.objects.exists())
+        self.assertFalse(Process.objects.exists())
+
+
+class BasketTests(OrderTestCase):
+    def row(self, product, **fields):
+        return Process.objects.create(**{
+            'process_no': 'P9', 'process_type': 'RETAIL', 'transaction_type': 'SALE', 'is_status': 'IN_PROGRESS',
+            'product': product, 'store': self.store_a, 'employee': self.user, 'piece': 2, 'unit_price': D('50'),
+            'amount': D('119'), 'vat_amount': D('19'), 'process_mileage': '0', **fields})
+
+    def test_basket_becomes_an_order(self):
+        product = self.make_product(pieces=2)
+        row = self.row(product)
+        data = self.client.get(reverse('customer_orders:basket')).json()
+        self.assertEqual(data['rows'], [str(row.pk)])
+        item = data['items'][0]
+        self.assertEqual((item['quantity'], item['unit_price'], item['vat'], item['status']), ('2', '50.00', True, 'READY'))
+        order = self.order({**item, 'ready': True}, basket=data['rows'])
+        self.assertEqual(order.total, D('119.00'))
+        row.refresh_from_db()
+        self.assertEqual((row.is_status, row.is_deleted), ('CANCELED', True))
+        self.assertEqual(StockSnapshot.objects.get(product=product).stock_pieces, 2)
+
+    def test_changed_basket_creates_nothing(self):
+        row = self.row(self.make_product(pieces=2), is_status='COMPLETED')
+        body = {'customer': str(self.customer.pk), 'currency': 'EUR', 'items': [self.line()]}
+        self.post('save', None, 400, **body, basket=[str(row.pk)])
+        foreign = self.row(self.make_product(pieces=2), store=self.store_b)
+        self.post('save', None, 400, **body, basket=[str(foreign.pk)])
+        self.assertFalse(CustomerOrder.objects.exists())
+
+    def test_unsuitable_baskets(self):
+        url = reverse('customer_orders:basket')
+        self.assertEqual(self.client.get(url).status_code, 400)
+        product = self.make_product(pieces=2)
+        self.row(product)
+        bad = self.row(product, transaction_type='PURCHASE')
+        self.assertEqual(self.client.get(url).status_code, 400)
+        Process.objects.filter(pk=bad.pk).update(transaction_type='SALE', process_mileage='CUSTODY')
+        self.assertEqual(self.client.get(url).status_code, 400)
+
+
+class HasDifferenceTests(OrderTestCase):
+    """10 gr, 916 milyem → 9,160 gr has; has satış 100, alış 98."""
+    def gram_order(self, **fields):
+        fields = {'unit': 'GRAM', 'quantity': '10', 'karat': '22', 'unit_price': '110', 'labor_per_gram': '15', **fields}
+        currency = fields.pop('currency', 'EUR')
+        return self.order(self.line(**fields), currency=currency)
+
+    def finish(self, order, quantity, expected=200, **fields):
+        self.deliver(order, {'item': order.items.get(), 'quantity': quantity, 'final': True, 'settle_has': True, **fields},
+                     expected=expected, to_ledger=True)
+        return CustomerOrderDelivery.objects.filter(is_reversed=False).last()
+
+    def test_agreed_fineness(self):
+        self.assertEqual(self.gram_order().items.get().right_has, D('9.160'))
+        self.assertEqual(self.gram_order(fineness='995').items.get().right_has, D('9.950'))
+        card = self.make_product(gram=D('1'), product_mileage=D('912'))
+        self.assertEqual(self.gram_order(product=str(card.pk)).items.get().fineness, D('912'))
+        self.assertIsNone(self.order().items.get().right_has)
+
+    def test_customer_pays_the_extra_metal_and_labor(self):
+        order = self.gram_order()
+        delivery = self.finish(order, '10.5')
+        # 10,5 × 0,916 = 9,618 → +0,458 gr × 100 = 45,80; işçilik 0,5 × 15 = 7,50
+        self.assertEqual((delivery.has_diff, delivery.has_rate, delivery.metal_diff_amount, delivery.labor_diff_amount),
+                         (D('0.458'), D('100'), D('45.80'), D('7.50')))
+        self.assertEqual((order.total, order.transferred), (D('1153.30'), D('1153.30')))
+
+    def test_missing_metal_is_deducted_at_the_buying_price(self):
+        order = self.gram_order(vat=True)
+        delivery = self.finish(order, '10', fineness='900')
+        self.assertEqual((delivery.metal_has, delivery.has_diff, delivery.metal_diff_amount),
+                         (D('9.000'), D('-0.160'), D('-15.68')))
+        self.assertEqual(order.total, D('1290.34'))  # (1100 − 15,68) + %19
+
+    def test_dollar_order_uses_the_dollar_price(self):
+        order = self.gram_order(currency='USD', labor_per_gram='0')
+        delivery = self.finish(order, '10.5')
+        self.assertEqual((delivery.has_rate, delivery.metal_diff_amount), (D('125'), D('57.25')))
+        self.assertEqual(delivery.amount_base, D('925.80'))
+
+    def test_partial_deliveries_and_reversal(self):
+        order = self.gram_order(labor_per_gram='0')
+        self.deliver(order, {'item': order.items.get(), 'quantity': '4'})
+        self.assertIsNone(CustomerOrderDelivery.objects.get().has_diff)
+        delivery = self.finish(order, '6.2')
+        self.assertEqual((delivery.has_diff, order.total), (D('0.183'), D('1118.30')))
+        response = self.client.post(reverse('process:cancel_row'), {'row_id': str(delivery.process_id), 'row_type': 'PROC'})
+        self.assertTrue(response.json()['result'])
+        order.refresh_from_db()
+        self.assertEqual((order.total, order.items.get().status), (D('1100.00'), 'PARTIALLY_DELIVERED'))
+
+    def test_refused(self):
+        order = self.gram_order(karat='')
+        self.finish(order, '10', 400)
+        self.post('save', None, 400, customer=str(self.customer.pk), currency='EUR',
+                  items=[self.line(unit='GRAM', fineness='1200')])
+
+
+class ImageTests(OrderTestCase):
+    def setUp(self):
+        super().setUp()
+        folder = tempfile.TemporaryDirectory(ignore_cleanup_errors=True)
+        self.addCleanup(folder.cleanup)
+        settings = override_settings(MEDIA_ROOT=folder.name)
+        settings.enable()
+        self.addCleanup(settings.disable)
+
+    def upload(self, order, content=None, expected=200, **fields):
+        if content is None:
+            stream = io.BytesIO()
+            Image.new('RGB', (40, 30), 'gold').save(stream, 'PNG')
+            content = stream.getvalue()
+        data = {'item': str(order.items.first().pk), **fields}
+        if content:
+            data['image'] = SimpleUploadedFile('ring.png', content, 'image/png')
+        with self.captureOnCommitCallbacks(execute=True):
+            response = self.client.post(reverse('customer_orders:item-image', args=[order.pk]), data)
+        self.assertEqual(response.status_code, expected, response.content[:300])
+        return order.items.first().image
+
+    def test_picture_life(self):
+        order = self.order()
+        first = self.upload(order)
+        self.assertTrue(first.storage.exists(first.name))
+        shown = self.client.get(reverse('customer_orders:detail', args=[order.pk])).json()['order']['items'][0]['image']
+        self.assertEqual(self.client.get(shown).status_code, 200)
+        second = self.upload(order)
+        self.assertFalse(first.storage.exists(first.name))
+        self.post('save', id=str(order.pk), customer=str(self.customer.pk),
+                  items=[self.line(id=str(order.items.get().pk), name='Neu')])
+        self.assertEqual(order.items.get().image.name, second.name)
+        self.client.force_login(self.stranger())
+        self.assertEqual(self.client.get(shown).status_code, 404)
+        self.client.force_login(self.user)
+        self.assertFalse(self.upload(order, b'', remove='1'))
+        self.assertFalse(second.storage.exists(second.name))
+
+    def stranger(self):
+        return Users.objects.create_user(username='fremd', email='fremd@test.local', password='x', store=self.store_b)
+
+    def test_only_pictures(self):
+        order = self.order()
+        self.upload(order, b'<svg onload="x"></svg>', 400)
+        self.upload(order, b'', 400)
+
+    def test_backup_contains_the_picture(self):
+        from apps.backups.media_packager import MediaPackager
+        order = self.order()
+        image = self.upload(order)
+        packager = MediaPackager(self.store_a.company, type(self.store_a).objects.filter(pk=self.store_a.pk))
+        self.assertIn(image.name, [name for name, _path in packager.collect_files()])
 
 
 class BackupTests(OrderTestCase):
@@ -476,6 +774,10 @@ class BackupTests(OrderTestCase):
         item = order.items.get()
         self.deliver(order, {'item': item})
         self.client.post(reverse('process:cancel_row'), {'row_id': str(Process.objects.get().pk), 'row_type': 'PROC'})
+        supplier = Suppliers.objects.create(company_name='S', store=self.store_a)
+        other = self.order()
+        self.post('procure', other, item=str(other.items.get().pk), supplier=str(supplier.pk), quantity='1', amount='40',
+                  currency='EUR', receive=True)
         self.deliver(order, {'item': item})
         self.post('reverse-payment', order, payment=str(order.payments.get().pk))
         Customers.objects.filter(pk=self.customer.pk).update(is_deleted=True)
@@ -483,14 +785,17 @@ class BackupTests(OrderTestCase):
         sections = service._collect_objects_by_section()
         from django.core import serializers
         text = serializers.serialize('json', [obj for rows in sections.values() for obj in rows])
-        models = (CustomerOrder, CustomerOrderItem, CustomerOrderDelivery, CustomerOrderPayment, CustomerOrderEvent)
+        models = (CustomerOrder, CustomerOrderItem, CustomerOrderDelivery, CustomerOrderPayment, CustomerOrderEvent,
+                  CustomerOrderProcurement)
         before = [model.objects.count() for model in models]
         guard = service._restore_guard()
         service._delete_company_data()
         self.assertFalse(CustomerOrder.objects.exists())
         service._load_backup_data(text, guard)
         self.assertEqual([model.objects.count() for model in models], before)
-        self.assertEqual(CustomerOrder.objects.get().customer_id, self.customer.pk)
+        self.assertEqual(CustomerOrder.objects.get(pk=order.pk).customer_id, self.customer.pk)
+        supply = CustomerOrderProcurement.objects.get()
+        self.assertEqual((supply.supplier_id, supply.process.amount), (supplier.pk, D('40.00')))
 
     def test_store_reset(self):
         from apps.stores import reset_service

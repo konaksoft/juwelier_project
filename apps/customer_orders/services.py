@@ -14,7 +14,8 @@ from django.utils.translation import gettext as _
 from apps.banking.exchange_rate_service import get_current_fx_rate, get_current_has_rate
 from apps.banking.models import CashboxLedger
 from apps.customer_orders.models import (
-    ZERO, CustomerOrder, CustomerOrderDelivery, CustomerOrderEvent, CustomerOrderItem, CustomerOrderPayment,
+    KARATS, ZERO, CustomerOrder, CustomerOrderDelivery, CustomerOrderEvent, CustomerOrderItem, CustomerOrderPayment,
+    CustomerOrderProcurement, has_of,
 )
 from apps.customers.services.collection import quote_payment
 from apps.customers.services.ledger import LedgerService
@@ -66,6 +67,9 @@ class ItemInput:
     product: Optional[Products] = None
     supplier: object = None
     ready: bool = False
+    item_id: Optional[str] = None       # düzenlemede var olan satır
+    fineness: Optional[Decimal] = None  # yalnız GRAM; boşsa stok kartından ya da ayardan gelir
+    labor_per_gram: Decimal = ZERO
 
 
 @dataclass
@@ -75,6 +79,8 @@ class DeliveryLine:
     is_final: bool = False      # GRAM üründe tartılan ağırlık farklı olsa da satırı kapatır
     adjust_price: bool = False  # fiyatı teslim edilen ağırlığa göre yeniden hesaplar
     product: Optional[Products] = None
+    fineness: Optional[Decimal] = None  # teslim edilen ürünün milyemi; boşsa anlaşılan milyem
+    settle_has: bool = False    # son teslimde has farkını güncel has fiyatıyla tutara yansıtır
 
 
 @dataclass
@@ -290,7 +296,31 @@ def _reverse_transfers(order, audit, reason):
 
 # ---------------------------------------------------------------- oluşturma ve düzenleme
 
-def _write_items(order, lines):
+def agreed_fineness(line):
+    if line.unit != 'GRAM':
+        return None
+    card = line.product.product_mileage if line.product else None
+    value = line.fineness or (card if card and 0 < card <= 1000 else None) or KARATS.get(line.karat)
+    if value is None:
+        return None
+    if not 0 < value <= 1000:
+        raise OrderError(_('Milyem 0 ile 1000 arasında olmalıdır.'))
+    return Decimal(value).quantize(CENT, ROUND_HALF_UP)
+
+
+def _check_supply(item, line):
+    """Tedarikçiye bağlı satırın birimi, teslim alınanın stok kartı da değişmez."""
+    supply = item.active_supply
+    if supply and (line.unit != item.unit or (
+            supply.status == supply.Status.RECEIVED and line.product != item.product)):
+        raise OrderError(_('“%(product)s” tedarikçiye bağlı. Önce tedarikçi kaydını iptal edin.')
+                         % {'product': item.name})
+    return supply
+
+
+def _write_items(order, lines, known=None):
+    """known: düzenlemede var olan satırlar. Eşleşen güncellenir, listede olmayan silinir."""
+    known = known or {}
     if not lines:
         raise OrderError(_('Siparişe en az bir ürün ekleyin.'))
     for position, line in enumerate(lines):
@@ -304,21 +334,58 @@ def _write_items(order, lines):
             raise OrderError(_('Adet tam sayı olmalıdır.'))
         if is_unique_product(line.product) and (line.unit != 'PIECE' or line.quantity != 1):
             raise OrderError(_('Barkodlu ürün yalnız 1 adet sipariş edilebilir.'))
-        item = CustomerOrderItem(
-            order=order, position=position, product=line.product, supplier=line.supplier, name=line.name.strip()[:255],
-            description=line.description[:500], order_type=line.order_type, unit=line.unit,
-            quantity=line.quantity.quantize(MILLI, ROUND_HALF_UP),
-            gram=line.gram if line.unit == 'PIECE' else None, karat=line.karat, unit_price=money(line.unit_price),
-            vat_rate=line.vat_rate, status=ItemStatus.READY if line.ready else ItemStatus.WAITING_SUPPLY)
+        if line.labor_per_gram < 0:
+            raise OrderError(_('Fiyat negatif olamaz.'))
+        item = known.pop(str(line.item_id), None) or CustomerOrderItem(order=order)
+        supply = _check_supply(item, line)
+        values = {
+            'position': position, 'product': line.product, 'name': line.name.strip()[:255],
+            'description': line.description[:500], 'order_type': line.order_type, 'unit': line.unit,
+            'quantity': line.quantity.quantize(MILLI, ROUND_HALF_UP), 'karat': line.karat,
+            'gram': line.gram if line.unit == 'PIECE' else None, 'fineness': agreed_fineness(line),
+            'labor_per_gram': money(line.labor_per_gram) if line.unit == 'GRAM' else ZERO,
+            'unit_price': money(line.unit_price), 'vat_rate': line.vat_rate,
+        }
+        if not supply:
+            values['supplier'] = line.supplier
+            values['status'] = ItemStatus.READY if line.ready else ItemStatus.WAITING_SUPPLY
+        for name, value in values.items():
+            setattr(item, name, value)
         item.total, item.vat_amount = item.price_for(item.quantity)
         item.ordered_total = item.total
         item.save()
+    for item in known.values():
+        if item.active_supply:
+            raise OrderError(_('“%(product)s” tedarikçiye bağlı. Önce tedarikçi kaydını iptal edin.')
+                             % {'product': item.name})
+        drop_image(item)
+        item.delete()
+
+
+def drop_image(item):
+    """Resim dosyasını işlem kaydedildikten sonra siler."""
+    if item.image:
+        storage, name = item.image.storage, item.image.name
+        transaction.on_commit(lambda: storage.delete(name))
+
+
+def _close_basket(store, user, process_ids):
+    """Siparişe dönüşen perakende sepet satırlarını kapatır. Satırlar stok ve kasa hareketi yapmamıştır."""
+    rows = Process.objects.select_for_update(of=('self',)).filter(
+        pk__in=process_ids, store=store, employee=user, process_type='RETAIL', transaction_type__in=('SALE', 'ORDER_IN'),
+        is_status='IN_PROGRESS', is_deleted=False).exclude(process_mileage='CUSTODY')
+    if len(rows) != len(set(process_ids)):
+        raise OrderError(_('Sepet bu arada değişmiş. Lütfen perakende ekranından tekrar deneyin.'))
+    Process.objects.filter(pk__in=[row.pk for row in rows]).update(is_status='CANCELED', is_deleted=True)
 
 
 @transaction.atomic
 def create_order(*, store, customer, currency, lines, audit, notes='', estimated_delivery=None, deposit=None,
-                 request_key=None):
-    """Siparişi açar. Aynı request_key ikinci kez gelirse ilk siparişi döndürür. (order, yeni mi)"""
+                 request_key=None, basket=()):
+    """Siparişi açar. Aynı request_key ikinci kez gelirse ilk siparişi döndürür. (order, yeni mi)
+
+    basket: siparişe dönüşen perakende sepet satırları (Process id).
+    """
     Stores.objects.select_for_update().get(pk=store.pk)
     if request_key:
         existing = CustomerOrder.objects.filter(store=store, request_key=request_key).first()
@@ -326,6 +393,8 @@ def create_order(*, store, customer, currency, lines, audit, notes='', estimated
             return existing, False
     if currency not in (*ORDER_CURRENCIES, get_store_primary_currency(store)):
         raise OrderError(_('Geçersiz para birimi.'))
+    if basket:
+        _close_basket(store, audit.get('actor'), basket)
     order = CustomerOrder.objects.create(
         order_no=_next_order_no(store), store=store, customer=customer, currency=currency,
         fx_rate=current_rate(currency, store), notes=notes, estimated_delivery=estimated_delivery,
@@ -352,8 +421,8 @@ def update_order(*, order_id, store, customer, lines, audit, notes='', estimated
             raise OrderError(_('Tahsilat alınmış siparişin müşterisi değiştirilemez.'))
         order.customer = customer
         order.save(update_fields=['notes', 'estimated_delivery', 'customer', 'updated_at'])
-        order.items.all().delete()
-        _write_items(order, lines)
+        _write_items(order, lines, {
+            str(item.pk): item for item in order.items.exclude(status=ItemStatus.CANCELED).select_related('product')})
         _refresh_order(order)
         if order.total < order.collected + order.transferred:
             raise OrderError(_('Sipariş toplamı alınan tahsilattan (%(collected)s) az olamaz.')
@@ -372,6 +441,8 @@ def set_status(*, order_id, store, status, audit):
         raise OrderError(_('Geçersiz durum.'))
     if order.status not in CustomerOrder.MANUAL_STATUSES:
         raise OrderError(_('Teslimi başlayan siparişin durumu elle değiştirilemez.'))
+    if status == Status.READY and _bound(order).exists():
+        raise OrderError(_('Tedarikçiden beklenen ürün var. Önce ürünü teslim alın ya da tedarikçi kaydını iptal edin.'))
     if order.status != status:
         order.status = status
         order.save(update_fields=['status', 'updated_at'])
@@ -388,8 +459,34 @@ def set_item_ready(*, order_id, store, item_id, ready, audit):
     item = _get_item(order, item_id)
     if item.status not in (ItemStatus.WAITING_SUPPLY, ItemStatus.READY):
         raise OrderError(_('Bu ürünün tedarik durumu değiştirilemez.'))
+    if item.active_supply:
+        raise OrderError(_('“%(product)s” tedarikçiye bağlı. Durumu tedarikçi kaydından değişir.') % {'product': item.name})
     item.status = ItemStatus.READY if ready else ItemStatus.WAITING_SUPPLY
     item.save(update_fields=['status'])
+    refresh_supply(order)
+    _log(order, Action.ITEM_STATUS, audit, f'{item.name}: {item.get_status_display()}')
+    return order
+
+
+@transaction.atomic
+def set_item_image(*, order_id, store, item_id, image, audit):
+    """image None ise resim kaldırılır."""
+    order, _done = _lock(order_id, store)
+    _require_open(order)
+    item = _get_item(order, item_id)
+    drop_image(item)
+    item.image = image
+    item.save(update_fields=['image'])
+    _log(order, Action.UPDATED, audit, f"{item.name}: {_('resim eklendi') if image else _('resim kaldırıldı')}")
+    return order
+
+
+def _bound(order):
+    return CustomerOrderProcurement.objects.filter(item__order=order, status=CustomerOrderProcurement.Status.BOUND)
+
+
+def refresh_supply(order):
+    """Teslimi başlamamış siparişin durumunu ürünlerin tedarik durumuna uydurur."""
     if order.status in CustomerOrder.MANUAL_STATUSES:
         waiting = order.items.filter(status=ItemStatus.WAITING_SUPPLY).exists()
         if not waiting:
@@ -397,8 +494,6 @@ def set_item_ready(*, order_id, store, item_id, ready, audit):
         elif order.status == Status.READY:
             order.status = Status.PREPARING
         order.save(update_fields=['status', 'updated_at'])
-    _log(order, Action.ITEM_STATUS, audit, f'{item.name}: {item.get_status_display()}')
-    return order
 
 
 def _get_item(order, item_id):
@@ -483,7 +578,30 @@ def refund(*, order_id, store, cash, audit, request_key=None):
 
 # ---------------------------------------------------------------- teslim
 
-def _delivery_share(item, line, is_final):
+def has_rates(order, rates=None):
+    """1 gram hasın sipariş para birimindeki (alış, satış) fiyatı; fiyat yoksa 0."""
+    buy, sale = rates or (Decimal(value or 0) for value in compute_store_has_tl(order.store))
+    return tuple((value / order.fx_rate).quantize(Decimal('0.0001'), ROUND_HALF_UP) for value in (buy or sale, sale or buy))
+
+
+def _has_settlement(item, line, metal_has, rates):
+    """Teslim edilen has ile sipariş edilen has arasındaki farkın hesabı.
+
+    Fazla verilen hası müşteri satış fiyatından öder; eksik verilen has alış fiyatından düşülür. Gram işçiliği
+    girilmişse ağırlık farkının işçiliği de eklenir.
+    """
+    past = item.deliveries.filter(is_reversed=False).aggregate(q=Sum('quantity'), h=Sum('metal_has'))
+    diff = (past['h'] or ZERO) + metal_has - item.right_has
+    buy, sale = has_rates(item.order, rates)
+    rate = sale if diff >= 0 else buy
+    if rate <= 0:
+        raise OrderError(_('Has altın fiyatı alınamadığı için has farkı hesaplanamıyor.'))
+    weight_diff = (past['q'] or ZERO) + line.quantity - item.quantity
+    return {'has_diff': diff, 'has_rate': rate, 'metal_diff_amount': money(diff * rate),
+            'labor_diff_amount': money(weight_diff * item.labor_per_gram)}
+
+
+def _delivery_share(item, line, is_final, extra_net=ZERO):
     """Teslim edilen miktarın (tutar, KDV) payı. Son teslim kuruş farkını üstlenir."""
     active = item.deliveries.filter(is_reversed=False).aggregate(q=Sum('quantity'), a=Sum('amount'), v=Sum('vat_amount'))
     past_amount, past_vat = active['a'] or ZERO, active['v'] or ZERO
@@ -491,7 +609,7 @@ def _delivery_share(item, line, is_final):
         if line.adjust_price:
             total, vat = item.price_for((active['q'] or ZERO) + line.quantity)
         else:
-            total, vat = item.price_for(item.quantity)
+            total, vat = item.price_for(item.quantity, extra_net)
         return total - past_amount, vat - past_vat
     full, full_vat = item.price_for(item.quantity)
     ratio = line.quantity / item.quantity
@@ -547,7 +665,22 @@ def _deliver_line(order, line, process_no, audit, rates):
         if is_unique_product(product) and (by_gram or line.quantity != 1):
             raise OrderError(_('Barkodlu ürün yalnız 1 adet teslim edilebilir.'))
 
-    amount, vat = _delivery_share(item, line, is_final)
+    fineness, metal_has, settlement = None, None, {}
+    if by_gram:
+        fineness = line.fineness or item.fineness
+        if fineness is not None:
+            if not 0 < fineness <= 1000:
+                raise OrderError(_('Milyem 0 ile 1000 arasında olmalıdır.'))
+            fineness = fineness.quantize(CENT, ROUND_HALF_UP)
+            metal_has = has_of(line.quantity, fineness)
+        if line.settle_has:
+            if item.right_has is None:
+                raise OrderError(_('“%(product)s” için milyem girilmemiş; has farkı hesaplanamaz.') % {'product': item.name})
+            line.adjust_price = False
+            if is_final:
+                settlement = _has_settlement(item, line, metal_has, rates)
+    amount, vat = _delivery_share(
+        item, line, is_final, sum((settlement[k] for k in ('metal_diff_amount', 'labor_diff_amount') if settlement), ZERO))
     if amount < 0:
         raise OrderError(_('Teslim edilen ağırlığın tutarı daha önce teslim edilenden az olamaz.'))
     base, base_vat = money(amount * order.fx_rate), money(vat * order.fx_rate)
@@ -568,7 +701,8 @@ def _deliver_line(order, line, process_no, audit, rates):
                                    qty=line.quantity)
     CustomerOrderDelivery.objects.create(
         item=item, quantity=line.quantity, amount=amount, vat_amount=vat, amount_base=base, is_final=is_final,
-        price_adjusted=is_final and line.adjust_price and by_gram, process=process, delivered_by=audit.get('actor'))
+        price_adjusted=is_final and by_gram and (line.adjust_price or line.settle_has), process=process,
+        fineness=fineness, metal_has=metal_has, delivered_by=audit.get('actor'), **settlement)
     _refresh_item(item)
     unit = item.get_unit_display()
     return f'{item.name} {line.quantity.normalize():f} {unit}'
@@ -616,7 +750,9 @@ def on_process_canceled(process, user=None):
         delivery.save(update_fields=['is_reversed'])
     item = _get_item(order, link[0])
     # Kapanmış satır yeniden açılır; sonraki teslim kalan tutarı üstlenir
-    item.deliveries.filter(is_reversed=False).update(is_final=False, price_adjusted=False)
+    item.deliveries.filter(is_reversed=False).update(
+        is_final=False, price_adjusted=False, has_diff=None, has_rate=None, metal_diff_amount=None,
+        labor_diff_amount=None)
     item.remainder_canceled = False
     _refresh_item(item)
     _refresh_order(order)
@@ -643,6 +779,7 @@ def cancel_item(*, order_id, store, item_id, audit):
         raise OrderError(_('Siparişte başka ürün yok. Siparişin tamamını iptal edin.'))
     else:
         item.status = ItemStatus.CANCELED
+    _bound(order).filter(item=item).update(status=CustomerOrderProcurement.Status.CANCELED)
     _refresh_item(item)
     _refresh_order(order)
     pending = False
@@ -672,6 +809,8 @@ def cancel_order(*, order_id, store, refund_payments, audit):
         for payment in open_rows.select_related('cashbox', 'cashbox_entry'):
             payment.order = order
             _counter_payment(payment, audit)
+    # Teslim alınmış ürün mağazanın stoğunda, borcu tedarikçi carisinde kalır
+    _bound(order).update(status=CustomerOrderProcurement.Status.CANCELED)
     order.items.update(status=ItemStatus.CANCELED)
     order.status = Status.CANCELED
     total = order.total

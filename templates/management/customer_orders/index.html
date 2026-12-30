@@ -26,7 +26,7 @@
         .co-item-grid { display: grid; grid-template-columns: repeat(12, 1fr); gap: 10px; }
         .co-item-grid > div { min-width: 0; }
         .co-item-foot { display: flex; flex-wrap: wrap; gap: 8px 18px; align-items: center; justify-content: space-between; margin-top: 10px; }
-        .c12 { grid-column: span 12; } .c6 { grid-column: span 6; } .c4 { grid-column: span 4; } .c3 { grid-column: span 3; } .c2 { grid-column: span 2; }
+        .c12 { grid-column: span 12; } .c8 { grid-column: span 8; } .c6 { grid-column: span 6; } .c4 { grid-column: span 4; } .c3 { grid-column: span 3; } .c2 { grid-column: span 2; }
         .co-page .form-check-label, .kp-form-modal .form-check-label { color: var(--bs-gray-800); }
         .co-row-actions { display: flex; gap: 6px; justify-content: flex-end; align-items: center; }
         .co-row-actions .btn { white-space: nowrap; }
@@ -44,9 +44,12 @@
         .co-section { font-weight: 700; margin: 18px 0 6px; }
         .co-foot { display: flex; flex-wrap: wrap; gap: 8px; }
         .co-reversed { text-decoration: line-through; opacity: .6; }
+        .co-prod { display: flex; gap: 10px; align-items: center; }
+        .co-thumb { width: 52px; height: 52px; flex: none; border-radius: 8px; object-fit: cover; border: 1px solid var(--bs-border-color); }
+        .co-supply { margin-top: 4px; font-size: .8rem; }
         .co-frame { display: block; width: 100%; height: 68vh; border: 0; background: #fff; }
         @media (max-width: 767px) {
-            .c6, .c4 { grid-column: span 12; } .c3, .c2 { grid-column: span 6; }
+            .c8, .c6, .c4 { grid-column: span 12; } .c3, .c2 { grid-column: span 6; }
             .co-pay { grid-template-columns: 1fr; }
             .co-kpis { grid-template-columns: 1fr 1fr; }
             .co-kpi:last-child { grid-column: span 2; }
@@ -165,9 +168,12 @@
             <div class="c2"><label>{% trans "Birim" %}</label><select class="form-select" data-f="unit" aria-label="{% trans "Birim" %}"><option value="PIECE">{% trans "Adet" %}</option><option value="GRAM">{% trans "Gram" %}</option></select></div>
             <div class="c2"><label>{% trans "Miktar" %} *</label><input type="text" inputmode="decimal" class="form-control" data-f="quantity" aria-label="{% trans "Miktar" %}"></div>
             <div class="c2" data-weight><label>{% trans "Yaklaşık Gram" %}</label><input type="text" inputmode="decimal" class="form-control" data-f="gram" aria-label="{% trans "Yaklaşık Gram" %}"></div>
+            <div class="c2" data-gram-only><label>{% trans "Milyem" %}</label><input type="text" inputmode="decimal" class="form-control" data-f="fineness" aria-label="{% trans "Milyem" %}"></div>
+            <div class="c2" data-gram-only><label>{% trans "Gram işçiliği" %}</label><input type="text" inputmode="decimal" class="form-control" data-f="labor_per_gram" aria-label="{% trans "Gram işçiliği" %}" title="{% trans "Birim fiyatın içindeki işçilik payı. Has farkı hesaplanırken kullanılır." %}"></div>
             <div class="c3"><label>{% trans "Birim Fiyat (KDV hariç)" %}</label><input type="text" inputmode="decimal" class="form-control" data-f="unit_price" aria-label="{% trans "Birim Fiyat (KDV hariç)" %}"></div>
             <div class="c3"><label>{% trans "Tedarikçi" %}</label><select class="form-select" data-f="supplier" aria-label="{% trans "Tedarikçi" %}"><option value="">–</option>{% for supplier in suppliers %}<option value="{{ supplier.pk }}">{{ supplier.company_name }}</option>{% endfor %}</select></div>
-            <div class="c12"><input type="text" class="form-control" maxlength="500" data-f="description" placeholder="{% trans "Açıklama (ölçü, model, yazı)" %}" aria-label="{% trans "Açıklama (ölçü, model, yazı)" %}"></div>
+            <div class="c4"><label>{% trans "Ürün Resmi" %}</label><input type="file" class="form-control" accept="image/jpeg,image/png,image/webp" data-f="image" aria-label="{% trans "Ürün Resmi" %}"></div>
+            <div class="c8"><label>{% trans "Açıklama" %}</label><input type="text" class="form-control" maxlength="500" data-f="description" placeholder="{% trans "Açıklama (ölçü, model, yazı)" %}" aria-label="{% trans "Açıklama (ölçü, model, yazı)" %}"></div>
         </div>
         <div class="co-item-foot">
             <div class="d-flex flex-wrap gap-4">
@@ -250,10 +256,42 @@
         <div class="c6"><label>{% trans "Stok kartı" %}</label><select class="form-select" data-f="product" aria-label="{% trans "Stok kartı" %}"></select><span class="co-sub" data-nostock>{% trans "Stok kartı seçilmezse stoktan düşülmez." %}</span></div>
         <div class="c12 d-flex flex-wrap gap-4" data-gram>
             <label class="form-check"><input class="form-check-input" type="checkbox" data-f="final"> <span class="form-check-label">{% trans "Son teslim (tartılan ağırlık farklı olsa da satırı kapat)" %}</span></label>
-            <label class="form-check"><input class="form-check-input" type="checkbox" data-f="adjust_price"> <span class="form-check-label">{% trans "Fiyatı gerçek ağırlığa göre hesapla" %}</span></label>
         </div>
+        <div class="c2" data-gram><label>{% trans "Teslim milyemi" %}</label><input type="text" inputmode="decimal" class="form-control" data-f="fineness" aria-label="{% trans "Teslim milyemi" %}"></div>
+        <div class="c4" data-gram><label>{% trans "Ağırlık farkı" %}</label><select class="form-select" data-f="settle" aria-label="{% trans "Ağırlık farkı" %}">
+            <option value="agreed">{% trans "Anlaşılan fiyat değişmesin" %}</option>
+            <option value="weight">{% trans "Fiyatı gerçek ağırlığa göre hesapla" %}</option>
+            <option value="has">{% trans "Has farkını hesapla" %}</option></select></div>
+        <div class="c6 co-sub" data-gram data-has-info></div>
     </div></div>
 </template>
+
+{# ---------------- Tedarikçi ---------------- #}
+<div class="modal fade kp-form-modal" id="coSupplyModal" tabindex="-1" aria-hidden="true" data-bs-focus="false">
+    <div class="modal-dialog modal-lg modal-dialog-centered"><div class="modal-content">
+        <div class="modal-header">
+            <div class="kp-fm-icon" aria-hidden="true"><i class="fa-solid fa-truck"></i></div>
+            <div class="kp-fm-heading"><h5 class="modal-title">{% trans "Tedarikçiden Al" %}</h5><p class="kp-fm-subtitle" id="coSupplySub"></p></div>
+            <button type="button" class="kp-fm-close" data-bs-dismiss="modal" aria-label="{% trans "Kapat" %}"><i class="fa-solid fa-xmark"></i></button>
+        </div>
+        <div class="modal-body"><div class="co-item-grid" id="coSupplyForm">
+            <div class="c6"><label class="form-label" for="coSupplySupplier">{% trans "Tedarikçi" %} *</label><select class="form-select" id="coSupplySupplier"><option value="">{% trans "Tedarikçi seçin" %}</option>{% for supplier in suppliers %}<option value="{{ supplier.pk }}">{{ supplier.company_name }}</option>{% endfor %}</select></div>
+            <div class="c6"><label class="form-label" for="coSupplyProduct">{% trans "Stok kartı" %}</label><select class="form-select" id="coSupplyProduct"></select><span class="co-sub">{% trans "Stok kartı seçilmezse yalnız tedarikçi carisine yazılır." %}</span></div>
+            <div class="c4"><label class="form-label" for="coSupplyQty">{% trans "Alınan miktar" %} (<span id="coSupplyUnit"></span>) *</label><input type="text" inputmode="decimal" class="form-control" id="coSupplyQty"></div>
+            <div class="c4"><label class="form-label" for="coSupplyAmount">{% trans "Toplam alış tutarı" %} *</label><input type="text" inputmode="decimal" class="form-control" id="coSupplyAmount"></div>
+            <div class="c4"><label class="form-label" for="coSupplyCurrency">{% trans "Birim" %}</label><select class="form-select" id="coSupplyCurrency">{% for code in config.supplyCurrencies %}<option value="{{ code }}">{% if code == 'HS' %}{% trans "Has altın (gram)" %}{% else %}{{ code }}{% endif %}</option>{% endfor %}</select></div>
+            <div class="c12"><label class="form-label" for="coSupplyNote">{% trans "Not" %}</label><input type="text" class="form-control" id="coSupplyNote" maxlength="255"></div>
+            <p class="c12 co-sub mb-0">{% trans "Bağlama yalnız anlaşmayı kaydeder. Teslim alındığında ürün stoğa girer ve tutar tedarikçi carisine borç yazılır." %}</p>
+        </div></div>
+        <div class="modal-footer">
+            <button type="button" class="btn kp-fm-btn-ghost" data-bs-dismiss="modal">{% trans "Vazgeç" %}</button>
+            <button type="button" class="btn btn-light-primary" id="coSupplyBind"><i class="fa-solid fa-link"></i> {% trans "Tedarikçiye Bağla" %}</button>
+            <button type="button" class="btn kp-fm-btn-primary" id="coSupplyReceive"><i class="fa-solid fa-check"></i>{% trans "Teslim Alındı" %}</button>
+        </div>
+    </div></div>
+</div>
+
+<input type="file" id="coImageInput" accept="image/jpeg,image/png,image/webp" hidden>
 
 {# ---------------- Fiş ---------------- #}
 <div class="modal fade kp-form-modal" id="coReceiptModal" tabindex="-1" aria-hidden="true">

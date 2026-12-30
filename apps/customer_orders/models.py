@@ -15,6 +15,8 @@ from django.utils.formats import number_format
 from django.utils.translation import gettext_lazy as _lazy
 
 ZERO = Decimal('0')
+# Ayar → milyem
+KARATS = {8: 333, 9: 375, 10: 417, 14: 585, 18: 750, 20: 833, 21: 875, 22: 916, 24: 999}
 
 
 def _public_token():
@@ -125,6 +127,10 @@ class CustomerOrderItem(models.Model):
     quantity = models.DecimalField(max_digits=10, decimal_places=3)
     gram = models.DecimalField(max_digits=10, decimal_places=3, null=True, blank=True)  # adetli üründe yaklaşık ağırlık
     karat = models.PositiveSmallIntegerField(null=True, blank=True)
+    # Yalnız gramla sipariş edilen üründe: anlaşılan milyem ve gram başına işçilik (sipariş para birimi, KDV hariç)
+    fineness = models.DecimalField(max_digits=6, decimal_places=2, null=True, blank=True)
+    labor_per_gram = models.DecimalField(max_digits=10, decimal_places=2, default=ZERO)
+    image = models.ImageField(upload_to='customer_orders/%Y/%m/', null=True, blank=True)
 
     unit_price = models.DecimalField(max_digits=12, decimal_places=2)  # KDV hariç
     vat_rate = models.DecimalField(max_digits=5, decimal_places=4, default=ZERO)
@@ -156,12 +162,26 @@ class CustomerOrderItem(models.Model):
     def open_quantity(self):
         return max(self.quantity - self.delivered_quantity, ZERO) if self.is_open else ZERO
 
-    def price_for(self, quantity):
+    @property
+    def active_supply(self):
+        """Geçerli tedarikçi kaydı."""
+        return next((row for row in self.procurements.all() if row.status != 'CANCELED'), None)
+
+    @property
+    def right_has(self):
+        """Müşterinin sipariş ettiği has (gram)."""
+        return has_of(self.quantity, self.fineness) if self.unit == self.Unit.GRAM and self.fineness else None
+
+    def price_for(self, quantity, extra_net=ZERO):
         """Miktarın (KDV dahil tutar, KDV) karşılığı; satış ekranıyla aynı yuvarlama."""
         cent = Decimal('0.01')
-        net = (self.unit_price * quantity).quantize(cent, 'ROUND_HALF_UP')
+        net = (self.unit_price * quantity).quantize(cent, 'ROUND_HALF_UP') + extra_net
         vat = (net * self.vat_rate).quantize(cent, 'ROUND_HALF_UP')
         return net + vat, vat
+
+
+def has_of(gram, fineness):
+    return (gram * fineness / 1000).quantize(Decimal('0.001'), 'ROUND_HALF_UP')
 
 
 def default_vat_rate():
@@ -178,6 +198,13 @@ class CustomerOrderDelivery(models.Model):
     amount_base = models.DecimalField(max_digits=14, decimal_places=2)  # ana para birimi
     is_final = models.BooleanField(default=False)
     price_adjusted = models.BooleanField(default=False)
+    fineness = models.DecimalField(max_digits=6, decimal_places=2, null=True, blank=True)  # teslim edilen milyem
+    metal_has = models.DecimalField(max_digits=10, decimal_places=3, null=True, blank=True)
+    # Has farkıyla hesaplaşılan son teslimde: fazla teslim artı, eksik teslim eksi (kur ve tutarlar sipariş parası)
+    has_diff = models.DecimalField(max_digits=10, decimal_places=3, null=True, blank=True)
+    has_rate = models.DecimalField(max_digits=12, decimal_places=4, null=True, blank=True)
+    metal_diff_amount = models.DecimalField(max_digits=12, decimal_places=2, null=True, blank=True)
+    labor_diff_amount = models.DecimalField(max_digits=12, decimal_places=2, null=True, blank=True)
     process = models.ForeignKey('process.Process', on_delete=models.SET_NULL, null=True, blank=True,
                                 related_name='customer_order_deliveries')
     is_reversed = models.BooleanField(default=False)
@@ -188,6 +215,43 @@ class CustomerOrderDelivery(models.Model):
     class Meta:
         db_table = 'CustomerOrderDeliveries'
         ordering = ['created_at']
+
+
+class CustomerOrderProcurement(models.Model):
+    """Sipariş ürününün tedarikçiden alınması.
+
+    BOUND yalnız anlaşmayı saklar. RECEIVED olduğunda ürün stoğa girer (stok kartı varsa) ve tutar tedarikçi
+    carisine borç yazılır; bu kayıtlar process üzerinden bulunur. Satır silinmez.
+    """
+    class Status(models.TextChoices):
+        BOUND = 'BOUND', _lazy('Tedarikçiden bekleniyor')
+        RECEIVED = 'RECEIVED', _lazy('Tedarikçiden teslim alındı')
+        CANCELED = 'CANCELED', _lazy('İptal Edildi')
+
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    item = models.ForeignKey(CustomerOrderItem, on_delete=models.CASCADE, related_name='procurements')
+    supplier = models.ForeignKey('suppliers.Suppliers', on_delete=models.SET_NULL, null=True,
+                                 related_name='customer_order_procurements')
+    product = models.ForeignKey('products.Products', on_delete=models.SET_NULL, null=True, blank=True,
+                                related_name='customer_order_procurements')
+    status = models.CharField(max_length=10, choices=Status.choices, default=Status.BOUND)
+    quantity = models.DecimalField(max_digits=10, decimal_places=3)
+    amount = models.DecimalField(max_digits=14, decimal_places=3)  # toplam alış; birimi currency
+    currency = models.CharField(max_length=3)  # HS (has gram), EUR, USD
+    note = models.CharField(max_length=255, blank=True, default='')
+    process = models.ForeignKey('process.Process', on_delete=models.SET_NULL, null=True, blank=True,
+                                related_name='customer_order_procurements')
+    created_by = models.ForeignKey('accounts.Users', on_delete=models.SET_NULL, null=True, blank=True,
+                                   related_name='customer_order_procurements')
+    created_at = models.DateTimeField(auto_now_add=True)
+    received_at = models.DateTimeField(null=True, blank=True)
+
+    class Meta:
+        db_table = 'CustomerOrderProcurements'
+        ordering = ['-created_at']
+        constraints = [
+            models.UniqueConstraint(fields=['item'], condition=~Q(status='CANCELED'), name='cust_order_proc_active_uniq'),
+        ]
 
 
 class CustomerOrderPayment(models.Model):
@@ -239,6 +303,9 @@ class CustomerOrderEvent(models.Model):
         DELIVERY_REVERSED = 'DELIVERY_REVERSED', _lazy('Teslim geri alındı')
         ITEM_CANCELED = 'ITEM_CANCELED', _lazy('Ürün iptal edildi')
         CANCELED = 'CANCELED', _lazy('Sipariş iptal edildi')
+        SUPPLY_BOUND = 'SUPPLY_BOUND', _lazy('Tedarikçiye bağlandı')
+        SUPPLY_RECEIVED = 'SUPPLY_RECEIVED', _lazy('Tedarikçiden teslim alındı')
+        SUPPLY_CANCELED = 'SUPPLY_CANCELED', _lazy('Tedarikçi kaydı iptal edildi')
 
     id = models.BigAutoField(primary_key=True)
     order = models.ForeignKey(CustomerOrder, on_delete=models.CASCADE, related_name='events')

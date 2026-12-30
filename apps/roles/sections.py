@@ -56,6 +56,7 @@ VIEW_MENUS = {
     'process:cancel_row': (MENU_OPERATIONS,),
     # Kendi yarım satışını silmek satış ekranına açıktır; gerisini view denetler
     'process:delete': (MENU_STORE, *SALES),
+    'customer_orders:procure': (MENU_WHOLESALE, MENU_STORE),
     'repairs:change-status-product': (MENU_REPAIRS, MENU_WORKSHOPS),
 }
 
@@ -69,7 +70,7 @@ MANAGER_VIEWS = {
     'custody:delete', 'custody:reverse', 'custody:to_stock_reverse',
     'process:cancel_group', 'process:cancel_row',
     'customer_orders:cancel', 'customer_orders:cancel-item', 'customer_orders:refund',
-    'customer_orders:reverse-payment',
+    'customer_orders:reverse-payment', 'customer_orders:procure-cancel',
 }
 
 # Yazma isteği olmasa da denetlenen ekranlar

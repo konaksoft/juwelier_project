@@ -19,25 +19,31 @@ from django.views.decorators.http import require_GET, require_POST
 from apps.activity_logs.views import write_log
 from apps.banking.exchange_rate_service import get_current_fx_rate
 from apps.banking.models import BankAccount
-from apps.customer_orders import services
-from apps.customer_orders.models import CustomerOrder, CustomerOrderItem, CustomerOrderPayment, default_vat_rate
+from apps.customer_orders import procurement, services
+from apps.customer_orders.models import (
+    KARATS, CustomerOrder, CustomerOrderItem, CustomerOrderPayment, CustomerOrderProcurement, default_vat_rate,
+)
 from apps.customer_orders.services import DeliveryLine, ItemInput, Money, OrderError
 from apps.customers.models import Customers
 from apps.customers.services.audit import extract_audit_context
 from apps.helpers.errors import error_text
+from apps.helpers.image_resize import clean_image_upload
 from apps.helpers.numbers import parse_decimal_locale
+from apps.process.models import Process
 from apps.process.views import whatsapp_phone
 from apps.products.models import Products
-from apps.roles.decorators import MENU_CUSTOMERS, MENU_RETAIL, MENU_STORE, has_menu, menu_required
+from apps.roles.decorators import (
+    MENU_CUSTOMERS, MENU_RETAIL, MENU_STORE, MENU_WHOLESALE, has_menu, menu_required,
+)
 from apps.settings.currency import get_store_primary_currency
 from apps.settings.language import store_language
 from apps.stock_management.models import StockSnapshot
 from apps.stores.access import scope_products
 from apps.suppliers.models import Suppliers
 
-KARATS = {8: 333, 9: 375, 10: 417, 14: 585, 18: 750, 20: 833, 21: 875, 22: 916, 24: 999}
 SYMBOLS = {'EUR': '€', 'USD': '$', 'GBP': '£', 'TRY': '₺'}
 MAX_LINES = 100
+IMAGE_MAX_MB = 10
 Status = CustomerOrder.Status
 ItemStatus = CustomerOrderItem.Status
 Kind = CustomerOrderPayment.Kind
@@ -161,6 +167,13 @@ def _product(user, raw):
     return product
 
 
+def _supplier(user, raw):
+    supplier = Suppliers.objects.filter(pk=_uuid(raw), store=user.store_id, is_deleted=False).first() if raw else None
+    if supplier is None:
+        raise OrderError(_('Tedarikçi bulunamadı.'))
+    return supplier
+
+
 def _item_input(user, row, known):
     order_type = row.get('order_type') or 'JEWELRY'
     unit = row.get('unit') or 'PIECE'
@@ -169,12 +182,7 @@ def _item_input(user, row, known):
     karat = _decimal(row.get('karat'))
     if karat is not None and karat not in KARATS:
         raise OrderError(_('Geçersiz ayar.'))
-    supplier = None
-    if row.get('supplier'):
-        supplier = Suppliers.objects.filter(
-            pk=_uuid(row['supplier']), store=user.store_id, is_deleted=False).first()
-        if supplier is None:
-            raise OrderError(_('Tedarikçi bulunamadı.'))
+    supplier = _supplier(user, row['supplier']) if row.get('supplier') else None
     product_id = row.get('product')
     # Düzenlemede, sonradan pasife alınmış ürün siparişte kalabilir
     product = known.get(str(product_id)) or _product(user, product_id)
@@ -183,7 +191,9 @@ def _item_input(user, row, known):
         Decimal('0'), unit_price=_decimal(row.get('unit_price')) or Decimal('0'),
         vat_rate=default_vat_rate() if row.get('vat') else Decimal('0'), unit=unit, order_type=order_type,
         gram=_decimal(row.get('gram')), karat=int(karat) if karat else None,
-        description=str(row.get('description') or ''), product=product, supplier=supplier, ready=bool(row.get('ready')))
+        description=str(row.get('description') or ''), product=product, supplier=supplier, ready=bool(row.get('ready')),
+        item_id=str(_uuid(row['id'])) if row.get('id') else None, fineness=_decimal(row.get('fineness')),
+        labor_per_gram=_decimal(row.get('labor_per_gram')) or Decimal('0'))
 
 
 # ---------------------------------------------------------------- okuma
@@ -240,6 +250,11 @@ def _whatsapp_url(request, order):
     return f'https://wa.me/{phone}?text={quote(f"{text} {_track_url(request, order)}")}'
 
 
+def _can_procure(user):
+    """Tedarikçi carisine yazabilen personel; alış tutarını da yalnız o görür."""
+    return has_menu(user, MENU_WHOLESALE, MENU_STORE)
+
+
 @login_required(login_url='login')
 @menu_required(MENU_RETAIL, MENU_CUSTOMERS)
 def index(request):
@@ -262,6 +277,8 @@ def index(request):
         'config': {
             'primary': primary, 'currencies': currencies, 'rates': rates, 'symbols': SYMBOLS, 'cashboxes': cashboxes,
             'vatRate': _number(default_vat_rate()), 'canManage': has_menu(request.user, MENU_STORE),
+            'canProcure': _can_procure(request.user), 'karats': KARATS,
+            'supplyCurrencies': procurement.currencies(store),
         },
     })
 
@@ -355,6 +372,7 @@ def product_search(request):
         rows.append({
             'id': str(product.pk), 'text': product.name or '', 'barcode': product.barcode or '',
             'unit': 'GRAM' if by_gram else 'PIECE', 'gram': _number(product.gram or Decimal('0')),
+            'fineness': _number(product.product_mileage) if 0 < (product.product_mileage or 0) <= 1000 else None,
             'price': str(product.sale_price_eur or '0'), 'stock': _number(max(available, Decimal('0'))),
         })
     return JsonResponse({'results': rows})
@@ -362,8 +380,54 @@ def product_search(request):
 
 @staff_view
 @require_GET
+def basket(request):
+    """Kullanıcının perakende sepetindeki satışları sipariş satırı olarak verir; sepete dokunmaz."""
+    rows = list(Process.objects.filter(
+        store=request.user.store, employee=request.user, process_type='RETAIL', is_status='IN_PROGRESS',
+        is_deleted=False).select_related('product').order_by('date'))
+    if not rows:
+        raise OrderError(_('Sepette ürün yok.'))
+    if any(row.transaction_type not in ('SALE', 'ORDER_IN') for row in rows):
+        raise OrderError(_('Sepette alış ya da iade satırı var. Siparişe yalnız satış satırları dönüştürülebilir.'))
+    if any(row.process_mileage == 'CUSTODY' or not row.product or row.product.is_currency for row in rows):
+        raise OrderError(_('Sepette siparişe dönüştürülemeyen satır var (döviz ya da emanet).'))
+    stock = {row.product_id: row for row in StockSnapshot.objects.filter(
+        store=request.user.store, product__in=[row.product_id for row in rows])}
+    items = []
+    for row in rows:
+        by_gram, snapshot = not row.piece, stock.get(row.product_id)
+        quantity = row.gram if by_gram else Decimal(row.piece)
+        available = (snapshot.stock_gram if by_gram else snapshot.stock_pieces) if snapshot else 0
+        items.append({
+            'product': str(row.product_id), 'product_name': row.product.name, 'name': row.product.name,
+            'unit': 'GRAM' if by_gram else 'PIECE', 'quantity': _number(quantity),
+            'gram': None if by_gram else _number(row.product.gram or None), 'karat': row.karat if row.karat in KARATS else '',
+            'order_type': 'GRAM' if by_gram else 'JEWELRY', 'unit_price': str(row.unit_price),
+            'vat': bool(row.vat_amount), 'status': 'READY' if available >= quantity else 'WAITING_SUPPLY',
+        })
+    return JsonResponse({'result': True, 'rows': [str(row.pk) for row in rows], 'items': items})
+
+
+def _supply(item, can_procure):
+    row = item.active_supply
+    if row is None:
+        return None
+    data = {'status': row.status, 'status_display': row.get_status_display(), 'quantity': _number(row.quantity),
+            'supplier': str(row.supplier_id or ''), 'supplier_name': row.supplier.company_name if row.supplier else ''}
+    if can_procure:
+        data.update({
+            'amount': _number(row.amount), 'currency': row.currency, 'note': row.note,
+            'product': str(row.product_id or ''), 'product_name': row.product.name if row.product else '',
+            'process_no': row.process.process_no if row.process else ''})
+    return data
+
+
+@staff_view
+@require_GET
 def detail(request, order_id):
     order = _get(request, order_id)
+    can_procure = _can_procure(request.user)
+    buy, sale = services.has_rates(order)
     items = [{
         'id': str(item.pk), 'name': item.name, 'description': item.description, 'order_type': item.order_type,
         'order_type_display': item.get_order_type_display(), 'unit': item.unit, 'unit_display': item.get_unit_display(),
@@ -375,7 +439,11 @@ def detail(request, order_id):
         'product_name': item.product.name if item.product else '',
         'supplier': str(item.supplier_id) if item.supplier_id else '',
         'supplier_name': item.supplier.company_name if item.supplier else '',
-    } for item in order.items.select_related('product', 'supplier')]
+        'fineness': _number(item.fineness), 'labor_per_gram': str(item.labor_per_gram), 'right_has': _number(item.right_has),
+        'delivered_has': _number(sum((d.metal_has or 0 for d in item.deliveries.all() if not d.is_reversed), Decimal('0'))),
+        'image': item.image.url if item.image else '', 'supply': _supply(item, can_procure),
+    } for item in order.items.select_related('product', 'supplier').prefetch_related('deliveries', Prefetch(
+        'procurements', CustomerOrderProcurement.objects.select_related('supplier', 'product', 'process')))]
     payments = [{
         'id': str(row.pk), 'kind': row.kind, 'kind_display': _('Kapora') if row.is_deposit else row.get_kind_display(),
         'amount': str(row.amount), 'currency': row.currency, 'amount_order': str(row.amount_order),
@@ -391,13 +459,16 @@ def detail(request, order_id):
         'item': row.item.name, 'quantity': _number(row.quantity), 'unit': row.item.get_unit_display(),
         'amount': str(row.amount), 'process_no': row.process.process_no if row.process else '',
         'reversed': row.is_reversed, 'user': _person(row.delivered_by), 'at': _local(row.created_at),
+        'fineness': _number(row.fineness), 'metal_has': _number(row.metal_has), 'has_diff': _number(row.has_diff),
+        'has_rate': _number(row.has_rate), 'metal_diff': str(row.metal_diff_amount or 0),
+        'labor_diff': str(row.labor_diff_amount or 0),
     } for row in services.CustomerOrderDelivery.objects.filter(item__order=order).select_related(
         'item', 'process', 'delivered_by')]
     return JsonResponse({'result': True, 'order': {
         **_summary(order), 'customer_id': str(order.customer_id), 'notes': order.notes, 'fx_rate': _number(order.fx_rate),
         'created_by': _person(order.created_by), 'items': items, 'payments': payments, 'events': events,
         'deliveries': deliveries, 'track_url': _track_url(request, order), 'whatsapp': _whatsapp_url(request, order),
-        'items_locked': bool(deliveries),
+        'items_locked': bool(deliveries), 'has_rates': {'buy': str(buy), 'sale': str(sale)},
         'manual': order.status in CustomerOrder.MANUAL_STATUSES,
     }})
 
@@ -422,13 +493,17 @@ def save(request):
     if data.get('id'):
         order = services.update_order(order_id=_uuid(data['id']), **common)
         write_log(request, 'Müşteri Siparişi', f'{order.order_no} güncellendi.')
-        return _ok(order, _('Sipariş güncellendi.'))
+        return _ok(order, _('Sipariş güncellendi.'), items=_item_ids(order))
     order, created = services.create_order(
         currency=str(data.get('currency') or ''), deposit=_money(store, data.get('deposit')), request_key=_key(data),
-        **common)
+        basket=[_uuid(row) for row in (data.get('basket') or [])[:MAX_LINES]], **common)
     if created:
         write_log(request, 'Müşteri Siparişi', f'{order.order_no} oluşturuldu.')
-    return _ok(order, _('Sipariş kaydedildi.'))
+    return _ok(order, _('Sipariş kaydedildi.'), items=_item_ids(order))
+
+
+def _item_ids(order):
+    return [str(pk) for pk in order.items.exclude(status=ItemStatus.CANCELED).order_by('position').values_list('pk', flat=True)]
 
 
 def _context(request, order_id):
@@ -449,6 +524,46 @@ def item_ready(request, order_id):
     data, common = _context(request, order_id)
     order = services.set_item_ready(item_id=_uuid(data.get('item')), ready=bool(data.get('ready')), **common)
     return _ok(order, _('Durum güncellendi.'))
+
+
+@staff_view
+@require_POST
+def procure(request, order_id):
+    data, common = _context(request, order_id)
+    if not _can_procure(request.user):
+        return _fail(_('Bu işlem için yetkiniz yok.'), 403)
+    order = procurement.procure(
+        item_id=_uuid(data.get('item')), supplier=_supplier(request.user, data.get('supplier')),
+        product=_product(request.user, data.get('product')), quantity=_decimal(data.get('quantity')) or Decimal('0'),
+        amount=_decimal(data.get('amount')) or Decimal('0'), currency=str(data.get('currency') or ''),
+        note=str(data.get('note') or ''), receive=bool(data.get('receive')), request_key=_key(data), **common)
+    write_log(request, 'Müşteri Siparişi', f'{order.order_no} için tedarikçi kaydı yapıldı.')
+    return _ok(order, _('Ürün teslim alındı, tedarikçi carisine yazıldı.') if data.get('receive')
+               else _('Ürün tedarikçiye bağlandı.'))
+
+
+@staff_view
+@require_POST
+def cancel_procurement(request, order_id):
+    data, common = _context(request, order_id)
+    order = procurement.cancel_procurement(item_id=_uuid(data.get('item')), **common)
+    write_log(request, 'Müşteri Siparişi', f'{order.order_no} tedarikçi kaydı iptal edildi.')
+    return _ok(order, _('Tedarikçi kaydı iptal edildi.'))
+
+
+@staff_view
+@require_POST
+def item_image(request, order_id):
+    """Resim yükler ya da kaldırır (multipart: item, image)."""
+    upload = request.FILES.get('image')
+    if upload is None and not request.POST.get('remove'):
+        raise OrderError(_('Lütfen bir resim seçin.'))
+    if upload and upload.size > IMAGE_MAX_MB * 1024 * 1024:
+        raise OrderError(_('Resim en fazla %(size)s MB olabilir.') % {'size': IMAGE_MAX_MB})
+    order = services.set_item_image(
+        order_id=order_id, store=request.user.store, item_id=_uuid(request.POST.get('item')),
+        image=clean_image_upload(upload), audit=extract_audit_context(request))
+    return _ok(order, _('Resim kaydedildi.') if upload else _('Resim kaldırıldı.'))
 
 
 def _required_money(store, data):
@@ -474,6 +589,7 @@ def deliver(request, order_id):
     lines = [DeliveryLine(
         item_id=str(_uuid(row.get('item'))), quantity=_decimal(row.get('quantity')) or Decimal('0'),
         is_final=bool(row.get('final')), adjust_price=bool(row.get('adjust_price')),
+        settle_has=bool(row.get('settle_has')), fineness=_decimal(row.get('fineness')),
         product=_product(request.user, row.get('product'))) for row in _list(data, 'items')]
     order = services.deliver(
         lines=lines, cash=_money(common['store'], data.get('payment')), to_ledger=bool(data.get('to_ledger')),
