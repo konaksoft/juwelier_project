@@ -101,12 +101,17 @@ def _drafts(store):
             .select_related('supplier', 'target_supplier', 'employee')[:50]]
 
 
+def _granted(user, operation):
+    """Yetki tablosundaki kod görünüm adından türer (SUPPLIERS_SUPPLIER_...); eski uçlar kısa adı sorar."""
+    return any(user_has_permission(user, f'{prefix}_{operation}') for prefix in ('SUPPLIERS_SUPPLIER', 'SUPPLIERS'))
+
+
 def _rights(user):
     """Eski uçlarla aynı kurallar: iptal yöneticiye, sepetsiz ödeme/tahsilat kasa yetkisine bağlıdır."""
     return {'cancel': has_menu(user, MENU_OPERATIONS) and (user.is_staff or has_menu(user, MENU_STORE)),
             'settle': has_menu(user, MENU_CASH),
-            'adjust': user_has_permission(user, 'SUPPLIERS_ADJUSTMENT_CREATE'),
-            'opening': user_has_permission(user, 'SUPPLIERS_OPENING_BALANCE_CREATE')}
+            'adjust': _granted(user, 'ADJUSTMENT_CREATE'),
+            'opening': _granted(user, 'OPENING_BALANCE_CREATE')}
 
 
 def _allow(request, right):
@@ -224,6 +229,8 @@ def _of_group(rows, group, store):
         return rows.filter(having(transaction_type='PURCHASE'))
     if group == 'satis':
         return rows.filter(having(transaction_type='SALE'))
+    if group == 'karisik':
+        return rows.filter(having(transaction_type='PURCHASE'), having(transaction_type='SALE'))
     if group == 'iade':
         return rows.filter(having(transaction_type='SUPPLIER_RETURN'))
     if group == 'cari':
@@ -396,6 +403,7 @@ def _line(p):
         'id': str(p.pk), 'cash': cash, 'out': out, 'label': label, 'type': p.transaction_type,
         'name': p.bank_account.name if cash else p.product.name if p.product else '-',
         'barcode': (p.product.barcode or '') if p.product else '',
+        'unit': 'g' if p.product and (not p.piece or p.product.is_gram_bullion) else 'pcs',
         'piece': p.piece, 'gram': _num(p.gram), 'mileage': _num(p.process_mileage or 0),
         'labor_mileage': _num(p.iscilik_milyem), 'labor_hs': _num(engine.labor_of(p)),
         'scrap': bool(p.product and p.product.is_scrap), 'hs': _num(p.price_hs),
@@ -463,11 +471,10 @@ def ws_returnable(request):
                            | Q(product__barcode=query))
     data = []
     for p in rows[:200]:
-        left = engine.returnable(p)
-        by_gram = not p.piece or p.product.is_gram_bullion
-        quantity = left['gram'] if by_gram else left['piece']
+        left, line = engine.returnable(p), _line(p)
+        quantity = left['gram' if line['unit'] == 'g' else 'piece']
         if quantity > 0:
-            data.append({**_line(p), 'left': _num(quantity), 'unit': 'g' if by_gram else 'pcs', 'no': p.process_no,
+            data.append({**line, 'left': _num(quantity), 'no': p.process_no,
                          'at': timezone.localtime(p.date).strftime('%d.%m.%Y')})
     return JsonResponse({'result': True, 'data': data})
 
@@ -517,6 +524,10 @@ def _add_pool(request, data):
         return _num(engine.dec(data.get(key))).replace('.', ',')
 
     scrap = data.get('pool') != 'BRACELET'
+    if scrap and data.get('entry_mode') == 'PIECE':
+        # Hurda havuzu toplam gramla tutulur: adet başı gram, adetle çarpılır.
+        piece = engine.dec(data.get('piece'), _('Adet'), positive=True)
+        data = {**data, 'gram': str(engine.dec(data.get('gram'), _('Gram')) * piece)}
     fields = {'wholesale_process_no': receipt.process_no, 'gram': local('gram'), 'product_mileage': local('mileage'),
               'iscilik_milyem': local('labor_mileage'), 'piece': str(data.get('piece') or 1),
               'entry_mode': 'PIECE' if data.get('entry_mode') == 'PIECE' else 'GRAM',

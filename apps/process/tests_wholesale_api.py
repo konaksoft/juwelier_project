@@ -6,10 +6,11 @@ from django.test import override_settings
 from django.urls import reverse
 
 from apps.backups.services import BackupService
+from apps.crm.packages.models import PackagePermissionMatrix
 from apps.process import wholesale_engine as eng
 from apps.process.models import WholesaleReceipt
 from apps.process.tests_wholesale_engine import WholesaleTestCase
-from apps.roles.models import RoleDetail
+from apps.roles.models import Permission, RoleDetail
 from apps.stores import reset_service
 from apps.suppliers.models import SupplierLedger
 
@@ -71,6 +72,12 @@ class ApiTests(WholesaleTestCase):
         lines = self._do('pools', receipt_id=rid, items=[
             good, {'pool': 'BRACELET', 'name': 'Reif', 'gram': '20', 'mileage': '916', 'labor_hs': '0.5'}])['receipt']['lines']
         self.assertEqual([(x['hs'], x['labor_hs']) for x in lines], [('5.85', '0'), ('18.82', '0.5')])
+        # Adetli hurda: adet başı 4 gr × 3 adet, toplam işçilik 0,3 has.
+        by_piece = self._do('pool', receipt_id=rid, pool='SCRAP', name='18 Ayar', entry_mode='PIECE', piece=3, gram='4',
+                            mileage='750', labor_hs='0.3')['receipt']['lines'][-1]
+        self.assertEqual((by_piece['gram'], by_piece['hs']), ('12', '9.3'))
+        self._do('pool', 400, receipt_id=rid, pool='SCRAP', name='18 Ayar', entry_mode='PIECE', piece=0, gram='4', mileage='750')
+        self._do('remove', line_id=by_piece['id'])
         done = self._do('complete', receipt_id=rid)['receipt']
         self.assertEqual((done['slip_date'], done['group']), ('03.02.2020', 'alis'))
         self._do('goods', 400, receipt_id=rid, product_id=self.gram.pk, direction='OUT', gram='1')
@@ -94,6 +101,12 @@ class ApiTests(WholesaleTestCase):
         body = {'supplier_id': self.sup.pk, 'currency': 'EUR', 'amount': '5', 'side': 'PAYABLE'}
         self._do('opening', 400, **body)
         self.assertFalse(self._get('state')['can']['opening'])
+
+    def test_table_permission_code_opens_opening(self):
+        """Yetki ekranında verilen kod (SUPPLIERS_SUPPLIER_...) ekranda da geçerlidir."""
+        permission = Permission.objects.create(code='SUPPLIERS_SUPPLIER_OPENING_BALANCE_CREATE', name='x', group='suppliers')
+        PackagePermissionMatrix.objects.create(package=self.store_a.package, permission=permission, available=True)
+        self.assertTrue(self._get('state')['can']['opening'])
 
     def test_cancel_everything(self):
         rid = self._receipt()

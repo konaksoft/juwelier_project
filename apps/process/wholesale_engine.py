@@ -657,7 +657,7 @@ def _post_stock(p, user, table):
     paid = p.amount / quantity if incoming and p.ledger_currency and quantity else None
     before = _stock_of(p) if paid and not p.gram else None
     update_product_stock(
-        p.product, 'ENTRY' if incoming else 'EXIT', p.piece, p.gram, False, user, 'Toptan işlem', p.process_no,
+        p.product, 'ENTRY' if incoming else 'EXIT', p.piece, _stock_gram(p), False, user, 'Toptan işlem', p.process_no,
         unit_cost_hs=(p.price_hs or ZERO) / quantity if quantity else ZERO, process_id=p.pk,
         unit_cost_eur=paid)
     if before and before.stock_pieces > 0:
@@ -669,6 +669,15 @@ def _post_stock(p, user, table):
     if p.product.barcode and not p.product.is_scrap:
         p.product.is_completed = not incoming
         p.product.save(update_fields=['is_completed'])
+
+
+def _stock_gram(p):
+    """Perakende satış/iade barkodlu parçayı gramsız işler; böyle parçada stoktaki gram kadar düşülür."""
+    if is_out(p) and p.product.barcode and p.piece and not p.product.is_gram_bullion and not p.product.is_scrap:
+        snap = _stock_of(p)
+        if snap and snap.stock_pieces >= p.piece:
+            return min(p.gram, snap.stock_gram)
+    return p.gram
 
 
 def _stock_of(p):

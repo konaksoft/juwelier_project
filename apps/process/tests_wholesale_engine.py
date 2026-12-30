@@ -81,6 +81,19 @@ class EngineTests(WholesaleTestCase):
         with self.assertRaises(ValidationError):
             self._cancel(receipt)
 
+    def test_barcoded_piece_without_stock_gram(self):
+        """Perakende iadesi parçayı 0 gramla geri koyar; parça yine de tedarikçiye verilebilir."""
+        ring = Products.objects.create(name='Ring', store=self.store_a, category=self.gram.category, currency='HS',
+                                       gram=D('13'), product_mileage=D('585'), barcode='R1', is_gram_bullion=False)
+        goods = {'product_id': ring.pk, 'direction': 'OUT', 'piece': 1, 'unit_hs': '7.605'}
+        StockSnapshot.objects.create(product=ring, store=self.store_a, stock_gram=0, stock_pieces=1)
+        receipt = self._draft()
+        eng.add_goods(receipt.pk, user=self.user, data=goods)
+        eng.complete(receipt.pk, user=self.user)
+        self.assertEqual((self._stock(ring), self._nets()['HS'] > 0), ((D('0'), 0), True))
+        self._cancel(receipt)
+        self.assertEqual((self._stock(ring), self._nets()), ((D('0'), 1), {}))
+
     def test_sale_seals_profit(self):
         self._buy()
         receipt = self._draft()

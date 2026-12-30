@@ -6,6 +6,7 @@ from apps.stores.access import price_products
 from apps.customers.models import Customers
 from apps.settings.models import StoreConfiguration  # Bu importu eklediğinizden emin olun
 from apps.roles.decorators import role_required
+from apps.settings.currency import get_store_primary_currency
 
 
 def _get_common_context(request):
@@ -83,9 +84,7 @@ def wholesale_index_view(request):
 
     context['title'] = 'Toptan İşlem'
 
-    from apps.process.models import WholesaleReceipt
-    context['ws_kinds'] = [[value, str(label)] for value, label in WholesaleReceipt.Kind.choices]
-    context['ws_statuses'] = [[value, str(label)] for value, label in WholesaleReceipt.Status.choices]
+    context['ws_base'] = get_store_primary_currency(request.user.store)
 
     return render(request, 'management/transactions_board/wholesale_index.html', context)
 
