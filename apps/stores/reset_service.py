@@ -471,7 +471,8 @@ def delete_bucket_a(store):
 
     # 2. Stok defter (StockLedger) — PROTECT FK
     try:
-        from apps.stock_management.models import StockLedger
+        from apps.stock_management.models import CostAdjustment, StockLedger
+        CostAdjustment.objects.filter(store=store).delete()  # product: PROTECT
         StockLedger.objects.filter(store=store).delete()
         # Çapraz mağaza ledger'ları için ürün-bazlı temizlik
         from apps.products.models import Products

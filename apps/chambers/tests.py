@@ -24,7 +24,9 @@ class PresidentProductTests(TwoStoreTestCase):
 
     def test_only_member_and_shared_products(self):
         rows = self.client.get(reverse('chambers:dashboard-products'), {'length': -1}).json()['data']
-        self.assertEqual({r['name']: r['global_buy_hs'] for r in rows}, {'Uye': 0, 'Ortak': 5})
+        prices = {r['name']: r['global_buy_hs'] for r in rows}
+        self.assertNotIn('Yabanci', prices)
+        self.assertEqual((prices['Uye'], prices['Ortak']), (0, 5))
 
     def test_price_of_foreign_product_is_not_saved(self):
         for product in (self.member, self.foreign):

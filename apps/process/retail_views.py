@@ -18,6 +18,7 @@ from apps.helpers.errors import error_text
 from apps.stores.access import price_products, scope_products, scope_to_store
 from apps.process.invoice_process import create_retail_bulk_invoice
 # --- UYGULAMA İÇİ MODELLER ---
+from apps.products.fx_rates import get_fx_average_costs
 from apps.products.models import Products
 from apps.customers.models import Customers, CustomerLedger
 from apps.process.models import Process, Payment
@@ -57,7 +58,7 @@ from apps.bracelets.views import (
 )
 
 # --- FAZ 3: StockService ve StockSnapshot entegrasyonu ---
-from apps.stock_management.services.stock_service import StockService
+from apps.stock_management.services.stock_service import StockService, piece_weight, wac_per_unit
 from apps.stock_management.models import StockSnapshot, StockLedger
 from apps.stock_management.services.price_service import PriceService
 # pavo_process kaldırıldı — pavo app Juwelier Plus'ta yok
@@ -191,7 +192,9 @@ def _normalize_net_total_to_tl(processes, fallback_abs):
     from decimal import Decimal as _D
     # Faz 13: SSOT — desteklenen tüm yabancı para birimleri (TRY hariç).
     from apps.banking.services import SUPPORTED_FX_CURRENCIES as _SSOT_FX
-    FIAT_FOREIGN = {c for c in _SSOT_FX if c != 'TRY'}
+    from apps.settings.currency import get_store_primary_currency
+    _first = next(iter(processes or []), None)
+    FIAT_FOREIGN = set(_SSOT_FX) - {'TRY', get_store_primary_currency(getattr(_first, 'store', None))}
 
     try:
         total_tl = _D('0.00')
@@ -915,7 +918,7 @@ def get_sales(request):
                 'transaction_type': p.transaction_type,
                 'process_type': p.process_type,
                 'process_no': p.process_no,
-                'unit_price': float(_dec(p.unit_price or 0)),
+                'unit_price': float(_line_unit_price(p)),
                 'amount': float(_dec(p.amount or 0)),
                 'date': p.date.isoformat() if p.date else '',
                 'price_hs': float(_dec(p.price_hs or 0, '0.001')),
@@ -979,6 +982,13 @@ def check_retail_compliance(request):
         return JsonResponse({'ok': True})
     except Exception as e:
         return JsonResponse({'ok': False, 'error_msg': error_text(e)})
+
+
+def _line_unit_price(process):
+    """Satırın birim fiyatı. Döviz kuru 2 haneye sığmaz (1 TRY ≈ 0,02 €); tutardan okunur."""
+    if process.piece and getattr(process.product, 'is_currency', False):
+        return _dec(Decimal(process.amount or 0) / process.piece, '0.000001')
+    return _dec(process.unit_price or 0)
 
 
 @login_required(login_url='login')
@@ -1179,23 +1189,28 @@ def add_process(request):
         if product.category.name == 'Döviz':
             # FAZ 54: Döviz için Has Altın dönüşümü — PriceService SSOT
             # Yukarıda (1019-1035) hesaplanan hs_sale / hs_buy kullanılır;
-            # Products tablosunu ikinci kez sorgulamak SSOT ihlalidir.
+            # Kur 6 hanelidir; ekrandaki toplam, kurla tutuyorsa olduğu gibi alınır (yuvarlama farkı kalmaz).
             qty_fx = Decimal(piece) if piece else gram
+            fx_rate = _dec(request.POST.get('unit_price'), '0.000001')
+            fx_amount = qty_fx * fx_rate
+            post_total = _dec(request.POST.get('total_price'))
+            if post_total > 0 and abs(post_total - fx_amount) <= qty_fx * Decimal('0.000001') + Decimal('0.01'):
+                fx_amount = post_total
             if operation_type == 'SALE':
                 if hs_sale <= 0:
                     return JsonResponse({'error': True, 'error_msg': _kpt('Has Altın satış kuru tanımlı değil.')}, status=500)
-                price_hs = (_dec(product.buy_price_eur) * qty_fx) / hs_sale
+                price_hs = fx_amount / hs_sale
             elif operation_type in ('PURCHASE', 'RETURN'):
                 # PriceService sell-only konfigürasyonda hs_buy=0 gelebilir;
                 # son çare olarak hs_sale'e düş (yukarıda > 0 garantili).
                 effective_hs_buy = hs_buy if hs_buy > 0 else hs_sale
                 if effective_hs_buy <= 0:
                     return JsonResponse({'error': True, 'error_msg': _kpt('Has Altın alış kuru tanımlı değil.')}, status=500)
-                price_hs = (_dec(product.sale_price_eur) * qty_fx) / effective_hs_buy
+                price_hs = fx_amount / effective_hs_buy
 
         qty = Decimal(piece) if piece else gram
         goods_amount = (qty * unit_price) if unit_price else Decimal('0')
-        total_amount = goods_amount
+        total_amount = fx_amount if product.category.name == 'Döviz' else goods_amount
 
     # Stok Kontrolleri
     if operation_type == 'SALE':
@@ -1272,11 +1287,12 @@ def add_process(request):
                                 status=400)
 
     # Almanya MwSt: satış satırında KDV net tutarın ÜSTÜNE eklenir
-    # (örn. 1000 € → 1190 €). Döviz bozma (para birimi ürünleri) KDV'siz.
+    # (örn. 1000 € → 1190 €). Döviz ve yatırım altını (§ 25c UStG) KDV'siz.
     vat_amount = Decimal('0.00')
     is_fx_product = getattr(product, 'is_currency', False) or (
         getattr(getattr(product, 'category', None), 'name', '') == 'Döviz')
-    if record.transaction_type == 'SALE' and not is_fx_product and total_amount > 0:
+    if (record.transaction_type == 'SALE' and not is_fx_product
+            and not product.is_vat_exempt and total_amount > 0):
         vat_amount = _dec(_dec(total_amount) * _dj_settings.VAT_RATE)
         total_amount = _dec(total_amount) + vat_amount
 
@@ -1418,7 +1434,8 @@ def complete_process(request):
                 phs = _dec(p.price_hs)
                 net_hs += (phs if mv == 'ENTRY' else -phs)
 
-                if prod and p.transaction_type == 'PURCHASE':
+                # Ortak ürünün fiyatı bütün mağazalarındır; bir mağazanın alışı onu değiştirmez.
+                if prod and p.transaction_type == 'PURCHASE' and prod.store_id and not prod.is_currency:
                     # FAZ 3: WAC hesaplaması artık StockService.record_entry() tarafından
                     # otomatik yapılıyor. Burada sadece Products tablosundaki
                     # global fiyat referanslarını güncelliyoruz (geriye dönük uyumluluk).
@@ -1442,8 +1459,8 @@ def complete_process(request):
                         _snap = StockSnapshot.objects.filter(product=prod, store=store).first()
                         if _snap:
                             # Products tablosundaki referans fiyatları WAC ile güncelle
-                            _new_buy_hs = _snap.weighted_avg_cost_hs.quantize(Decimal('0.001'))
-                            _new_buy_tl = _snap.weighted_avg_cost_eur.quantize(Decimal('0.01'))
+                            _new_buy_hs = wac_per_unit(prod, _snap.weighted_avg_cost_hs).quantize(Decimal('0.001'))
+                            _new_buy_tl = wac_per_unit(prod, _snap.weighted_avg_cost_eur).quantize(Decimal('0.01'))
                             Products.objects.filter(id=prod.id).update(
                                 buy_price_hs=_new_buy_hs,
                                 buy_price_eur=_new_buy_tl,
@@ -1466,9 +1483,9 @@ def complete_process(request):
                     if mv == 'EXIT' and prod:
                         # DÜZELTME: Maliyeti satış fiyatından değil, anlık stok maliyetinden (WAC) alıyoruz.
                         _snap_for_custody = StockSnapshot.objects.filter(product=prod, store=store).first()
-                        custody_wac_hs = _snap_for_custody.weighted_avg_cost_hs if _snap_for_custody else (
+                        custody_wac_hs = wac_per_unit(prod, _snap_for_custody.weighted_avg_cost_hs) if _snap_for_custody else (
                                     prod.buy_price_hs or Decimal('0'))
-                        custody_wac_tl = _snap_for_custody.weighted_avg_cost_eur if _snap_for_custody else (
+                        custody_wac_tl = wac_per_unit(prod, _snap_for_custody.weighted_avg_cost_eur) if _snap_for_custody else (
                                     prod.buy_price_eur or Decimal('0'))
 
                         StockService.record_entry(
@@ -1485,7 +1502,8 @@ def complete_process(request):
                             notes="Satış yapıldı ancak müşteri emanete bıraktı."
                         )
 
-                if prod:
+                # Dövizin stoğu döviz kasasıdır; stok hareketi yazılmaz.
+                if prod and not prod.is_currency:
                     is_scrap_product = bool(getattr(prod, 'is_scrap', False))
                     if _is_unique_single_product(prod) and not is_scrap_product:
                         # ── FAZ 9.6: Tekil barkodlu ürün — is_completed + StockService ──
@@ -1563,6 +1581,7 @@ def complete_process(request):
                         # FAZ 15 / WAC FIX: ENTRY ise process_mileage'dan unit_cost_hs türet.
                         # Bilezik havuzunda kısmi iptalde milyem=0 hatasını önler.
                         _gen_unit_cost_hs = Decimal('0.000')
+                        _gen_unit_cost_eur = None
                         if mv == 'ENTRY':
                             try:
                                 _gen_mileage = Decimal(int(_dec(p.process_mileage or 0)))
@@ -1572,9 +1591,16 @@ def complete_process(request):
                                 _gen_unit_cost_hs = (
                                     _gen_mileage / Decimal('1000')
                                 ).quantize(Decimal('0.001'))
+                            else:
+                                # Sarrafiye: maliyet fiilen ödenen has ve euro tutarıdır.
+                                _gen_qty = Decimal(p.piece or 0) or Decimal(p.gram or 0)
+                                if _gen_qty > 0:
+                                    _gen_unit_cost_hs = _dec(Decimal(p.price_hs or 0) / _gen_qty, '0.0001')
+                                    _gen_unit_cost_eur = _dec(Decimal(p.amount or 0) / _gen_qty)
                         update_product_stock(prod, mv, p.piece, p.gram, p.waiting_stock,
                                              request.user, "Perakende", process_no,
                                              unit_cost_hs=_gen_unit_cost_hs,
+                                             unit_cost_eur=_gen_unit_cost_eur,
                                              process_id=p.id)
 
             # ─────────────────────────────────────────────────
@@ -1615,8 +1641,17 @@ def complete_process(request):
             # per piece). Önceki sürüm `Products.buy_price_eur` okuyordu — bu
             # son giriş fiyatıdır, ağırlıklı ortalama değildir; ardışık
             # alımlardan sonra kâr çarpıtılıyordu.
+            # Döviz ortalaması, bu işlemin kasa kayıtları yazılmadan önce okunur.
+            _fx_costs = (get_fx_average_costs(store)
+                         if any(p.product and p.product.is_currency for p in procs) else {})
             for p in procs:
-                if p.transaction_type == 'SALE' and p.product:
+                if p.transaction_type == 'SALE' and p.product and p.product.is_currency:
+                    _fx_cost = _fx_costs.get(get_currency_code_from_product(p.product))
+                    if _fx_cost:
+                        p.cost_amount_eur = _dec(_fx_cost * p.piece)
+                        p.gross_profit = p.net_profit = _dec(p.amount) - p.cost_amount_eur
+                        p.save(update_fields=['cost_amount_eur', 'gross_profit', 'net_profit'])
+                elif p.transaction_type == 'SALE' and p.product:
                     sale_amount_per_unit = _dec(p.unit_price) if getattr(p, 'unit_price', None) else _dec(p.amount)
 
                     # WAC TL: per-gram veya per-piece (StockSnapshot tasarımı).
@@ -1624,7 +1659,12 @@ def complete_process(request):
                         product=p.product, store=store,
                     ).first()
                     if _profit_snap and _profit_snap.weighted_avg_cost_eur:
-                        purchase_amount_per_unit = _dec(_profit_snap.weighted_avg_cost_eur)
+                        purchase_amount_per_unit = _dec(
+                            wac_per_unit(p.product, _profit_snap.weighted_avg_cost_eur))
+                    elif _profit_snap and _profit_snap.weighted_avg_cost_hs and piece_weight(p.product):
+                        purchase_amount_per_unit = _dec(
+                            wac_per_unit(p.product, _profit_snap.weighted_avg_cost_hs)
+                            * Decimal(p.hs_rate_buy_eur or p.hs_rate_sale_eur or 0))
                     else:
                         # Snapshot yoksa fallback: Products.buy_price_eur
                         purchase_amount_per_unit = _dec(getattr(p.product, 'buy_price_eur', 0))
@@ -1637,7 +1677,8 @@ def complete_process(request):
                             operation_type='SALE',
                             purchase_amount=purchase_amount_per_unit,
                             sale_amount=sale_amount_per_unit,
-                            qty=qty
+                            qty=qty,
+                            vat_exempt=p.product.is_vat_exempt,
                         )
                     except Exception as e:
                         _log.warning(f"Kâr hesaplama hatası (Process ID: {p.id}): {e}")
@@ -1671,7 +1712,7 @@ def complete_process(request):
                 _cp_is_gram = getattr(_cp_prod, 'is_gram_bullion', False)
                 _cp_qty = _dec(_cp.gram) if _cp_is_gram else _dec(_cp.piece)
                 _cp_tl = _dec(_cp.amount)
-                _cp_rate = _dec(_cp.unit_price) if _cp_qty > 0 else Decimal('0')
+                _cp_rate = _line_unit_price(_cp) if _cp_qty > 0 else Decimal('0')
 
                 if _has_physical_sale:
                     # ═══ TAKAS: Döviz + fiziksel ürün aynı sepette ═══
@@ -1722,7 +1763,7 @@ def complete_process(request):
                 _cs_is_gram = getattr(_cs_prod, 'is_gram_bullion', False)
                 _cs_qty = _dec(_cs.gram) if _cs_is_gram else _dec(_cs.piece)
                 _cs_tl = _dec(_cs.amount)
-                _cs_rate = _dec(_cs.unit_price) if _cs_qty > 0 else Decimal('0')
+                _cs_rate = _line_unit_price(_cs) if _cs_qty > 0 else Decimal('0')
 
                 if _has_physical_purchase:
                     # TAKAS: Döviz kasasından TEK YÖNLÜ ÇIKIŞ

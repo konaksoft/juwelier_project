@@ -1850,7 +1850,9 @@ def save_debt_collection(request):
             target_product = price_products(store).filter(name="TRY - Türk Lirası").first()
 
             if not target_product:
-                target_product = price_products(store).filter(name__icontains="TRY").first()
+                # Döviz ürünü (TRYEUR) kasadan yönetilir; stok hareketi yazılmaz.
+                target_product = price_products(store).filter(
+                    name__icontains="TRY", is_currency=False).first()
 
             quantity_change = amount_eur
 

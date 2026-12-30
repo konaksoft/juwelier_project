@@ -628,7 +628,9 @@
 
         .kp-col-check { width: 34px; }
         .kp-col-drag { width: 34px; text-align: center; }
-        .kp-col-act { width: 150px; text-align: center; }
+        .kp-col-act { width: 270px; text-align: center; }
+        td:has(> .cost-btn) { white-space: nowrap; }
+        td > .cost-btn, td:has(> .cost-btn) > .btn { width: auto !important; }
 
         /* ── DataTables alt bar (sayfalama) ── */
         .kp-list-body .dataTables_wrapper .bottom {
@@ -983,6 +985,14 @@
                                                         <option value="custom">{% trans "Özel ürün" %}</option>
                                                     </select>
                                                 </label>
+                                                    <label class="kp-select">
+                                                        <i class="fa-solid fa-eye"></i>
+                                                        <select class="form-select" data-kp-filter="vis"
+                                                                aria-label="{% trans "Görünürlük" %}">
+                                                            <option value="all">{% trans "Listemdekiler" %}</option>
+                                                            <option value="hidden">{% trans "Gizlenenler" %}</option>
+                                                        </select>
+                                                    </label>
                                             </div>
 
                                             <div class="kp-chipbar">
@@ -1016,6 +1026,7 @@
                                                         <th>{% trans "Alış Has" %}</th>
                                                         <th>{% trans "Satış Has" %}</th>
                                                         <th>{% trans "İşçilik" %}</th>
+                                                        <th title="{% trans "Stoktaki ürünün ortalama has maliyeti" %}">{% trans "Ort. Maliyet" %}</th>
                                                         <th>{% trans "Stok" %}</th>
                                                         <th class='kp-col-act'>{% trans "İşlem" %}</th>
                                                     </tr>
@@ -1039,20 +1050,14 @@
                                                             data-bs-target="#addModal-Döviz">
                                                         <i class="fa-solid fa-plus"></i> {% trans "Özel Ürün Ekle" %}
                                                     </button>
-                                                    {% if use_manual_currency_rate %}
-                                                        <button type="button" class="btn btn-success kp-btn"
-                                                                id="saveDovizManualRates">
-                                                            <i class="fa-solid fa-floppy-disk"></i> {% trans "Manuel Kurları Kaydet" %}
-                                                        </button>
-                                                        <span class="badge badge-light-success kp-badge">
-                                                            <i class="fa-solid fa-circle-check me-1"></i> {% trans "Manuel Kur Modu Açık" %}
-                                                        </span>
-                                                    {% else %}
-                                                        <span class="badge badge-light-warning kp-badge">
-                                                            <i class="fa-solid fa-lock me-1"></i>
-                                                            {% trans "Manuel Kur Modu Kapalı (Mağaza Detay → Manuel Kur Ayarı)" %}
-                                                        </span>
-                                                    {% endif %}
+                                                    <button type="button" class="btn btn-success kp-btn"
+                                                            id="saveDovizManualRates" disabled>
+                                                        <i class="fa-solid fa-floppy-disk"></i> {% trans "Kurları Kaydet" %}
+                                                    </button>
+                                                    <span class="kp-hint">
+                                                        <i class="fa-solid fa-circle-info"></i>
+                                                        {% trans "Kur yazmadığınız dövizde güncel ECB kuru kullanılır." %}
+                                                    </span>
                                                 </div>
                                                 <div class="kp-toolbar-right">
                                                     <span class="kp-hint" id="kpDragHint-doviz">
@@ -1079,6 +1084,14 @@
                                                         <option value="negative">{% trans "Negatif pozisyon" %}</option>
                                                     </select>
                                                 </label>
+                                                    <label class="kp-select">
+                                                        <i class="fa-solid fa-eye"></i>
+                                                        <select class="form-select" data-kp-filter="vis"
+                                                                aria-label="{% trans "Görünürlük" %}">
+                                                            <option value="all">{% trans "Listemdekiler" %}</option>
+                                                            <option value="hidden">{% trans "Gizlenenler" %}</option>
+                                                        </select>
+                                                    </label>
                                             </div>
 
                                             <div class="kp-chipbar">
@@ -1109,9 +1122,12 @@
                                                         </th>
                                                         <th>{% trans "Resim" %}</th>
                                                         <th>{% trans "Ürün" %}</th>
-                                                        <th>{% trans "Alış Fiyatı" %}</th>
-                                                        <th>{% trans "Satış Fiyatı" %}</th>
-                                                        <th>{% trans "Stok" %}</th>
+                                                        <th>{% trans "Alış Kuru" %} ({{ base_currency }})</th>
+                                                        <th>{% trans "Satış Kuru" %} ({{ base_currency }})</th>
+                                                        <th>{% trans "Kur Kaynağı" %}</th>
+                                                        <th>{% trans "Ort. Maliyet" %}</th>
+                                                        <th>{% trans "Kasadaki Miktar" %}</th>
+                                                        <th class='kp-col-act'>{% trans "İşlem" %}</th>
                                                     </tr>
                                                     </thead>
                                                     <tbody class="text-gray-600 fw-semibold">
@@ -1666,6 +1682,12 @@
                                     </label>
                                 </div>
                             </div>
+                            <div class="col-md-6 d-flex align-items-center">
+                                <label class="form-check">
+                                    <input class="form-check-input" type="checkbox" name="is_vat_exempt" value="1">
+                                    <span class="form-check-label">{% trans "Yatırım altını: satışta KDV eklenmez (§ 25c UStG)" %}</span>
+                                </label>
+                            </div>
                         </div>
 
                         <div class="separator separator-dashed my-3"></div>
@@ -1728,6 +1750,122 @@
         </div>
     </div>
 
+    <div class="modal fade" tabindex="-1" id="editModal-Sarrafiye">
+        <div class="modal-dialog modal-dialog-centered">
+            <div class="modal-content">
+                <form id="edit-form-Sarrafiye" autocomplete="off">
+                    {% csrf_token %}
+                    <div class="modal-header">
+                        <h3 class="modal-title">{% trans "Ürün Kartını Düzenle" %}</h3>
+                        <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="{% trans "Kapat" %}"></button>
+                    </div>
+                    <div class="modal-body">
+                        <div class="row g-3">
+                            <div class="col-12">
+                                <label class="form-label">{% trans "Ürün Adı" %}</label>
+                                <input type="text" class="form-control" name="name" maxlength="250" required>
+                            </div>
+                            <div class="col-md-6">
+                                <label class="form-label">{% trans "Alış Has" %}</label>
+                                <input type="number" step="0.001" min="0" class="form-control" name="buy_price_hs" required>
+                            </div>
+                            <div class="col-md-6">
+                                <label class="form-label">{% trans "Satış Has" %}</label>
+                                <input type="number" step="0.001" min="0" class="form-control" name="sale_price_hs" required>
+                            </div>
+                            <div class="col-md-6">
+                                <label class="form-label">{% trans "İşçilik" %}</label>
+                                <input type="number" step="0.01" min="0" class="form-control" name="fixed_labor_amount" required>
+                            </div>
+                            <div class="col-md-6">
+                                <label class="form-label">{% trans "Milyem Değeri" %}</label>
+                                <input type="number" step="any" min="0" class="form-control" name="product_mileage" required>
+                            </div>
+                            <div class="col-md-6">
+                                <label class="form-label">{% trans "Birim Ağırlık (g) — 1 adet" %}</label>
+                                <input type="number" step="0.001" min="0" class="form-control" name="gram" required>
+                            </div>
+                            <div class="col-12">
+                                <label class="form-check">
+                                    <input class="form-check-input" type="checkbox" name="is_vat_exempt" value="1">
+                                    <span class="form-check-label">{% trans "Yatırım altını: satışta KDV eklenmez (§ 25c UStG)" %}</span>
+                                </label>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="modal-footer">
+                        <button type="button" class="btn btn-light" data-bs-dismiss="modal">{% trans "İptal" %}</button>
+                        <button type="submit" class="btn btn-primary">{% trans "Kaydet" %}</button>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+
+    <div class="modal fade" tabindex="-1" id="costModal">
+        <div class="modal-dialog modal-dialog-centered modal-dialog-scrollable modal-lg">
+            <div class="modal-content">
+                <div class="modal-header">
+                    <h3 class="modal-title">{% trans "Ortalama Maliyet" %}: <span id="cost-name"></span></h3>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="{% trans "Kapat" %}"></button>
+                </div>
+                <div class="modal-body">
+                    <form id="cost-form" autocomplete="off">
+                        <div class="row g-3">
+                            <div class="col-6 col-md-4">
+                                <div class="text-muted small">{% trans "Mevcut maliyet" %}</div>
+                                <div class="fw-bold" id="cost-current"></div>
+                            </div>
+                            <div class="col-6 col-md-4">
+                                <div class="text-muted small">{% trans "Stok" %}</div>
+                                <div class="fw-bold" id="cost-quantity"></div>
+                            </div>
+                            <div class="col-12 col-md-4">
+                                <div class="text-muted small">{% trans "Stok değerindeki fark" %}</div>
+                                <div class="fw-bold" id="cost-diff">-</div>
+                            </div>
+                            <div class="col-md-6">
+                                <label class="form-label" for="cost-new">{% trans "Yeni maliyet" %} (<span id="cost-unit"></span>)</label>
+                                <input type="number" step="any" min="0" class="form-control" id="cost-new" name="unit_cost" required>
+                            </div>
+                            <div class="col-md-6">
+                                <label class="form-label" for="cost-reason">{% trans "Neden" %}</label>
+                                <select class="form-select" id="cost-reason" name="reason" required>
+                                    <option value="">{% trans "Seçiniz" %}</option>
+                                    {% for value, label in cost_reasons %}<option value="{{ value }}">{{ label }}</option>{% endfor %}
+                                </select>
+                            </div>
+                            <div class="col-12">
+                                <label class="form-label" for="cost-note">{% trans "Açıklama" %}</label>
+                                <input type="text" class="form-control" id="cost-note" name="note" maxlength="250">
+                            </div>
+                        </div>
+                        <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mt-3">
+                            <span class="text-muted small">{% trans "Stok miktarı ve geçmiş satışların kârı değişmez." %}</span>
+                            <button type="submit" class="btn btn-primary">{% trans "Kaydet" %}</button>
+                        </div>
+                    </form>
+                    <h5 class="mt-4">{% trans "Maliyet geçmişi" %}</h5>
+                    <div class="table-responsive">
+                        <table class="table table-sm align-middle mb-0">
+                            <thead>
+                            <tr class="text-muted small">
+                                <th>{% trans "Tarih" %}</th>
+                                <th>{% trans "Eski" %}</th>
+                                <th>{% trans "Yeni" %}</th>
+                                <th>{% trans "Neden" %}</th>
+                                <th>{% trans "Kullanıcı" %}</th>
+                                <th></th>
+                            </tr>
+                            </thead>
+                            <tbody id="cost-history"></tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
     <div class="modal fade" tabindex="-1" id="addModal-Döviz">
         <div class="modal-dialog modal-dialog-centered mw-1000px">
             <div class="modal-content" style="padding: 25px;">
@@ -1747,7 +1885,7 @@
                         <div class="col-md-6">
                             <div class="form-floating mb-3">
                                 <input type="text" class="form-control" id="name" name="name" required/>
-                                <label for="name"><i class="fa-solid fa-tag me-2"></i> {% trans "Ürün Adı" %}</label>
+                                <label for="name"><i class="fa-solid fa-tag me-2"></i> {% trans "Döviz Kodu (USD, TRY, GBP...)" %}</label>
                                 <div class="invalid-feedback">{% trans "Ürün adı boş bırakılamaz." %}</div>
                             </div>
                         </div>
@@ -1756,8 +1894,7 @@
                         <div class="col-md-6">
                             <div class="form-floating">
                                 <select class="form-select" name="category_id" id="category_id" required>
-                                    <option value="" selected>{% trans "Seçiniz" %}</option>
-                                    {% for category in categories %}
+                                                                        {% for category in categories %}
                                         {% if category.name == 'Döviz' %}
                                             <option value="{{ category.id }}">{{ category.name }}</option>
                                         {% endif %}
@@ -1782,57 +1919,15 @@
                         <div class="col-md-6">
                             <div class="form-floating mb-3">
                                 <input type="text" class="form-control" id="buy_price" name="buy_price" required/>
-                                <label for="buy_price"><i class="fa-solid fa-arrow-down-short-wide me-2"></i> {% trans "Alış Fiyatı" %}</label>
+                                <label for="buy_price"><i class="fa-solid fa-arrow-down-short-wide me-2"></i> {% trans "Alış Kuru" %} ({{ base_currency }})</label>
                                 <div class="invalid-feedback">{% trans "Alış fiyatı boş bırakılamaz." %}</div>
                             </div>
                         </div>
                         <div class="col-md-6">
                             <div class="form-floating mb-3">
                                 <input type="text" class="form-control" id="sale_price" name="sale_price" required/>
-                                <label for="sale_price"><i class="fa-solid fa-arrow-up-short-wide me-2"></i> {% trans "Satış Fiyatı" %}</label>
+                                <label for="sale_price"><i class="fa-solid fa-arrow-up-short-wide me-2"></i> {% trans "Satış Kuru" %} ({{ base_currency }})</label>
                                 <div class="invalid-feedback">{% trans "Satış fiyatı boş bırakılamaz." %}</div>
-                            </div>
-                        </div>
-                    </div>
-                    <div class="row">
-                        <div class="col-md-6">
-                            <div class="form-floating mb-3">
-                                <input type="text" class="form-control" id="order" name="order" value="0"/>
-                                <label for="order"><i class="fa-solid fa-list-ol me-2"></i> {% trans "Sıra" %}</label>
-                            </div>
-                        </div>
-
-                    </div>
-
-
-                    <div class="row">
-                        <div class="col-md-3">
-                            <div class="form-floating mb-3">
-                                <input type="text" class="form-control" id="retail_lower_limit" value="5"
-                                       name="retail_lower_limit"/>
-                                <label for="retail_lower_limit"><i class="fa-solid fa-percent me-2"></i> {% trans "Perakende Alt Limit Oranı" %}</label>
-                            </div>
-                        </div>
-                        <div class="col-md-3">
-                            <div class="form-floating mb-3">
-                                <input type="text" class="form-control" id="wholesale_lower_limit" value="5"
-                                       name="wholesale_lower_limit"/>
-                                <label for="wholesale_lower_limit"><i class="fa-solid fa-percent me-2"></i> {% trans "Toptan Alt Limit Oranı" %}</label>
-                            </div>
-                        </div>
-                        <div class="col-md-3">
-                            <div class="form-floating mb-3">
-                                <input type="text" class="form-control" id="retail_top_limit" value="5"
-                                       name="retail_top_limit"/>
-                                <label for="retail_top_limit"><i class="fa-solid fa-percent me-2"></i> {% trans "Perakende Üst Limit" %}</label>
-                            </div>
-                        </div>
-
-                        <div class="col-md-3">
-                            <div class="form-floating mb-3">
-                                <input type="text" class="form-control" id="wholesale_top_limit" value="5"
-                                       name="wholesale_top_limit"/>
-                                <label for="wholesale_top_limit"><i class="fa-solid fa-percent me-2"></i> {% trans "Toptan Üst Limit Oranı" %}</label>
                             </div>
                         </div>
                     </div>
@@ -2362,7 +2457,7 @@
                             render: function (data, type, row) {
                                 var incomingStock = parseFloat(row.incoming_stock_weight || 0);
                                 var btnClass = (incomingStock > 0) ? 'btn-danger' : 'btn-primary';
-                                return '<button class=\'btn btn-sm ' + btnClass + ' update-stock-btn\' data-id=\'' + row.id + '\'>{% tjs "Güncelle" %}</button>';
+                                return '<button class=\'btn btn-sm ' + btnClass + ' update-stock-btn\' data-mode=\'edit\' data-id=\'' + row.id + '\'>{% tjs "Güncelle" %}</button>';
                             }
                         }
                     ],
@@ -2447,7 +2542,19 @@
             updateBtn: function (data, row) {
                 var incoming = parseFloat(row.incoming_stock_pieces || 0) + parseFloat(row.incoming_stock_weight || 0);
                 var btnClass = (incoming > 0) ? 'btn-danger' : 'btn-primary';
-                return `<button class='btn btn-sm ${btnClass} update-stock-btn' data-id='${row.id}'>{% tjs "Güncelle" %}</button>`;
+                return `<button class='btn btn-sm ${btnClass} update-stock-btn' data-mode='edit' data-id='${row.id}'>{% tjs "Güncelle" %}</button>`;
+            },
+
+            visibilityBtn: function (row) {
+                var title = row.is_hidden ? '{% tjs "Listeye geri getir" %}' : '{% tjs "Bu mağazada gizle" %}';
+                return ' <button type="button" class="btn btn-sm btn-light ms-1 toggle-visibility-btn" data-id="' + row.id
+                    + '" data-hidden="' + (row.is_hidden ? 1 : 0) + '" title="' + title + '">'
+                    + '<i class="fa-solid ' + (row.is_hidden ? 'fa-eye' : 'fa-eye-slash') + '"></i></button>';
+            },
+
+            costBtn: function (row) {
+                return ' <button type="button" class="btn btn-sm btn-light ms-1 cost-btn" data-id="' + row.id
+                    + '" title="{% tjs "Ortalama maliyeti düzelt" %}"><i class="fa-solid fa-scale-balanced"></i></button>';
             },
 
             checkbox: function (id) {
@@ -2511,6 +2618,7 @@
                         dataSrc: 'data',
                         data: function (d) {
                             d.category = category;
+                            d.hidden = 1;     // gizlenenler görünürlük filtresiyle ayrılır
                             // length=-1 ⇒ get_all view'ı tüm satırları döner
                             // (apps/products/views.py: `if str(length) == '-1': queryset = queryset.order_by(*ordering)`).
                             d.length = -1;
@@ -2582,6 +2690,12 @@
                             }
                         },
                         {
+                            data: 'avg_cost',
+                            render: function (data) {
+                                return data > 0 ? Number(data).toFixed(3) : '-';
+                            }
+                        },
+                        {
                             data: 'total_stock_pieces',
                             render: function (data, type, row) {
                                 return DTColumnRenderers.stockWithMissing(data, row, 'total_stock_pieces', row.is_gram_bullion);
@@ -2596,8 +2710,13 @@
                                 // UAT V3 P2 (2026-04-29): is_protected=False ürünler için
                                 // "Sil" ikonu ek olarak gösterilir. Korumalı ürünlerde yalnızca
                                 // "Güncelle" butonu görünür (silme JS tarafında da reddedilir).
-                                var html = DTColumnRenderers.updateBtn(d, r);
-                                if (!r.is_protected) {
+                                var html = DTColumnRenderers.updateBtn(d, r) + DTColumnRenderers.costBtn(r) + DTColumnRenderers.visibilityBtn(r);
+                                if (!r.is_global) {
+                                    html += ' <button type="button" class="btn btn-sm btn-light-primary ms-1 edit-product-btn" '
+                                        + 'data-id="' + r.id + '" title="{% tjs "Ürün kartını düzenle" %}">'
+                                        + '<i class="fa-solid fa-pen"></i></button>';
+                                }
+                                if (!r.is_protected && !r.is_global) {
                                     html += ' <button class="btn btn-sm btn-light-danger ms-1 delete-product-btn" '
                                         + 'data-id="' + r.id + '" data-name="' + (r.name || '').replace(/"/g, '&quot;') + '" '
                                         + 'title="{% tjs "Ürünü sil" %}">'
@@ -2609,8 +2728,7 @@
                     ],
                     language: {url: '/static/management/plugins/custom/datatables/TR.json'},
                     createdRow: function (row, data) {
-                        // Drag handle sütunu (1) eklendiğinden filter offset 5 -> 6
-                        $(row).find('td:eq(6)').attr('data-filter', data.type);
+                        $(row).find('td:eq(8)').attr('data-filter', data.type);
                     }
                 });
 
@@ -2729,12 +2847,12 @@
             var stockValues = tr.find('.stock-value');
             var stockInputs = tr.find('.stock-input');
 
-            if (button.text().trim() === "Güncelle") {
+            if (button.attr('data-mode') === 'edit') {
                 // 1. Mod Değişimi: Düzenleme
                 // Inputları göster, yazıları gizle, butonu 'Kaydet' yap
                 stockValues.addClass('d-none');
                 stockInputs.removeClass('d-none');
-                button.text("{% tjs "Kaydet" %}").removeClass('btn-primary btn-danger').addClass('btn-success');
+                button.attr('data-mode', 'save').text("{% tjs "Kaydet" %}").removeClass('btn-primary btn-danger').addClass('btn-success');
             } else {
                 // 2. Mod Değişimi: Kaydetme
                 var updatedData = {};
@@ -2759,7 +2877,7 @@
                 }
 
                 Swal.fire({
-                    title: 'Emin misiniz?',
+                    title: '{% tjs "Emin misiniz?" %}',
                     text: "{% tjs "Değerler güncellenecektir?" %}",
                     icon: 'warning',
                     showCancelButton: true,
@@ -2826,8 +2944,19 @@
         // ════════════════════════════════════════════════════════════════════
         let dtDoviz;
         let sortableDoviz = null;
-        // Django template'ten alınan flag — manuel kur modu aktif mi?
-        const manualCurrencyModeActive = {% if use_manual_currency_rate %}true{% else %}false{% endif %};
+        // 1 TRY ≈ 0,02 € olduğu için kur 6 haneye kadar gösterilir.
+        function kpRateText(v) {
+            var n = parseFloat(v);
+            return isFinite(n) && n > 0 ? String(Number(n.toFixed(6))) : '';
+        }
+        function kpRateInput(field, row) {
+            var val = kpRateText(field === 'buy' ? row.buy_price_eur : row.sale_price_eur);
+            return '<input type="number" step="any" min="0" class="form-control form-control-sm doviz-manual-rate-input"'
+                + ' data-field="' + field + '" data-id="' + row.id + '" data-original="' + val + '" value="' + val + '"'
+                + ' style="max-width:8rem;display:inline-block;">';
+        }
+        var kpCurrencyNames = null;
+        try { kpCurrencyNames = new Intl.DisplayNames([document.documentElement.lang || 'de'], {type: 'currency'}); } catch (e) { /* eski tarayıcı */ }
 
         var KTDatatablesServerSideDoviz = (function () {
             var table;
@@ -2866,6 +2995,7 @@
                         dataSrc: 'data',
                         data: function (d) {
                             d.category = category;
+                            d.hidden = 1;     // gizlenenler görünürlük filtresiyle ayrılır
                             d.length = -1;
                             d.start = 0;
                             d.draw = 1;
@@ -2903,68 +3033,50 @@
                                 return '<img src=\'/media/default/user.png\' alt=\'Product Image\' style=\'max-width: 50px; max-height: 50px;\'>';
                             }
                         },
-                        {data: 'name', render: kpText},
-                        // UAT V3 P4 — Alış TL: Manuel mod açıksa editable, kapalıysa plain text
                         {
-                            data: 'buy_price_eur',
+                            data: 'name',
                             render: function (data, type, row) {
-                                var val = parseFloat(data || 0).toFixed(2);
-                                if (manualCurrencyModeActive) {
-                                    return '<input type="number" step="0.01" min="0" '
-                                        + 'class="form-control form-control-sm doviz-manual-rate-input" '
-                                        + 'data-field="buy_tl" data-id="' + row.id + '" '
-                                        + 'data-original="' + val + '" '
-                                        + 'value="' + val + '" '
-                                        + 'style="max-width:8rem;display:inline-block;">';
+                                var html = kpText(data, type, row);
+                                if (type === 'display' && row.fx_currency && kpCurrencyNames) {
+                                    html += '<div class="text-muted small">' + kpEscape(kpCurrencyNames.of(row.fx_currency)) + '</div>';
                                 }
-                                return val;
+                                return html;
                             }
                         },
-                        // UAT V3 P4 — Satış TL: Manuel mod açıksa editable, kapalıysa plain text
+                        {data: 'buy_price_eur', render: function (data, type, row) { return kpRateInput('buy', row); }},
+                        {data: 'sale_price_eur', render: function (data, type, row) { return kpRateInput('sale', row); }},
                         {
-                            data: 'sale_price_eur',
+                            data: 'rate_source',
                             render: function (data, type, row) {
-                                var val = parseFloat(data || 0).toFixed(2);
-                                if (manualCurrencyModeActive) {
-                                    return '<input type="number" step="0.01" min="0" '
-                                        + 'class="form-control form-control-sm doviz-manual-rate-input" '
-                                        + 'data-field="sell_tl" data-id="' + row.id + '" '
-                                        + 'data-original="' + val + '" '
-                                        + 'value="' + val + '" '
-                                        + 'style="max-width:8rem;display:inline-block;">';
+                                if (data === 'MANUAL') {
+                                    return '<span class="badge badge-light-success">{% tjs "Mağaza kuru" %}</span>'
+                                        + ' <button type="button" class="btn btn-sm btn-link p-0 ms-1 reset-rate-btn" data-id="' + row.id + '"'
+                                        + ' title="{% tjs "Otomatik kura dön" %}"><i class="fa-solid fa-rotate-left"></i></button>';
                                 }
-                                return val;
+                                if (data === 'ECB') return '<span class="badge badge-light-primary">{% tjs "ECB kuru" %}</span>';
+                                if (data === 'PRODUCT') return '<span class="badge badge-light">{% tjs "Ürün fiyatı" %}</span>';
+                                return '<span class="badge badge-light-danger">{% tjs "Kur yok" %}</span>';
                             }
                         },
+                        {data: 'avg_cost', render: function (data) { return kpRateText(data) || '-'; }},
                         {
                             data: 'total_stock_pieces',
                             render: function (data, type, row) {
-                                var formattedStock = (parseFloat(data) || 0).toFixed(0);
-                                var incomingStock = (parseFloat(row.incoming_stock_pieces || 0) || 0).toFixed(0);
-
-                                // FAZ 19.1: Döviz ürünleri için stok readonly badge
-                                if (row.is_currency) {
-                                    return '<span>' + formattedStock + '</span> <span class=\'badge bg-light-info text-info ms-2\'>{% tjs "Kasa" %}</span>';
-                                }
-
-                                var stockDisplay = '<span class=\'stock-value\' data-field=\'total_stock_pieces\' data-id=\'' + row.id + '\'>' + formattedStock + '</span>&emsp;';
-
-                                if (parseInt(incomingStock, 10) > 0) {
-                                    stockDisplay += ' <span class=\'text-danger\'> {% tjs "(Eksik Stok:" %} ' + incomingStock + ')</span>';
-                                }
-
-                                return '<div class=\'input-group\'>' +
-                                    stockDisplay +
-                                    '<input type=\'number\' class=\'stock-input d-none\' data-field=\'total_stock_pieces\' data-id=\'' + row.id + '\' value=\'' + formattedStock + '\' data-original=\'' + formattedStock + '\' step=\'1\'>' +
-                                    '</div>';
+                                var n = parseFloat(data) || 0;
+                                if (type !== 'display') return n;
+                                return n.toLocaleString('{% kp_js_locale %}', {minimumFractionDigits: 2, maximumFractionDigits: 2})
+                                    + ' ' + kpEscape(row.fx_currency || '');
                             }
+                        },
+                        {
+                            data: null,
+                            orderable: false,
+                            className: 'text-center',
+                            render: function (d, t, r) { return DTColumnRenderers.costBtn(r) + DTColumnRenderers.visibilityBtn(r); }
                         }
                     ],
                     language: {url: '/static/management/plugins/custom/datatables/TR.json'},
-                    createdRow: function (row, data) {
-                        // checkbox(0)+drag(1)+resim(2)+ürün(3)+alış(4)+satış(5)+stok(6) — Güncelle kaldırıldı, offset değişmedi
-                        $(row).find('td:eq(6)').attr('data-filter', data.type);
-                    }
+                    drawCallback: function () { $('#saveDovizManualRates').prop('disabled', true); }
                 });
 
                 table = dtDoviz.$;
@@ -3056,94 +3168,154 @@
             };
         })();
 
-        // ════════════════════════════════════════════════════════════════════
-        // UAT V3 P4 — "Manuel Kurları Kaydet" Handler
-        // ────────────────────────────────────────────────────────────────────
-        // Döviz tablosundaki tüm `.doviz-manual-rate-input` değerlerini topla,
-        // ürün başına {buy_tl, sell_tl} olarak grupla, sadece DEĞİŞMİŞ ürünleri
-        // gönder. Endpoint StoreConfiguration.manual_currency_rates JSONField'ına
-        // yazar; Products.buy_price_eur/sale_price_eur alanları değişmez —
-        // Celery bypass + view-layer override ile manuel değer okunur.
-        // ════════════════════════════════════════════════════════════════════
-        $(document).on('click', '#saveDovizManualRates', function () {
-            var $btn = $(this);
-            var $inputs = $('.doviz-manual-rate-input');
-            if ($inputs.length === 0) {
-                Swal.fire('{% tjs "Uyarı" %}', '{% tjs "Düzenlenecek döviz ürünü bulunamadı." %}', 'warning');
-                return;
-            }
-
-            // Ürün bazında grupla {productId: {buy_tl, sell_tl}}
+        // Mağazanın döviz kurları: yalnız değişen satırlar gönderilir; null = otomatik kura dön.
+        function kpChangedRates() {
             var rates = {};
-            $inputs.each(function () {
-                var $i = $(this);
-                var pid = String($i.data('id') || '');
-                var field = $i.data('field');
-                var val = parseFloat($i.val() || 0);
-                if (!pid || !field || isNaN(val)) return;
-                if (!rates[pid]) rates[pid] = {};
-                rates[pid][field] = val.toFixed(2);
+            $('#datatable-Döviz .doviz-manual-rate-input').each(function () {
+                if (this.value !== this.getAttribute('data-original')) rates[this.dataset.id] = {};
             });
-
-            // Sadece HEM buy_tl HEM sell_tl > 0 olan ürünleri gönder
-            // (view override `mb > 0 and ms > 0` şartı arıyor)
-            var clean = {};
             Object.keys(rates).forEach(function (pid) {
-                var entry = rates[pid] || {};
-                var b = parseFloat(entry.buy_tl || 0);
-                var s = parseFloat(entry.sell_tl || 0);
-                if (b > 0 && s > 0) {
-                    clean[pid] = {buy_tl: b.toFixed(2), sell_tl: s.toFixed(2)};
-                }
+                $('#datatable-Döviz .doviz-manual-rate-input').filter(function () { return this.dataset.id === pid; })
+                    .each(function () { rates[pid][this.dataset.field] = this.value; });
             });
+            return rates;
+        }
 
-            if (Object.keys(clean).length === 0) {
-                Swal.fire('{% tjs "Uyarı" %}',
-                    '{% tjs "Geçerli kur değeri bulunamadı (alış ve satış 0'dan büyük olmalı)." %}',
-                    'warning');
-                return;
-            }
-
-            // store_id template'ten alınır (modal hidden field'iyle birebir)
-            var storeId = '{{ request.user.store.id }}';
-
-            $btn.prop('disabled', true);
+        function kpSaveRates(rates) {
             $.ajax({
-                // DE: manuel kur ozelligi kaldirildi (settings 0002), buton hic gosterilmez; route yok, bu yuzden url etiketi kullanilmiyor.
-                url: '/settings/update-manual-currency-rates',
+                url: '{% url "products:save_fx_rates" %}',
                 type: 'POST',
-                data: {
-                    store_id: storeId,
-                    rates: JSON.stringify(clean),
-                },
+                data: {rates: JSON.stringify(rates)},
                 headers: {'X-CSRFToken': getCookie('csrftoken')},
-                success: function (resp) {
-                    if (resp && resp.success) {
-                        Swal.fire({
-                            toast: true,
-                            position: 'bottom-end',
-                            icon: 'success',
-                            title: '{% tjs "Manuel kurlar kaydedildi (" %}' + (resp.count || 0) + ' {% tjs "ürün)." %}',
-                            showConfirmButton: false,
-                            timer: 1500,
-                            timerProgressBar: true,
-                        });
-                        if ($.fn.dataTable.isDataTable('#datatable-Döviz')) {
-                            $('#datatable-Döviz').DataTable().ajax.reload(null, false);
-                        }
-                    } else {
-                        Swal.fire('{% tjs "Hata" %}',
-                            (resp && resp.message) || '{% tjs "Kurlar kaydedilemedi." %}',
-                            'error');
-                    }
+                success: function () {
+                    Swal.fire({
+                        toast: true, position: 'bottom-end', icon: 'success',
+                        title: '{% tjs "Kurlar kaydedildi" %}', showConfirmButton: false, timer: 1500
+                    });
+                    $('#datatable-Döviz').DataTable().ajax.reload(null, false);
                 },
                 error: function (xhr) {
-                    var msg = (xhr.responseJSON && xhr.responseJSON.message)
-                        ? xhr.responseJSON.message : '{% tjs "Sunucu hatası" %}';
-                    Swal.fire('{% tjs "Hata" %}', msg, 'error');
+                    Swal.fire('{% tjs "Hata" %}',
+                        (xhr.responseJSON && xhr.responseJSON.message) || '{% tjs "Sunucu hatası" %}', 'error');
+                }
+            });
+        }
+
+        $(document).on('input', '.doviz-manual-rate-input', function () {
+            $('#saveDovizManualRates').prop('disabled', $.isEmptyObject(kpChangedRates()));
+        });
+        $(document).on('click', '#saveDovizManualRates', function () { kpSaveRates(kpChangedRates()); });
+        $(document).on('click', '.reset-rate-btn', function () {
+            var rates = {};
+            rates[$(this).data('id')] = null;
+            kpSaveRates(rates);
+        });
+
+        // ── Ortalama maliyet düzeltme ve geçmişi ──
+        var kpCost = null;
+        function kpCostText(v, digits) {
+            return Number(v || 0).toLocaleString('{% kp_js_locale %}', {maximumFractionDigits: digits === undefined ? 6 : digits});
+        }
+        function kpCostDiff() {
+            var value = parseFloat(document.getElementById('cost-new').value);
+            var diff = value > 0 && kpCost ? (value - kpCost.unit_cost) * kpCost.quantity : null;
+            $('#cost-diff').text(diff === null ? '-'
+                : (diff > 0 ? '+' : '') + kpCostText(diff, 3) + ' ' + kpCost.value_unit);
+        }
+        function kpCostShow(data) {
+            kpCost = data;
+            $('#cost-name').text(data.name);
+            $('#cost-unit').text(data.unit);
+            $('#cost-current').text(data.unit_cost > 0 ? kpCostText(data.unit_cost) + ' ' + data.unit : '-');
+            $('#cost-quantity').text(kpCostText(data.quantity, 3) + ' ' + data.quantity_unit);
+            document.getElementById('cost-form').reset();
+            $('#cost-form :input').prop('disabled', !(data.quantity > 0));
+            kpCostDiff();
+            $('#cost-history').html(data.items.map(function (r) {
+                var badge = r.is_reversal ? ' <span class="badge badge-light-info">{% tjs "Geri alma" %}</span>'
+                    : (r.is_reversed ? ' <span class="badge badge-light-warning">{% tjs "Geri alındı" %}</span>' : '');
+                return '<tr><td class="text-nowrap">' + kpEscape(r.date) + '</td><td>' + kpCostText(r.old) + '</td><td class="fw-bold">'
+                    + kpCostText(r.new) + '</td><td>' + kpEscape(r.reason) + badge
+                    + (r.note ? '<div class="text-muted small">' + kpEscape(r.note) + '</div>' : '') + '</td><td>' + kpEscape(r.user)
+                    + '</td><td class="text-end">' + (r.can_reverse ? '<button type="button" class="btn btn-sm btn-light-warning cost-reverse-btn" data-id="'
+                    + r.id + '">{% tjs "Geri al" %}</button>' : '') + '</td></tr>';
+            }).join('') || '<tr><td colspan="6" class="text-muted">{% tjs "Henüz düzeltme yok." %}</td></tr>');
+        }
+        function kpCostRequest(url, data) {
+            return $.ajax({
+                url: url, type: data ? 'POST' : 'GET', data: data || {}, headers: {'X-CSRFToken': getCookie('csrftoken')}
+            }).done(function (resp) {
+                kpCostShow(resp);
+                if (data) {
+                    ['#datatable-Ziynet', '#datatable-Döviz'].forEach(function (id) {
+                        if ($.fn.DataTable.isDataTable(id)) $(id).DataTable().ajax.reload(null, false);
+                    });
+                    Swal.fire({
+                        toast: true, position: 'bottom-end', icon: 'success',
+                        title: '{% tjs "Maliyet güncellendi" %}', showConfirmButton: false, timer: 1500
+                    });
+                }
+            }).fail(function (xhr) {
+                Swal.fire('{% tjs "Hata" %}',
+                    (xhr.responseJSON && xhr.responseJSON.message) || '{% tjs "Sunucu hatası" %}', 'error');
+            });
+        }
+        $(document).on('click', '.cost-btn', function () {
+            var form = document.getElementById('cost-form');
+            form.dataset.url = '/products/' + $(this).data('id') + '/cost';
+            kpCostRequest(form.dataset.url).done(function () {
+                bootstrap.Modal.getOrCreateInstance(document.getElementById('costModal')).show();
+            });
+        });
+        $(document).on('input', '#cost-new', kpCostDiff);
+        $(document).on('submit', '#cost-form', function (e) {
+            e.preventDefault();
+            kpCostRequest(this.dataset.url, $(this).serialize());
+        });
+        $(document).on('click', '.cost-reverse-btn', function () {
+            kpCostRequest(document.getElementById('cost-form').dataset.url + '/' + $(this).data('id') + '/reverse', {reverse: 1});
+        });
+
+        $(document).on('click', '.toggle-visibility-btn', function () {
+            var table = $(this).closest('table');
+            $.ajax({
+                url: '/products/' + $(this).data('id') + '/visibility',
+                type: 'POST',
+                data: {hidden: Number($(this).data('hidden')) ? 0 : 1},
+                headers: {'X-CSRFToken': getCookie('csrftoken')},
+                success: function () { table.DataTable().ajax.reload(null, false); },
+                error: function (xhr) {
+                    Swal.fire('{% tjs "Hata" %}',
+                        (xhr.responseJSON && xhr.responseJSON.message) || '{% tjs "Sunucu hatası" %}', 'error');
+                }
+            });
+        });
+
+        $(document).on('click', '.edit-product-btn', function () {
+            var row = $('#datatable-Ziynet').DataTable().row($(this).closest('tr')).data();
+            var form = document.getElementById('edit-form-Sarrafiye');
+            if (!row || !form) return;
+            form.dataset.id = row.id;
+            ['name', 'buy_price_hs', 'sale_price_hs', 'fixed_labor_amount', 'product_mileage', 'gram'].forEach(function (f) {
+                form.elements[f].value = f === 'name' ? row[f] : (parseFloat(row[f]) || 0);
+            });
+            form.elements.is_vat_exempt.checked = !!row.is_vat_exempt;
+            form.elements.gram.closest('.col-md-6').classList.toggle('d-none', !!row.is_gram_bullion);
+            bootstrap.Modal.getOrCreateInstance(document.getElementById('editModal-Sarrafiye')).show();
+        });
+        $(document).on('submit', '#edit-form-Sarrafiye', function (e) {
+            e.preventDefault();
+            $.ajax({
+                url: '/products/' + this.dataset.id + '/update-custom',
+                type: 'POST',
+                data: $(this).serialize(),
+                success: function () {
+                    bootstrap.Modal.getOrCreateInstance(document.getElementById('editModal-Sarrafiye')).hide();
+                    $('#datatable-Ziynet').DataTable().ajax.reload(null, false);
                 },
-                complete: function () {
-                    $btn.prop('disabled', false);
+                error: function (xhr) {
+                    Swal.fire('{% tjs "Hata" %}',
+                        (xhr.responseJSON && xhr.responseJSON.message) || '{% tjs "Sunucu hatası" %}', 'error');
                 }
             });
         });
@@ -3882,8 +4054,8 @@
                 ptype: {piece: '{% tjs "Adetli (sarrafiye)" %}', gram: '{% tjs "Gram bazlı" %}', system: '{% tjs "Sistem ürünü" %}', custom: '{% tjs "Özel ürün" %}'}
             };
             var state = {
-                ziynet: {search: '', stock: 'all', ptype: 'all'},
-                doviz: {search: '', stock: 'all'}
+                ziynet: {search: '', stock: 'all', ptype: 'all', vis: 'all'},
+                doviz: {search: '', stock: 'all', vis: 'all'}
             };
             var activeSection = 'ziynet';
 
@@ -3899,7 +4071,7 @@
             }
             function isFiltered(sec) {
                 var st = state[sec];
-                return !!(st.search || st.stock !== 'all' || (st.ptype && st.ptype !== 'all'));
+                return !!(st.search || st.stock !== 'all' || (st.ptype && st.ptype !== 'all') || st.vis !== 'all');
             }
 
             // Satır filtresi — yalnız Ziynet/Döviz tablolarına uygulanır
@@ -3907,6 +4079,7 @@
                 var sec = sectionOfTable(settings.nTable.id);
                 if (!sec || !row) return true;
                 var st = state[sec];
+                if (!!row.is_hidden !== (st.vis === 'hidden')) return false;
                 var stock = num(row.total_stock_pieces);
                 if (st.stock === 'in_stock' && !(stock > 0)) return false;
                 if (st.stock === 'zero' && stock !== 0) return false;
@@ -3925,7 +4098,7 @@
                 if (!box) return;
                 var t = dt(activeSection);
                 if (!t) { box.classList.add('is-loading'); return; }
-                var rows = t.rows().data().toArray();
+                var rows = t.rows().data().toArray().filter(function (r) { return !r.is_hidden; });
                 var c = {total: rows.length, in_stock: 0, zero_stock: 0, negative: 0};
                 rows.forEach(function (r) {
                     var s = num(r.total_stock_pieces);
@@ -3949,9 +4122,10 @@
                 var clear = document.querySelector('[data-kp-clear="' + sec + '"]');
                 if (!wrap) return;
                 var chips = [];
-                if (st.search) chips.push({k: 'search', t: 'Arama: ' + st.search});
+                if (st.search) chips.push({k: 'search', t: '{% tjs "Arama:" %} ' + st.search});
                 if (st.stock !== 'all') chips.push({k: 'stock', t: (sec === 'doviz' ? LABELS.stock_doviz : LABELS.stock)[st.stock]});
                 if (st.ptype && st.ptype !== 'all') chips.push({k: 'ptype', t: LABELS.ptype[st.ptype]});
+                if (st.vis !== 'all') chips.push({k: 'vis', t: '{% tjs "Gizlenenler" %}'});
                 wrap.innerHTML = chips.map(function (c) {
                     return '<span class="kp-chip">' + kpEscape(c.t)
                         + '<button type="button" data-kp-chip-remove="' + c.k + '" aria-label="{% tjs "Kaldır" %}">'

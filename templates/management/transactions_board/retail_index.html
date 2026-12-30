@@ -4086,6 +4086,13 @@
             recalcAll();
         }
 
+        // Döviz kuru 2 haneye sığmaz (1 TRY ≈ 0,02 €); diğer ürünlerde birim fiyat 2 hanedir.
+        function kpUnitText(v) {
+            const n = Number(v);
+            if (!isFinite(n)) return '0';
+            return $('#product_id').data('category') === 'Döviz' ? String(Number(n.toFixed(6))) : n.toFixed(2);
+        }
+
         function recalcAll(sourceField, isInput) {
             let piece = parseFloat(document.getElementById('piece').value) || 0;
             let gram = parseFloat(document.getElementById('gram').value) || 0;
@@ -4098,7 +4105,7 @@
 
             // Seçilen ürünün kategorisine göre Has kilitlenme durumu kontrolü
             let catName = $('#product_id').data('category') || '';
-            let isRestrictedCat = (catName === "Altın");  // Juwelier Plus: Ziynet kaldırıldı
+            let isRestrictedCat = (catName === "Altın");
             let isRestrictedMode = (typeof STORE_USE_MANUEL_HAS !== 'undefined' && STORE_USE_MANUEL_HAS) ||
                 (typeof STORE_HAS_PRICING_CHAMBER !== 'undefined' && STORE_HAS_PRICING_CHAMBER);
             let enforceCustom = isRestrictedMode && isRestrictedCat;
@@ -4106,7 +4113,7 @@
             if (sourceField === 'sale_price_hs' || sourceField === 'sale_hs_tl') {
                 if (sale_hs_tl !== 0) {
                     unit_price = sale_price_hs * sale_hs_tl;
-                    document.getElementById('unit_price').value = unit_price.toFixed(2);
+                    document.getElementById('unit_price').value = kpUnitText(unit_price);
                 }
                 total_price = quantity * unit_price;
                 document.getElementById('total_price').value = total_price.toFixed(2);
@@ -4130,7 +4137,7 @@
                         unit_price = total_price / quantity;
                         if (!isFinite(unit_price) || unit_price < 0) unit_price = 0;
                         const upEl = document.getElementById('unit_price');
-                        if (upEl) upEl.value = unit_price.toFixed(2);
+                        if (upEl) upEl.value = kpUnitText(unit_price);
                         if (sale_hs_tl !== 0 && (!enforceCustom || isInput)) {
                             sale_price_hs = unit_price / sale_hs_tl;
                             if (!isFinite(sale_price_hs) || sale_price_hs < 0) sale_price_hs = 0;
@@ -4218,7 +4225,12 @@
                 // 2. Verileri Döngüye Al ve Topla
                 data.data.forEach(r => {
                     const _gram      = r.gram != null && r.gram !== '' ? KPMoney.fmtMoney(r.gram, 3) : '-';
-                    const _unitPrice = r.unit_price != null && r.unit_price !== '' ? KPMoney.fmtMoney(r.unit_price) : '-';
+                    const _up = Number(r.unit_price) || 0;
+                    const _unitPrice = r.unit_price != null && r.unit_price !== ''
+                        ? (Math.abs(_up - Number(_up.toFixed(2))) > 1e-9
+                            ? _up.toLocaleString('{% kp_js_locale %}', {maximumFractionDigits: 6})  // döviz kuru
+                            : KPMoney.fmtMoney(r.unit_price))
+                        : '-';
                     const _priceHs   = KPMoney.fmtMoney(+r.price_hs || 0, 3);
                     const _amount    = KPMoney.fmtMoney(+r.amount || 0) + ' ' + STORE_CURRENCY_SYMBOL;
                     const rowArr = [
@@ -5020,8 +5032,8 @@
                 if (_isFxRow) {
                     const _saleTl = Number(salePriceTl) || 0;
                     const _buyTl  = Number(buyPriceTl)  || 0;
-                    $('#sale_price_hs').val(_saleTl.toFixed(3));
-                    $('#buy_price_hs').val(_buyTl.toFixed(3));
+                    $('#sale_price_hs').val(kpUnitText(_saleTl));
+                    $('#buy_price_hs').val(kpUnitText(_buyTl));
                     $('#unit_price').data('sale-price-tl', _saleTl)
                         .data('buy-price-tl', _buyTl);
                 } else {
@@ -5133,7 +5145,7 @@
                 ? (salePriceHs ? (salePriceTl / salePriceHs * custom_price_hs) : 0)
                 : (hsPerGram > 0 && rate > 0) ? (hsPerGram * rate) : (Number(salePriceTl) || Number(buyPriceTl) || 0);
 
-            $('#unit_price').val((Number(unitPrice) || 0).toFixed(2));
+            $('#unit_price').val(kpUnitText(Number(unitPrice) || 0));
 
             $('#labor_price').val('0.00');
 
@@ -5400,7 +5412,7 @@
 
             if (price > 0) {
 
-                $('#unit_price').val(price.toFixed(2));
+                $('#unit_price').val(kpUnitText(price));
 
 
                 if (typeof recalcAll === 'function') recalcAll('unit_price', false);
@@ -5864,8 +5876,8 @@
                     const sa = _isSold(a) ? 1 : 0;
                     const sb = _isSold(b) ? 1 : 0;
                     if (sa !== sb) return sa - sb;
-                    const oa = parseInt(a.order ?? a.order_int ?? 0, 10) || 0;
-                    const ob = parseInt(b.order ?? b.order_int ?? 0, 10) || 0;
+                    const oa = parseInt(a.display_order ?? 0, 10) || 0;
+                    const ob = parseInt(b.display_order ?? 0, 10) || 0;
                     if (oa !== ob) return oa - ob;
                     return (a.name || '').localeCompare(b.name || '', 'tr');
                 });

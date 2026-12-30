@@ -31,13 +31,13 @@ from apps.banking.services import (
     InsufficientFXBalanceError,
     get_currency_code_from_product,
     detect_currency_from_name,
-    PRODUCT_NAME_FROM_CURRENCY,
     SUPPORTED_FX_CURRENCIES,
 )
 
 # --- FAZ 3: StockSnapshot ve PriceService entegrasyonu ---
 from apps.stock_management.models import StockSnapshot
 from apps.stock_management.services.price_service import PriceService
+from apps.stock_management.services.stock_service import wac_per_unit
 
 # pavo_process ve invoice_process kaldırıldı — pavo/invoices app Juwelier Plus'ta yok
 from apps.process.invoice_process import create_invoice_from_process  # stub
@@ -79,44 +79,16 @@ def _get_store_config(user):
 
 # --- FAZ 17: DÖVİZ KURU YARDIMCI FONKSİYONLARI ---
 
-# Döviz kodu → Ürün adı eşlemesi.
-# Bu ürünlerin sale_price_eur değeri, 1 birim döviz = X TL kurunu verir.
-# Faz 13: SSOT — apps.banking.services.PRODUCT_NAME_FROM_CURRENCY üzerinden okunur.
-# Yeni döviz eklemek yalnızca services.CURRENCY_FROM_PRODUCT_NAME güncellemesi gerektirir.
-_CURRENCY_PRODUCT_MAP = dict(PRODUCT_NAME_FROM_CURRENCY)
-
-
 def _get_exchange_rate_for_currency(currency_code, store):
-    """
-    Verilen döviz kodu için güncel kuru Products tablosundan çeker.
-
-    Döviz ürünlerinin (USDTRY, EURTRY vb.) sale_price_eur değeri
-    1 birim döviz = X TL kurunu temsil eder.
-
-    Args:
-        currency_code: 'USD', 'EUR', 'GBP' vb.
-
-    Returns:
-        Decimal kur değeri veya None (kur bulunamazsa).
-        TRY için Decimal('1') döner.
-    """
-    if not currency_code or currency_code == 'TRY':
+    """1 birim döviz = X mağaza ana parası (satış kuru). Kur yoksa None; ana paranın kendisi 1'dir."""
+    from apps.products.fx_rates import get_fx_rate
+    if not currency_code:
         return Decimal('1')
-
-    product_name_key = _CURRENCY_PRODUCT_MAP.get(currency_code.upper())
-    if not product_name_key:
-        log.warning("FAZ17: Bilinmeyen döviz kodu: %s — kur bulunamadı.", currency_code)
+    rate = get_fx_rate(store, currency_code)
+    if rate is None:
+        log.warning("Döviz kuru bulunamadı: %s", currency_code)
         return None
-
-    prod = price_products(store).filter(name__icontains=product_name_key).first()
-    if prod and prod.sale_price_eur and prod.sale_price_eur > 0:
-        return Decimal(str(prod.sale_price_eur))
-
-    log.warning(
-        "FAZ17: %s ürünü bulunamadı veya sale_price_eur=0. "
-        "Döviz kuru hesaplanamıyor.", product_name_key,
-    )
-    return None
+    return rate.sale
 
 
 def _build_currency_extra(bank_account, amount_eur):
@@ -135,7 +107,8 @@ def _build_currency_extra(bank_account, amount_eur):
         return {}
 
     acct_currency = getattr(bank_account, 'currency', 'TRY') or 'TRY'
-    if acct_currency == 'TRY':
+    # 'TRY': eski kurulumdan kalan ana para kasaları; tutarları zaten ana paradır.
+    if acct_currency in ('TRY', _get_store_primary_currency(bank_account.store)):
         return {}
 
     rate = _get_exchange_rate_for_currency(acct_currency, bank_account.store)
@@ -310,7 +283,7 @@ def _process_currency_exchange(
     if not fx_currency:
         raise ValidationError(
             f"Döviz kodu tespit edilemedi: '{product.name}'. "
-            "Ürün adı USDTRY, EURTRY, SARTRY, CHFTRY vb. formatında olmalı."
+            "Ürün adı USDEUR, TRYEUR, CHFEUR gibi olmalı."
         )
 
     from apps.banking.models import BankAccount
@@ -506,7 +479,8 @@ def _fast_normalize_total_to_tl(product, total_amount):
     try:
         price_cur = (getattr(product, 'price_currency', '') or '').upper()
         # Faz 13: TRY hariç desteklenen tüm döviz kodları SSOT'tan okunur.
-        if price_cur and price_cur != 'TRY' and price_cur in SUPPORTED_FX_CURRENCIES:
+        if (price_cur and price_cur not in ('TRY', _get_store_primary_currency(product.store))
+                and price_cur in SUPPORTED_FX_CURRENCIES):
             rate = _get_exchange_rate_for_currency(price_cur, product.store)
             if rate and rate > 0:
                 return total_amount * Decimal(str(rate))
@@ -633,7 +607,7 @@ def _handle_pavo_transaction(raw_pavo, total_amount, pos_reference):
     return pavo_data, pavo_paid_total, pavo_inquiry_data, pavo_invoice_no, pavo_sale_number, pavo_terminal_serial, pos_reference
 
 
-def _calculate_and_save_profit(process, operation_type, purchase_amount, sale_amount, qty):
+def _calculate_and_save_profit(process, operation_type, purchase_amount, sale_amount, qty, vat_exempt=False):
     """
     Kar/Zarar Hesaplama ve maliyet mühürleme.
     - Eğer arayüzden maliyet 0 gelirse, veritabanından Has/TL maliyetini otomatik bulur.
@@ -652,8 +626,9 @@ def _calculate_and_save_profit(process, operation_type, purchase_amount, sale_am
                     store=process.store
                 ).first()
 
-                urun_has_maliyet = _snap.weighted_avg_cost_hs if _snap else Decimal('0')
-                urun_tl_maliyet = _snap.weighted_avg_cost_eur if _snap else Decimal('0')
+                # Snapshot maliyeti gram başınadır; adetle satılanda qty adettir.
+                urun_has_maliyet = wac_per_unit(process.product, _snap.weighted_avg_cost_hs) if _snap else Decimal('0')
+                urun_tl_maliyet = wac_per_unit(process.product, _snap.weighted_avg_cost_eur) if _snap else Decimal('0')
 
                 # Fallback: Snapshot yoksa ürün kartından oku
                 if not _snap or (urun_has_maliyet <= Decimal('0') and urun_tl_maliyet <= Decimal('0')):
@@ -680,7 +655,7 @@ def _calculate_and_save_profit(process, operation_type, purchase_amount, sale_am
 
                 process.gross_profit = _dec(gross_profit_val, '0.01')
 
-                tax_amount = gross_profit_val * _dj_settings.VAT_RATE
+                tax_amount = Decimal('0') if vat_exempt else gross_profit_val * _dj_settings.VAT_RATE
                 process.net_profit = _dec(gross_profit_val - tax_amount, '0.01')
                 process.cost_amount_eur = cost_amount_eur
 
@@ -1379,7 +1354,8 @@ def add_fast_process(request):
                 customer=customer if hasattr(Process, 'customer') else None
             )
 
-            _calculate_and_save_profit(process, operation_type, purchase_amount, sale_amount, qty)
+            _calculate_and_save_profit(process, operation_type, purchase_amount, sale_amount, qty,
+                                       vat_exempt=product.is_vat_exempt)
 
             # --- STOK HAREKETİ ---
             prod_mv = 'ENTRY' if operation_type == 'PURCHASE' else 'EXIT'

@@ -303,6 +303,9 @@ def _revert_process_stock(p: Process, user) -> dict:
             "(process_id=%s, process_no=%s, son_hata=%s)",
             p.id, p.process_no, _last_error,
         )
+    elif p.product.is_currency:
+        # Dövizin stoğu döviz kasasıdır; iptal, kasa kayıtlarının iptaliyle tamamlanır.
+        result['reason'] = 'currency'
     elif _was_completed:
         # FAZ 52 (A-1): COMPLETED process bekleniyor ama eşleşme yok →
         # ya stok hiç yazılmadı (data corruption) ya da daha önce iptal
