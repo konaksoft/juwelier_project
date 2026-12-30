@@ -1,0 +1,393 @@
+{% extends 'management/base.html' %}
+{% load i18n kp_i18n %}
+
+{% block header %}
+<style>
+    /* supplier_cost.html ile aynı dil */
+    .sk-card {
+        border-radius: 12px; padding: .85rem 1rem; height: 100%;
+        border: 1px solid #eef0f3; background: #fff;
+    }
+    .sk-card .lbl { font-size: .74rem; color: #78829d; font-weight: 600; }
+    .sk-card .val { font-size: 1.3rem; font-weight: 700; color: #1e2129; line-height: 1.3; }
+    .sk-card .sub { font-size: .68rem; color: #a1a5b7; }
+    .sk-card.is-total { border-color: #009ef733; background: #f1faff; }
+    .sk-card.is-labor { border-color: #ffa80033; background: #fff8ee; }
+
+    .sk-panel { border-radius: 12px; border: 1px solid #eef0f3; background: #fff; }
+    .sk-note {
+        background: #fff8ee; border: 1px solid #ffa80033; border-radius: 10px;
+        padding: .6rem .85rem; font-size: .8rem; color: #7e6b43;
+    }
+    .sk-head { padding: 1rem 1.25rem; }
+    .sk-card { border-left: 4px solid #c4c9d6; }
+    .sk-card .lbl { text-transform: uppercase; letter-spacing: .04em; font-size: .7rem; display: flex; align-items: center; gap: .4rem; }
+    .sk-card .val { font-variant-numeric: tabular-nums; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .sk-card.is-total { border-left-color: #009ef7; } .sk-card.is-labor { border-left-color: #ffa800; }
+    .sk-card.is-main { border-left-color: #7239ea; }
+    .sk-quick { display: flex; flex-wrap: wrap; gap: .4rem; margin-top: .75rem; }
+    .sk-chip { border: 1px solid #e1e3ea; background: #fff; color: #4b5675; border-radius: 999px; padding: .25rem .75rem;
+        font-size: .78rem; font-weight: 600; cursor: pointer; }
+    .sk-chip:hover { border-color: #009ef7; }
+    .sk-chip.is-active { background: #009ef7; border-color: #009ef7; color: #fff; }
+    .sk-info > summary { cursor: pointer; font-size: .82rem; font-weight: 600; color: #7e6b43; list-style: none; }
+    .sk-info > summary::-webkit-details-marker { display: none; }
+    .sk-info[open] > summary { margin-bottom: .5rem; }
+    .sk-info ul { margin: 0; padding-left: 1.1rem; font-size: .8rem; color: #7e6b43; }
+    .sk-info li + li { margin-top: .35rem; }
+    .sk-pill { display: inline-block; padding: .05rem .5rem; border-radius: 999px; font-size: .7rem; font-weight: 700; margin-left: .35rem; }
+    .sk-pill.debt { background: #fff5f8; color: #d9214e; } .sk-pill.credit { background: #e8fff3; color: #0f9d58; }
+    .sk-share { display: block; height: 4px; border-radius: 999px; background: #eef0f3; margin-top: 3px; min-width: 90px; }
+    .sk-share > span { display: block; height: 100%; border-radius: 999px; background: #009ef7; }
+    .sk-share-txt { font-size: .68rem; color: #99a1b7; font-weight: 500; }
+    #skaTable tbody tr:hover { background: #f9fafb; }
+    #skaTable tfoot th { font-size: .85rem; font-weight: 800; background: #f9fafb; white-space: nowrap; border-top: 2px solid #e1e3ea; }
+    .sk-opts { display: flex; flex-direction: column; gap: .15rem; }
+    .sk-empty { text-align: center; color: #78829d; padding: 2.5rem 1rem; }
+    .sk-empty i { font-size: 1.8rem; color: #c4c9d6; display: block; margin-bottom: .6rem; }
+    .sk-loading { color: #78829d; font-size: .85rem; padding: .25rem 0 .75rem; }
+    .sk-num { text-align: right; font-variant-numeric: tabular-nums; }
+    .sk-dim { color: #b5b5c3; }
+
+    #skaTable thead th {
+        font-size: .72rem; text-transform: uppercase; letter-spacing: .03em;
+        color: #99a1b7; font-weight: 700; background: #f9fafb; white-space: nowrap;
+    }
+    #skaTable td { font-size: .85rem; vertical-align: middle; white-space: nowrap; }
+    .skb-warn { color: #f1416c; }
+    .skb-ok { color: #7e8299; }
+</style>
+{% endblock %}
+
+{% block body %}
+<div class="d-flex flex-column flex-column-fluid">
+  <div class="app-container container-fluid py-4">
+
+    <div class="sk-panel sk-head d-flex flex-wrap align-items-center justify-content-between mb-4">
+      <div>
+        <h1 class="fs-2 fw-bold text-gray-900 mb-1">
+          {% trans "Tüm Tedarikçiler: Alım ve Maliyet Karşılaştırması" %}
+        </h1>
+        <div class="text-muted fs-7">
+          {% trans "Her tedarikçinin gerçek has maliyeti tek tabloda. Tedarikçinin adına tıklayınca detay raporu açılır." %}
+        </div>
+      </div>
+    </div>
+
+    {% if not store %}
+      <div class="alert alert-danger">{% trans "Mağaza bulunamadı; rapor üretilemez." %}</div>
+    {% else %}
+
+    <div class="sk-panel p-3 mb-4">
+      <div class="row g-3 align-items-end">
+        <div class="col-md-3">
+          <label class="form-label fs-8 fw-semibold text-muted mb-1">{% trans "Başlangıç" %}</label>
+          <input type="date" id="skaFrom" class="form-control form-control-sm">
+        </div>
+        <div class="col-md-3">
+          <label class="form-label fs-8 fw-semibold text-muted mb-1">{% trans "Bitiş" %}</label>
+          <input type="date" id="skaTo" class="form-control form-control-sm">
+        </div>
+        {% if stores|length > 1 %}
+        <div class="col-md-2">
+          <label class="form-label fs-8 fw-semibold text-muted mb-1" for="skaBranch">{% trans "Şube" %}</label>
+          <select id="skaBranch" class="form-select form-select-sm">
+            {% for s in stores %}<option value="{{ s.pk }}" {% if s.pk == store.pk %}selected{% endif %}>{{ s.title }}</option>{% endfor %}
+          </select>
+        </div>
+        {% endif %}
+      </div>
+      <div class="sk-quick" id="skaQuick">
+        <button type="button" class="sk-chip is-active" data-range="all">{% trans "Tüm zamanlar" %}</button>
+        <button type="button" class="sk-chip" data-range="month">{% trans "Bu ay" %}</button>
+        <button type="button" class="sk-chip" data-range="30">{% trans "Son 30 gün" %}</button>
+        <button type="button" class="sk-chip" data-range="90">{% trans "Son 90 gün" %}</button>
+        <button type="button" class="sk-chip" data-range="year">{% trans "Bu yıl" %}</button>
+      </div>
+    </div>
+
+    <div class="row g-3 mb-3" id="skaCards" hidden>
+      <div class="col-6 col-lg-2">
+        <div class="sk-card is-main"><div class="lbl"><i class="fa-solid fa-truck"></i>{% trans "Tedarikçi" %}</div>
+          <div class="val" id="skaSupCount">—</div><div class="sub">{% trans "bu aralıkta hareketli" %}</div></div>
+      </div>
+      <div class="col-6 col-lg-2">
+        <div class="sk-card"><div class="lbl"><i class="fa-solid fa-receipt"></i>{% trans "Alım Fişi" %}</div>
+          <div class="val" id="skaFis">—</div><div class="sub" id="skaSatir">—</div></div>
+      </div>
+      <div class="col-6 col-lg-2">
+        <div class="sk-card"><div class="lbl"><i class="fa-solid fa-scale-balanced"></i>{% trans "Toplam Gram" %}</div>
+          <div class="val" id="skaGram">—</div><div class="sub" id="skaAdet">—</div></div>
+      </div>
+      <div class="col-6 col-lg-2">
+        <div class="sk-card"><div class="lbl"><i class="fa-solid fa-gem"></i>{% trans "Mal Bedeli (HAS)" %}</div>
+          <div class="val" id="skaMal">—</div></div>
+      </div>
+      <div class="col-6 col-lg-2">
+        <div class="sk-card is-labor"><div class="lbl"><i class="fa-solid fa-hammer"></i>{% trans "İşçilik (HAS)" %}</div>
+          <div class="val" id="skaIsc">—</div></div>
+      </div>
+      <div class="col-6 col-lg-2">
+        <div class="sk-card is-total"><div class="lbl"><i class="fa-solid fa-coins"></i>{% trans "Toplam Maliyet (HAS)" %}</div>
+          <div class="val" id="skaTop">—</div></div>
+      </div>
+    </div>
+
+    <div id="skaNotes" class="mb-3"></div>
+
+    <div class="sk-panel p-3" style="overflow-x:auto">
+      <div class="sk-loading" id="skaLoading"><i class="fa-solid fa-spinner fa-spin me-1"></i>{% trans "Rapor hazırlanıyor…" %}</div>
+      <table id="skaTable" class="table table-row-bordered align-middle" style="width:100%">
+        <thead>
+          <tr>
+            <th>{% trans "Tedarikçi" %}</th>
+            <th>{% trans "Telefon" %}</th>
+            <th class="text-end">{% trans "Fiş" %}</th>
+            <th class="text-end">{% trans "Kalem" %}</th>
+            <th class="text-end">{% trans "Adet" %}</th>
+            <th class="text-end">{% trans "Gram" %}</th>
+            <th class="text-end">{% trans "Mal (HAS)" %}</th>
+            <th class="text-end">{% trans "İşçilik (HAS)" %}</th>
+            <th class="text-end">{% trans "Toplam Maliyet (HAS)" %}</th>
+            <th class="text-end" title="{% trans "Alımın yapıldığı gündeki tutar. Bugünkü kurdan hesaplanmaz; kayıt yoksa boş kalır." %}">{% trans "Alış Günü Tutarı" %} ({{ symbol }})</th>
+            <th class="text-end">{% trans "İptal (satır)" %}</th>
+            <th>{% trans "Son Alım" %}</th>
+            <th class="text-end">{% trans "Güncel Cari (HS)" %}</th>
+          </tr>
+        </thead>
+        <tbody></tbody>
+        <tfoot>
+          <tr>
+            <th>{% trans "Toplam" %}</th><th></th>
+            <th class="text-end" id="skaFtFis"></th>
+            <th class="text-end" id="skaFtKalem"></th>
+            <th class="text-end" id="skaFtAdet"></th>
+            <th class="text-end" id="skaFtGram"></th>
+            <th class="text-end" id="skaFtMal"></th>
+            <th class="text-end" id="skaFtIsc"></th>
+            <th class="text-end" id="skaFtTop"></th>
+            <th class="text-end" id="skaFtAmount"></th><th></th><th></th><th></th>
+          </tr>
+        </tfoot>
+      </table>
+    </div>
+
+    {% endif %}
+  </div>
+</div>
+{% endblock %}
+
+{% block footer %}
+<script>
+(function () {
+    'use strict';
+    if (typeof jQuery === 'undefined' || typeof jQuery.fn.DataTable === 'undefined') {
+        var nb = document.getElementById('skaNotes');
+        if (nb) nb.innerHTML = '<div class="sk-note mb-2">{% trans "Tablo bileşeni yüklenemedi. Sayfayı yenileyin." %}</div>';
+        return;
+    }
+
+    var DATA_URL = "{% url 'reports:supplier_cost_all_data' %}";
+    var DETAIL_URL_BASE = "{% url 'reports:supplier_cost' %}";
+
+    function $id(id) { return document.getElementById(id); }
+    function esc(s) {
+        var d = document.createElement('div');
+        d.textContent = (s === null || s === undefined) ? '' : String(s);
+        return d.innerHTML;
+    }
+    function num(v) {
+        if (v === null || v === undefined || v === '') return null;
+        var n = parseFloat(String(v).replace(',', '.'));
+        return isFinite(n) ? n : null;
+    }
+    // Yalnız görünüm biçimlenir; sıralama ham değerle yapılır.
+    function fmt(n, dec) {
+        if (n === null || n === undefined) return null;
+        return n.toLocaleString('{% kp_js_locale %}', {minimumFractionDigits: dec, maximumFractionDigits: dec});
+    }
+    function numCol(dec) {
+        return function (data, type) {
+            var n = num(data);
+            if (type !== 'display') return n === null ? 0 : n;
+            if (n === null) return '<span class="sk-dim">—</span>';
+            return esc(fmt(n, dec));
+        };
+    }
+
+    function renderNotes(notes) {
+        var box = $id('skaNotes');
+        if (!box) return;
+        notes = notes || [];
+        if (!notes.length) { box.innerHTML = ''; return; }
+        // Tek not (ör. hata) açık gösterilir; açıklama notları tek kutuda toplanır.
+        if (notes.length === 1) {
+            box.innerHTML = '<div class="sk-note"><i class="fa-solid fa-circle-info me-1"></i>' + esc(notes[0]) + '</div>';
+            return;
+        }
+        box.innerHTML = '<details class="sk-note sk-info"><summary><i class="fa-solid fa-circle-info me-1"></i>'
+            + '{% tjs "Bu rapor nasıl okunur?" %} (' + notes.length + ')</summary><ul>'
+            + notes.map(function (n) { return '<li>' + esc(n) + '</li>'; }).join('') + '</ul></details>';
+    }
+
+    function renderCards(totals) {
+        var cards = $id('skaCards');
+        if (cards) cards.hidden = false;
+        $id('skaSupCount').textContent = totals.suppliers || '0';
+        $id('skaFis').textContent = totals.receipts || '0';
+        $id('skaSatir').textContent = (totals.lines || '0') + ' {% tjs "kalem" %}';
+        $id('skaGram').textContent = (fmt(num(totals.gram), 3) || '0') + ' g';
+        $id('skaAdet').textContent = (totals.piece || '0') + ' {% tjs "adet" %}';
+        $id('skaMal').textContent = fmt(num(totals.material), 3) || '0';
+        $id('skaIsc').textContent = fmt(num(totals.labor), 3) || '0';
+        $id('skaTop').textContent = fmt(num(totals.total), 3) || '0';
+        // Dip toplam: sunucunun verdiği toplamlar (burada yeniden hesap yok).
+        var ft = {skaFtFis: totals.receipts, skaFtKalem: totals.lines, skaFtAdet: totals.piece,
+                  skaFtGram: fmt(num(totals.gram), 3), skaFtMal: fmt(num(totals.material), 3),
+                  skaFtIsc: fmt(num(totals.labor), 3), skaFtTop: fmt(num(totals.total), 3),
+                  skaFtAmount: totals.unpriced ? '' : fmt(num(totals.amount), 2)};
+        Object.keys(ft).forEach(function (id) {
+            var el = $id(id);
+            if (el) el.textContent = (ft[id] === null || ft[id] === undefined || ft[id] === '') ? '' : ft[id];
+        });
+    }
+    var grandTotal = 0;   // pay çubuğu için: sunucunun toplam maliyeti
+
+    var table = jQuery('#skaTable').DataTable({
+        data: [],
+        columns: [
+            {
+                data: null,
+                render: function (data, type, row) {
+                    if (type !== 'display') return row.name;
+                    if (!row.open) return esc(row.name);
+                    var url = DETAIL_URL_BASE + '?supplier_id=' + encodeURIComponent(row.id)
+                        + ($id('skaBranch') ? '&store=' + encodeURIComponent($id('skaBranch').value) : '');
+                    return '<a href="' + url + '" class="text-gray-800 text-hover-primary fw-bold">'
+                         + esc(row.name) + '</a>';
+                }
+            },
+            { data: 'phone', render: function (d) { return esc(d || '—'); } },
+            { data: 'receipts', className: 'sk-num' },
+            { data: 'lines', className: 'sk-num' },
+            { data: 'piece', className: 'sk-num',
+              render: function (d) { return d ? d : '<span class="sk-dim">—</span>'; } },
+            { data: 'gram', className: 'sk-num', render: numCol(3) },
+            { data: 'material', className: 'sk-num', render: numCol(3) },
+            { data: 'labor', className: 'sk-num', render: numCol(3) },
+            { data: 'total', className: 'sk-num fw-semibold',
+              render: function (d, type) {
+                  var n = num(d);
+                  if (type !== 'display') return n === null ? 0 : n;
+                  if (n === null) return '<span class="sk-dim">—</span>';
+                  var pct = grandTotal > 0 ? Math.max(0, Math.min(100, n / grandTotal * 100)) : 0;
+                  return esc(fmt(n, 3))
+                      + ' <span class="sk-share-txt">%' + esc(fmt(pct, 1)) + '</span>'
+                      + '<span class="sk-share" title="{% tjs "Toplam maliyet içindeki payı" %}"><span style="width:' + pct.toFixed(1) + '%"></span></span>';
+              } },
+            { data: 'amount', className: 'sk-num', render: numCol(2) },
+            {
+                data: 'canceled', className: 'sk-num',
+                render: function (d) {
+                    if (!d) return '<span class="sk-dim">0</span>';
+                    return '<span class="skb-warn">' + esc(d) + '</span>';
+                }
+            },
+            {
+                data: null,
+                render: function (data, type, row) {
+                    if (type !== 'display') return row.last_sort;
+                    return row.last ? esc(row.last)
+                                                  : '<span class="sk-dim">—</span>';
+                }
+            },
+            {
+                data: null, className: 'sk-num',
+                render: function (data, type, row) {
+                    var n = num(row.balance_hs);
+                    if (type !== 'display') return n === null ? 0 : n;
+                    if (n === null) return '<span class="sk-dim">—</span>';
+                    var yon = n > 0 ? '{% tjs "Borç" %}' : (n < 0 ? '{% tjs "Alacak" %}' : '');
+                    var extra = row.other_balance
+                        ? ' <i class="fa-solid fa-circle-info sk-dim" title="{% tjs "Başka birimde de bakiye var; bu sütun yalnız HS gösterir." %}"></i>'
+                        : '';
+                    return esc(fmt(Math.abs(n), 3))
+                        + (yon ? '<span class="sk-pill ' + (n > 0 ? 'debt' : 'credit') + '">' + yon + '</span>' : '') + extra;
+                }
+            },
+        ],
+        order: [[8, 'desc']],
+        language: {
+            emptyTable: '<div class="sk-empty"><i class="fa-solid fa-truck-ramp-box"></i>{% tjs "Bu aralıkta tedarikçiden alım yok." %}<br><span class="fs-8">{% tjs "Tarih aralığını genişletmeyi deneyin." %}</span></div>',
+            zeroRecords: '<div class="sk-empty"><i class="fa-solid fa-magnifying-glass"></i>{% tjs "Aramaya uyan tedarikçi yok." %}</div>',
+            search: '', searchPlaceholder: '{% tjs "Ara" %}…', lengthMenu: '_MENU_',
+            info: '_START_–_END_ / _TOTAL_', infoEmpty: '0', infoFiltered: '(_MAX_)',
+            paginate: {previous: '‹', next: '›'}
+        },
+        dom: '<"d-flex justify-content-between align-items-center mb-3"lf>rt<"d-flex justify-content-between align-items-center mt-3"ip>',
+        pageLength: 25,
+    });
+
+    function load() {
+        var p = new URLSearchParams();
+        if ($id('skaFrom') && $id('skaFrom').value) p.set('start', $id('skaFrom').value);
+        if ($id('skaTo') && $id('skaTo').value) p.set('end', $id('skaTo').value);
+        if ($id('skaBranch') && $id('skaBranch').value) p.set('store', $id('skaBranch').value);
+
+        var ld = $id('skaLoading');
+        if (ld) ld.hidden = false;
+        fetch(DATA_URL + '?' + p.toString(), {headers: {'X-Requested-With': 'XMLHttpRequest'}})
+            .then(function (r) { return r.json().then(function (j) { return {ok: r.ok, j: j}; }); })
+            .then(function (res) {
+                if (ld) ld.hidden = true;
+                if (!res.ok || !res.j.result) {
+                    renderNotes([(res.j && res.j.msg) || '{% tjs "Rapor alınamadı." %}']);
+                    table.clear().draw();
+                    return;
+                }
+                grandTotal = num((res.j.totals || {}).total) || 0;
+                table.clear().rows.add(res.j.rows || []).draw();
+                renderCards(res.j.totals || {});
+                renderNotes(res.j.notes || []);
+            })
+            .catch(function () {
+                if (ld) ld.hidden = true;
+                renderNotes(['{% tjs "Bağlantı hatası." %}']);
+            });
+    }
+
+    ['skaFrom', 'skaTo', 'skaBranch'].forEach(function (id) {
+        var el = $id(id);
+        if (el) el.addEventListener('change', load);
+    });
+
+    // Hızlı tarih aralıkları: tarih alanlarını doldurur, rapor yeniden yüklenir.
+    (function () {
+        var box = $id('skaQuick'), f = $id('skaFrom'), t = $id('skaTo');
+        if (!box || !f || !t) return;
+        function iso(d) {
+            return d.getFullYear() + '-' + ('0' + (d.getMonth() + 1)).slice(-2) + '-' + ('0' + d.getDate()).slice(-2);
+        }
+        function mark(btn) {
+            Array.prototype.forEach.call(box.querySelectorAll('.sk-chip'), function (b) {
+                b.classList.toggle('is-active', b === btn);
+            });
+        }
+        box.addEventListener('click', function (e) {
+            var btn = e.target && e.target.closest ? e.target.closest('.sk-chip') : null;
+            if (!btn) return;
+            var r = btn.getAttribute('data-range'), now = new Date(), from = null;
+            if (r === 'month') from = new Date(now.getFullYear(), now.getMonth(), 1);
+            else if (r === 'year') from = new Date(now.getFullYear(), 0, 1);
+            else if (r !== 'all') { from = new Date(now); from.setDate(from.getDate() - (parseInt(r, 10) || 0)); }
+            f.value = from ? iso(from) : ''; t.value = from ? iso(now) : '';
+            mark(btn); load();
+        });
+        // Tarih elle değişince hiçbir hazır aralık seçili görünmez.
+        [f, t].forEach(function (el) { el.addEventListener('change', function () { mark(null); }); });
+    })();
+
+    load();
+})();
+</script>
+{% endblock %}

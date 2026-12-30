@@ -1,0 +1,820 @@
+{% extends 'management/base.html' %}
+{% load i18n kp_i18n %}
+
+{% block header %}
+<style>
+:root { --av-bg: #f4f6fa; --av-card: var(--kp-white, #ffffff); --av-ink: var(--kp-neutral-800, #1e293b); --av-ink-soft: var(--kp-neutral-700, #334155); --av-muted: #64748b; --av-line: #e6eaf0; --av-gold: #b8860b; --av-gold-soft: #faf3df; --av-green: var(--kp-green-700, #15803d); --av-green-soft: #e9f7ef; --av-red: var(--kp-red-700, #b91c1c); --av-red-soft: #fdeded; --av-orange: #c2660c; --av-orange-soft: #fdf1e3; --av-blue: var(--kp-blue-700, #1d4ed8); --av-blue-soft: #e9eefc; --av-purple: #6d28d9; --av-purple-soft: #f1ebfd; --av-teal: #0f766e; --av-teal-soft: #e3f5f2; --av-navy: #1f2a44; --av-navy-2: #2f3f63; --av-radius: var(--kp-radius-2xl, 14px); --av-shadow: var(--kp-shadow-md, 0 1px 2px rgba(16,24,40,.04), 0 6px 18px rgba(16,24,40,.05)); --av-shadow-hover: 0 2px 4px rgba(16,24,40,.05), 0 12px 28px rgba(16,24,40,.10); }
+.kp-av { background: var(--av-bg); min-height: auto; color: var(--av-ink); font-family: inherit; font-size: 13px; padding: 1.1rem 1.25rem 1.6rem; border-radius: 16px; }
+.kp-av * { box-sizing: border-box; }
+.kp-av .av-head { display: flex; align-items: center; justify-content: space-between; gap: 1rem; flex-wrap: wrap; margin-bottom: 1.15rem; padding: 1.1rem 1.25rem; border-radius: var(--av-radius); color: #fff; position: relative; overflow: hidden; background: radial-gradient(120% 180% at 100% 0%, rgba(212,175,55,.28) 0%, rgba(212,175,55,0) 45%), linear-gradient(120deg, var(--av-navy) 0%, var(--av-navy-2) 100%); box-shadow: 0 8px 24px rgba(31,42,68,.18); }
+.kp-av .av-head-left { display: flex; align-items: center; gap: .9rem; min-width: 0; }
+.kp-av .av-head-icon { width: 50px; height: 50px; border-radius: 14px; flex: 0 0 auto; display: flex; align-items: center; justify-content: center; background: linear-gradient(135deg, #e6c55a 0%, var(--av-gold) 100%); color: #fff; font-size: 22px; box-shadow: 0 6px 16px rgba(184,134,11,.35), inset 0 1px 0 rgba(255,255,255,.35); }
+.kp-av .av-head-icon i { color: #fff !important; opacity: 1; }
+.kp-av .av-head h1 { font-size: 21px; font-weight: 800; margin: 0; line-height: 1.2; color: #fff; letter-spacing: -.2px; }
+.kp-av .av-head p { margin: .2rem 0 0; color: rgba(255,255,255,.72); font-size: 13px; }
+.kp-av .av-head #avGenAt { display: inline-block; margin-left: .35rem; padding: .05rem .5rem; border-radius: 999px; background: rgba(255,255,255,.12); color: rgba(255,255,255,.9); font-size: 12px; }
+.kp-av .av-refresh { display: inline-flex; align-items: center; gap: .5rem; background: #fff; border: 1px solid var(--av-line); color: var(--av-ink-soft); border-radius: 10px; padding: .55rem .95rem; font-size: 13px; font-weight: 700; cursor: pointer; box-shadow: var(--av-shadow); transition: background .15s, transform .08s; }
+.kp-av .av-rate-note { margin: -.35rem 0 .9rem; font-size: 12.5px; color: var(--av-muted); }
+.kp-av .av-rate-note:empty { display: none; }
+.kp-av .av-refresh:hover { background: #f1f5f9; transform: translateY(-1px); }
+.kp-av .av-head .av-refresh { border-color: rgba(255,255,255,.22); background: rgba(255,255,255,.1); color: #fff; box-shadow: none; }
+.kp-av .av-head .av-refresh:hover { background: rgba(255,255,255,.2); }
+.kp-av .av-head select.av-refresh option { color: #1e293b; background: #fff; }
+.kp-av .av-head #avGeneralReportBtn { background: linear-gradient(135deg, #e6c55a 0%, var(--av-gold) 100%) !important; border-color: transparent !important; color: #fff !important; box-shadow: 0 4px 12px rgba(184,134,11,.35); }
+.kp-av .av-cards { display: grid; grid-template-columns: repeat(12, 1fr); gap: 1rem; margin-bottom: 1.5rem; }
+.kp-av .av-card { --av-accent: var(--av-gold); --av-accent-soft: var(--av-gold-soft); background: var(--av-card); border: 1px solid var(--av-line); border-radius: var(--av-radius); box-shadow: var(--av-shadow); padding: 1.1rem 1.2rem 1rem; display: flex; flex-direction: column; gap: .5rem; position: relative; overflow: hidden; }
+.kp-av .av-card::before { content: ""; position: absolute; left: 0; right: 0; top: 0; height: 3px; background: var(--av-accent); opacity: .85; }
+.kp-av .av-card[data-detail="stock"] { --av-accent: var(--av-blue); --av-accent-soft: var(--av-blue-soft); }
+.kp-av .av-card.is-labor { --av-accent: var(--av-orange); --av-accent-soft: var(--av-orange-soft); }
+.kp-av .av-card[data-detail="suppliers"] { --av-accent: var(--av-purple); --av-accent-soft: var(--av-purple-soft); }
+.kp-av .av-card[data-detail="cash"] { --av-accent: var(--av-green); --av-accent-soft: var(--av-green-soft); }
+.kp-av .av-card[data-detail="custody"] { --av-accent: var(--av-orange); --av-accent-soft: var(--av-orange-soft); }
+.kp-av .av-card[data-detail="customers"] { --av-accent: var(--av-teal); --av-accent-soft: var(--av-teal-soft); }
+.kp-av .av-card-title { font-size: 12px; font-weight: 700; text-transform: uppercase; letter-spacing: .04em; color: var(--av-muted); display: flex; align-items: center; gap: .55rem; flex-wrap: wrap; }
+.kp-av .av-card-title > i:first-child { width: 30px; height: 30px; flex: 0 0 auto; border-radius: 9px; display: inline-flex; align-items: center; justify-content: center; background: var(--av-accent-soft); color: var(--av-accent); font-size: 14px; }
+.kp-av .av-card-title small { font-size: 11.5px; text-transform: none; letter-spacing: 0; font-weight: 600; }
+.kp-av .av-card-sub { font-size: 12px; color: var(--av-muted); line-height: 1.45; }
+.kp-av .av-clickable { cursor: pointer; transition: box-shadow .18s, transform .1s, border-color .18s; }
+.kp-av .av-clickable:hover { border-color: #d9c79a; box-shadow: var(--av-shadow-hover); transform: translateY(-2px); }
+.kp-av .av-cta { font-size: 12.5px; color: var(--av-gold); font-weight: 700; margin-top: .35rem; display: flex; align-items: center; gap: .4rem; }
+.kp-av .av-card > .av-cta:last-child { margin-top: auto; padding-top: .55rem; border-top: 1px solid #f1f4f8; }
+.kp-av .av-cta i { transition: transform .15s; }
+.kp-av .av-clickable:hover .av-cta i { transform: translateX(3px); }
+.kp-av .av-hero { grid-column: span 5; position: relative; overflow: hidden; padding: 1.3rem 1.4rem 1.2rem; background: radial-gradient(90% 120% at 100% 0%, rgba(212,175,55,.16) 0%, rgba(212,175,55,0) 55%), var(--av-card); border-color: #ecdcb0; }
+.kp-av .av-hero::before { height: 4px; background: linear-gradient(90deg, #e6c55a, var(--av-gold)); opacity: 1; }
+.kp-av .av-hero .av-hero-val { font-size: 34px; font-weight: 800; line-height: 1.05; letter-spacing: -.6px; margin-top: .25rem; font-variant-numeric: tabular-nums; }
+.kp-av .av-hero .av-hero-sub { font-size: 13px; color: var(--av-muted); line-height: 1.5; }
+.kp-av .av-hero-badge { align-self: flex-start; font-size: 12px; font-weight: 700; padding: .25rem .7rem; border-radius: 999px; }
+.kp-av .av-cards > .av-hero { grid-column: span 6; }
+.kp-av .av-cards > .av-card[data-detail="stock"] { grid-column: span 3; }
+.kp-av .av-cards > .av-card[data-detail="suppliers"], .kp-av .av-cards > .av-card[data-detail="cash"], .kp-av .av-cards > .av-card[data-detail="customers"] { grid-column: span 4; }
+.kp-av .av-cards > .av-card[data-detail="custody"] { grid-column: span 5; order: 1; }
+.kp-av .av-cards > .av-alerts-card { grid-column: span 7; order: 1; }
+.kp-av .av-card .av-kv { padding: .1rem 0; }
+.kp-av .av-card { gap: .4rem; }
+.kp-av .av-big { font-size: 24px; font-weight: 800; line-height: 1.15; letter-spacing: -.3px; font-variant-numeric: tabular-nums; }
+.kp-av .av-kv { display: flex; align-items: baseline; justify-content: space-between; gap: .5rem; font-size: 13px; padding: .18rem 0; }
+.kp-av .av-kv span:first-child { color: var(--av-muted); }
+.kp-av .av-kv b { font-weight: 700; font-variant-numeric: tabular-nums; }
+.kp-av .is-profit { color: var(--av-green); }
+.kp-av .is-loss { color: var(--av-red); }
+.kp-av .is-warn { color: var(--av-orange); }
+.kp-av .bg-profit { background: var(--av-green-soft); color: var(--av-green); }
+.kp-av .bg-neutral { background: #eef2f7; color: var(--av-ink-soft); }
+.kp-av .bg-warn { background: var(--av-orange-soft); color: var(--av-orange); }
+.kp-av .av-section { margin-bottom: 1.5rem; }
+.kp-av .av-section-head { display: flex; align-items: center; gap: .6rem; margin-bottom: .75rem; flex-wrap: wrap; }
+.kp-av .av-section-head > i:first-child { width: 32px; height: 32px; border-radius: 10px; display: inline-flex; align-items: center; justify-content: center; background: var(--av-card); border: 1px solid var(--av-line); box-shadow: var(--av-shadow); font-size: 14px; }
+.kp-av .av-section-head h2 { font-size: 16px; font-weight: 800; margin: 0; letter-spacing: -.1px; }
+.kp-av .av-section-head .av-hint { font-size: 12.5px; color: var(--av-muted); margin-left: .25rem; }
+.kp-av .av-panel { background: var(--av-card); border: 1px solid var(--av-line); border-radius: var(--av-radius); box-shadow: var(--av-shadow); padding: 1.15rem 1.25rem; }
+.kp-av .av-formula-grid { --av-fgrid: repeat(auto-fit, minmax(320px, 1fr)); display: grid; grid-template-columns: var(--av-fgrid); gap: 1.25rem; align-items: start; }
+.kp-av .av-fcol { min-width: 0; background: #fafbfd; border: 1px solid #eef1f6; border-radius: 12px; padding: .85rem 1rem .9rem; }
+.kp-av .av-fcol.is-labor { background: #fffaf2; border-color: #f3e3c7; }
+.kp-av .av-fcol > h3 { font-size: 14px; font-weight: 800; margin: 0 0 .4rem; display: flex; align-items: center; gap: .4rem; flex-wrap: wrap; }
+.kp-av .av-fcol > h3 .av-fsub { font-size: 12px; font-weight: 600; color: var(--av-muted); }
+.kp-av .av-fcol.is-labor > h3 { color: var(--av-orange); }
+.kp-av .av-formula { display: flex; flex-direction: column; gap: .1rem; max-width: none; }
+.kp-av .av-frow { display: flex; align-items: baseline; justify-content: space-between; gap: .75rem; padding: .5rem .2rem; border-bottom: 1px dashed var(--av-line); font-size: 13.5px; }
+.kp-av .av-frow span { color: var(--av-ink-soft); }
+.kp-av .av-frow b { font-weight: 700; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.kp-av .av-frow.total { border-bottom: none; border-top: 2px solid var(--av-ink-soft); margin-top: .3rem; padding-top: .7rem; font-size: 15px; }
+.kp-av .av-frow.total b { font-size: 18px; }
+.kp-av .av-formula-note { font-size: 12px; color: var(--av-muted); margin-top: .6rem; line-height: 1.5; }
+.kp-av .av-tiles { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: .9rem; }
+.kp-av .av-tile { border: 1px solid var(--av-line); border-radius: 12px; padding: .95rem 1.05rem; background: var(--av-card); box-shadow: var(--av-shadow); display: flex; flex-direction: column; gap: .35rem; }
+.kp-av .av-tile h4 { font-size: 12px; font-weight: 700; text-transform: uppercase; letter-spacing: .04em; color: var(--av-muted); margin: 0 0 .2rem; display: flex; align-items: center; justify-content: space-between; gap: .4rem; }
+.kp-av .av-tile .av-kv { font-size: 13px; padding: .12rem 0; }
+.kp-av .av-tile .av-big { font-size: 21px; }
+.kp-av .av-acc-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 300px), 1fr)); gap: .6rem; margin-top: .2rem; }
+.kp-av .av-acc { --acc: var(--av-green); --acc-soft: var(--av-green-soft); display: flex; align-items: center; gap: .7rem; min-width: 0; padding: .65rem .8rem; border: 1px solid var(--av-line); border-radius: 11px; background: #fbfcfd; }
+.kp-av .av-acc[data-acc-type="BANK"] { --acc: var(--av-blue); --acc-soft: var(--av-blue-soft); }
+.kp-av .av-acc[data-acc-type="POS"] { --acc: var(--av-purple); --acc-soft: var(--av-purple-soft); }
+.kp-av .av-acc-ico { width: 34px; height: 34px; flex: 0 0 auto; border-radius: 9px; display: inline-flex; align-items: center; justify-content: center; background: var(--acc-soft); color: var(--acc); font-size: 14px; }
+.kp-av .av-acc-main { display: flex; flex-direction: column; min-width: 0; flex: 1 1 auto; }
+.kp-av .av-acc-name { font-size: 13px; font-weight: 600; color: var(--av-ink); line-height: 1.3; overflow-wrap: anywhere; }
+.kp-av .av-acc-meta { font-size: 11.5px; color: var(--av-muted); }
+.kp-av .av-acc-bal { font-size: 14px; font-weight: 800; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.kp-av .av-acc.is-zero { background: #fff; }
+.kp-av .av-acc.is-zero .av-acc-ico { background: #f1f5f9; color: #94a3b8; }
+.kp-av .av-acc.is-zero .av-acc-bal, .kp-av .av-acc.is-zero .av-acc-name { color: #94a3b8; font-weight: 600; }
+.kp-av .av-labor { display: grid; grid-template-columns: minmax(220px, 1fr) 2fr; background: var(--av-card); border: 1px solid var(--av-line); border-radius: var(--av-radius); box-shadow: var(--av-shadow); overflow: hidden; }
+.kp-av .av-labor-now, .kp-av .av-labor-all { padding: 1.05rem 1.2rem; display: flex; flex-direction: column; gap: .45rem; min-width: 0; }
+.kp-av .av-labor-now { background: linear-gradient(180deg, #fffaf2 0%, #fff 100%); border-right: 1px solid var(--av-line); }
+.kp-av .av-labor-lbl { font-size: 12px; font-weight: 700; text-transform: uppercase; letter-spacing: .04em; color: var(--av-muted); display: flex; align-items: center; gap: .5rem; }
+.kp-av .av-labor-lbl i { width: 28px; height: 28px; border-radius: 8px; display: inline-flex; align-items: center; justify-content: center; background: var(--av-orange-soft); color: var(--av-orange); font-size: 13px; }
+.kp-av .av-labor-all .av-labor-lbl i { background: #eef2f7; color: var(--av-ink-soft); }
+.kp-av .av-labor-bar { height: 8px; border-radius: 999px; background: #f2a65a; overflow: hidden; margin: .15rem 0 .1rem; }
+.kp-av .av-labor-bar span { display: block; height: 100%; background: #94a3b8; border-radius: 999px; }
+.kp-av .av-labor-stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: .5rem; }
+.kp-av .av-labor-stats > div { display: flex; flex-direction: column; gap: .15rem; padding: .55rem .7rem; border: 1px solid #eef1f6; border-radius: 10px; background: #fafbfd; }
+.kp-av .av-labor-stats span { font-size: 12px; color: var(--av-muted); display: flex; align-items: center; gap: .4rem; }
+.kp-av .av-labor-stats b { font-size: 15px; font-weight: 800; font-variant-numeric: tabular-nums; }
+.kp-av .av-dot { width: 8px; height: 8px; border-radius: 50%; display: inline-block; flex: 0 0 auto; }
+.kp-av .av-dot.is-sold { background: #94a3b8; }
+.kp-av .av-dot.is-hand { background: var(--av-orange); }
+.kp-av .av-labor-note { grid-column: 1 / -1; display: flex; gap: .55rem; align-items: flex-start; padding: .7rem 1.2rem; border-top: 1px solid var(--av-line); background: #f8fafc; font-size: 12px; color: var(--av-muted); line-height: 1.5; }
+.kp-av .av-labor-note i { margin-top: .15rem; color: #94a3b8; }
+@media (max-width: 760px) {
+    .kp-av .av-labor { grid-template-columns: 1fr; }
+    .kp-av .av-labor-now { border-right: none; border-bottom: 1px solid var(--av-line); }
+}
+.kp-av .av-stock-table tbody tr.av-stock-row { cursor: pointer; }
+.kp-av .av-stock-table td { font-variant-numeric: tabular-nums; }
+.kp-av .av-type { --tc: var(--av-gold); --tc-soft: var(--av-gold-soft); display: inline-flex; align-items: center; gap: .6rem; white-space: nowrap; }
+.kp-av .av-type i { width: 30px; height: 30px; border-radius: 9px; display: inline-flex; align-items: center; justify-content: center; background: var(--tc-soft); color: var(--tc); font-size: 13px; flex: 0 0 auto; }
+.kp-av .av-type b { font-weight: 700; color: var(--av-ink); }
+.kp-av .av-type[data-type="bracelet"] { --tc: #a16207; --tc-soft: #fef3c7; }
+.kp-av .av-type[data-type="other"] { --tc: var(--av-blue); --tc-soft: var(--av-blue-soft); }
+.kp-av .av-type[data-type="scrap"] { --tc: var(--av-teal); --tc-soft: var(--av-teal-soft); }
+.kp-av .av-type[data-type="ziynet"] { --tc: var(--av-orange); --tc-soft: var(--av-orange-soft); }
+.kp-av .av-type[data-type="barcode"] { --tc: var(--av-purple); --tc-soft: var(--av-purple-soft); }
+.kp-av .av-type[data-type="bullion"], .kp-av .av-type[data-type="silver"], .kp-av .av-type[data-type="watch"] { --tc: #475569; --tc-soft: #eef2f7; }
+.kp-av .av-has-cell b { font-weight: 800; }
+.kp-av .av-share { display: block; height: 4px; margin: .35rem 0 0 auto; width: 110px; max-width: 100%; border-radius: 999px; background: #eef1f6; overflow: hidden; }
+.kp-av .av-share span { display: block; height: 100%; margin-left: auto; border-radius: 999px; background: linear-gradient(90deg, #e6c55a, var(--av-gold)); }
+.kp-av .av-stock-table .av-pill { display: inline-flex; align-items: center; gap: .3rem; white-space: nowrap; }
+.kp-av .av-stock-table .av-pill i { font-size: 10px; }
+.kp-av .av-stock-table .av-detail-btn { font-size: 11.5px; border-radius: 999px; padding: .3rem .7rem; background: #fff; }
+.kp-av .av-stock-table tr.av-stock-row:hover .av-detail-btn, .kp-av .av-detail-btn.is-open { border-color: #d9c79a; color: var(--av-gold); background: var(--av-gold-soft); }
+@media screen {
+    .av-pg-hidden { display: none !important; }
+}
+@media print {
+    .av-pager { display: none !important; }
+}
+.av-pager { display: flex; align-items: center; justify-content: space-between; gap: .5rem 1rem; flex-wrap: wrap; padding: .65rem .2rem .1rem; font-size: 12px; color: #64748b; }
+.av-pager .av-pg-info i { font-style: normal; color: #94a3b8; }
+.av-pager .av-pg-nav { display: inline-flex; align-items: center; gap: .3rem; flex-wrap: wrap; }
+.av-pager .av-pg-btn { min-width: 30px; height: 30px; padding: 0 .55rem; border: 1px solid #e6eaf0; background: #fff; color: #334155; border-radius: 8px; font-size: 12px; font-weight: 700; cursor: pointer; display: inline-flex; align-items: center; justify-content: center; font-variant-numeric: tabular-nums; transition: background .15s, border-color .15s; }
+.av-pager .av-pg-btn:hover { border-color: #d9c79a; background: #faf3df; color: #7a5c07; }
+.av-pager .av-pg-btn.is-active { background: linear-gradient(135deg, #e6c55a 0%, #b8860b 100%); border-color: transparent; color: #fff; }
+.av-pager .av-pg-btn.is-disabled { opacity: .4; cursor: not-allowed; pointer-events: none; }
+.av-pager .av-pg-btn i { font-size: 10px; }
+.av-pager .av-pg-gap { color: #94a3b8; padding: 0 .1rem; }
+.kp-av .av-table-wrap { overflow-x: auto; margin: -.2rem -.3rem; }
+.kp-av table.av-table { width: 100%; border-collapse: separate; border-spacing: 0; font-size: 13px; min-width: 640px; }
+.kp-av table.av-table th { text-align: left; font-size: 11.5px; text-transform: uppercase; letter-spacing: .03em; color: var(--av-muted); font-weight: 700; padding: .65rem .7rem; background: #f8fafc; border-bottom: 1px solid var(--av-line); white-space: nowrap; }
+.kp-av table.av-table th:first-child { border-top-left-radius: 9px; }
+.kp-av table.av-table th:last-child { border-top-right-radius: 9px; }
+.kp-av table.av-table td { padding: .7rem .7rem; border-bottom: 1px solid #f1f4f8; vertical-align: middle; }
+.kp-av table.av-table tbody tr:hover > td { background: #fafbfd; }
+.kp-av table.av-table tr:last-child td { border-bottom: none; }
+.kp-av .av-pill { display: inline-block; font-size: 11.5px; font-weight: 700; padding: .2rem .6rem; border-radius: 999px; }
+.kp-av .ralign { text-align: right; font-variant-numeric: tabular-nums; }
+.kp-av .av-alert { display: flex; gap: .6rem; align-items: flex-start; padding: .65rem .8rem; border-radius: 10px; font-size: 13px; line-height: 1.45; margin-bottom: .5rem; border-left: 3px solid currentColor; }
+.kp-av .av-alert:last-child { margin-bottom: 0; }
+.kp-av .av-alert.warning { background: var(--av-orange-soft); color: #92400e; }
+.kp-av .av-alert.danger { background: var(--av-red-soft); color: var(--av-red); }
+.kp-av .av-alert.info { background: var(--av-blue-soft); color: var(--av-blue); }
+.kp-av .av-alert.success { background: var(--av-green-soft); color: var(--av-green); }
+.kp-av .av-alert i { margin-top: .15rem; }
+.kp-av .av-alert .av-alert-act { margin-left: auto; font-weight: 700; text-decoration: underline; cursor: pointer; white-space: nowrap; }
+.kp-av .av-alert-more { display: inline-block; margin-top: .5rem; font-size: 12.5px; font-weight: 700; color: var(--av-blue); text-decoration: underline; cursor: pointer; }
+.kp-av .av-empty { color: var(--av-muted); font-size: 13px; padding: .4rem 0; }
+.kp-av .av-report-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: .7rem; }
+.kp-av .av-report-btn { display: flex; align-items: center; gap: .7rem; text-align: left; cursor: pointer; width: 100%; background: #fff; border: 1px solid var(--av-line); border-radius: 12px; padding: .75rem .9rem; font-size: 13px; font-weight: 600; color: var(--av-ink-soft); transition: box-shadow .15s, border-color .15s, transform .1s; }
+.kp-av .av-report-btn:hover { border-color: #d9c79a; box-shadow: var(--av-shadow-hover); color: var(--av-ink); transform: translateY(-1px); }
+.kp-av .av-report-btn i { width: 32px; height: 32px; flex: 0 0 auto; border-radius: 9px; display: flex; align-items: center; justify-content: center; background: var(--av-gold-soft); color: var(--av-gold); font-size: 14px; }
+.kp-av .av-detail-row > td { padding: 0 !important; border-bottom: 1px solid var(--av-line) !important; background: linear-gradient(180deg, #f6f8fb 0%, #fafbfd 100%) !important; }
+.kp-av .av-detail-box { box-sizing: border-box; width: 0; min-width: calc(100% - 2rem); margin: .35rem .6rem .9rem 1.4rem; padding: .8rem .9rem .9rem; border-left: 3px solid #e6c55a; border-radius: 0 12px 12px 0; background: #fff; box-shadow: var(--av-shadow); }
+.kp-av .av-detail-box .av-detail-head { display: flex; align-items: center; gap: .5rem; font-size: 13px; font-weight: 800; color: var(--av-ink); margin-bottom: .6rem; }
+.kp-av .av-detail-box .av-detail-head i { width: 24px; height: 24px; border-radius: 7px; display: inline-flex; align-items: center; justify-content: center; background: var(--av-gold-soft); color: var(--av-gold); font-size: 11px; }
+.kp-av .av-detail-wrap { overflow-x: auto; border: 1px solid var(--av-line); border-radius: 10px; }
+.kp-av table.av-detail-table { width: 100%; border-collapse: separate; border-spacing: 0; font-size: 12.5px; min-width: 560px; background: #fff; font-variant-numeric: tabular-nums; }
+.kp-av table.av-detail-table th { text-align: left; font-size: 11px; text-transform: uppercase; letter-spacing: .03em; color: var(--av-muted); font-weight: 700; padding: .55rem .7rem; background: #f8fafc; border-bottom: 1px solid var(--av-line); white-space: nowrap; }
+.kp-av table.av-detail-table th.ralign, .kp-av table.av-detail-table td.ralign { text-align: right; }
+.kp-av table.av-detail-table { min-width: 0; }
+.kp-av table.av-detail-table th { white-space: normal; vertical-align: bottom; }
+.kp-av table.av-detail-table td:not(.ralign) { white-space: normal; }
+.kp-av table.av-detail-table td { padding: .55rem .7rem; border-bottom: 1px solid #f1f4f8; white-space: nowrap; }
+.kp-av table.av-detail-table tbody tr:nth-child(even) > td { background: #fbfcfd; }
+.kp-av table.av-detail-table tbody tr:hover > td { background: #f5f7fb; }
+.kp-av table.av-detail-table tbody tr:last-child > td { border-bottom: none; }
+.kp-av table.av-detail-table tfoot td { font-weight: 800; padding: .6rem .7rem; border-top: 2px solid var(--av-line); border-bottom: none; background: #f8fafc; white-space: nowrap; }
+.kp-av .av-detail-btn { background: none; border: 1px solid var(--av-line); border-radius: 8px; color: var(--av-ink-soft); font-size: 11.5px; font-weight: 700; padding: .25rem .55rem; cursor: pointer; display: inline-flex; align-items: center; gap: .3rem; white-space: nowrap; }
+.kp-av .av-detail-btn:hover { border-color: #d9c79a; background: #fff; }
+.kp-av .av-detail-btn i { transition: transform .15s; }
+.kp-av .av-detail-btn.is-open i { transform: rotate(90deg); }
+.kp-av .av-detail-note { font-size: 12px; color: var(--av-muted); margin-top: .45rem; }
+.kp-av .av-card.is-labor { border-color: #ecd9b8; background: linear-gradient(180deg,#fffdf8 0%, #fff 60%); }
+.kp-av-modal-overlay { position: fixed; inset: 0; z-index: 1200; background: rgba(15,23,42,.55); backdrop-filter: blur(3px); -webkit-backdrop-filter: blur(3px); display: none; align-items: flex-start; justify-content: center; padding: 3vh 1rem; }
+.kp-av-modal-overlay.open { display: flex; animation: avFadeIn .16s ease-out; }
+.kp-av-modal-overlay.open .kp-av-modal { animation: avPopIn .2s cubic-bezier(.2,.8,.3,1); }
+@keyframes avFadeIn { from { opacity: 0; } to { opacity: 1; } }
+@keyframes avPopIn { from { opacity: 0; transform: translateY(10px) scale(.985); } to { opacity: 1; transform: none; } }
+.kp-av-modal { background: #fff; color: var(--kp-neutral-800, #1e293b); width: 100%; max-width: 1000px; max-height: 94vh; border-radius: 18px; box-shadow: 0 28px 70px rgba(2,6,23,.38); display: flex; flex-direction: column; overflow: hidden; font-family: inherit; font-size: 13px; }
+.kp-av-modal-head { display: flex; align-items: center; justify-content: space-between; gap: 1rem; padding: 16px 20px; color: #fff; background: radial-gradient(120% 200% at 100% 0%, rgba(212,175,55,.26) 0%, rgba(212,175,55,0) 45%), linear-gradient(120deg, #1f2a44 0%, #2f3f63 100%); }
+.kp-av-modal-head > div { display: flex; align-items: center; gap: 12px; min-width: 0; }
+.kp-av-modal-head .kp-av-modal-ico { flex: 0 0 auto; width: 40px; height: 40px; border-radius: 12px; display: inline-flex; align-items: center; justify-content: center; font-size: 16px; color: #fff; background: linear-gradient(135deg, #e6c55a 0%, #b8860b 100%); box-shadow: 0 6px 14px rgba(184,134,11,.35); }
+.kp-av-modal-head h3 { font-size: 18px; font-weight: 800; margin: 0; color: #fff !important; letter-spacing: -.2px; line-height: 1.25; }
+.kp-av-modal-close { background: rgba(255,255,255,.12); border: 1px solid rgba(255,255,255,.2); width: 36px; height: 36px; border-radius: 10px; cursor: pointer; font-size: 15px; color: #fff; flex: 0 0 auto; transition: background .15s; }
+.kp-av-modal-close:hover { background: rgba(255,255,255,.24); }
+.kp-av-modal-body { padding: 18px 20px 16px; overflow-y: auto; background: #fbfcfe; }
+.kp-av-modal-summary { display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap: 12px; margin-bottom: 16px; }
+.kp-av-sumcard { position: relative; overflow: hidden; background: #fff; border: 1px solid #e6eaf0; border-radius: 12px; padding: 12px 14px 12px 16px; box-shadow: 0 1px 2px rgba(16,24,40,.04), 0 4px 12px rgba(16,24,40,.04); }
+.kp-av-sumcard::before { content: ""; position: absolute; left: 0; top: 0; bottom: 0; width: 3px; background: linear-gradient(180deg, #e6c55a, #b8860b); }
+.kp-av-sumcard .lbl { font-size: 11px; text-transform: uppercase; letter-spacing: .04em; color: #64748b; font-weight: 700; }
+.kp-av-sumcard .val { font-size: 20px; font-weight: 800; margin-top: 4px; font-variant-numeric: tabular-nums; letter-spacing: -.3px; color: #1e293b; }
+.kp-av-modal-body div:has(> table) { background: #fff; border: 1px solid #e6eaf0; border-radius: 12px; }
+.kp-av-modal table { width: 100%; border-collapse: separate; border-spacing: 0; font-size: 13px; font-variant-numeric: tabular-nums; }
+.kp-av-modal table th { text-align: left; font-size: 11px; text-transform: uppercase; letter-spacing: .03em; color: #64748b; font-weight: 700; padding: 11px 12px; background: #f8fafc; border-bottom: 1px solid #e6eaf0; white-space: nowrap; }
+.kp-av-modal table th:first-child { border-top-left-radius: 12px; }
+.kp-av-modal table th:last-child { border-top-right-radius: 12px; }
+.kp-av-modal table td { padding: 10px 12px; border-bottom: 1px solid #f1f4f8; }
+.kp-av-modal table tbody tr:nth-child(even) > td { background: #fbfcfd; }
+.kp-av-modal table tbody tr:hover > td { background: #f5f7fb; }
+.kp-av-modal table tbody tr:last-child > td { border-bottom: none; }
+.kp-av-modal table tfoot td { font-weight: 800; padding: 11px 12px; border-top: 2px solid #e6eaf0; border-bottom: none; background: #f8fafc; }
+.kp-av-modal table tfoot td:first-child { border-bottom-left-radius: 12px; }
+.kp-av-modal table tfoot td:last-child { border-bottom-right-radius: 12px; }
+.kp-av-modal .ralign { text-align: right; }
+.kp-av-modal-warn { background: var(--av-orange-soft); color: #92400e; border-radius: 10px; padding: 10px 12px; font-size: 13px; line-height: 1.45; margin-bottom: 10px; display: flex; gap: .55rem; align-items: flex-start; border-left: 3px solid currentColor; }
+.kp-av-modal-warn i { margin-top: 2px; }
+.kp-av-modal-warn.info { background: var(--av-blue-soft); color: var(--av-blue); }
+.kp-av-modal-warn.success { background: var(--av-green-soft); color: var(--av-green); }
+.kp-av-modal-warn.danger { background: var(--av-red-soft); color: var(--av-red); }
+.kp-av-modal-foot { display: flex; align-items: center; justify-content: flex-end; gap: 8px; padding: 13px 20px; border-top: 1px solid #e6eaf0; background: #fff; flex-wrap: wrap; }
+.kp-av-mbtn { display: inline-flex; align-items: center; gap: 7px; border: 1px solid var(--av-line); background: #fff; color: var(--av-ink-soft); border-radius: 10px; padding: 9px 15px; font-size: 13px; font-weight: 700; cursor: pointer; text-decoration: none; transition: background .15s, border-color .15s, transform .08s; }
+.kp-av-mbtn:hover { background: #f8fafc; border-color: #d9c79a; color: var(--av-ink); transform: translateY(-1px); }
+#avModalPdf i { color: #dc2626; }
+#avModalExcel i { color: #15803d; }
+.kp-av-mbtn.primary { background: linear-gradient(135deg, #e6c55a 0%, var(--av-gold) 100%); color: #fff; border: none; box-shadow: 0 4px 12px rgba(184,134,11,.3); }
+.kp-av-mbtn.primary:hover { color: #fff; filter: brightness(1.05); }
+.kp-av-mbtn.primary i { color: #fff; }
+@media (max-width: 680px) {
+    .kp-av-modal-summary { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+    .kp-av-sumcard { padding: 10px 12px 10px 14px; }
+    .kp-av-sumcard .val { font-size: 17px; }
+    .kp-av-modal-head { padding: 14px 16px; }
+    .kp-av-modal-body { padding: 14px 14px 12px; }
+}
+.kp-av-modal-loading { text-align: center; color: #64748b; padding: 2.5rem 1rem; font-size: 13.5px; }
+.kp-gv-overlay { position: fixed; inset: 0; z-index: 1250; background: rgba(15,23,42,.55); display: none; align-items: flex-start; justify-content: center; padding: 2vh 1rem; }
+.kp-gv-overlay.open { display: flex; }
+.kp-gv { background: #fff; color: #1e293b; width: 95vw; max-width: 1560px; max-height: 96vh; border-radius: 8px; box-shadow: 0 24px 64px rgba(2,6,23,.38); display: flex; flex-direction: column; overflow: hidden; font-family: inherit; }
+.kp-gv-head { position: sticky; top: 0; z-index: 5; background: #fff; border-bottom: 2px solid #334155; padding: .7rem 1rem .6rem; display: flex; align-items: flex-start; justify-content: space-between; gap: 1rem; flex-wrap: wrap; }
+.kp-gv-head h3 { font-size: 15px; font-weight: 800; margin: 0; letter-spacing: -.2px; }
+.kp-gv-meta { font-size: 11px; color: #475569; margin-top: .25rem; display: flex; flex-wrap: wrap; gap: 0 1.1rem; line-height: 1.6; }
+.kp-gv-meta b { color: #0f172a; font-weight: 700; }
+.kp-gv-actions { display: flex; align-items: center; gap: .35rem; flex-wrap: wrap; }
+.kp-gv-btn { display: inline-flex; align-items: center; gap: .35rem; background: #fff; border: 1px solid #cbd5e1; border-radius: 5px; padding: .32rem .6rem; font-size: 11.5px; font-weight: 600; color: #334155; cursor: pointer; text-decoration: none; white-space: nowrap; }
+.kp-gv-btn:hover { background: #f1f5f9; color: #0f172a; }
+.kp-gv-btn.primary { background: #334155; color: #fff; border-color: #334155; }
+.kp-gv-nav { position: sticky; top: 0; z-index: 4; display: flex; gap: 0; flex-wrap: wrap; background: #f8fafc; border-bottom: 1px solid #e2e8f0; padding: .3rem .9rem; font-size: 11px; }
+.kp-gv-nav a { color: #475569; text-decoration: none; padding: .2rem .55rem; border-radius: 4px; font-weight: 600; }
+.kp-gv-nav a:hover { background: #e2e8f0; color: #0f172a; }
+.kp-gv-body { padding: .6rem 1rem 1.6rem; overflow-y: auto; }
+.kp-gv-loading { text-align: center; color: #64748b; padding: 3rem 1rem; font-size: 12.5px; }
+.kp-gv-sec { margin: 0 0 1.15rem; }
+.kp-gv-sec > h4 { font-size: 12.5px; font-weight: 800; margin: 0 0 .35rem; padding: 0 0 .2rem; border-bottom: 1px solid #334155; color: #0f172a; letter-spacing: .01em; display: flex; align-items: baseline; justify-content: space-between; gap: 1rem; flex-wrap: wrap; }
+.kp-gv-tw { overflow-x: auto; }
+.kp-gv table.rpt { width: 100%; border-collapse: collapse; font-size: 11.5px; font-variant-numeric: tabular-nums; }
+.kp-gv table.rpt th { text-align: left; font-size: 10px; font-weight: 700; text-transform: uppercase; letter-spacing: .02em; color: #475569; padding: .3rem .45rem; border-bottom: 1px solid #94a3b8; white-space: nowrap; background: #f8fafc; }
+.kp-gv table.rpt td { padding: .27rem .45rem; border-bottom: 1px solid #eef2f7; white-space: nowrap; }
+.kp-gv table.rpt tbody tr:hover > td { background: #f8fafc; }
+.kp-gv table.rpt tr.tot > td { font-weight: 800; border-top: 1.5px solid #64748b; border-bottom: none; background: #f1f5f9; padding-top: .35rem; padding-bottom: .35rem; }
+.kp-gv table.rpt td.r, .kp-gv table.rpt th.r { text-align: right; }
+.kp-gv table.rpt td.c, .kp-gv table.rpt th.c { text-align: center; }
+.kp-gv .empty { color: #64748b; text-align: center; padding: .7rem; font-style: italic; }
+.kp-gv-note { font-size: 10.5px; color: #64748b; margin-top: .3rem; line-height: 1.55; }
+.kp-gv-msg { font-size: 11.5px; padding: .4rem .6rem; border-left: 3px solid #94a3b8; background: #f8fafc; color: #475569; margin-bottom: .5rem; }
+.kp-gv-msg.danger { border-left-color: #b91c1c; background: #fdeded; color: #b91c1c; }
+.kp-gv-msg.warning { border-left-color: #c2660c; background: #fdf1e3; color: #92400e; }
+.kp-gv-msg.ok { border-left-color: #15803d; background: #e9f7ef; color: #15803d; }
+@media screen {
+    .kp-gv-overlay { background: rgba(15,23,42,.58); backdrop-filter: blur(3px); -webkit-backdrop-filter: blur(3px); }
+    .kp-gv-overlay.open .kp-gv { animation: avPopIn .2s cubic-bezier(.2,.8,.3,1); }
+    .kp-gv { border-radius: 16px; box-shadow: 0 28px 70px rgba(2,6,23,.4); font-size: 13px; }
+    .kp-gv-head { border-bottom: none; padding: 14px 20px 13px; color: #fff; align-items: center; background: radial-gradient(120% 220% at 100% 0%, rgba(212,175,55,.24) 0%, rgba(212,175,55,0) 45%), linear-gradient(120deg, #1f2a44 0%, #2f3f63 100%); }
+    .kp-gv-head h3 { font-size: 17px; color: #fff !important; letter-spacing: -.2px; }
+    .kp-gv-meta { font-size: 12px; color: rgba(255,255,255,.72); margin-top: 5px; gap: 2px 16px; }
+    .kp-gv-meta b { color: #fff; }
+    .kp-gv-btn { border-color: rgba(255,255,255,.22); background: rgba(255,255,255,.1); color: #fff; border-radius: 9px; padding: 7px 13px; font-size: 12.5px; font-weight: 700; transition: background .15s; }
+    .kp-gv-btn:hover { background: rgba(255,255,255,.22); color: #fff; }
+    .kp-gv-btn.primary { background: linear-gradient(135deg, #e6c55a 0%, #b8860b 100%); border-color: transparent; color: #fff; box-shadow: 0 4px 12px rgba(184,134,11,.35); }
+    .kp-gv-btn.primary:hover { filter: brightness(1.05); }
+    .kp-gv-nav { background: #fff; border-bottom: 1px solid #e6eaf0; padding: 8px 16px; gap: 4px; font-size: 12.5px; box-shadow: 0 2px 8px rgba(16,24,40,.04); }
+    .kp-gv-nav a { color: #475569; padding: 5px 11px; border-radius: 999px; font-weight: 700; transition: background .15s, color .15s; }
+    .kp-gv-nav a:hover { background: #faf3df; color: #7a5c07; }
+    .kp-gv-body { background: #f6f8fb; padding: 14px 16px 22px; }
+    .kp-gv-loading { font-size: 13.5px; }
+    .kp-gv-sec { background: #fff; border: 1px solid #e6eaf0; border-radius: 12px; padding: 12px 14px 14px; margin-bottom: 14px; box-shadow: 0 1px 2px rgba(16,24,40,.03); }
+    .kp-gv-sec > h4 { font-size: 14px; color: #1f2a44; border-bottom: 1px solid #e6eaf0; padding: 0 0 8px; margin-bottom: 10px; position: relative; padding-left: 12px; }
+    .kp-gv-sec > h4::before { content: ""; position: absolute; left: 0; top: 2px; bottom: 10px; width: 4px; border-radius: 4px; background: linear-gradient(180deg, #e6c55a, #b8860b); }
+    .kp-gv-tw { border: 1px solid #eef1f5; border-radius: 10px; }
+    .kp-gv table.rpt { font-size: 12.5px; }
+    .kp-gv table.rpt th { font-size: 10.5px; color: #64748b; padding: 8px 10px; border-bottom: 1px solid #e2e8f0; background: #f8fafc; }
+    .kp-gv table.rpt td { padding: 7px 10px; border-bottom: 1px solid #f1f4f8; }
+    .kp-gv table.rpt tbody tr:hover > td { background: #f8fafc; }
+    .kp-gv table.rpt tr.tot > td { background: #f4f6fa; border-top: 1px solid #cbd5e1; padding-top: 9px; padding-bottom: 9px; }
+    .kp-gv-note { font-size: 11.5px; margin-top: 8px; }
+    .kp-gv-msg { font-size: 12.5px; border-radius: 0 8px 8px 0; padding: 8px 11px; }
+}
+@media (max-width: 900px) {
+    .kp-gv { width: 98vw; max-height: 95vh; }
+    .kp-gv-body { padding: .5rem .5rem 1.2rem; }
+    .kp-gv-head { padding: .6rem .6rem .5rem; }
+}
+@media print {
+    body.av-modal-open > *:not(.open) { display: none !important; }
+    body.av-modal-open .kp-av-modal-overlay.open { position: static; display: block; padding: 0; background: none; }
+    body.av-modal-open .kp-av-modal { max-width: none; max-height: none; box-shadow: none; }
+    body.av-modal-open .kp-av-modal-body { overflow: visible; }
+    .kp-av-modal-foot, .kp-av-modal-close, .av-head-actions, .av-cta { display: none !important; }
+    .kp-gv-overlay { position: static !important; display: block !important; background: none !important; padding: 0 !important; inset: auto !important; }
+    .kp-gv { width: 100% !important; max-width: none !important; max-height: none !important; box-shadow: none !important; border-radius: 0 !important; }
+    .kp-gv-actions, .kp-gv-nav { display: none !important; }
+    .kp-gv-head { position: static !important; }
+    .kp-gv-body { overflow: visible !important; padding: 0 !important; }
+    .kp-gv table.rpt { font-size: 8pt; }
+    .kp-gv-sec { break-inside: auto; }
+    .kp-gv table.rpt tr { break-inside: avoid; }
+}
+@media (max-width: 1280px) {
+    .kp-av .av-cards > .av-hero { grid-column: span 12; }
+    .kp-av .av-cards > .av-card[data-detail="stock"] { grid-column: span 6; }
+}
+@media (max-width: 1100px) {
+    .kp-av .av-hero { grid-column: span 12; }
+    .kp-av .av-cards > .av-card[data-detail="suppliers"], .kp-av .av-cards > .av-card[data-detail="cash"], .kp-av .av-cards > .av-card[data-detail="customers"], .kp-av .av-cards > .av-card[data-detail="custody"] { grid-column: span 6; }
+    .kp-av .av-cards > .av-alerts-card { grid-column: span 12; }
+}
+@media (max-width: 680px) {
+    .kp-av { padding: .85rem .8rem calc(78px + env(safe-area-inset-bottom, 0px)); }
+    .kp-av .av-card { grid-column: span 12; }
+    .kp-av .av-cards > .av-card, .kp-av .av-cards > .av-hero, .kp-av .av-cards > .av-card[data-detail] { grid-column: span 12; }
+    .kp-av .av-hero .av-hero-val { font-size: 28px; }
+    .kp-av .av-head { padding: .95rem 1rem; }
+    .kp-av .av-head h1 { font-size: 18px; }
+    .kp-av-modal-foot { justify-content: stretch; }
+    .kp-av-modal-foot .kp-av-mbtn { flex: 1; justify-content: center; }
+}
+.kp-av .av-head-actions { display: flex; align-items: center; gap: .5rem; flex-wrap: wrap; }
+.kp-av .av-head select.av-refresh { max-width: 100%; }
+.kp-av .av-hero-full { margin-top: .5rem; padding-top: .5rem; border-top: 1px dashed var(--av-line); }
+.kp-av .av-plain { border: 0; background: none; padding: 0; text-align: left; }
+.kp-av .av-kv-line { border-top: 1px dashed var(--av-line); padding-top: .4rem; margin-top: .2rem; }
+.kp-av .av-acc-card { margin-top: 12px; }
+.av-modal-open { overflow: hidden; }
+.av-none { text-align: center; color: #6b7280; }
+.av-modal-scroll { overflow-x: auto; }
+.av-modal-h { margin: 16px 0 8px; font-size: 13px; font-weight: 700; }
+.av-modal-note { margin-top: 8px; font-size: 12px; color: #64748b; }
+.kp-av-modal td.is-loss, .kp-gv td.is-loss { color: #b91c1c; }
+.kp-av-modal .ralign, .kp-gv .r { white-space: nowrap; }
+.kp-av .av-table th.ralign { text-align: right; }
+@media print {
+    .kp-av-modal, .kp-av-sumcard, .kp-av-modal-ico { box-shadow: none !important; }
+    .kp-av-modal-head, .kp-av-modal-head h3 { color: #000 !important; background: none !important; }
+    .av-modal-scroll, .kp-gv-tw { overflow: visible !important; }
+    .kp-av-modal table, .kp-gv table { width: 100% !important; font-size: 8px !important; }
+    .kp-av-modal th, .kp-av-modal td, .kp-gv th, .kp-gv td { padding: 3px 4px !important; font-size: 8px !important; letter-spacing: 0 !important; }
+    .kp-av-modal th { white-space: normal !important; }
+}
+</style>
+{% endblock header %}
+
+{% block body %}
+<div class="kp-av" id="avRoot" data-store="{{ shown.pk }}">
+    <div class="av-head">
+        <div class="av-head-left">
+            <div class="av-head-icon"><i class="fa-solid fa-vault"></i></div>
+            <div>
+                <h1>{% trans "Mağaza Varlık Durumu" %}</h1>
+                <p>{% trans "Kasa, stok, emanet ve tedarikçi pozisyonunuzu tek ekranda takip edin." %} <span id="avGenAt">{% trans "Güncelleme" %}: {{ now|date:"d.m.Y H:i" }}</span></p>
+            </div>
+        </div>
+        {% if shown %}
+        <div class="av-head-actions">
+            <button type="button" class="av-refresh" id="avGeneralReportBtn"><i class="fa-solid fa-scale-balanced"></i> {% trans "Genel Varlık Raporu" %}</button>
+            {% if stores|length > 1 %}
+            <select class="av-refresh" id="avBranch" aria-label="{% trans 'Şube' %}">
+                {% for store in stores %}<option value="{{ store.pk }}"{% if store.pk == shown.pk %} selected{% endif %}>{{ store.title }}</option>{% endfor %}
+            </select>
+            {% endif %}
+            <button type="button" class="av-refresh" id="avRefresh"><i class="fa-solid fa-rotate"></i> {% trans "Yenile" %}</button>
+        </div>
+        {% endif %}
+    </div>
+
+    {% if not shown %}
+    <div class="av-panel av-empty">{% trans "Kullanıcıya bağlı mağaza bulunamadı." %}</div>
+    {% else %}
+    <div class="av-rate-note">{% trans "Has altın alış fiyatı" %}: {{ has_rate }} / g. {% trans "Bütün değerler alış kuruyla hesaplanır." %}</div>
+
+    <div class="av-cards">
+        <div class="av-card av-hero">
+            <div class="av-card-title"><i class="fa-solid fa-coins"></i> {% trans "Stok ve Cari Net Varlık" %} <small>({% trans "kasa hariç" %})</small></div>
+            <span class="av-hero-badge {% if hero.missing %}bg-warn{% else %}bg-profit{% endif %}">{% if hero.missing %}{% trans "Eksik veri var" %}{% else %}{% trans "Net Varlık" %}{% endif %}</span>
+            <div class="av-hero-val {{ hero.tone }}">{{ hero.value }}</div>
+            <div class="av-hero-sub">{% trans "Has karşılığı" %}: <b>{{ hero.has }}</b>. {% trans "Altın, işçilik, altın dışı stok, tedarikçi ve müşteri cari toplamıdır." %}</div>
+            <div class="av-kv av-hero-full"><span>{% trans "Net varlık (kasa dahil)" %}</span><b>{{ hero.full }} · {{ hero.full_has }}</b></div>
+            {% if hero.missing %}<button type="button" class="av-cta av-clickable av-plain" data-detail="missing">{{ hero.missing }} {% trans "kalemin değeri bilinmiyor" %} <i class="fa-solid fa-arrow-right"></i></button>{% endif %}
+        </div>
+
+        <div class="av-card av-clickable" data-detail="stock" role="button" tabindex="0">
+            <div class="av-card-title"><i class="fa-solid fa-boxes-stacked"></i> {% trans "Fiziksel Stok" %}</div>
+            <div class="av-big">{{ stock.metal }}</div>
+            <div class="av-kv"><span>{% trans "Toplam gram" %}</span><b>{{ stock.gram }}</b></div>
+            <div class="av-kv"><span>{% trans "Adet" %}</span><b>{{ stock.piece }}</b></div>
+            <div class="av-card-sub">{% trans "Altın stoğun işçiliksiz hasıdır." %}</div>
+            <div class="av-cta">{% trans "Detayı gör" %} <i class="fa-solid fa-arrow-right"></i></div>
+        </div>
+
+        <div class="av-card is-labor av-clickable" data-detail="stock" role="button" tabindex="0">
+            <div class="av-card-title"><i class="fa-solid fa-hammer"></i> {% trans "Fiziksel Stok — İşçilik Dahil" %}</div>
+            <div class="av-big is-warn">{{ stock.full }}</div>
+            <div class="av-kv"><span>{% trans "Tedarikçi işçiliği" %}</span><b>{{ stock.labor }}</b></div>
+            <div class="av-kv"><span>{% trans "Altın dışı stok" %}</span><b>{{ stock.other }}</b></div>
+            <div class="av-kv"><span>{% trans "Bütün stokun değeri" %}</span><b>{{ stock.value }}</b></div>
+            <div class="av-cta">{% trans "Detayı gör" %} <i class="fa-solid fa-arrow-right"></i></div>
+        </div>
+
+        <div class="av-card av-clickable" data-detail="suppliers" role="button" tabindex="0">
+            <div class="av-card-title"><i class="fa-solid fa-handshake"></i> {% if supplier.way > 0 %}{% trans "Tedarikçiden Alacak" %}{% elif supplier.way < 0 %}{% trans "Tedarikçiye Borç" %}{% else %}{% trans "Tedarikçi Pozisyonu" %}{% endif %}</div>
+            <div class="av-big {% if supplier.way > 0 %}is-profit{% elif supplier.way < 0 %}is-loss{% endif %}">{{ supplier.net_has }}</div>
+            <div class="av-kv"><span>{% trans "Bugünkü karşılığı" %}</span><b>{{ supplier.net }}</b></div>
+            {% for unit in supplier_units %}
+            <div class="av-kv"><span>{{ unit.code }} · {% trans "toplam borç / ödeme" %}</span><b>{{ unit.debt }} / {{ unit.paid }}</b></div>
+            {% endfor %}
+            <div class="av-cta">{% trans "Detayı gör" %} <i class="fa-solid fa-arrow-right"></i></div>
+        </div>
+
+        <div class="av-card av-clickable" data-detail="cash" role="button" tabindex="0">
+            <div class="av-card-title"><i class="fa-solid fa-cash-register"></i> {% trans "Kasa ve Banka" %}</div>
+            <div class="av-big">{{ money.total }}</div>
+            <div class="av-kv"><span>{% trans "Nakit" %}</span><b>{{ money.cash }}</b></div>
+            <div class="av-kv"><span>{% trans "Banka / POS" %}</span><b>{{ money.bank }}</b></div>
+            {% if has_fx %}<div class="av-kv"><span>{% trans "Döviz" %}</span><b>{{ money.fx }}</b></div>{% endif %}
+            <div class="av-kv av-kv-line"><span>{% trans "Bugünkü has karşılığı" %}</span><b>{{ money_has.total }}</b></div>
+            <div class="av-cta">{% trans "Detayı gör" %} <i class="fa-solid fa-arrow-right"></i></div>
+        </div>
+
+        <div class="av-card av-clickable" data-detail="customers" role="button" tabindex="0">
+            <div class="av-card-title"><i class="fa-solid fa-user-group"></i> {% if customer.way > 0 %}{% trans "Müşterilerden Alacak" %}{% elif customer.way < 0 %}{% trans "Müşterilere Borç" %}{% else %}{% trans "Müşteri Cari Pozisyonu" %}{% endif %}</div>
+            <div class="av-big {% if customer.way > 0 %}is-profit{% elif customer.way < 0 %}is-loss{% endif %}">{{ customer.net }}</div>
+            <div class="av-kv"><span>{% trans "Müşterilerden Alacak" %}</span><b>{{ customer.asset }}</b></div>
+            <div class="av-kv"><span>{% trans "Müşterilere Borç" %}</span><b>{{ customer.debt }}</b></div>
+            <div class="av-kv"><span>{% trans "Net has karşılığı" %}</span><b>{{ customer.net_has }}</b></div>
+            {% if has_orders %}
+            <div class="av-kv av-kv-line"><span>{% trans "Ödenmiş, teslim edilmemiş sipariş" %}</span><b>{{ order.debt }}</b></div>
+            <div class="av-kv"><span>{% trans "Teslim edilen siparişlerden alacak" %}</span><b>{{ order.asset }}</b></div>
+            {% endif %}
+            <div class="av-cta">{% trans "Detayı gör" %} <i class="fa-solid fa-arrow-right"></i></div>
+        </div>
+
+        <div class="av-card av-clickable" data-detail="custody" role="button" tabindex="0">
+            <div class="av-card-title"><i class="fa-solid fa-box-open"></i> {% trans "Müşteri Emaneti" %}</div>
+            <div class="av-big">{{ custody.has }}</div>
+            <div class="av-kv"><span>{% trans "Toplam gram" %}</span><b>{{ custody.gram }}</b></div>
+            <div class="av-kv"><span>{% trans "Açık emanet" %}</span><b>{{ custody.count }}</b></div>
+            <div class="av-card-sub">{% trans "Satışa kapalı stok; net varlığa dahil değildir." %}</div>
+            <div class="av-cta">{% trans "Detayı gör" %} <i class="fa-solid fa-arrow-right"></i></div>
+        </div>
+
+        <div class="av-card av-alerts-card">
+            <div class="av-card-title"><i class="fa-solid fa-triangle-exclamation"></i> {% trans "Kontrol Gerekenler" %} <span class="av-pill {% if alerts %}bg-warn{% else %}bg-neutral{% endif %}">{{ alerts|length }}</span></div>
+            <div>
+                {% for alert in first_alerts %}<div class="av-alert {{ alert.type }}"><i class="fa-solid {% if alert.type == 'info' %}fa-circle-info{% elif alert.type == 'danger' %}fa-circle-exclamation{% else %}fa-triangle-exclamation{% endif %}"></i><div><b>{{ alert.title }}</b><br>{{ alert.text }}</div>{% if alert.detail %}<button type="button" class="av-alert-act av-plain" data-detail="{{ alert.detail }}">{% trans "Detayı gör" %}</button>{% endif %}</div>{% empty %}
+                <div class="av-alert success"><i class="fa-solid fa-circle-check"></i><div>{% trans "Kontrol gerektiren bir konu görünmüyor." %}</div></div>{% endfor %}
+                {% if alerts|length > 3 %}<a href="#avAlertsSection" class="av-alert-more">{% trans "Tümünü gör" %} ({{ alerts|length }})</a>{% endif %}
+            </div>
+        </div>
+    </div>
+
+    <div class="av-section">
+        <div class="av-section-head">
+            <i class="fa-solid fa-folder-open" style="color:var(--av-gold)"></i>
+            <h2>{% trans "Detaylı Raporlar" %}</h2>
+            <span class="av-hint">{% trans "Önce sayfada inceleyin, isterseniz PDF, Excel ya da çıktı alın." %}</span>
+        </div>
+        <div class="av-panel">
+            <div class="av-report-grid">
+                {% for item in details %}<button type="button" class="av-report-btn" data-detail="{{ item.slug }}"><i class="fa-solid {{ item.icon }}"></i> {{ item.title }}</button>{% endfor %}
+            </div>
+        </div>
+    </div>
+
+    <div class="av-section">
+        <div class="av-section-head">
+            <i class="fa-solid fa-calculator" style="color:var(--av-gold)"></i>
+            <h2>{% trans "Net Has Pozisyonu Nasıl Hesaplandı?" %}</h2>
+        </div>
+        <div class="av-panel">
+            <div class="av-formula-grid">
+                <div class="av-fcol">
+                    <h3><i class="fa-solid fa-scale-balanced" style="color:var(--av-gold)"></i> {% trans "Net Has Pozisyonu" %} <span class="av-fsub">— {% trans "işçilik hariç" %}</span></h3>
+                    <div class="av-formula">{% for row in formula_left %}<div class="av-frow{% if row.total %} total{% endif %}"><span>{{ row.label }}</span><b>{{ row.value }}</b></div>{% endfor %}</div>
+                    <div class="av-formula-note">{% trans "Yalnız altının kendisi sayılır; işçilik, pırlanta, saat ve gümüş bu sütunda yoktur. Para olan bakiyeler bugünkü alış fiyatıyla hasa çevrilir." %}</div>
+                </div>
+                <div class="av-fcol is-labor">
+                    <h3><i class="fa-solid fa-hammer"></i> {% trans "İşçilik Dahil Değer" %} <span class="av-fsub">— {% trans "maliyet karşılığı" %}</span></h3>
+                    <div class="av-formula">{% for row in formula_right %}<div class="av-frow{% if row.total %} total{% endif %}"><span>{{ row.label }}</span><b>{{ row.value }}</b></div>{% endfor %}</div>
+                    <div class="av-formula-note">{% trans "Bu sütun fiziksel altın miktarı değildir; stoğun maliyetinin has karşılığıdır. Son satır Genel Bilanço'daki net varlıkla aynıdır." %}</div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div class="av-section">
+        <div class="av-section-head">
+            <i class="fa-solid fa-wallet" style="color:var(--av-green)"></i>
+            <h2>{% trans "Kasa ve Para Varlıkları" %}</h2>
+        </div>
+        <div class="av-tiles">
+            <div class="av-tile"><h4>{% trans "Nakit Kasa" %}</h4><div class="av-big">{{ money.cash }}</div></div>
+            <div class="av-tile"><h4>{% trans "Banka / POS" %}</h4><div class="av-big">{{ money.bank }}</div></div>
+            <div class="av-tile"><h4>{% trans "Döviz Kasası" %}</h4>
+                {% for row in fx %}<div class="av-kv"><span>{{ row.name }}</span><b{% if row.minus %} class="is-loss"{% endif %}>{{ row.balance }} {{ row.code }}</b></div>{% empty %}<div class="av-empty">{% trans "Döviz bakiyesi yok." %}</div>{% endfor %}
+            </div>
+            <div class="av-tile"><h4>{% trans "Toplam Para" %}</h4><div class="av-big">{{ money.total }}</div><div class="av-kv"><span>{% trans "Yaklaşık has" %}</span><b>{{ money_has.total }}</b></div></div>
+        </div>
+        <div class="av-card av-clickable av-acc-card" data-detail="cash" role="button" tabindex="0">
+            <div class="av-card-title"><i class="fa-solid fa-list-ul"></i> {% trans "Kasalarım (Hesap Bazlı)" %}</div>
+            <div class="av-acc-grid">
+                {% for row in accounts %}
+                <div class="av-acc{% if row.zero %} is-zero{% endif %}" data-acc-type="{{ row.type }}">
+                    <span class="av-acc-ico"><i class="fa-solid {{ row.icon }}"></i></span>
+                    <span class="av-acc-main"><span class="av-acc-name">{{ row.name }}</span><span class="av-acc-meta">{{ row.type_name }} · {{ row.code }}</span></span>
+                    <b class="av-acc-bal{% if row.minus %} is-loss{% endif %}">{{ row.balance }}</b>
+                </div>
+                {% empty %}<div class="av-empty">{% trans "Hareket görmüş kasa ya da banka hesabı yok." %}</div>{% endfor %}
+            </div>
+            <div class="av-cta">{% trans "Tümünü gör" %} <i class="fa-solid fa-arrow-right"></i></div>
+        </div>
+    </div>
+
+    <div class="av-section">
+        <div class="av-section-head">
+            <i class="fa-solid fa-hammer" style="color:var(--av-orange)"></i>
+            <h2>{% trans "Tedarikçi İşçiliği" %}</h2>
+            <span class="av-hint">{% trans "Şu an stokta taşınan işçilik ile bugüne kadar alınan işçilik ayrı rakamlardır." %}</span>
+        </div>
+        <div class="av-labor">
+            <div class="av-labor-now">
+                <div class="av-labor-lbl"><i class="fa-solid fa-box"></i> {% trans "Mevcut Stokta Taşınan" %}</div>
+                <div class="av-big is-warn">{{ labor.now }}</div>
+                <div class="av-card-sub">{% trans "İşçilik dahil kartında kullanılan değer." %}</div>
+            </div>
+            <div class="av-labor-all">
+                <div class="av-labor-lbl"><i class="fa-solid fa-clock-rotate-left"></i> {% trans "Tüm Zamanlar" %}</div>
+                <div class="av-big">{{ labor.total }}</div>
+                <div class="av-labor-bar"><span style="width:{{ labor.share }}%"></span></div>
+                <div class="av-labor-stats">
+                    <div><span><i class="av-dot is-sold"></i>{% trans "Bugüne kadar satılan / çıkan" %}</span><b>{{ labor.gone }}</b></div>
+                    <div><span><i class="av-dot is-hand"></i>{% trans "Hâlâ stokta" %}</span><b>{{ labor.held }}</b></div>
+                    <div><span>{% trans "Barkodlu alış adedi" %}</span><b>{{ labor.count }}</b></div>
+                </div>
+            </div>
+            <div class="av-labor-note"><i class="fa-solid fa-circle-info"></i><span>{% trans "Tüm zamanlar, işçilik milyemi yazılmış barkodlu alışlardan gelir. Mevcut stok ağırlıklı maliyetten hesaplandığı için iki rakam birebir aynı olmayabilir." %}</span></div>
+        </div>
+    </div>
+
+    <div class="av-section">
+        <div class="av-section-head">
+            <i class="fa-solid fa-layer-group" style="color:var(--av-blue)"></i>
+            <h2>{% trans "Fiziksel Stok Kırılımı" %}</h2>
+            <span class="av-hint">{% trans "Satıra tıklayınca o türün ürünleri açılır." %}</span>
+        </div>
+        <div class="av-panel">
+            <div class="av-table-wrap">
+                <table class="av-table av-stock-table">
+                    <thead><tr>
+                        <th>{% trans "Tür" %}</th><th class="ralign">{% trans "Gram" %}</th><th class="ralign">{% trans "Has (metal)" %}</th>
+                        <th class="ralign">{% trans "İşçilik" %}</th><th class="ralign">{% trans "İşçilik Dahil" %}</th><th class="ralign">{% trans "Adet" %}</th>
+                        <th class="ralign">{% trans "Maliyet Milyemi" %}</th><th class="ralign">{% trans "Değer" %}</th><th>{% trans "Değer Durumu" %}</th><th></th>
+                    </tr></thead>
+                    <tbody>
+                        {% for row in classes %}
+                        <tr class="av-stock-row">
+                            <td><span class="av-type" data-type="{{ row.key }}"><i class="fa-solid {{ row.icon }}"></i><b>{{ row.label }}</b></span></td>
+                            <td class="ralign">{{ row.gram }}</td>
+                            <td class="ralign av-has-cell"><b>{{ row.metal }}</b><span class="av-share"><span style="width:{{ row.share }}%"></span></span></td>
+                            <td class="ralign">{{ row.labor }}</td><td class="ralign">{{ row.full }}</td><td class="ralign">{{ row.piece }}</td>
+                            <td class="ralign">{{ row.unit_cost }}</td><td class="ralign">{{ row.value }}</td>
+                            <td>{% if row.missing %}<span class="av-pill bg-warn"><i class="fa-solid fa-triangle-exclamation"></i> {{ row.missing }} {% trans "üründe maliyet yok" %}</span>{% else %}<span class="av-pill bg-profit"><i class="fa-solid fa-check"></i> {% trans "Tam" %}</span>{% endif %}</td>
+                            <td class="ralign"><button type="button" class="av-detail-btn" data-row-detail="{{ row.key }}" aria-expanded="false"><i class="fa-solid fa-chevron-right"></i> {% trans "Detay" %}</button></td>
+                        </tr>
+                        {% empty %}<tr><td colspan="10" class="av-empty">{% trans "Stok kaydı yok." %}</td></tr>{% endfor %}
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+
+    {% if alerts|length > 3 %}
+    <div class="av-section" id="avAlertsSection">
+        <div class="av-section-head">
+            <i class="fa-solid fa-clipboard-check" style="color:var(--av-orange)"></i>
+            <h2>{% trans "Kontrol Gerekenler — Tam Liste" %}</h2>
+        </div>
+        <div class="av-panel">{% for alert in alerts %}<div class="av-alert {{ alert.type }}"><i class="fa-solid {% if alert.type == 'info' %}fa-circle-info{% elif alert.type == 'danger' %}fa-circle-exclamation{% else %}fa-triangle-exclamation{% endif %}"></i><div><b>{{ alert.title }}</b><br>{{ alert.text }}</div>{% if alert.detail %}<button type="button" class="av-alert-act av-plain" data-detail="{{ alert.detail }}">{% trans "Detayı gör" %}</button>{% endif %}</div>{% endfor %}</div>
+    </div>
+    {% endif %}
+    {% endif %}
+</div>
+
+<div class="kp-av-modal-overlay" id="avModal" role="dialog" aria-modal="true" aria-labelledby="avModalTitle">
+    <div class="kp-av-modal">
+        <div class="kp-av-modal-head">
+            <div><i class="fa-solid fa-file-lines kp-av-modal-ico" aria-hidden="true"></i><h3 id="avModalTitle"></h3></div>
+            <button type="button" class="kp-av-modal-close" data-close aria-label="{% trans 'Kapat' %}"><i class="fa-solid fa-xmark"></i></button>
+        </div>
+        <div class="kp-av-modal-body" id="avModalBody"></div>
+        <div class="kp-av-modal-foot">
+            <a class="kp-av-mbtn" id="avModalPdf" target="_blank" rel="noopener"><i class="fa-solid fa-file-pdf"></i> {% trans "PDF Al" %}</a>
+            <button type="button" class="kp-av-mbtn" data-print><i class="fa-solid fa-print"></i> {% trans "Yazdır" %}</button>
+            <a class="kp-av-mbtn" id="avModalExcel"><i class="fa-solid fa-file-excel"></i> {% trans "Excel Al" %}</a>
+            <button type="button" class="kp-av-mbtn primary" data-close><i class="fa-solid fa-check"></i> {% trans "Kapat" %}</button>
+        </div>
+    </div>
+</div>
+
+<div class="kp-gv-overlay" id="gvModal" role="dialog" aria-modal="true" aria-labelledby="gvTitle">
+    <div class="kp-gv">
+        <div class="kp-gv-head">
+            <div>
+                <h3 id="gvTitle"><i class="fa-solid fa-scale-balanced"></i> {% trans "Mağaza Genel Varlık ve Yönetim Bilançosu" %}</h3>
+                <div class="kp-gv-meta" id="gvMeta"></div>
+            </div>
+            <div class="kp-gv-actions">
+                <a class="kp-gv-btn" id="gvPdf" target="_blank" rel="noopener">{% trans "PDF İndir" %}</a>
+                <a class="kp-gv-btn" id="gvExcel">{% trans "Excel İndir" %}</a>
+                <button type="button" class="kp-gv-btn" data-print>{% trans "Yazdır" %}</button>
+                <button type="button" class="kp-gv-btn primary" data-close>{% trans "Kapat" %}</button>
+            </div>
+        </div>
+        <div class="kp-gv-nav" id="gvNav"></div>
+        <div class="kp-gv-body" id="gvBody"></div>
+    </div>
+</div>
+{% endblock body %}
+
+{% block footer %}
+<script>
+(function () {
+    'use strict';
+    const root = document.getElementById('avRoot');
+    if (!root) return;
+    const DETAIL_URL = "{% url 'reports:assets_detail' 'SLUG' %}", PAGE_ROWS = 10;
+    const byId = id => document.getElementById(id);
+    const query = '?store=' + encodeURIComponent(root.dataset.store || '');
+    const esc = value => String(value ?? '').replace(/[&<>"']/g, c => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'}[c]));
+    const address = (slug, output) => DETAIL_URL.replace('SLUG', slug) + (output ? output + '/' : '') + query;
+
+    async function load(slug) {
+        const response = await fetch(address(slug), {headers: {'X-Requested-With': 'XMLHttpRequest'}, credentials: 'same-origin'});
+        const data = await response.json().catch(() => ({}));
+        if (!response.ok) throw new Error(data.msg || "{% tjs 'Rapor yüklenemedi. Lütfen tekrar deneyin.' %}");
+        return data;
+    }
+
+    function cells(row, tag, right) {
+        return row.map(cell => `<${tag} class="${cell.num ? right : ''}${cell.tone === 'neg' ? ' is-loss' : ''}">${esc(cell.text ?? cell.label)}</${tag}>`).join('');
+    }
+
+    function tableHtml(table, className, right) {
+        const body = table.rows.length ? table.rows.map(row => `<tr>${cells(row, 'td', right)}</tr>`).join('')
+            : `<tr><td colspan="${table.columns.length}" class="av-none">{% tjs "Kayıt bulunamadı." %}</td></tr>`;
+        const total = table.total ? `<tfoot><tr class="tot">${cells(table.total, 'td', right)}</tr></tfoot>` : '';
+        return `<table class="${className}"><thead><tr>${cells(table.columns, 'th', right)}</tr></thead><tbody>${body}</tbody>${total}</table>`;
+    }
+
+    // Satırlar yüklüdür, ekranda onar onar gösterilir; yazdırınca hepsi basılır.
+    function paginate(table, page) {
+        const rows = [...table.tBodies[0].rows].filter(row => row.cells.length > 1);
+        const count = Math.ceil(rows.length / PAGE_ROWS);
+        if (count < 2) return;
+        page = Math.min(Math.max(page, 1), count);
+        rows.forEach((row, i) => row.classList.toggle('av-pg-hidden', i < (page - 1) * PAGE_ROWS || i >= page * PAGE_ROWS));
+        let pager = table.parentNode.nextElementSibling;
+        if (!pager || !pager.classList.contains('av-pager')) {
+            pager = document.createElement('div');
+            pager.className = 'av-pager';
+            table.parentNode.after(pager);
+            pager.addEventListener('click', event => {
+                const button = event.target.closest('[data-page]');
+                if (button) paginate(table, Number(button.dataset.page));
+            });
+        }
+        const button = (target, text, extra = '') => `<button type="button" class="av-pg-btn${extra}" data-page="${target}">${text}</button>`;
+        const high = Math.min(count, Math.max(1, page - 2) + 4), low = Math.max(1, high - 4);
+        let numbers = low > 1 ? button(1, '1') + (low > 2 ? '<span class="av-pg-gap">…</span>' : '') : '';
+        for (let n = low; n <= high; n++) numbers += button(n, n, n === page ? ' is-active' : '');
+        if (high < count) numbers += (high < count - 1 ? '<span class="av-pg-gap">…</span>' : '') + button(count, count);
+        pager.innerHTML = `<span class="av-pg-info">${(page - 1) * PAGE_ROWS + 1}–${Math.min(rows.length, page * PAGE_ROWS)} / ${rows.length}</span><span class="av-pg-nav">`
+            + button(page - 1, '<i class="fa-solid fa-chevron-left"></i>', page === 1 ? ' is-disabled' : '') + numbers
+            + button(page + 1, '<i class="fa-solid fa-chevron-right"></i>', page === count ? ' is-disabled' : '') + '</span>';
+    }
+
+    // ── Pencereler ──
+    const detailModal = byId('avModal'), generalModal = byId('gvModal');
+    [detailModal, generalModal].forEach(modal => document.body.appendChild(modal));
+    let wanted = '';
+
+    function show(modal) {
+        modal.classList.add('open');
+        document.body.classList.add('av-modal-open');
+    }
+    function closeAll() {
+        wanted = '';
+        [detailModal, generalModal].forEach(modal => modal.classList.remove('open'));
+        document.body.classList.remove('av-modal-open');
+    }
+
+    async function openDetail(slug) {
+        wanted = slug;
+        byId('avModalTitle').textContent = '';
+        byId('avModalBody').innerHTML = `<div class="kp-av-modal-loading"><i class="fa-solid fa-spinner fa-spin"></i> {% tjs "Yükleniyor…" %}</div>`;
+        byId('avModalPdf').href = address(slug, 'pdf');
+        byId('avModalExcel').href = address(slug, 'xlsx');
+        show(detailModal);
+        try {
+            const data = await load(slug);
+            if (wanted !== slug) return;
+            byId('avModalTitle').textContent = data.title;
+            byId('avModalBody').innerHTML = data.notes.map(note => `<div class="kp-av-modal-warn info"><i class="fa-solid fa-circle-info"></i> ${esc(note)}</div>`).join('')
+                + `<div class="kp-av-modal-summary">${data.cards.map(card => `<div class="kp-av-sumcard"><div class="lbl">${esc(card.label)}</div><div class="val">${esc(card.value)}</div></div>`).join('')}</div>`
+                + data.tables.map(table => (data.tables.length > 1 ? `<h4 class="av-modal-h">${esc(table.title)}</h4>` : '')
+                    + `<div class="av-modal-scroll">${tableHtml(table, '', 'ralign')}</div>`
+                    + [table.note, table.hidden].filter(Boolean).map(note => `<div class="av-modal-note">${esc(note)}</div>`).join('')).join('');
+            byId('avModalBody').querySelectorAll('table').forEach(table => paginate(table, 1));
+        } catch (problem) {
+            if (wanted === slug) byId('avModalBody').innerHTML = `<div class="kp-av-modal-warn danger"><i class="fa-solid fa-circle-exclamation"></i> ${esc(problem.message)}</div>`;
+        }
+    }
+
+    async function openGeneral() {
+        wanted = 'general';
+        byId('gvMeta').textContent = '';
+        byId('gvNav').innerHTML = '';
+        byId('gvBody').innerHTML = `<div class="kp-gv-loading">{% tjs "Rapor hazırlanıyor…" %}</div>`;
+        byId('gvPdf').href = address('general', 'pdf');
+        byId('gvExcel').href = address('general', 'xlsx');
+        show(generalModal);
+        try {
+            const data = await load('general');
+            if (wanted !== 'general') return;
+            byId('gvMeta').innerHTML = `<span>{% tjs "Mağaza" %}: <b>${esc(data.store)}</b></span><span>{% tjs "Oluşturma" %}: <b>${esc(data.made)}</b></span>`
+                + data.cards.map(card => `<span>${esc(card.label)}: <b>${esc(card.value)}</b></span>`).join('');
+            byId('gvNav').innerHTML = data.tables.map((table, i) => `<a href="#gvSec${i}">${esc(table.title)}</a>`).join('');
+            byId('gvBody').innerHTML = data.notes.map(note => `<div class="kp-gv-msg warning">${esc(note)}</div>`).join('')
+                + data.tables.map((table, i) => `<section class="kp-gv-sec" id="gvSec${i}"><h4>${esc(table.title)}</h4><div class="kp-gv-tw">${tableHtml(table, 'rpt', 'r')}</div>${table.note ? `<div class="kp-gv-note">${esc(table.note)}</div>` : ''}</section>`).join('');
+        } catch (problem) {
+            if (wanted === 'general') byId('gvBody').innerHTML = `<div class="kp-gv-msg danger">${esc(problem.message)}</div>`;
+        }
+    }
+
+    // ── Stok tablosunda satır içi detay ──
+    async function toggleRow(row) {
+        const button = row.querySelector('[data-row-detail]');
+        if (!button) return;
+        const open = button.classList.toggle('is-open');
+        button.setAttribute('aria-expanded', open);
+        if (!open) {
+            if (row.nextElementSibling?.classList.contains('av-detail-row')) row.nextElementSibling.remove();
+            return;
+        }
+        const holder = document.createElement('tr');
+        holder.className = 'av-detail-row';
+        holder.innerHTML = `<td colspan="${row.cells.length}"><div class="av-detail-box"><i class="fa-solid fa-spinner fa-spin"></i></div></td>`;
+        row.after(holder);
+        const box = holder.querySelector('.av-detail-box');
+        try {
+            const data = await load(button.dataset.rowDetail), table = data.tables[0];
+            box.innerHTML = `<div class="av-detail-head"><i class="fa-solid fa-list-ul"></i> ${esc(data.title)}</div><div class="av-detail-wrap">${tableHtml(table, 'av-detail-table', 'ralign')}</div>`;
+            paginate(box.querySelector('table'), 1);
+        } catch (problem) {
+            box.innerHTML = `<div class="av-detail-note is-loss">${esc(problem.message)}</div>`;
+        }
+    }
+
+    root.addEventListener('click', event => {
+        const row = event.target.closest('.av-stock-row');
+        if (row) return void toggleRow(row);
+        const target = event.target.closest('[data-detail]');
+        if (target) openDetail(target.dataset.detail);
+    });
+    root.addEventListener('keydown', event => {
+        if ((event.key === 'Enter' || event.key === ' ') && event.target.matches('[role=button][data-detail]')) {
+            event.preventDefault();
+            openDetail(event.target.dataset.detail);
+        }
+    });
+    [detailModal, generalModal].forEach(modal => modal.addEventListener('click', event => {
+        if (event.target === modal || event.target.closest('[data-close]')) return closeAll();
+        if (event.target.closest('[data-print]')) return window.print();
+        const link = event.target.closest('.kp-gv-nav a');
+        if (link) {
+            event.preventDefault();
+            document.querySelector(link.getAttribute('href'))?.scrollIntoView({behavior: 'smooth', block: 'start'});
+        }
+    }));
+    document.addEventListener('keydown', event => { if (event.key === 'Escape') closeAll(); });
+    byId('avGeneralReportBtn')?.addEventListener('click', openGeneral);
+    byId('avRefresh')?.addEventListener('click', () => window.location.reload());
+    byId('avBranch')?.addEventListener('change', event => { window.location.search = '?store=' + encodeURIComponent(event.target.value); });
+})();
+</script>
+{% endblock footer %}

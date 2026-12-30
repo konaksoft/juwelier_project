@@ -19,6 +19,8 @@ from apps.settings.currency import get_store_primary_currency, get_store_primary
 ZERO = Decimal('0')
 MAX_DAYS = 366 * 3
 MAX_ROWS = 5000
+# Pencerede gösterilen en çok satır; tamamı Excel dosyasındadır.
+SCREEN_ROWS = 500
 
 # Sütun türü → ondalık basamak
 DECIMALS = {'int': 0, 'gram3': 3, 'money': 2, 'fx': 2, 'gram': 3, 'has': 3, 'pct': 1, 'rate': 4}
@@ -147,8 +149,26 @@ def day_start(day):
 class Context:
     """Raporun mağazası, dönemi ve para birimi."""
 
-    def __init__(self, store, user, start, end, party=None):
+    def __init__(self, store, user, start, end, party=None, chosen=None):
         self.store, self.user, self.start, self.end, self.party = store, user, start, end, party
+        # Tablo süzgeçleri: seçilen değerler ve raporun sunduğu süzgeçler
+        self.chosen, self.filters = chosen or {}, []
+
+    def narrow(self, rows, **labels):
+        """Satırları seçili süzgeçlere göre daraltır. Kartlar ve toplamlar kalan satırlardan hesaplanır."""
+        rows = list(rows)
+        for key, label in labels.items():
+            value = self.chosen.get(key) or ''
+            options = sorted({str(row[key]) for row in rows if row.get(key)} | ({value} if value else set()))
+            self.filters.append({'key': key, 'label': label, 'options': options, 'value': value})
+        for key in labels:
+            if self.chosen.get(key):
+                rows = [row for row in rows if str(row.get(key) or '') == self.chosen[key]]
+        return rows
+
+    @property
+    def filter_text(self):
+        return ' · '.join(f'{f["label"]}: {f["value"]}' for f in self.filters if f['value'])
 
     @cached_property
     def currency(self):
@@ -206,19 +226,32 @@ def tone_of(value, kind):
     return 'neg' if kind in DECIMALS and value not in (None, '') and dec(value) < 0 else ''
 
 
-def present(result, symbol):
+# Telefonda satır kart olur; bu adlar kartın başlığını ve köşesini belirler (kp-report-center.css).
+CARD_KEYS = {'datetime': 'datetime', 'source': 'cost_source', 'kind': 'stage', 'name': 'product'}
+
+
+def sort_value(value):
+    if value is None:
+        return ''
+    if isinstance(value, datetime):
+        return value.timestamp()
+    return value.toordinal() if isinstance(value, date) else value
+
+
+def present(result, symbol, screen_rows=SCREEN_ROWS):
     """Şablonların kullandığı biçimlenmiş görünüm."""
     tables = []
     for table in result.tables:
-        shown = table.rows[:MAX_ROWS]
+        shown = table.rows[:screen_rows]
         total = table.total_row()
         tables.append({
             'title': table.title, 'note': table.note,
-            'columns': [{'label': c.label, 'num': c.is_number} for c in table.columns],
+            'columns': [{'key': c.key, 'label': c.label, 'num': c.is_number} for c in table.columns],
             'rows': [[{'text': format_value(row.get(c.key), c.kind, symbol), 'num': c.is_number,
-                       'tone': tone_of(row.get(c.key), c.kind)} for c in table.columns] for row in shown],
+                       'tone': tone_of(row.get(c.key), c.kind), 'key': CARD_KEYS.get(c.kind) or CARD_KEYS.get(c.key, c.key),
+                       'label': c.label, 'sort': sort_value(row.get(c.key))} for c in table.columns] for row in shown],
             'total': [{'text': format_value(total[c.key], c.kind, symbol) if c.key in total else (_('Toplam') if i == 0 else ''),
-                       'num': c.is_number} for i, c in enumerate(table.columns)] if total else None,
+                       'num': c.is_number, 'label': c.label} for i, c in enumerate(table.columns)] if total else None,
             'hidden': _('%(count)s satır daha var. Tamamı Excel dosyasındadır.') % {'count': len(table.rows) - len(shown)}
             if len(table.rows) > len(shown) else '',
         })
@@ -252,16 +285,19 @@ def write_excel(title, subtitle, result, symbol, stream):
 
     from apps.helpers.spreadsheets import plain_cells
 
-    bold, head_fill = Font(bold=True), PatternFill('solid', fgColor='F3E7C4')
+    bold, head_fill = Font(bold=True), PatternFill('solid', fgColor='EFE7D2')
+    total_fill = PatternFill('solid', fgColor='F6F1E3')
     book = Workbook()
     summary = book.active
     summary.title = _('Özet')[:31]
-    summary.append([str(title)])
-    summary['A1'].font = Font(bold=True, size=14)
-    summary.append([subtitle])
+    store, _dot, period = subtitle.partition(' · ')
+    for line in (store, str(title), period):
+        summary.append([line])
+    summary['A1'].font = summary['A2'].font = Font(bold=True, size=13)
     summary.append([])
     for card in result.cards:
         summary.append([str(card.label), excel_value(card.value, card.kind), str(card.sub)])
+        summary.cell(summary.max_row, 1).font = bold
         summary.cell(summary.max_row, 2).number_format = excel_format(card.kind, symbol) or 'General'
     if result.notes:
         summary.append([])
@@ -278,7 +314,9 @@ def write_excel(title, subtitle, result, symbol, stream):
         sheet = book.create_sheet(name)
         sheet.append([str(c.label) for c in table.columns])
         for cell in sheet[1]:
-            cell.font, cell.fill, cell.alignment = bold, head_fill, Alignment(wrap_text=True, vertical='center')
+            number = table.columns[cell.column - 1].is_number
+            cell.font, cell.fill = bold, head_fill
+            cell.alignment = Alignment(wrap_text=True, vertical='center', horizontal='right' if number else 'left')
         total = table.total_row()
         for row in table.rows:
             sheet.append([excel_value(row.get(c.key), c.kind) for c in table.columns])
@@ -286,7 +324,7 @@ def write_excel(title, subtitle, result, symbol, stream):
             sheet.append([excel_value(total[c.key], c.kind) if c.key in total else (_('Toplam') if i == 0 else None)
                           for i, c in enumerate(table.columns)])
             for cell in sheet[sheet.max_row]:
-                cell.font = bold
+                cell.font, cell.fill = bold, total_fill
         for position, column in enumerate(table.columns, 1):
             letter, number_format = get_column_letter(position), excel_format(column.kind, symbol)
             if number_format:
@@ -297,14 +335,35 @@ def write_excel(title, subtitle, result, symbol, stream):
         sheet.freeze_panes = 'A2'
         if table.rows:
             sheet.auto_filter.ref = f'A1:{get_column_letter(len(table.columns))}{len(table.rows) + 1}'
+        # Yazdırınca sayfa genişliğine sığar.
+        sheet.page_setup.paperSize, sheet.page_setup.orientation = sheet.PAPERSIZE_A4, 'landscape'
+        sheet.page_setup.fitToWidth, sheet.page_setup.fitToHeight = 1, 0
+        sheet.sheet_properties.pageSetUpPr.fitToPage = True
+    if result.tables:
+        # Dosya özetle değil listeyle açılır; özet ilk sekmede durur.
+        book.active = 1
+        summary.sheet_view.tabSelected = False
     plain_cells(book).save(stream)
 
 
-PDF_FONT = 'DejaVuSansCustom'
+PDF_FONT, PDF_BOLD = 'DejaVuSansCustom', 'DejaVuSansReportBold'
 
 
-def write_pdf(title, subtitle, view, stream):
-    """present() çıktısını PDF'e yazar. Uzun listelerde de hızlı kalsın diye doğrudan reportlab kullanır."""
+def bold_font():
+    from django.conf import settings
+    from reportlab.pdfbase import pdfmetrics
+    from reportlab.pdfbase.ttfonts import TTFont
+    if PDF_BOLD not in pdfmetrics.getRegisteredFontNames():
+        path = settings.BASE_DIR / 'static' / 'management' / 'fonts' / 'DejaVuSans-Bold.ttf'
+        pdfmetrics.registerFont(TTFont(PDF_BOLD, str(path)))
+    return PDF_BOLD
+
+
+def write_pdf(title, subtitle, view, stream, *, author='', filters=''):
+    """present() çıktısını PDF'e yazar. Uzun listelerde de hızlı kalsın diye doğrudan reportlab kullanır.
+
+    subtitle: 'mağaza · dönem'.
+    """
     from xml.sax.saxutils import escape
 
     from reportlab.lib import colors
@@ -312,16 +371,20 @@ def write_pdf(title, subtitle, view, stream):
     from reportlab.lib.styles import ParagraphStyle
     from reportlab.lib.units import mm
     from reportlab.pdfbase.pdfmetrics import stringWidth
-    from reportlab.platypus import LongTable, Paragraph, SimpleDocTemplate, Spacer
+    from reportlab.platypus import CondPageBreak, HRFlowable, LongTable, Paragraph, SimpleDocTemplate, Spacer
     from reportlab.platypus import Table as PdfTable
 
-    ink, muted, line = colors.HexColor('#1e293b'), colors.HexColor('#64748b'), colors.HexColor('#dbe2ea')
-    red, head, foot = colors.HexColor('#b91c1c'), colors.HexColor('#f3e7c4'), colors.HexColor('#faf6ea')
+    ink, muted, line = colors.HexColor('#1a1a1a'), colors.HexColor('#6b7280'), colors.HexColor('#d1d5db')
+    red, head, foot = colors.HexColor('#b91c1c'), colors.HexColor('#f3f4f6'), colors.HexColor('#f8fafc')
+
+    bold = bold_font()
 
     def style(size, color=ink, **options):
-        return ParagraphStyle(f's{size}', fontName=PDF_FONT, fontSize=size, leading=size * 1.35, textColor=color, **options)
+        font = bold if options.pop('strong', False) else PDF_FONT
+        return ParagraphStyle(f's{size}', fontName=font, fontSize=size, leading=size * 1.35, textColor=color, **options)
 
-    normal, small, heading = style(8), style(7, muted), style(10, spaceBefore=10, spaceAfter=4, keepWithNext=1)
+    normal, small = style(8), style(7, muted)
+    heading = style(10, spaceBefore=12, spaceAfter=5, alignment=1, strong=True)
     wide = any(len(table['columns']) > 7 for table in view['tables'])
     page = landscape(A4) if wide else A4
     margin = 12 * mm
@@ -336,17 +399,41 @@ def write_pdf(title, subtitle, view, stream):
             text = text[:-1]
         return text.rstrip() + '…'
 
-    story = [Paragraph(escape(title), style(15)), Paragraph(escape(subtitle), small), Spacer(1, 8)]
+    store, _dot, period = subtitle.partition(' · ')
+    amber = colors.HexColor('#92400e')
+    story = [Paragraph(escape(store), style(14, alignment=1, strong=True)),
+             Paragraph(escape(_('Rapor Merkezi')), style(8, muted, alignment=1)),
+             Paragraph(escape(title), style(11, alignment=1, spaceBefore=8, strong=True)),
+             Paragraph(escape(period), style(8.5, muted, alignment=1))]
+    if filters:
+        story.append(Paragraph(escape(f'{_("Uygulanan filtreler")}: {filters}'),
+                               style(8.5, colors.HexColor('#8a6a12'), alignment=1)))
+    story.append(HRFlowable(width='100%', thickness=1.2, color=ink, spaceBefore=4, spaceAfter=4))
+    made = f'{_("Oluşturulma")}: {timezone.localtime():%d.%m.%Y %H:%M}'
+    story.append(PdfTable([[Paragraph(escape(f'{_("Hazırlayan")}: {author}') if author else '', small),
+                            Paragraph(escape(made), style(7, muted, alignment=2))]], colWidths=[width / 2] * 2,
+                          style=[('LEFTPADDING', (0, 0), (-1, -1), 0), ('RIGHTPADDING', (0, 0), (-1, -1), 0)]))
+    story.append(Spacer(1, 4))
     if view['cards']:
         cells = [[Paragraph(escape(str(card['label'])), small),
-                  Paragraph(escape(card['value']), style(10, red if card['tone'] == 'neg' else ink)),
+                  Paragraph(escape(card['value']), style(10, red if card['tone'] == 'neg' else ink, strong=True)),
                   *([Paragraph(escape(str(card['sub'])), small)] if card['sub'] else [])] for card in view['cards']]
-        cells += [''] * (-len(cells) % 4)
-        story.append(PdfTable([cells[i:i + 4] for i in range(0, len(cells), 4)], colWidths=[width / 4] * 4, style=[
-            ('GRID', (0, 0), (-1, -1), 0.5, line), ('VALIGN', (0, 0), (-1, -1), 'TOP')]))
-        story.append(Spacer(1, 6))
-    story += [Paragraph('• ' + escape(str(note)), small) for note in view['notes']]
+        across = min(len(cells), 6 if wide else 4)
+        while len(cells) % across:
+            cells.append('')
+        story.append(PdfTable([cells[i:i + across] for i in range(0, len(cells), across)],
+                              colWidths=[width / across] * across, style=[
+            ('GRID', (0, 0), (-1, -1), 0.6, line), ('BACKGROUND', (0, 0), (-1, -1), foot),
+            ('VALIGN', (0, 0), (-1, -1), 'TOP'), ('TOPPADDING', (0, 0), (-1, -1), 5),
+            ('BOTTOMPADDING', (0, 0), (-1, -1), 6)]))
+        story.append(Spacer(1, 8))
+    for note in view['notes']:
+        story.append(PdfTable([[Paragraph(escape(str(note)), style(8, amber))]], colWidths=[width], style=[
+            ('BACKGROUND', (0, 0), (-1, -1), colors.HexColor('#fdf1e3'))]))
+        story.append(Spacer(1, 3))
     for table in view['tables']:
+        # Başlık sayfa sonunda tek başına kalmaz.
+        story.append(CondPageBreak(90))
         story.append(Paragraph(escape(str(table['title'])), heading))
         if table['note']:
             story.append(Paragraph(escape(str(table['note'])), small))
@@ -357,14 +444,17 @@ def write_pdf(title, subtitle, view, stream):
         size, pad = 7, 6
         while True:
             # Sayı sütunları tam sığar, kalan yer metin sütunlarına paylaştırılır.
-            natural = [max(stringWidth(str(row[i]['text']), PDF_FONT, size) for row in lines) + pad + 1
+            natural = [max(stringWidth(str(row[i]['text']), bold if row is table['total'] else PDF_FONT, size) for row in lines) + pad + 1
                        for i in range(len(table['columns']))]
+            # Başlık harf harf bölünmesin: sütun en az başlığın en uzun sözcüğü kadardır.
+            natural = [max(n, max(stringWidth(word, bold, size) for word in (str(c['label']) or ' ').split(' ')) + pad + 1)
+                       for n, c in zip(natural, table['columns'])]
             fixed = sum(n for n, c in zip(natural, table['columns']) if c['num'])
             texts = sum(1 for c in table['columns'] if not c['num'])
             if fixed + texts * 40 <= width or size <= 4.5:
                 break
             size -= 0.5
-        wanted = [max(n, min(stringWidth(str(c['label']), PDF_FONT, size) + pad + 1, 70))
+        wanted = [max(n, min(stringWidth(str(c['label']), bold, size) + pad + 1, 70))
                   for n, c in zip(natural, table['columns'])]
         spare = width - sum(wanted)
         if spare < 0:
@@ -386,13 +476,13 @@ def write_pdf(title, subtitle, view, stream):
         rules = [('FONT', (0, 0), (-1, -1), PDF_FONT, size), ('TEXTCOLOR', (0, 0), (-1, -1), ink),
                  ('LEFTPADDING', (0, 0), (-1, -1), pad / 2), ('RIGHTPADDING', (0, 0), (-1, -1), pad / 2),
                  ('TOPPADDING', (0, 0), (-1, -1), 2), ('BOTTOMPADDING', (0, 0), (-1, -1), 2.5),
-                 ('LINEBELOW', (0, 0), (-1, -1), 0.4, line), ('BACKGROUND', (0, 0), (-1, 0), head),
+                 ('GRID', (0, 0), (-1, -1), 0.4, line), ('BACKGROUND', (0, 0), (-1, 0), head),
                  ('VALIGN', (0, 0), (-1, -1), 'MIDDLE')]
         rules += [('ALIGN', (i, 0), (i, -1), 'RIGHT') for i, c in enumerate(table['columns']) if c['num']]
         if table['total']:
-            rules.append(('BACKGROUND', (0, -1), (-1, -1), foot))
+            rules += [('BACKGROUND', (0, -1), (-1, -1), foot), ('FONT', (0, -1), (-1, -1), bold, size), ('LINEABOVE', (0, -1), (-1, -1), 1, ink)]
         data = [[Paragraph(escape(str(c['label'])), ParagraphStyle(
-            'h', fontName=PDF_FONT, fontSize=size, leading=size * 1.25, textColor=ink, alignment=2 if c['num'] else 0))
+            'h', fontName=bold, fontSize=size, leading=size * 1.25, textColor=ink, alignment=2 if c['num'] else 0))
             for c in table['columns']]]
         for y, row in enumerate(lines, 1):
             data.append([str(cell['text']) if cell['num'] else fit(str(cell['text']), w - pad, size)
@@ -403,7 +493,7 @@ def write_pdf(title, subtitle, view, stream):
     def footer(canvas, document):
         canvas.setFont(PDF_FONT, 7)
         canvas.setFillColor(muted)
-        canvas.drawString(margin, 7 * mm, fit(f'{title} · {subtitle}', width - 60, 7))
+        canvas.drawString(margin, 7 * mm, fit(f'KuyumPlus · {title} · {subtitle}', width - 60, 7))
         canvas.drawRightString(page[0] - margin, 7 * mm, f'{_("Sayfa")} {document.page}')
 
     SimpleDocTemplate(stream, pagesize=page, leftMargin=margin, rightMargin=margin, topMargin=margin,

@@ -7,7 +7,9 @@ from django.utils import timezone, translation
 from openpyxl import load_workbook
 
 from apps.banking.models import BankAccount
+from apps.customer_orders.models import CustomerOrder
 from apps.customers.models import CustomerLedger, Customers
+from apps.invoices.models import Invoice, InvoiceLine
 from apps.process.models import Payment, Process
 from apps.products.models import Products
 from apps.stock_management.models import StockLedger, StockSnapshot
@@ -33,8 +35,8 @@ class ReportCase(TwoStoreTestCase):
         super().setUpTestData()
         cls.ring = Products.objects.create(name='Yüzük', barcode='R1', store=cls.store_a, material_type='GOLD')
 
-    def context(self, first=1, last=31, party=None):
-        return Context(self.store_a, self.user, date(2026, 5, first), date(2026, 5, last), party)
+    def context(self, first=1, last=31, party=None, chosen=None):
+        return Context(self.store_a, self.user, date(2026, 5, first), date(2026, 5, last), party, chosen)
 
     def build(self, key, **options):
         with translation.override('tr'):
@@ -65,8 +67,8 @@ class ProfitTests(ReportCase):
         self.assertEqual(cards['Brüt Kâr'], D('40'))
         self.assertEqual(cards['Kâr Oranı'], D('40'))
         self.assertEqual(cards['İadeler'], D('10'))
-        self.assertEqual(len(result.tables[1].rows), 2)
-        self.assertTrue(result.notes[0].startswith('1 satışın maliyeti kayıtlı değil'))
+        self.assertEqual([row['kind'] for row in result.tables[0].rows].count('SALE'), 2)
+        self.assertTrue(result.notes[1].startswith('1 satışın maliyeti kayıtlı değil'))
 
     def test_day_boundary_is_store_time(self):
         self.process(amount=D('10'), date=berlin(1, 0, 30))
@@ -145,7 +147,7 @@ class StockTests(ReportCase):
         move('OUT', 'SALE', '30', 10)
         move('IN', 'PURCHASE', '5', 12)
         move('IN', 'CUSTODY_IN', '999', 12)
-        row = self.build('stock_period', first=5).tables[0].rows[0]
+        row = self.build('stock_period', first=5).tables[1].rows[0]
         self.assertEqual([row[k] for k in ('open_gram', 'in_gram', 'out_gram', 'close_gram')], [100, 5, 30, 75])
 
     def test_stock_value(self):
@@ -180,9 +182,10 @@ class ViewTests(ReportCase):
                     self.assertEqual(response.status_code, 200)
                     self.assertIn(kind, response['Content-Type'])
         book = load_workbook(io.BytesIO(self.client.get(self.url('profit_all', 'xlsx'), query).content))
-        sheet = book.worksheets[2]
+        sheet = book.worksheets[1]
+        self.assertEqual(book.active.title, sheet.title)
         self.assertEqual((sheet['B2'].value, sheet['B2'].data_type), ('=1+1', 's'))
-        self.assertEqual(sheet['F2'].value, 100)
+        self.assertEqual(sheet['G2'].value, 100)
 
     def test_bad_input_is_refused(self):
         for query in ({'start': 'x', 'end': '2026-05-01'}, {'start': '2026-05-02', 'end': '2026-05-01'},
@@ -202,6 +205,64 @@ class ViewTests(ReportCase):
         self.client.force_login(self.admin)
         self.assertEqual(self.client.get(reverse('reports:center')).status_code, 200)
         self.assertEqual(self.client.get(self.url('processes')).status_code, 400)
+
+
+    def test_filters_reach_screen_and_files(self):
+        self.process(amount=D('119'), vat_amount=D('19'), cost_amount_eur=D('60'), gross_profit=D('40'))
+        self.process('PURCHASE', amount=D('70'), process_no='P2')
+        query = {'start': '2026-05-01', 'end': '2026-05-31', 'f_stage': 'Satış'}
+        page = self.client.get(self.url('profit_all'), query)
+        self.assertContains(page, 'P1')
+        self.assertNotContains(page, 'P2')
+        book = load_workbook(io.BytesIO(self.client.get(self.url('profit_all', 'xlsx'), query).content))
+        self.assertEqual([row[1].value for row in book.worksheets[1].iter_rows(min_row=2, max_row=2)], ['P1'])
+        self.assertIn('Aşama: Satış', book.worksheets[0]['A3'].value)
+
+    def test_overview(self):
+        self.process(amount=D('119'), vat_amount=D('19'), cost_amount_eur=D('60'), gross_profit=D('40'))
+        data = self.client.get(reverse('reports:overview'), {'start': '2026-05-01', 'end': '2026-05-31'}).json()
+        self.assertTrue(data['strip']['revenue']['value'].startswith('100,00'))
+        self.assertTrue(data['strip']['profit']['value'].startswith('40,00'))
+        self.assertIn('asset', data['standing'])
+
+
+class DocumentTests(ReportCase):
+    def test_orders_use_the_store_currency(self):
+        customer = Customers.objects.create(first_name='Ada', phone='1')
+        fields = {'customer': customer, 'created_by': self.user}
+        CustomerOrder.objects.create(store=self.store_a, order_no='A', currency='EUR', fx_rate=1, total=D('100'),
+                                     collected=D('30'), **fields)
+        CustomerOrder.objects.create(store=self.store_a, order_no='B', currency='USD', fx_rate=D('0.5'), total=D('200'),
+                                     **fields)
+        CustomerOrder.objects.create(store=self.store_b, order_no='C', currency='EUR', fx_rate=1, total=D('999'), **fields)
+        CustomerOrder.objects.update(created_at=berlin(10))
+        cards = self.cards(self.build('orders'))
+        self.assertEqual((cards['Sipariş Sayısı'], cards['Sipariş Tutarı'], cards['Tahsil Edilen'], cards['Kalan']),
+                         (2, D('200'), D('30'), D('170')))
+
+    def test_vat_summary_matches_the_invoices(self):
+        def invoice(number, status='ISSUED', kind='INVOICE', sign=1, store=self.store_a):
+            row = Invoice.objects.create(store=store, number=number, kind=kind, issue_date=date(2026, 5, 10),
+                                         buyer_name='Ada', total_net=100 * sign, total_vat=19 * sign, total=119 * sign)
+            InvoiceLine.objects.create(invoice=row, position=1, description='Yüzük', quantity=sign, unit_price=119,
+                                       tax_treatment='STANDARD', vat_rate=19,
+                                       amount=119 * sign, net=100 * sign)
+            Invoice.objects.filter(pk=row.pk).update(status=status)
+        invoice('1')
+        invoice('2', status='CANCELLED')
+        invoice('3', kind='CANCELLATION', sign=-1)
+        invoice(None, status='DRAFT')
+        invoice('9', store=self.store_b)
+        result = self.build('invoice_vat')
+        self.assertEqual(self.cards(result), {'Net Tutar': 100, 'KDV': 19, 'Toplam': 119})
+        self.assertEqual([(row['count'], row['net'], row['vat']) for row in result.tables[0].rows], [(3, 100, 19)])
+        self.assertEqual(self.cards(self.build('invoices'))['Toplam'], 119)
+
+    def test_uninvoiced_sales(self):
+        self.process(amount=D('10'), process_no='P1')
+        self.process(amount=D('20'), process_no='P2')
+        Invoice.objects.create(store=self.store_a, number='1', status='ISSUED', process_no='P1', issue_date=date(2026, 5, 10))
+        self.assertEqual([row['no'] for row in self.build('uninvoiced').tables[0].rows], ['P2'])
 
 
 class NarrowRoleTests(ReportCase):

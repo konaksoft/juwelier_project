@@ -1,6 +1,6 @@
 {% load i18n kp_i18n %}
 {% load static %}
-{% load role_tags %}
+{% load role_tags report_tags %}
 <!DOCTYPE html>
 {% get_current_language as KP_LANG %}<html lang="{{ KP_LANG }}" data-bs-theme-mode="light">
 <head>
@@ -139,6 +139,19 @@
                 height: 30px;
             }
         }
+
+        /* Dar telefonda ortadaki logo sağdaki düğmelerin altında kalmasın */
+        @media (max-width: 575.98px) {
+            .app-header-mobile-logo {
+                left: 14px !important;
+                right: auto !important;
+                transform: none !important;
+            }
+        }
+
+        #kp_reports_dropdown .menu-title, #kp_reports_dropdown .menu-icon i { color: #1e293b !important; }
+        #kp_reports_dropdown .menu-link:hover .menu-title, #kp_reports_dropdown .menu-link:focus .menu-title,
+        #kp_reports_dropdown .menu-link:hover .menu-icon i, #kp_reports_dropdown .menu-link:focus .menu-icon i { color: #94690a !important; }
 
         @media (max-width: 991.98px) {
             .drawer.drawer-on {
@@ -985,12 +998,28 @@
                     <!-- Fatura Portalı linki kaldırıldı — invoices app Juwelier Plus'ta yok -->
                     <div class="app-navbar-item d-none d-sm-flex me-2">{% include 'management/_partials/kp_lang_switch.html' %}</div>
                     {% if request.user|menu_allowed:'ABC1002D' %}
-                    <div class="app-navbar-item d-none d-md-flex me-2">
-                        <a href="{% url 'dashboard:index' %}" id="kp_reports_toggle" title="{% trans "Raporlar" %}"
-                           class="btn btn-light-primary btn-sm d-flex align-items-center gap-2">
-                            <i class="fa-solid fa-file-lines"></i>
-                            <span class="d-none d-md-inline">{% trans "Raporlar" %}</span>
-                        </a>
+                    {% report_menu request.user as kp_report_pages %}
+                    <div class="app-navbar-item d-flex me-2">
+                        <div class="position-relative">
+                            <button type="button" id="kp_reports_toggle" title="{% trans "Raporlar" %}" aria-haspopup="true"
+                                    class="btn btn-light-primary btn-sm d-flex align-items-center gap-2"
+                                    data-kt-menu-trigger="click" data-kt-menu-attach="parent" data-kt-menu-placement="bottom-end">
+                                <i class="fa-solid fa-file-lines"></i>
+                                <span class="d-none d-md-inline">{% trans "Raporlar" %}</span>
+                                <i class="fa-solid fa-chevron-down fs-8 d-none d-md-inline"></i>
+                            </button>
+                            <div class="menu menu-sub menu-sub-dropdown menu-column menu-rounded menu-gray-800 menu-state-bg menu-state-color fw-semibold py-3 fs-7 w-250px kp-reports-dropdown"
+                                 data-kt-menu="true" id="kp_reports_dropdown" style="max-height: calc(100vh - 90px); overflow-y: auto;">
+                                {% for page in kp_report_pages %}
+                                <div class="menu-item px-3">
+                                    <a href="{% url page.url_name %}" class="menu-link px-3">
+                                        <span class="menu-icon"><i class="fa-solid {{ page.icon }}"></i></span>
+                                        <span class="menu-title">{{ page.title }}</span>
+                                    </a>
+                                </div>
+                                {% endfor %}
+                            </div>
+                        </div>
                     </div>
                     {% endif %}
                     {% if request.user|menu_allowed:'ABC1010D' %}
@@ -2344,8 +2373,7 @@
 
             cari: [
                 {% if request.user|menu_allowed:'ABC1002D' %}
-                    {icon: 'fa-chart-simple', text: '{% tjs "Raporlar" %}', url: "{% url 'dashboard:index' %}"},
-                    {icon: 'fa-folder-open', text: '{% tjs "Rapor Merkezi" %}', url: "{% url 'reports:center' %}"},
+                    {icon: 'fa-chart-simple', text: '{% tjs "Raporlar" %}', url: "{% url 'reports:center' %}"},
                 {% endif %}
                 {% if request.user|menu_allowed:'ABC1010D' %}
                     {icon: 'fa-list-check', text: '{% tjs "Özetler" %}', url: "{% url 'process:index' %}"},

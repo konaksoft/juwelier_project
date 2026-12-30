@@ -1,0 +1,589 @@
+{% extends 'management/base.html' %}
+{% load i18n kp_i18n %}
+
+{% block header %}
+<style>
+        .rpt-card {
+            border: 1px solid rgba(0, 0, 0, 0.075);
+            box-shadow: 0 4px 14px rgba(0, 0, 0, 0.04);
+        }
+
+        .kpi {
+            background: linear-gradient(135deg, #fafbfc, var(--kp-bg-muted, #f1f5f9));
+            border-radius: 10px;
+            padding: 16px 20px;
+        }
+
+        .kpi-label {
+            color: var(--kp-text-secondary, #64748b);
+            font-weight: 600;
+            font-size: .82rem;
+            text-transform: uppercase;
+            letter-spacing: .03em;
+        }
+
+        .kpi-value {
+            font-size: 1.6rem;
+            font-weight: 800;
+            font-family: ui-monospace, "SF Mono", Menlo, monospace;
+            color: var(--kp-text-primary, #0f172a);
+        }
+
+        .kpi-sub {
+            color: var(--kp-text-tertiary, #94a3b8);
+            font-size: .78rem;
+        }
+
+        .cat-bar-row {
+            display: grid;
+            grid-template-columns: 220px 1fr 130px 60px;
+            gap: 10px;
+            align-items: center;
+            padding: 8px 0;
+        }
+
+        .cat-bar-track {
+            background: var(--kp-bg-muted, #f1f5f9);
+            border-radius: 999px;
+            height: 22px;
+            overflow: hidden;
+            position: relative;
+        }
+
+        .cat-bar-fill {
+            height: 100%;
+            border-radius: 999px;
+            transition: width .4s ease;
+        }
+
+        .cat-bar-amount {
+            text-align: right;
+            font-family: ui-monospace, "SF Mono", Menlo, monospace;
+            font-weight: 700;
+            color: var(--kp-text-primary, #0f172a);
+        }
+
+        .cat-bar-cnt {
+            text-align: right;
+            color: var(--kp-text-secondary, #64748b);
+            font-size: .85rem;
+        }
+
+        .cat-bar-name {
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+            font-weight: 600;
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+        }
+
+        .day-bar-row {
+            display: grid;
+            grid-template-columns: 130px 1fr 130px;
+            gap: 10px;
+            align-items: center;
+            padding: 6px 0;
+        }
+
+        .day-bar-track {
+            background: var(--kp-bg-page, #f8fafc);
+            border-radius: 6px;
+            height: 14px;
+            overflow: hidden;
+        }
+
+        .day-bar-fill {
+            height: 100%;
+            background: linear-gradient(90deg, #60a5fa, #2563eb);
+            border-radius: 6px;
+        }
+
+        .rpt-table th,
+        .rpt-table td {
+            padding: 10px 12px;
+            border-bottom: 1px dashed #e5e7eb;
+            font-size: .9rem;
+        }
+
+        .rpt-table th {
+            background: var(--kp-bg-page, #f8fafc);
+            color: var(--kp-neutral-600, #475569);
+            font-weight: 700;
+            font-size: .76rem;
+            text-transform: uppercase;
+        }
+
+        .rpt-table .amount {
+            text-align: right;
+            font-family: ui-monospace, "SF Mono", Menlo, monospace;
+            font-weight: 700;
+        }
+
+        .empty-state {
+            padding: 36px 16px;
+            text-align: center;
+            color: var(--kp-text-tertiary, #94a3b8);
+        }
+
+        .filter-strip {
+            display: flex;
+            gap: 10px;
+            flex-wrap: wrap;
+            align-items: end;
+        }
+
+        .filter-strip .field {
+            min-width: 160px;
+        }
+
+        /* Telefon: kategori/gün satırı tek satıra sığmaz — ad + tutar üstte,
+           çubuk altta tam genişlik (yatay kayma yok). */
+        @media (max-width: 575.98px) {
+            .cat-bar-row {
+                grid-template-columns: minmax(0, 1fr) auto 36px;
+                grid-template-areas: "name amount cnt" "track track track";
+                row-gap: 4px;
+            }
+            .cat-bar-row .cat-bar-name { grid-area: name; }
+            .cat-bar-row .cat-bar-track { grid-area: track; height: 12px; }
+            .cat-bar-row .cat-bar-amount { grid-area: amount; }
+            .cat-bar-row .cat-bar-cnt { grid-area: cnt; }
+            .day-bar-row {
+                grid-template-columns: 88px minmax(0, 1fr) auto;
+            }
+            .kpi { padding: 12px 14px; }
+            .kpi-value { font-size: 1.3rem; }
+        }
+    
+    .rpt-card {
+        border: 1px solid var(--kp-border, #e2e8f0);
+        border-radius: 14px;
+    }
+
+    /* ---- Başlık: ikon kutusu + başlık, alt satır başlık metniyle hizalı ---- */
+    .rpt-card .page-heading {
+        display: flex;
+        align-items: center;
+        gap: 12px;
+    }
+
+    .rpt-card .page-heading > i {
+        flex: none;
+        width: 40px;
+        height: 40px;
+        margin: 0 !important;
+        border-radius: 12px;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        font-size: 16px;
+        background: var(--kp-bg-muted, #f1f5f9);
+    }
+
+    .rpt-card .page-heading + div {
+        margin-left: 52px;
+        margin-top: -4px;
+    }
+
+    .rpt-card .alert.alert-light-info {
+        border: 0;
+        border-radius: 10px;
+    }
+
+    /* ---- Dönem seçici: tek parça sekme şeridi ---- */
+    #periodPresets {
+        display: inline-flex !important;
+        gap: 2px !important;
+        max-width: 100%;
+        padding: 3px;
+        border-radius: 10px;
+        background: var(--kp-bg-muted, #f1f5f9);
+    }
+
+    #periodPresets .btn {
+        padding: 6px 14px;
+        border: 0;
+        border-radius: 8px;
+        background: transparent !important;
+        box-shadow: none !important;
+        color: var(--kp-neutral-600, #475569) !important;
+    }
+
+    #periodPresets .btn:hover {
+        color: var(--kp-text-primary, #0f172a) !important;
+    }
+
+    #periodPresets .btn.active {
+        background: var(--kp-bg-surface, #fff) !important;
+        color: var(--kp-text-primary, #0f172a) !important;
+        box-shadow: 0 1px 2px rgba(16, 24, 40, .12) !important;
+    }
+
+    /* ---- Filtre şeridi: eşit genişlikli ızgara, dar ekranda alt alta ---- */
+    .rpt-card .filter-strip {
+        display: grid;
+        grid-template-columns: repeat(auto-fit, minmax(170px, 1fr));
+        gap: 12px;
+        align-items: end;
+    }
+
+    .rpt-card .filter-strip .field {
+        min-width: 0;
+    }
+
+    .rpt-card .filter-strip .form-label {
+        font-size: .72rem !important;
+        text-transform: uppercase;
+        letter-spacing: .05em;
+        color: var(--kp-text-secondary, #64748b);
+    }
+
+    .rpt-card .filter-strip .form-control,
+    .rpt-card .filter-strip .form-select,
+    .rpt-card .filter-strip .field.d-flex .btn {
+        min-height: 38px;
+    }
+
+    .rpt-card .filter-strip .field.d-flex .btn {
+        flex: 1 1 0;
+        white-space: nowrap;
+    }
+
+    .rpt-card .filter-strip .form-check {
+        min-height: 38px;
+        align-items: center;
+    }
+
+    /* ---- Özet kartları ---- */
+    .kpi {
+        height: 100%;
+        padding: 16px 18px;
+        border: 1px solid var(--kp-border, #e2e8f0);
+        border-left-width: 3px;
+        border-radius: 12px;
+        background: var(--kp-bg-surface, #fff);
+        box-shadow: 0 1px 2px rgba(16, 24, 40, .04);
+    }
+
+    .row > div:nth-child(1) > .kpi { border-left-color: var(--bs-primary, #1b84ff); }
+    .row > div:nth-child(2) > .kpi { border-left-color: var(--bs-success, #17c653); }
+    .row > div:nth-child(3) > .kpi { border-left-color: var(--bs-info, #7239ea); }
+    .row > div:nth-child(4) > .kpi { border-left-color: var(--bs-warning, #f6c000); }
+
+    .kpi-label {
+        display: flex;
+        align-items: center;
+        gap: 4px;
+        margin-bottom: 6px;
+        font-size: .72rem;
+        letter-spacing: .05em;
+    }
+
+    .kpi-label .text-lowercase {
+        text-transform: none !important;
+        margin-left: 2px;
+    }
+
+    .kpi-value {
+        line-height: 1.15;
+    }
+
+    .kpi-tl {
+        margin-top: 2px;
+    }
+
+    .kpi-sub {
+        margin-top: 4px;
+    }
+
+    #kpiSecondary {
+        padding: 0 4px;
+    }
+
+    @media (max-width: 575.98px) {
+        .rpt-card .page-heading + div {
+            margin-left: 0;
+            margin-top: 6px;
+        }
+
+        #periodPresets {
+            display: grid !important;
+            grid-template-columns: repeat(2, minmax(0, 1fr));
+        }
+
+        #periodPresets .btn {
+            flex: 1 1 auto;
+            padding-left: 8px;
+            padding-right: 8px;
+        }
+    }
+
+    /* ---- Gece modu ---- */
+    [data-bs-theme="dark"] .rpt-card,
+    [data-bs-theme="dark"] .kpi {
+        border-color: var(--bs-border-color);
+    }
+
+    [data-bs-theme="dark"] .row > div:nth-child(1) > .kpi { border-left-color: var(--bs-primary); }
+    [data-bs-theme="dark"] .row > div:nth-child(2) > .kpi { border-left-color: var(--bs-success); }
+    [data-bs-theme="dark"] .row > div:nth-child(3) > .kpi { border-left-color: var(--bs-info); }
+    [data-bs-theme="dark"] .row > div:nth-child(4) > .kpi { border-left-color: var(--bs-warning); }
+
+    [data-bs-theme="dark"] .kpi {
+        background: var(--bs-gray-100);
+    }
+
+    [data-bs-theme="dark"] .rpt-table th {
+        background: var(--bs-gray-100);
+        color: var(--bs-gray-700);
+    }
+
+    [data-bs-theme="dark"] .rpt-table th,
+    [data-bs-theme="dark"] .rpt-table td {
+        border-bottom-color: var(--bs-border-color);
+    }
+
+    [data-bs-theme="dark"] .kpi-value {
+        color: var(--bs-gray-900);
+    }
+
+    [data-bs-theme="dark"] #periodPresets,
+    [data-bs-theme="dark"] .rpt-card .page-heading > i {
+        background: var(--bs-gray-200);
+    }
+
+    [data-bs-theme="dark"] #periodPresets .btn {
+        color: var(--bs-gray-700) !important;
+    }
+
+    [data-bs-theme="dark"] #periodPresets .btn.active {
+        background: var(--bs-body-bg) !important;
+        color: var(--bs-gray-900) !important;
+    }
+
+    .kpi-value { font-family: inherit; font-variant-numeric: tabular-nums; }
+    .cat-bar-amount, .rpt-table .amount { font-family: inherit; font-variant-numeric: tabular-nums; white-space: nowrap; }
+</style>
+{% endblock header %}
+
+{% block body %}
+<div class="app-main flex-column flex-row-fluid" id="kt_app_main">
+<div class="container-fluid px-2 px-md-5"><div class="py-3 py-lg-6">
+{% if not store %}
+    <div class="alert alert-danger">{% trans "Kullanıcıya bağlı mağaza bulunamadı." %}</div>
+{% else %}
+    <div class="card rpt-card mb-4"><div class="card-body p-4 p-md-5">
+        <div class="d-flex justify-content-between align-items-center flex-wrap mb-4 gap-2">
+            <div>
+                <h1 class="page-heading text-dark fw-bold fs-3 my-0"><i class="fa-solid fa-money-bill-trend-up text-info me-2"></i>{% trans "İşletme Giderleri" %}</h1>
+                <div class="text-muted fs-7 fw-semibold">{% trans "Elle girilen işletme giderleri: kira, maaş, fatura, masraf" %}
+                    <span class="badge badge-light-primary ms-1"><i class="fa-solid fa-shop me-1"></i>{{ store.title }}</span></div>
+            </div>
+            {% if stores|length > 1 %}
+            <div class="d-flex align-items-center gap-2">
+                <i class="fa-solid fa-code-branch text-muted"></i>
+                <select id="rptStore" class="form-select form-select-sm" style="width:auto;min-width:170px;" aria-label="{% trans "Şube" %}">
+                    {% for s in stores %}<option value="{{ s.pk }}" {% if s.pk == store.pk %}selected{% endif %}>{{ s.title }}</option>{% endfor %}
+                </select>
+            </div>
+            {% endif %}
+            {% if own %}
+            <div class="d-flex gap-2">
+                <a href="{% url 'bank-management:expense_quick' %}" class="btn btn-sm btn-light-primary fw-bold"><i class="fa-solid fa-pen-to-square me-1"></i> {% trans "Hızlı Giriş" %}</a>
+                <a href="{% url 'bank-management:expense_categories' %}" class="btn btn-sm btn-light fw-bold"><i class="fa-solid fa-tags me-1"></i> {% trans "Kategoriler" %}</a>
+            </div>
+            {% endif %}
+        </div>
+        <div class="alert alert-light-info d-flex align-items-center py-2 px-3 mb-3">
+            <i class="fa-solid fa-circle-info text-info me-2"></i>
+            <span class="fs-8 text-muted">{% trans "Bu ekran yalnız elle girilen işletme giderlerini gösterir. POS/kart komisyonları buraya girmez." %}</span>
+        </div>
+        <div class="d-flex flex-wrap gap-2 mb-3" id="periodPresets">
+            <button type="button" class="btn btn-sm fw-bold active" data-preset="this_month">{% trans "Bu Ay" %}</button>
+            <button type="button" class="btn btn-sm fw-bold" data-preset="last_month">{% trans "Geçen Ay" %}</button>
+            <button type="button" class="btn btn-sm fw-bold" data-preset="this_year">{% trans "Bu Yıl" %}</button>
+            <button type="button" class="btn btn-sm fw-bold" data-preset="custom">{% trans "Özel Tarih" %}</button>
+        </div>
+        <div class="filter-strip">
+            <div class="field"><label class="form-label fw-semibold mb-1 fs-7" for="dateFrom">{% trans "Başlangıç" %}</label>
+                <input type="date" id="dateFrom" class="form-control form-control-sm form-control-solid"></div>
+            <div class="field"><label class="form-label fw-semibold mb-1 fs-7" for="dateTo">{% trans "Bitiş" %}</label>
+                <input type="date" id="dateTo" class="form-control form-control-sm form-control-solid"></div>
+            <div class="field"><label class="form-label fw-semibold mb-1 fs-7" for="filterCategory">{% trans "Kategori" %}</label>
+                <select id="filterCategory" class="form-select form-select-sm form-select-solid">
+                    <option value="">{% trans "Tüm Kategoriler" %}</option>
+                    {% for c in categories %}<option value="{{ c.id }}">{{ c.name }}</option>{% endfor %}
+                </select></div>
+            <div class="field"><label class="form-label fw-semibold mb-1 fs-7" for="filterAccount">{% trans "Kasa" %}</label>
+                <select id="filterAccount" class="form-select form-select-sm form-select-solid">
+                    <option value="">{% trans "Tüm Kasalar" %}</option>
+                    {% for a in accounts %}<option value="{{ a.pk }}">{{ a.name }} [{{ a.currency }}]</option>{% endfor %}
+                </select></div>
+            <div class="field"><label class="form-label fw-semibold mb-1 fs-7" for="filterUser">{% trans "Kaydeden" %}</label>
+                <select id="filterUser" class="form-select form-select-sm form-select-solid">
+                    <option value="">{% trans "Herkes" %}</option>
+                    {% for u in users %}<option value="{{ u.id }}">{{ u.name }}</option>{% endfor %}
+                </select></div>
+            <div class="field d-flex gap-2">
+                <button type="button" id="btnApply" class="btn btn-sm btn-primary fw-bold"><i class="fa-solid fa-filter me-1"></i> {% trans "Uygula" %}</button>
+                <button type="button" id="btnReset" class="btn btn-sm btn-light-secondary fw-bold">{% trans "Sıfırla" %}</button>
+            </div>
+        </div>
+        <div class="form-check form-check-custom form-check-solid form-check-sm mt-3">
+            <input class="form-check-input" type="checkbox" id="filterReversed">
+            <label class="form-check-label fs-7 ms-2" for="filterReversed">{% trans "İptal edilenleri de göster" %}</label>
+        </div>
+    </div></div>
+
+    <div class="row g-3 mb-4">
+        <div class="col-6 col-lg-3"><div class="kpi"><div class="kpi-label">{% trans "Toplam Gider" %}</div>
+            <div class="kpi-value" id="kpiTotal">—</div><div class="kpi-sub" id="kpiPeriod">—</div></div></div>
+        <div class="col-6 col-lg-3"><div class="kpi"><div class="kpi-label"><i class="fa-solid fa-wallet text-success me-1"></i>{% trans "Nakit" %}</div>
+            <div class="kpi-value" id="kpiCash">—</div><div class="kpi-sub">{% trans "Nakit kasadan ödenen" %}</div></div></div>
+        <div class="col-6 col-lg-3"><div class="kpi"><div class="kpi-label"><i class="fa-solid fa-building-columns text-primary me-1"></i>{% trans "Banka / POS" %}</div>
+            <div class="kpi-value" id="kpiBank">—</div><div class="kpi-sub">{% trans "Banka hesabından ödenen" %}</div></div></div>
+        <div class="col-6 col-lg-3"><div class="kpi"><div class="kpi-label">{% trans "En Yüksek Kalem" %}</div>
+            <div class="kpi-value fs-4 text-truncate" id="kpiTop">—</div><div class="kpi-tl fw-bold" id="kpiTopAmount">—</div></div></div>
+    </div>
+    <div class="text-muted fs-8 mb-2" id="kpiSecondary">&nbsp;</div>
+
+    <div class="card rpt-card mb-4"><div class="card-body p-4 p-md-5">
+        <h3 class="fw-bold fs-5 mb-3"><i class="fa-solid fa-chart-pie text-warning me-2"></i>{% trans "Kategori Dağılımı" %}</h3>
+        <div id="catBars"></div>
+    </div></div>
+    <div class="card rpt-card mb-4"><div class="card-body p-4 p-md-5">
+        <h3 class="fw-bold fs-5 mb-3"><i class="fa-solid fa-calendar-days text-success me-2"></i>{% trans "Günlük Trend" %}</h3>
+        <div id="dayBars"></div>
+    </div></div>
+    <div class="card rpt-card"><div class="card-body p-4 p-md-5">
+        <div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-3">
+            <h3 class="fw-bold fs-5 my-0"><i class="fa-solid fa-list-ul text-primary me-2"></i>{% trans "Gider Detayı" %}</h3>
+            <div class="d-flex align-items-center flex-wrap gap-3">
+                <div><span class="text-muted fs-8 fw-semibold me-1">{% trans "Toplam Gider" %}:</span><b id="rptTotal">—</b></div>
+                <span class="text-muted fs-8" id="rowsNote"></span>
+            </div>
+        </div>
+        <div class="table-responsive"><table class="rpt-table" style="width:100%;">
+            <thead><tr>
+                <th>{% trans "Tarih" %}</th><th>{% trans "Kategori" %}</th><th>{% trans "Açıklama" %}</th>
+                <th>{% trans "Kasa / Banka" %}</th><th>{% trans "Ödeme" %}</th><th class="text-end">{% trans "Tutar" %}</th>
+                <th>{% trans "Kaydeden" %}</th><th class="text-center">{% trans "Durum" %}</th>
+            </tr></thead>
+            <tbody id="rptTbody"></tbody>
+        </table></div>
+    </div></div>
+{% endif %}
+</div></div></div>
+{% endblock body %}
+
+{% block footer %}
+{% if store %}
+<script>
+(function () {
+    'use strict';
+    var DATA_URL = "{% url 'reports:expenses_data' %}", STORE = '{{ store.pk }}', SYMBOL = '{{ symbol|escapejs }}';
+    function $id(id) { return document.getElementById(id); }
+    function text(id, value) { var el = $id(id); if (el) el.textContent = value; }
+    function esc(s) {
+        return String(s === null || s === undefined ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;')
+            .replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&#39;');
+    }
+    function money(v) {
+        return (parseFloat(v) || 0).toLocaleString('{% kp_js_locale %}', {minimumFractionDigits: 2, maximumFractionDigits: 2}) + ' ' + SYMBOL;
+    }
+    function ymd(d) {
+        return d.getFullYear() + '-' + ('0' + (d.getMonth() + 1)).slice(-2) + '-' + ('0' + d.getDate()).slice(-2);
+    }
+    var from = $id('dateFrom'), to = $id('dateTo'), presets = $id('periodPresets');
+    function mark(name) {
+        presets.querySelectorAll('[data-preset]').forEach(function (b) { b.classList.toggle('active', b.dataset.preset === name); });
+    }
+    function preset(name) {
+        var now = new Date(), y = now.getFullYear(), m = now.getMonth();
+        var span = {this_month: [new Date(y, m, 1), now], last_month: [new Date(y, m - 1, 1), new Date(y, m, 0)],
+                    this_year: [new Date(y, 0, 1), now]}[name];
+        mark(name);
+        if (span) { from.value = ymd(span[0]); to.value = ymd(span[1]); }
+        return !!span;
+    }
+    function empty(message) { return '<div class="empty-state">' + esc(message) + '</div>'; }
+    function width(v, max) { v = parseFloat(v) || 0; return max > 0 && v > 0 ? Math.max(2, Math.round(v / max * 100)) : 0; }
+    function top(rows) { return Math.max.apply(null, rows.map(function (r) { return parseFloat(r.total) || 0; })); }
+
+    function render(d) {
+        text('kpiTotal', money(d.total)); text('rptTotal', money(d.total));
+        text('kpiPeriod', d.start + ' – ' + d.end);
+        text('kpiCash', money(d.cash)); text('kpiBank', money(d.bank));
+        var first = d.categories[0];
+        text('kpiTop', first ? first.name : '—'); text('kpiTopAmount', first ? money(first.total) : '');
+        text('kpiSecondary', d.count + ' {% tjs "kayıt" %} · {% tjs "ortalama" %} ' + money(d.average) + ' · {% tjs "iptal edilenler toplama girmez" %}'
+            + (parseFloat(d.loose) ? ' · {% tjs "kasası belli olmayan" %}: ' + money(d.loose) : ''));
+
+        var max = top(d.categories);
+        $id('catBars').innerHTML = d.categories.map(function (r) {
+            // Renk ve simge kullanıcı verisidir; yalnız beklenen biçimdeyse kullanılır.
+            var color = /^#[0-9a-fA-F]{3,8}$/.test(r.color) ? r.color : '#64748b';
+            var icon = /^bi-[a-z0-9-]+$/.test(r.icon) ? '<i class="bi ' + r.icon + '"></i>' : '';
+            return '<div class="cat-bar-row"><div class="cat-bar-name" style="color:' + color + '">' + icon + ' ' + esc(r.name) + '</div>'
+                + '<div class="cat-bar-track"><div class="cat-bar-fill" style="width:' + width(r.total, max) + '%;background:' + color + '"></div></div>'
+                + '<div class="cat-bar-amount">' + esc(money(r.total)) + '</div><div class="cat-bar-cnt">' + r.count + '</div></div>';
+        }).join('') || empty('{% tjs "Bu aralıkta kategori verisi yok." %}');
+
+        max = top(d.days);
+        $id('dayBars').innerHTML = d.days.map(function (r) {
+            return '<div class="day-bar-row"><div class="text-muted fw-semibold">' + esc(r.date) + '</div>'
+                + '<div class="day-bar-track"><div class="day-bar-fill" style="width:' + width(r.total, max) + '%"></div></div>'
+                + '<div class="cat-bar-amount">' + esc(money(r.total)) + '</div></div>';
+        }).join('') || empty('{% tjs "Bu aralıkta günlük veri yok." %}');
+
+        text('rowsNote', d.rows.length < d.all_rows
+            ? d.rows.length + ' / ' + d.all_rows + ' {% tjs "kayıt gösteriliyor; toplam bütün kayıtları içerir" %}'
+            : d.all_rows + ' {% tjs "kayıt" %}');
+        $id('rptTbody').innerHTML = d.rows.map(function (r) {
+            var pay = !r.kind ? '' : r.kind === 'CASH' ? '<span class="badge badge-light-success">{% tjs "Nakit" %}</span>'
+                : '<span class="badge badge-light-primary">' + (r.kind === 'POS' ? 'POS' : '{% tjs "Banka" %}') + '</span>';
+            return '<tr' + (r.reversed ? ' class="opacity-50"' : '') + '><td class="text-nowrap">' + esc(r.date) + '</td><td>' + esc(r.category)
+                + '</td><td>' + esc(r.text || '—') + '</td><td>' + esc(r.account || '—') + '</td><td>' + pay
+                + '</td><td class="amount">' + esc(money(r.amount)) + '</td><td class="text-muted fs-8">' + esc(r.user)
+                + '</td><td class="text-center">' + (r.reversed ? '<span class="badge badge-light-danger">{% tjs "İptal" %}</span>'
+                    : '<span class="badge badge-light-success">{% tjs "Kayıtlı" %}</span>') + '</td></tr>';
+        }).join('') || '<tr><td colspan="8">' + empty('{% tjs "Bu kriterlerde gider kaydı bulunamadı." %}') + '</td></tr>';
+    }
+    function fail(message) {
+        if (window.Swal) Swal.fire({icon: 'error', title: '{% tjs "Hata" %}', text: message}); else alert(message);
+    }
+    var turn = 0;
+    function load() {
+        var p = new URLSearchParams({store: STORE, start: from.value, end: to.value}), mine = ++turn;
+        [['filterCategory', 'category'], ['filterAccount', 'account'], ['filterUser', 'user']].forEach(function (f) {
+            if ($id(f[0]).value) p.set(f[1], $id(f[0]).value);
+        });
+        if ($id('filterReversed').checked) p.set('reversed', '1');
+        fetch(DATA_URL + '?' + p, {headers: {'X-Requested-With': 'XMLHttpRequest'}})
+            .then(function (r) { return r.json(); })
+            .then(function (d) {
+                if (mine !== turn) return;   // eski isteğin geç gelen yanıtı
+                if (d.result) render(d); else fail(d.msg || '{% tjs "Rapor yüklenemedi." %}');
+            })
+            .catch(function () { if (mine === turn) fail('{% tjs "Sunucuyla iletişim kurulamadı." %}'); });
+    }
+    presets.addEventListener('click', function (e) {
+        var b = e.target.closest('[data-preset]');
+        if (b && preset(b.dataset.preset)) load();
+    });
+    [from, to].forEach(function (el) { el.addEventListener('change', function () { mark('custom'); }); });
+    $id('btnApply').addEventListener('click', load);
+    $id('filterReversed').addEventListener('change', load);
+    $id('btnReset').addEventListener('click', function () {
+        ['filterCategory', 'filterAccount', 'filterUser'].forEach(function (id) { $id(id).value = ''; });
+        $id('filterReversed').checked = false;
+        preset('this_month'); load();
+    });
+    if ($id('rptStore')) $id('rptStore').addEventListener('change', function () { location.search = '?store=' + encodeURIComponent(this.value); });
+    preset('this_month'); load();
+})();
+</script>
+{% endif %}
+{% endblock footer %}

@@ -10,7 +10,7 @@ from django.utils.translation import gettext_lazy as _lazy
 
 from apps.stock_management.models import StockLedger, StockSnapshot
 
-from .engine import MAX_ROWS, ZERO, Card, Column, Report, Table, dec, report
+from .engine import MAX_ROWS, ZERO, Card, Column, Report, Table, dec, ratio, report
 from .profit import PROFIT, person, total
 
 PIECE_MATERIALS = ('DIAMOND', 'WATCH')
@@ -69,7 +69,7 @@ def group_table(title, label, groups):
 @report('stock_now', _lazy('Güncel Stok Raporu'), 'assets', dated=False, permission=PROFIT,
         description=_lazy('Eldeki ürünler, gram, has ve maliyet değeri'))
 def stock_now(ctx):
-    rows = stock_rows(ctx.store)
+    rows = ctx.narrow(stock_rows(ctx.store), material_name=_('Malzeme'), category=_('Kategori'))
     gold = [row for row in rows if row['material'] == 'GOLD']
     return Report(
         cards=[Card(_('Ürün Çeşidi'), len(rows), 'int'), Card(_('Altın'), total(gold, 'gram'), 'gram'),
@@ -95,7 +95,7 @@ def moved(field, direction, when=Q()):
     return Sum(Case(When(when & Q(direction=direction), then=F(field)), default=0, output_field=output))
 
 
-@report('stock_period', _lazy('Dönem Stok Raporu'), 'assets',
+@report('stock_period', _lazy('Dönem Stok Hareketi'), 'assets',
         description=_lazy('Dönem başı, giren, çıkan ve dönem sonu stok'))
 def stock_period(ctx):
     since, until = ctx.bounds
@@ -115,10 +115,24 @@ def stock_period(ctx):
         rows.append({'product': line['product__name'], 'category': line['product__category__name'] or _('Kategorisiz'),
                      **row, 'close_piece': row['open_piece'] + row['in_piece'] - row['out_piece'],
                      'close_gram': row['open_gram'] + row['in_gram'] - row['out_gram']})
+    rows = ctx.narrow(rows, category=_('Kategori'), product=_('Ürün'))
+    groups = {}
+    for row in rows:
+        line = groups.setdefault(row['category'], {'category': row['category'], **dict.fromkeys(
+            ('in_piece', 'out_piece', 'net_piece'), 0), **dict.fromkeys(('in_gram', 'out_gram', 'net_gram'), ZERO)})
+        for unit in ('piece', 'gram'):
+            line[f'in_{unit}'] += row[f'in_{unit}']
+            line[f'out_{unit}'] += row[f'out_{unit}']
+            line[f'net_{unit}'] += row[f'in_{unit}'] - row[f'out_{unit}']
     return Report(
         cards=[Card(_('Giren Gram'), total(rows, 'in_gram'), 'gram'), Card(_('Çıkan Gram'), total(rows, 'out_gram'), 'gram'),
                Card(_('Giren Adet'), total(rows, 'in_piece'), 'int'), Card(_('Çıkan Adet'), total(rows, 'out_piece'), 'int')],
-        tables=[Table(_('Ürünler'), [
+        tables=[Table(_('Kategorilere Göre'), [
+            Column('category', _('Kategori')), Column('in_piece', _('Giren Adet'), 'int', True),
+            Column('in_gram', _('Giren Gram'), 'gram', True), Column('out_piece', _('Çıkan Adet'), 'int', True),
+            Column('out_gram', _('Çıkan Gram'), 'gram', True), Column('net_piece', _('Net Adet'), 'int', True),
+            Column('net_gram', _('Net Gram'), 'gram', True)], list(groups.values())),
+            Table(_('Ürünler'), [
             Column('product', _('Ürün')), Column('category', _('Kategori')),
             Column('open_piece', _('Dönem Başı Adet'), 'int', True), Column('in_piece', _('Giren Adet'), 'int', True),
             Column('out_piece', _('Çıkan Adet'), 'int', True), Column('close_piece', _('Dönem Sonu Adet'), 'int', True),
@@ -154,11 +168,32 @@ def stock_moves(ctx):
         notes=[_('En yeni 5000 hareket gösterilir.')] if len(rows) == MAX_ROWS else [])
 
 
+def shelf_cards(ctx, rows):
+    """Pırlanta ve saat: maliyet, satış değeri ve ikisi de bilinen ürünlerde beklenen kâr."""
+    for row in rows:
+        price = ctx.in_primary(dec(row.get('price')) * row['piece'], row.get('code') or ctx.currency) if row.get('price') else None
+        row['value'] = price
+        row['expected'] = price - row['cost'] if price is not None and row['cost'] is not None else None
+    known = [row for row in rows if row['expected'] is not None]
+    cards = [Card(_('Toplam Maliyet'), total(rows, 'cost')), Card(_('Toplam Satış Değeri'), total(rows, 'value')),
+             Card(_('Beklenen Kâr'), total(known, 'expected')),
+             Card(_('Beklenen Kâr %'), ratio(total(known, 'expected'), total(known, 'value')), 'pct')]
+    notes = [_('Beklenen kâr, etiketteki satış fiyatı ile maliyetin farkıdır; KDV düşülmemiştir.')]
+    if len(known) < len(rows):
+        notes.append(_('%(count)s üründe maliyet ya da satış fiyatı yok; beklenen kâra girmez.') % {'count': len(rows) - len(known)})
+    return cards, notes
+
+
+def shelf_columns():
+    return [Column('piece', _('Adet'), 'int', True), Column('cost', _('Maliyet'), 'money', True),
+            Column('value', _('Satış Değeri'), 'money', True), Column('expected', _('Beklenen Kâr'), 'money', True)]
+
+
 def detail_of(product, name):
     return getattr(product, name, None)
 
 
-@report('stock_diamond', _lazy('Pırlanta Stok Raporu'), 'assets', dated=False, permission=PROFIT,
+@report('stock_diamond', _lazy('Pırlanta Raporu'), 'assets', dated=False, permission=PROFIT,
         description=_lazy('Karat, renk, berraklık ve sertifika ile pırlantalar'))
 def stock_diamond(ctx):
     rows = stock_rows(ctx.store, product__material_type='DIAMOND')
@@ -170,17 +205,18 @@ def stock_diamond(ctx):
                 certificate=' '.join(filter(None, (
                     detail.get_certificate_lab_display() if detail.certificate_lab not in (None, '', 'NONE') else '',
                     detail.certificate_no))), price=detail.sale_price, code=detail.sale_currency)
+    cards, notes = shelf_cards(ctx, rows)
     return Report(
-        cards=[Card(_('Adet'), total(rows, 'piece'), 'int'), Card(_('Maliyet Değeri'), total(rows, 'cost'))],
+        cards=[Card(_('Tezgahta (adet)'), total(rows, 'piece'), 'int'),
+               Card(_('Toplam Karat'), sum((dec(row.get('carat')) * row['piece'] for row in rows), ZERO), 'fx'), *cards],
         tables=[Table(_('Pırlantalar'), [
             Column('product', _('Ürün')), Column('barcode', _('Barkod')), Column('carat', _('Karat (ct)'), 'fx'),
             Column('quality', _('Kesim / Renk / Berraklık')), Column('certificate', _('Sertifika')),
-            Column('piece', _('Adet'), 'int', True), Column('cost', _('Maliyet Değeri'), 'money', True),
-            Column('price', _('Satış Fiyatı'), 'fx'), Column('code', _('Para Birimi'))], rows)],
-        notes=unknown_cost_note(rows))
+            *shelf_columns()], rows)],
+        notes=notes)
 
 
-@report('stock_watch', _lazy('Saat Stok Raporu'), 'assets', dated=False, permission=PROFIT,
+@report('stock_watch', _lazy('Saat Raporu'), 'assets', dated=False, permission=PROFIT,
         description=_lazy('Marka, model, referans ve seri no ile saatler'))
 def stock_watch(ctx):
     rows = stock_rows(ctx.store, product__material_type='WATCH')
@@ -190,11 +226,11 @@ def stock_watch(ctx):
             row.update(brand=str(detail.brand or ''), model=detail.model_name, reference=detail.reference_no,
                        serial=detail.serial_no, condition=detail.get_condition_display() if detail.condition else '',
                        price=detail.sale_price, code=detail.sale_currency)
+    cards, notes = shelf_cards(ctx, rows)
     return Report(
-        cards=[Card(_('Adet'), total(rows, 'piece'), 'int'), Card(_('Maliyet Değeri'), total(rows, 'cost'))],
+        cards=[Card(_('Tezgahta (adet)'), total(rows, 'piece'), 'int'), *cards],
         tables=[Table(_('Saatler'), [
             Column('product', _('Ürün')), Column('brand', _('Marka')), Column('model', _('Model')),
             Column('reference', _('Referans No')), Column('serial', _('Seri No')), Column('condition', _('Durum')),
-            Column('piece', _('Adet'), 'int', True), Column('cost', _('Maliyet Değeri'), 'money', True),
-            Column('price', _('Satış Fiyatı'), 'fx'), Column('code', _('Para Birimi'))], rows)],
-        notes=unknown_cost_note(rows))
+            *shelf_columns()], rows)],
+        notes=notes)

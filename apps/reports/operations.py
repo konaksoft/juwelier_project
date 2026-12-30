@@ -32,9 +32,10 @@ def process_columns():
             Column('hs', _('Has'), 'has'), Column('vat', _('KDV'), 'money'), Column('amount', _('Tutar'), 'money')]
 
 
-@report('processes', _lazy('İşlem Listesi'), 'operations', description=_lazy('Dönemdeki bütün satış, alış ve iadeler'))
+@report('processes', _lazy('İşlem Raporu'), 'operations', description=_lazy('Dönemdeki bütün satış, alış ve iadeler'))
 def processes(ctx):
-    rows = [process_row(p) for p in goods(ctx).order_by('-date')]
+    rows = ctx.narrow([process_row(p) for p in goods(ctx).order_by('-date')],
+                      kind=_('İşlem Türü'), channel=_('Kanal'), category=_('Kategori'), employee=_('Personel'))
     groups = {}
     for row in rows:
         line = groups.setdefault((row['kind'], row['channel']), {
@@ -44,8 +45,10 @@ def processes(ctx):
         for key in ('gram', 'hs', 'vat', 'amount'):
             line[key] += row[key]
     return Report(
-        cards=[Card(_('İşlem Satırı'), len(rows), 'int'),
-               Card(_('İşlem Sayısı'), len({row['no'] for row in rows if row['no']}), 'int')],
+        cards=[Card(_('Ürün Satırı'), len(rows), 'int'),
+               Card(_('İşlem Sayısı'), len({row['no'] for row in rows if row['no']}), 'int'),
+               *[Card(kind, sum((g['amount'] for g in groups.values() if g['kind'] == kind), ZERO))
+                 for kind in dict.fromkeys(g['kind'] for g in groups.values())]],
         tables=[Table(_('Türlere Göre'), [
             Column('kind', _('İşlem Türü')), Column('channel', _('Kanal')), Column('count', _('Adet'), 'int'),
             Column('gram', _('Gram'), 'gram'), Column('hs', _('Has'), 'has'), Column('vat', _('KDV'), 'money'),
@@ -55,7 +58,8 @@ def processes(ctx):
 
 @report('purchases', _lazy('Ürün Alış Raporu'), 'operations', description=_lazy('Alınan ürünler, gram ve has karşılığı'))
 def purchases(ctx):
-    rows = [process_row(p) for p in goods(ctx).filter(transaction_type='PURCHASE').order_by('-date')]
+    rows = ctx.narrow([process_row(p) for p in goods(ctx).filter(transaction_type='PURCHASE').order_by('-date')],
+                      category=_('Kategori'), party=_('Müşteri / Tedarikçi'), employee=_('Personel'))
     groups = {}
     for row in rows:
         line = groups.setdefault(row['product'], {'product': row['product'], 'count': 0, 'piece': 0, 'gram': ZERO,

@@ -1,0 +1,741 @@
+{% extends 'management/base.html' %}
+{% load i18n kp_i18n %}
+
+{% block header %}
+<style>
+.kp-sa {
+    --sa-bg: #f4f6fa;
+    --sa-card: #ffffff;
+    --sa-ink: #1f2937;
+    --sa-ink-soft: #475569;
+    --sa-muted: #6b7280;
+    --sa-line: #e6eaf0;
+    --sa-gold: #b8860b;
+    --sa-gold-soft: #faf3df;
+    --sa-green: #15803d;
+    --sa-green-soft: #e9f7ef;
+    --sa-red: #b91c1c;
+    --sa-red-soft: #fdeded;
+    --sa-blue: #1d4ed8;
+    --sa-blue-soft: #e9eefc;
+    --sa-amber: #b45309;
+    --sa-amber-soft: #fdf3e3;
+    --sa-radius: 13px;
+    --sa-shadow: 0 1px 2px rgba(16,24,40,.04), 0 6px 16px rgba(16,24,40,.05);
+    background: var(--sa-bg);
+    padding: 1rem 1.9rem 0;
+    color: var(--sa-ink);
+    font-family: inherit;
+}
+.kp-sa * { box-sizing: border-box; }
+.kp-sa.sa-last { padding-bottom: calc(72px + env(safe-area-inset-bottom, 0px) + 12px); }
+/* Sayfa başlığı — Müşteriler / Atölyeler sayfasındaki ölçüler. */
+.kp-sa .sa-head {
+    display: flex; align-items: center; justify-content: space-between; gap: 16px; flex-wrap: wrap;
+    padding: 1.35rem 1.5rem; margin-bottom: .9rem; background: var(--sa-card);
+    border: 1px solid var(--sa-line); border-radius: var(--sa-radius);
+}
+.kp-sa .sa-head-title { display: flex; align-items: center; flex-wrap: wrap; gap: 0 10px; min-width: 0; }
+.kp-sa .sa-head-ico {
+    width: 34px; height: 34px; flex: 0 0 34px; border-radius: 8px; display: inline-flex;
+    align-items: center; justify-content: center; background: #dbeafe; font-size: 15px;
+}
+.kp-sa .sa-head-ico i { color: var(--sa-blue); font-size: inherit; }
+.kp-sa .sa-title { font-size: 22px; line-height: 1.2; font-weight: 700; margin: 0; color: var(--sa-ink); letter-spacing: -.01em; }
+.kp-sa .sa-period {
+    font-size: 12px; font-weight: 700; color: var(--sa-blue); background: #dbeafe;
+    border-radius: 6px; padding: .18rem .55rem; font-variant-numeric: tabular-nums;
+}
+.kp-sa .sa-period:empty { display: none; }
+.kp-sa .sa-sub { flex-basis: 100%; font-size: 13px; color: var(--sa-muted); margin: 2px 0 0 44px; }
+.kp-sa .sa-exports { display: flex; gap: .4rem; flex-wrap: wrap; align-items: center; }
+.kp-sa .sa-exports .sa-exp-lbl { font-size: .78rem; color: var(--sa-muted); font-weight: 600; }
+
+/* ── Filtre çubuğu ── */
+.kp-sa .sa-filters {
+    background: var(--sa-card); border: 1px solid var(--sa-line);
+    border-radius: var(--sa-radius);
+    padding: .65rem .75rem; margin-bottom: .9rem;
+    display: flex; flex-wrap: wrap; gap: .5rem; align-items: center;
+}
+.kp-sa .sa-presets { display: flex; gap: .3rem; flex-wrap: wrap; }
+.kp-sa .sa-chip {
+    border: 1px solid var(--sa-line); background: #fff; color: var(--sa-ink-soft);
+    border-radius: 999px; padding: .34rem .8rem; font-size: .82rem; font-weight: 600;
+    cursor: pointer; transition: all .12s; white-space: nowrap;
+}
+.kp-sa .sa-chip:hover { border-color: var(--sa-blue); color: var(--sa-blue); }
+.kp-sa .sa-chip.active { background: var(--sa-blue); border-color: var(--sa-blue); color: #fff; }
+.kp-sa .sa-select, .kp-sa .sa-date {
+    border: 1px solid var(--sa-line); border-radius: 9px; padding: .34rem .55rem;
+    font-size: .82rem; color: var(--sa-ink); background: #fff; max-width: 100%;
+}
+.kp-sa .sa-filters-body { display: flex; flex: 1 1 auto; flex-wrap: wrap; gap: .5rem; align-items: center; }
+.kp-sa .sa-filter-spacer { flex: 1 1 auto; }
+.kp-sa .sa-custom { display: none; gap: .4rem; align-items: center; flex-wrap: wrap; }
+.kp-sa .sa-custom.show { display: flex; }
+.kp-sa .sa-toggle-filters { display: none; }
+
+/* ── Özet kartlar ── */
+.kp-sa .sa-cards {
+    display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: .7rem; margin-bottom: 1rem;
+}
+.kp-sa .sa-cardx {
+    background: var(--sa-card); border: 1px solid var(--sa-line); border-radius: var(--sa-radius);
+    padding: .8rem .95rem; display: flex; flex-direction: column; gap: .22rem; min-width: 0;
+}
+.kp-sa .sa-cardx .sa-card-lbl {
+    font-size: .8rem; color: var(--sa-ink-soft); font-weight: 600; display: flex;
+    align-items: center; gap: .45rem;
+}
+.kp-sa .sa-card-ico {
+    width: 24px; height: 24px; border-radius: 7px; display: inline-flex; align-items: center;
+    justify-content: center; font-size: .74rem; background: #f1f3f7; color: var(--sa-ink-soft);
+}
+.kp-sa .sa-card-ico i { color: inherit; font-size: inherit; }
+.kp-sa .sa-cardx.green .sa-card-ico { background: var(--sa-green-soft); color: var(--sa-green); }
+.kp-sa .sa-cardx.blue .sa-card-ico { background: var(--sa-blue-soft); color: var(--sa-blue); }
+.kp-sa .sa-cardx.red .sa-card-ico { background: var(--sa-red-soft); color: var(--sa-red); }
+.kp-sa .sa-cardx.gold .sa-card-ico { background: var(--sa-gold-soft); color: var(--sa-gold); }
+.kp-sa .sa-card-val {
+    font-size: 1.32rem; font-weight: 700; color: var(--sa-ink); line-height: 1.25;
+    font-variant-numeric: tabular-nums; overflow-wrap: anywhere;
+}
+.kp-sa .sa-card-val.small { font-size: 1.08rem; }
+.kp-sa .sa-cardx.neg .sa-card-val { color: var(--sa-red); }
+.kp-sa .sa-card-val .sa-unit { font-size: .78rem; color: var(--sa-muted); font-weight: 600; margin-left: .2rem; }
+.kp-sa .sa-card-note { font-size: .77rem; color: var(--sa-muted); line-height: 1.45; }
+.kp-sa .sa-card-note b { color: var(--sa-ink-soft); font-weight: 600; font-variant-numeric: tabular-nums; }
+
+/* ── Panel (tablo/timeline ortak) ── */
+.kp-sa .sa-panel {
+    background: var(--sa-card); border: 1px solid var(--sa-line);
+    border-radius: var(--sa-radius);
+    margin-bottom: 1rem; overflow: hidden;
+}
+.kp-sa .sa-panel-head {
+    padding: .65rem .85rem; border-bottom: 1px solid var(--sa-line);
+    font-weight: 700; font-size: .92rem; display: flex; align-items: center;
+    gap: .45rem; color: var(--sa-ink);
+}
+.kp-sa .sa-panel-head .sa-count {
+    margin-left: auto; font-size: .76rem; font-weight: 600; color: var(--sa-muted);
+}
+
+/* ── Personel tablosu ── */
+.kp-sa .sa-table { width: 100%; border-collapse: collapse; font-size: .86rem; font-variant-numeric: tabular-nums; }
+.kp-sa .sa-table th {
+    text-align: right; padding: .5rem .7rem; color: var(--sa-muted); font-weight: 600;
+    font-size: .78rem; background: #f8fafc;
+    border-bottom: 1px solid var(--sa-line); white-space: nowrap;
+}
+.kp-sa .sa-table th.l, .kp-sa .sa-table td.l { text-align: left; }
+.kp-sa .sa-table td {
+    padding: .55rem .7rem; border-bottom: 1px solid var(--sa-line); text-align: right;
+    color: var(--sa-ink-soft); white-space: nowrap;
+}
+.kp-sa .sa-table tr:last-child td { border-bottom: none; }
+.kp-sa .sa-table tr:hover td { background: #fafbfd; }
+.kp-sa .sa-emp-name { font-weight: 600; color: var(--sa-ink); }
+.kp-sa .sa-badge {
+    display: inline-block; padding: .12rem .5rem; border-radius: 999px;
+    font-size: .76rem; font-weight: 700;
+}
+.kp-sa .sa-foot {
+    padding: .55rem .85rem; font-size: .78rem; color: var(--sa-muted);
+    border-top: 1px solid var(--sa-line); background: #fbfcfe; line-height: 1.5;
+}
+.kp-sa .sa-table tfoot td { font-weight: 700; color: var(--sa-ink); background: #f8fafc; border-bottom: none; }
+.kp-sa .sa-table .in { color: var(--sa-green); }
+.kp-sa .sa-table .out { color: var(--sa-red); }
+.kp-sa .sa-table .net { font-weight: 700; color: var(--sa-ink); }
+.kp-sa .sa-table .net.neg { color: var(--sa-red); }
+.kp-sa .sa-badge.zero { background: #f1f3f7; color: var(--sa-muted); }
+.kp-sa .sa-badge.cancel { background: var(--sa-red-soft); color: var(--sa-red); }
+.kp-sa .sa-link {
+    color: var(--sa-blue); cursor: pointer; font-weight: 600; font-size: .8rem;
+    background: none; border: none; padding: 0;
+}
+.kp-sa .sa-link:hover { text-decoration: underline; }
+
+/* ── İşlem akışı ── */
+.kp-sa .sa-tl-day, .kp-sa-modal .sa-tl-day {
+    padding: .42rem .95rem; background: #f8fafc; border-bottom: 1px solid var(--sa-line);
+    font-size: .78rem; font-weight: 700; color: var(--sa-ink-soft);
+}
+.kp-sa .sa-tl-item, .kp-sa-modal .sa-tl-item {
+    padding: .62rem .95rem; border-bottom: 1px solid var(--sa-line);
+    display: grid; grid-template-columns: 52px 150px minmax(0, 1fr) auto; gap: .8rem; align-items: center;
+}
+.kp-sa .sa-tl-item:last-child { border-bottom: none; }
+.sa-tl-time { font-weight: 600; color: var(--sa-ink-soft); font-size: .86rem; font-variant-numeric: tabular-nums; }
+.sa-tl-kind {
+    justify-self: start; font-size: .76rem; font-weight: 700; padding: .2rem .55rem; border-radius: 7px;
+    background: #f1f3f7; color: var(--sa-ink-soft); line-height: 1.3;
+}
+.sa-tl-kind.SALE { background: var(--sa-green-soft); color: var(--sa-green); }
+.sa-tl-kind.PURCHASE { background: var(--sa-blue-soft); color: var(--sa-blue); }
+.sa-tl-kind.RETURN { background: var(--sa-amber-soft); color: var(--sa-amber); }
+.sa-tl-kind.sev-high { background: var(--sa-red-soft); color: var(--sa-red); }
+.sa-tl-kind.sev-medium { background: var(--sa-amber-soft); color: var(--sa-amber); }
+.sa-tl-main { min-width: 0; }
+.sa-tl-l1 { font-size: .9rem; color: var(--sa-ink); font-weight: 600; overflow-wrap: anywhere; }
+.sa-tl-l1 .sa-tl-bar { font-weight: 500; font-size: .78rem; color: var(--sa-muted); font-variant-numeric: tabular-nums; margin-left: .3rem; }
+.sa-tl-l2 { font-size: .8rem; color: var(--sa-muted); margin-top: .12rem; overflow-wrap: anywhere; }
+.sa-tl-l2 .sa-cancel-by { color: var(--sa-red); font-weight: 600; }
+.sa-tl-tag {
+    display: inline-block; margin-left: .35rem; padding: .05rem .42rem; border-radius: 6px;
+    font-size: .72rem; font-weight: 600; background: var(--sa-amber-soft); color: var(--sa-amber);
+}
+.sa-tl-right { text-align: right; white-space: nowrap; }
+.sa-tl-amt { font-weight: 700; color: var(--sa-ink); font-size: .95rem; font-variant-numeric: tabular-nums; }
+.sa-tl-status {
+    font-size: .74rem; font-weight: 700; padding: .1rem .5rem; border-radius: 999px;
+    display: inline-block; margin-top: .15rem; background: #f1f3f7; color: var(--sa-ink-soft);
+}
+.sa-tl-status.cancel { background: var(--sa-red-soft); color: var(--sa-red); }
+.sa-tl-item.is-cancel { background: #fffafa; }
+.kp-sa .sa-tl-item.sa-risk { grid-template-columns: 70px minmax(0, 1fr) auto; }
+.sa-risk .sa-tl-main, .sa-risk .sa-tl-right { grid-row: auto !important; grid-column: auto !important; }
+.sa-tl-item.is-cancel .sa-tl-amt { color: var(--sa-muted); text-decoration: line-through; }
+
+/* ── Kasa / Stok ── */
+.kp-sa .sa-duo { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 1fr); gap: 1rem; align-items: start; }
+.kp-sa .sa-mini-grid, .kp-sa-modal .sa-mini-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: .6rem; }
+.kp-sa .sa-mini, .kp-sa-modal .sa-mini {
+    background: var(--sa-card); border: 1px solid var(--sa-line);
+    border-radius: 10px; padding: .65rem .8rem; min-width: 0;
+}
+.sa-mini h4 { font-size: .82rem; margin: 0 0 .4rem; color: var(--sa-ink); font-weight: 700; }
+.sa-mini .sa-io { display: flex; justify-content: space-between; gap: .6rem; font-size: .84rem; padding: .14rem 0; font-variant-numeric: tabular-nums; }
+.sa-mini .sa-io span.k { color: var(--sa-muted); }
+.kp-sa-modal .sa-card-val { font-size: 1.1rem; font-weight: 700; color: var(--sa-ink); }
+
+/* ── Yardımcılar ── */
+.kp-sa .sa-empty { padding: 1.6rem; text-align: center; color: var(--sa-muted); font-size: .86rem; }
+.kp-sa .sa-loading { padding: 1.6rem; text-align: center; color: var(--sa-muted); font-size: .85rem; }
+.kp-sa .sa-loadmore {
+    display: block; width: 100%; padding: .6rem; background: #fff; border: none;
+    border-top: 1px solid var(--sa-line); color: var(--sa-blue); font-weight: 600;
+    cursor: pointer; font-size: .85rem;
+}
+.kp-sa .sa-loadmore:hover { background: #f7f9fc; }
+.kp-sa .sa-loadmore[disabled] { color: var(--sa-muted); cursor: default; background: #fafbfd; }
+.kp-sa .sa-cards-mobile-lbl { display: none; }
+
+/* ── Modal (personel detay) ── */
+.kp-sa-modal {
+    --sa-card: #fff; --sa-ink: #1f2937; --sa-ink-soft: #475569; --sa-muted: #6b7280; --sa-line: #e6eaf0;
+    --sa-green: #15803d; --sa-green-soft: #e9f7ef; --sa-red: #b91c1c; --sa-red-soft: #fdeded;
+    --sa-blue: #1d4ed8; --sa-blue-soft: #e9eefc; --sa-amber: #b45309; --sa-amber-soft: #fdf3e3;
+    position: fixed; inset: 0; background: rgba(15,23,42,.45); z-index: 1090;
+    display: none; align-items: flex-start; justify-content: center; padding: 4vh 1rem;
+}
+.kp-sa-modal.show { display: flex; }
+.kp-sa-modal .sa-modal-box {
+    background: #fff; border-radius: 14px; width: 100%; max-width: 860px;
+    max-height: 88vh; overflow: auto; box-shadow: 0 20px 50px rgba(0,0,0,.25);
+}
+.kp-sa-modal .sa-modal-head {
+    display: flex; align-items: center; gap: .5rem; padding: .8rem 1rem;
+    border-bottom: 1px solid var(--sa-line); position: sticky; top: 0; background: #fff;
+}
+.kp-sa-modal .sa-modal-head h3 { margin: 0; font-size: 1rem; font-weight: 700; color: var(--sa-ink); }
+.kp-sa-modal .sa-modal-close {
+    margin-left: auto; border: none; background: #f1f3f7; width: 30px; height: 30px;
+    border-radius: 8px; cursor: pointer; color: var(--sa-ink-soft); font-size: 1rem;
+}
+.kp-sa-modal .sa-modal-body { padding: .9rem 1rem; }
+
+/* ── Tablet / Mobil ── */
+@media (max-width: 991px) {
+    .kp-sa .sa-cards { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .kp-sa .sa-duo { grid-template-columns: minmax(0, 1fr); gap: 0; }
+}
+@media (max-width: 767px) {
+    .kp-sa { padding: .8rem .75rem 0; }
+    .kp-sa .sa-head { padding: 1rem; }
+    .kp-sa .sa-sub { margin-left: 0; margin-top: .4rem; }
+    .kp-sa .sa-cards { gap: .5rem; }
+    .kp-sa .sa-cardx { padding: .65rem .7rem; }
+    .kp-sa .sa-card-val, .kp-sa .sa-card-val.small { font-size: 1rem; }
+    .kp-sa .sa-filter-spacer { display: none; }
+    .kp-sa .sa-select { flex: 1 1 45%; }
+    .kp-sa .sa-toggle-filters {
+        display: inline-flex; align-items: center; gap: .35rem;
+        border: 1px solid var(--sa-line); background: #fff; border-radius: 9px;
+        padding: .34rem .7rem; font-size: .82rem; font-weight: 600; color: var(--sa-ink-soft);
+    }
+    .kp-sa .sa-filters-body { display: none; width: 100%; flex-wrap: wrap; gap: .5rem; }
+    .kp-sa .sa-filters-body.show { display: flex; }
+    /* Personel tablosu → kart görünümü */
+    .kp-sa .sa-table thead { display: none; }
+    .kp-sa .sa-table, .kp-sa .sa-table tbody, .kp-sa .sa-table tr, .kp-sa .sa-table td { display: block; width: 100%; }
+    .kp-sa .sa-table tr {
+        border: 1px solid var(--sa-line); border-radius: 11px; margin: .55rem .6rem;
+        padding: .3rem .2rem; background: #fff; width: auto;
+    }
+    .kp-sa .sa-table td {
+        display: flex; justify-content: space-between; align-items: center;
+        text-align: right; border-bottom: 1px dashed var(--sa-line); padding: .4rem .7rem;
+    }
+    .kp-sa .sa-table td:last-child { border-bottom: none; }
+    .kp-sa .sa-table td.l { text-align: left; }
+    .kp-sa .sa-cards-mobile-lbl {
+        display: inline; color: var(--sa-muted); font-size: .78rem; font-weight: 600;
+    }
+    .kp-sa .sa-tl-item, .kp-sa-modal .sa-tl-item { grid-template-columns: 46px minmax(0, 1fr) auto; gap: .3rem .6rem; }
+    .sa-tl-item .sa-tl-main { grid-column: 2 / -1; grid-row: 2; }
+    .sa-tl-item .sa-tl-right { grid-column: 3; grid-row: 1; }
+}
+
+/* ── Finansal işlem izleri ── */
+.kp-sa .ft-tools { margin-left: auto; display: flex; gap: .5rem; align-items: center; flex-wrap: wrap; }
+.kp-sa .ft-tools label { font-size: .8rem; font-weight: 600; display: flex; align-items: center; gap: .35rem; cursor: pointer; color: var(--sa-ink-soft); margin: 0; }
+.kp-sa .ft-warn { font-size: .76rem; font-weight: 700; padding: .15rem .55rem; border-radius: 99px; background: var(--sa-amber-soft); color: var(--sa-amber); }
+.kp-sa #ftFilters { padding: .75rem .95rem; border-bottom: 1px solid var(--sa-line); gap: .5rem; flex-wrap: wrap; background: #fbfcfe; }
+.kp-sa #ftFilters > * { flex: 1 1 170px; max-width: 230px; }
+.kp-sa .ft-scroll { overflow: auto; max-height: 620px; }
+.kp-sa .ft-table th { position: sticky; top: 0; z-index: 1; vertical-align: bottom; line-height: 1.3; }
+.kp-sa .ft-table th small, .kp-sa .ft-table td small { display: block; font-size: .74rem; font-weight: 500; color: var(--sa-muted); }
+.kp-sa .ft-table td { line-height: 1.35; }
+.kp-sa .ft-table td.ft-prod { white-space: normal; min-width: 130px; color: var(--sa-ink); font-weight: 600; }
+@media (max-width: 767px) {
+    /* Bu tablo kart görünümüne dönmez; yatay kaydırılır. */
+    .kp-sa .ft-table { display: table; min-width: 1180px; }
+    .kp-sa .ft-table thead { display: table-header-group; }
+    .kp-sa .ft-table tbody { display: table-row-group; }
+    .kp-sa .ft-table tr { display: table-row; }
+    .kp-sa .ft-table td { display: table-cell; width: auto; border-bottom: 1px solid var(--sa-line); }
+    .kp-sa .ft-tools { margin-left: 0; width: 100%; }
+}
+/* Almanya eki */
+.kp-sa a.sa-chip { text-decoration: none; }
+.kp-sa .sa-chip.off { opacity: .6; }
+.kp-sa .ft-table .neg { color: var(--sa-red); }
+.kp-sa .ft-table .pos { color: var(--sa-green); }
+.kp-sa .ft-status { font-size: .76rem; font-weight: 600; padding: 2px 8px; border-radius: 99px; background: var(--sa-green-soft); color: var(--sa-green); }
+.kp-sa .ft-status.canceled { background: var(--sa-red-soft); color: var(--sa-red); }
+.kp-sa .ft-status.missing { background: var(--sa-amber-soft); color: var(--sa-amber); }
+.kp-sa .ft-flag { color: var(--sa-amber); margin-left: 5px; }
+.kp-sa-modal .sa-empty, .kp-sa-modal .sa-loading { padding: 1.6rem; text-align: center; color: var(--sa-muted); font-size: .86rem; }
+@media (max-width: 767px) {
+    .kp-sa .sa-table tr:hover td { background: transparent; }
+    .kp-sa .ft-table { min-width: 1080px; }
+    .kp-sa-modal .sa-mini-grid { grid-template-columns: minmax(0, 1fr) !important; }
+}
+</style>
+{% endblock header %}
+
+{% block body %}
+<div class="kp-sa" id="saRoot">
+
+    <div class="sa-head">
+        <div class="sa-head-title">
+            <span class="sa-head-ico" aria-hidden="true"><i class="fa-solid fa-chart-line"></i></span>
+            <h1 class="sa-title">{% trans "Mağaza Aktivitesi" %}</h1>
+            <span class="sa-period" id="saPeriod"></span>
+            <p class="sa-sub">{% trans "Kim ne işlem yaptı, kasaya ve stoğa ne girdi, ne çıktı." %}</p>
+        </div>
+        <div class="sa-exports">
+            <span class="sa-exp-lbl">{% trans "Excel:" %}</span>
+            <a class="sa-chip" data-export="{% url 'reports:activity_export' 'staff' 'xlsx' %}" href="#"><i class="fa-solid fa-download"></i> {% trans "Personel" %}</a>
+            <a class="sa-chip" data-export="{% url 'reports:activity_export' 'timeline' 'xlsx' %}" href="#"><i class="fa-solid fa-download"></i> {% trans "İşlemler" %}</a>
+            <a class="sa-chip" data-export="{% url 'reports:activity_export' 'risks' 'xlsx' %}" href="#"><i class="fa-solid fa-download"></i> {% trans "Uyarılar" %}</a>
+            <span class="sa-exp-lbl">{% trans "PDF:" %}</span>
+            <a class="sa-chip" data-export="{% url 'reports:activity_export' 'staff' 'pdf' %}" href="#" target="_blank" rel="noopener"><i class="fa-solid fa-file-pdf"></i> {% trans "Personel" %}</a>
+            <a class="sa-chip" data-export="{% url 'reports:activity_export' 'timeline' 'pdf' %}" href="#" target="_blank" rel="noopener"><i class="fa-solid fa-file-pdf"></i> {% trans "İşlemler" %}</a>
+        </div>
+    </div>
+
+    <div class="sa-filters">
+        <button type="button" class="sa-toggle-filters" id="saToggleFilters"><i class="fa-solid fa-sliders"></i> {% trans "Filtreler" %}</button>
+        <div class="sa-filters-body show" id="saFiltersBody">
+            <div class="sa-presets" id="saPresets">
+                <button type="button" class="sa-chip active" data-preset="today">{% trans "Bugün" %}</button>
+                <button type="button" class="sa-chip" data-preset="yesterday">{% trans "Dün" %}</button>
+                <button type="button" class="sa-chip" data-preset="week">{% trans "Bu Hafta" %}</button>
+                <button type="button" class="sa-chip" data-preset="month">{% trans "Bu Ay" %}</button>
+                <button type="button" class="sa-chip" data-preset="custom">{% trans "Tarih Seç" %}</button>
+            </div>
+            <div class="sa-custom" id="saCustom">
+                <input type="date" class="sa-date" id="saDateFrom" aria-label="{% trans 'Başlangıç tarihi' %}">
+                <span style="color:var(--sa-muted);">—</span>
+                <input type="date" class="sa-date" id="saDateTo" aria-label="{% trans 'Bitiş tarihi' %}">
+            </div>
+            <div class="sa-filter-spacer"></div>
+            {% if stores|length > 1 %}
+            <select class="sa-select" id="saStore" aria-label="{% trans 'Mağaza' %}">
+                {% for item in stores %}<option value="{{ item.pk }}"{% if item.pk == store.pk %} selected{% endif %}>{{ item.title }}</option>{% endfor %}
+            </select>
+            {% endif %}
+            <select class="sa-select" id="saEmployee" aria-label="{% trans 'Personel' %}"><option value="">{% trans "Tüm Personel" %}</option></select>
+            <select class="sa-select" id="saProcessType" aria-label="{% trans 'İşlem Tipi' %}">
+                <option value="">{% trans "Tüm İşlem Türleri" %}</option>
+                {% for code, name in channels %}<option value="{{ code }}">{{ name }}</option>{% endfor %}
+            </select>
+        </div>
+    </div>
+
+    <div class="sa-cards" id="saCards"><div class="sa-loading" style="grid-column:1/-1;">{% trans "Yükleniyor…" %}</div></div>
+
+    <div class="sa-panel" id="saRiskPanel" style="display:none;">
+        <div class="sa-panel-head">
+            <i class="fa-solid fa-triangle-exclamation" style="color:var(--sa-amber);"></i> {% trans "Dikkat Edilecek Hareketler" %}
+            <span class="sa-count" id="saRiskCount"></span>
+        </div>
+        <div id="saRiskWrap" style="max-height:420px;overflow:auto;"></div>
+    </div>
+
+    <div class="sa-panel">
+        <div class="sa-panel-head">
+            <i class="fa-solid fa-users" style="color:var(--sa-blue);"></i> {% trans "Personel" %}
+            <span class="sa-count" id="saStaffCount"></span>
+        </div>
+        <div id="saStaffWrap"><div class="sa-loading">{% trans "Yükleniyor…" %}</div></div>
+        <div class="sa-foot">{% trans "Satış KDV hariçtir. Satış, alış ve iptal işlemi yapan personele; tahsilat ödemeyi giren personele, o kayıtlı değilse fişin personeline yazılır." %}</div>
+    </div>
+
+    <div class="sa-duo" id="saMini"></div>
+
+    <div class="sa-panel">
+        <div class="sa-panel-head">
+            <i class="fa-solid fa-list-ul" style="color:var(--sa-blue);"></i> {% trans "İşlem Akışı" %}
+            <span class="sa-count" id="saTlCount"></span>
+        </div>
+        <div id="saTimeline"><div class="sa-loading">{% trans "Yükleniyor…" %}</div></div>
+        <button type="button" class="sa-loadmore" id="saLoadMore" style="display:none;">{% trans "Daha fazla göster" %}</button>
+    </div>
+</div>
+
+<div class="kp-sa-modal" id="saModal" role="dialog" aria-modal="true" aria-labelledby="saModalTitle">
+    <div class="sa-modal-box">
+        <div class="sa-modal-head">
+            <i class="fa-solid fa-user" style="color:var(--sa-blue);"></i>
+            <h3 id="saModalTitle">{% trans "Personel Detayı" %}</h3>
+            <button type="button" class="sa-modal-close" id="saModalClose" aria-label="{% trans 'Kapat' %}">&times;</button>
+        </div>
+        <div class="sa-modal-body" id="saModalBody"></div>
+    </div>
+</div>
+
+<div class="kp-sa sa-last" style="padding-top:0;">
+{% if can_trail %}
+  <div class="sa-panel" id="ftPanel">
+    <div class="sa-panel-head" style="flex-wrap:wrap;">
+      <i class="fa-solid fa-file-invoice-dollar" style="color:var(--sa-blue);"></i> {% trans "Finansal İşlem İzleri" %}
+      <span id="ftCount" style="font-size:.78rem;font-weight:600;color:var(--sa-muted);"></span>
+      <span id="ftBadge" class="ft-warn" style="display:none;"></span>
+      <div class="ft-tools">
+        <label><input type="checkbox" id="ftCheck"> {% trans "Yalnız kontrol edilecekler" %}</label>
+        <button type="button" class="sa-chip" id="ftToggle"><i class="fa-solid fa-filter"></i> {% trans "Süz" %}</button>
+        <a class="sa-chip" data-trail="{% url 'reports:activity_export' 'trail' 'xlsx' %}" href="#"><i class="fa-solid fa-file-excel"></i> Excel</a>
+        <a class="sa-chip" data-trail="{% url 'reports:activity_export' 'trail' 'pdf' %}" href="#" target="_blank" rel="noopener"><i class="fa-solid fa-file-pdf"></i> PDF</a>
+      </div>
+    </div>
+    <div id="ftFilters" style="display:none;">
+      <input type="text" id="ftSearch" class="form-control form-control-sm" placeholder="{% trans 'Fiş no veya ürün ara' %}">
+      <select id="ftProduct" class="form-select form-select-sm" aria-label="{% trans 'Ürün' %}"><option value="">{% trans "Tüm Ürünler" %}</option></select>
+      <select id="ftStatus" class="form-select form-select-sm" aria-label="{% trans 'Durum' %}">
+        <option value="">{% trans "Tüm durumlar" %}</option>
+        <option value="completed">{% trans "Tamamlandı" %}</option>
+        <option value="missing">{% trans "Maliyeti eksik" %}</option>
+        <option value="canceled">{% trans "İptal edildi" %}</option>
+      </select>
+    </div>
+    <div class="ft-scroll">
+      <table class="sa-table ft-table">
+        <thead><tr>
+          <th class="l">{% trans "Tarih" %}<small>{% trans "personel" %}</small></th>
+          <th class="l">{% trans "Fiş No" %}<small>{% trans "ekran" %}</small></th>
+          <th class="l">{% trans "Tür" %}</th><th class="l">{% trans "Ürün" %}</th>
+          <th>{% trans "Miktar" %}<small>{% trans "adet / gram" %}</small></th>
+          <th>{% trans "Tutar" %}<small><span class="sa-sym"></span> / HAS</small></th>
+          <th>{% trans "İşlem Kuru" %}<small><span class="sa-sym"></span> / HAS</small></th>
+          <th>{% trans "Maliyet" %}<small><span class="sa-sym"></span> / HAS</small></th>
+          <th>{% trans "Kâr" %}<small><span class="sa-sym"></span></small></th>
+          <th>{% trans "Kâr (HAS)" %}</th>
+          <th class="l">{% trans "Durum" %}</th>
+        </tr></thead>
+        <tbody id="ftBody"></tbody>
+      </table>
+    </div>
+    <button type="button" class="sa-loadmore" id="ftLoadMore" style="display:none;">{% trans "Daha fazla göster" %}</button>
+    <div class="sa-foot">{% trans "Kur ve maliyet işlem yapıldığı anda kaydedilen değerlerdir. Satış tutarı ve kâr KDV hariçtir. Kâr ile HAS kârı ayrı hesaplardır, toplanmaz." %}</div>
+  </div>
+{% endif %}
+</div>
+{% endblock body %}
+
+{% block footer %}
+<script>
+(function () {
+    "use strict";
+    if (!document.getElementById('saRoot')) return;
+    var URLS = {
+        data: "{% url 'reports:activity_data' %}", timeline: "{% url 'reports:activity_timeline' %}",
+        risks: "{% url 'reports:activity_risks' %}", trail: "{% url 'reports:activity_trail' %}",
+        staff: "{% url 'reports:activity_staff' 'STAFFID' %}"
+    };
+    var LOCALE = '{% kp_js_locale %}', SYM = '';
+    var $id = function (id) { return document.getElementById(id); };
+    var on = function (id, event, fn) { var el = $id(id); if (el) el.addEventListener(event, fn); };
+    var state = { preset: 'today', from: '', to: '', store: ($id('saStore') || {}).value || '', employee: '', type: '', page: 1 };
+
+    var esc = function (s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); };
+    var num = function (v) { return Number(v) || 0; };
+    var fmt = function (v, d) { return num(v).toLocaleString(LOCALE, { minimumFractionDigits: d, maximumFractionDigits: d }); };
+    var money = function (v) { return fmt(v, 2); };
+    var gram = function (v) { return fmt(v, 3); };
+    var int = function (v) { return fmt(v, 0); };
+    var loading = '<div class="sa-loading">{% tjs "Yükleniyor…" %}</div>';
+    var empty = function (text) { return '<div class="sa-empty">' + esc(text) + '</div>'; };
+
+    function query(extra) {
+        var p = new URLSearchParams();
+        if (state.preset === 'custom') { p.set('start', state.from); p.set('end', state.to); }
+        else p.set('period', state.preset);
+        ['store', 'employee', 'type'].forEach(function (k) { if (state[k]) p.set(k, state[k]); });
+        Object.keys(extra || {}).forEach(function (k) { if (extra[k]) p.set(k, extra[k]); });
+        return p.toString();
+    }
+    function getJSON(url) {
+        return fetch(url, { headers: { 'X-Requested-With': 'XMLHttpRequest' } }).then(function (r) {
+            return r.json().catch(function () { return {}; }).then(function (d) {
+                if (!r.ok || !d.result) throw new Error(d.msg || '{% tjs "Veri yüklenemedi. Sayfayı yenileyin." %}');
+                return d;
+            });
+        });
+    }
+
+    function renderCards(d) {
+        var s = d.summary, cash = d.cashbox.total, stock = d.stock;
+        var card = function (cls, ico, lbl, val, unit, note) {
+            return '<div class="sa-cardx ' + cls + '"><span class="sa-card-lbl"><span class="sa-card-ico"><i class="fa-solid ' + ico + '"></i></span>' + esc(lbl) + '</span>'
+                + '<span class="sa-card-val' + (String(val).length > 14 ? ' small' : '') + '">' + esc(val) + (unit ? '<span class="sa-unit">' + esc(unit) + '</span>' : '') + '</span>'
+                + '<span class="sa-card-note">' + note + '</span></div>';
+        };
+        var lines = function (n) { return '<b>' + int(n) + '</b> {% tjs "ürün satırı" %}'; };
+        var fx = function (text) { return text ? '<b>' + esc(text) + '</b> {% tjs "ayrıca" %}' : ''; };
+        $id('saCards').innerHTML =
+            card('green', 'fa-arrow-trend-up', '{% tjs "Satış" %}', money(s.sale), SYM, lines(s.sale_count) + ' · {% tjs "KDV hariç" %}')
+            + card('blue', 'fa-arrow-trend-down', '{% tjs "Alış" %}', money(s.purchase), SYM, lines(s.purchase_count))
+            + card('gold' + (num(cash.net) < 0 ? ' neg' : ''), 'fa-wallet', '{% tjs "Net Kasa" %}', money(cash.net), SYM,
+                '{% tjs "Giriş" %} <b>' + money(cash['in']) + '</b> · {% tjs "Çıkış" %} <b>' + money(cash.out) + '</b>')
+            + card('', 'fa-receipt', '{% tjs "Fiş Sayısı" %}', int(s.receipt_count), '', lines(s.line_count))
+            + card('', 'fa-hand-holding-dollar', '{% tjs "Alınan Nakit" %}', money(s.received), SYM, fx(s.received_fx) || '{% tjs "Mal satışı dışında alınan para" %}')
+            + card('', 'fa-money-bill-transfer', '{% tjs "Verilen Nakit" %}', money(s.paid), SYM, fx(s.paid_fx) || '{% tjs "Mal alışı dışında verilen para" %}')
+            + card('gold', 'fa-scale-balanced', '{% tjs "Stok Giriş / Çıkış" %}', gram(stock.in_gram) + ' / ' + gram(stock.out_gram), 'g', '{% tjs "Mağazalar arası transfer sayılmaz" %}')
+            + card(num(s.cancel_receipts) > 0 ? 'red' : '', 'fa-ban', '{% tjs "İptal Edilen Fiş" %}', int(s.cancel_receipts), '',
+                lines(s.cancel_count) + (num(s.return_count) ? ' · {% tjs "İade" %} <b>' + money(s.returns) + '</b> ' + esc(SYM) : ''));
+    }
+
+    var td = function (lbl, val, cls) { return '<td class="' + (cls || '') + '"><span class="sa-cards-mobile-lbl">' + esc(lbl) + '</span><span>' + val + '</span></td>'; };
+    function renderStaff(rows) {
+        $id('saStaffCount').textContent = int(rows.length) + ' {% tjs "personel" %}';
+        if (!rows.length) { $id('saStaffWrap').innerHTML = empty('{% tjs "Bu dönemde personel işlemi yok." %}'); return; }
+        var unit = ' ' + SYM, heads = ['{% tjs "Fiş" %}', '{% tjs "Satış" %}' + unit, '{% tjs "Alış" %}' + unit, '{% tjs "Tahsilat" %}' + unit, '{% tjs "İptal Fiş" %}', '{% tjs "Son İşlem" %}'];
+        $id('saStaffWrap').innerHTML = '<div style="overflow-x:auto;"><table class="sa-table"><thead><tr><th class="l">{% tjs "Personel" %}</th>'
+            + heads.map(function (h) { return '<th>' + esc(h) + '</th>'; }).join('') + '<th></th></tr></thead><tbody>' + rows.map(function (r) {
+                var cells = [int(r.receipt_count), money(r.sale), money(r.purchase), money(r.collected),
+                    '<span class="sa-badge ' + (num(r.cancel_receipts) > 0 ? 'cancel' : 'zero') + '">' + int(r.cancel_receipts) + '</span>', esc(r.last)];
+                return '<tr><td class="l"><span class="sa-emp-name">' + esc(r.name) + '</span></td>' + cells.map(function (c, i) { return td(heads[i], c); }).join('')
+                    + '<td class="l"><button type="button" class="sa-link" data-emp="' + esc(r.id) + '" data-name="' + esc(r.name) + '">{% tjs "Detay" %} <i class="fa-solid fa-chevron-right" style="font-size:.7rem;"></i></button></td></tr>';
+            }).join('') + '</tbody></table></div>';
+    }
+
+    function renderMini(cb, stock) {
+        var row = function (lbl, b, unit) {
+            unit = ' ' + esc(unit);
+            return '<tr><td class="l"><span class="sa-emp-name">' + esc(lbl) + '</span></td>' + td('{% tjs "Giriş" %}', money(b['in']) + unit, 'in')
+                + td('{% tjs "Çıkış" %}', money(b.out) + unit, 'out') + td('{% tjs "Fark" %}', money(b.net) + unit, 'net' + (num(b.net) < 0 ? ' neg' : '')) + '</tr>';
+        };
+        var stockRow = function (lbl, g, p, cls) {
+            return '<tr><td class="l"><span class="sa-emp-name">' + esc(lbl) + '</span></td>' + td('{% tjs "Gram" %}', gram(g), cls) + td('{% tjs "Adet" %}', int(p)) + '</tr>';
+        };
+        $id('saMini').innerHTML = '<div class="sa-panel"><div class="sa-panel-head"><i class="fa-solid fa-cash-register" style="color:var(--sa-green);"></i> {% tjs "Kasaya Giren ve Çıkan" %}</div>'
+            + '<table class="sa-table"><thead><tr><th class="l">{% tjs "Hesap" %}</th><th>{% tjs "Giriş" %}</th><th>{% tjs "Çıkış" %}</th><th>{% tjs "Fark" %}</th></tr></thead><tbody>'
+            + row('{% tjs "Nakit" %}', cb.cash, SYM) + row('{% tjs "Kart" %}', cb.card, SYM) + row('{% tjs "Havale" %}', cb.transfer, SYM) + row(SYM + ' {% tjs "Toplam" %}', cb.total, SYM)
+            + cb.foreign.map(function (f) { return row('{% tjs "Döviz" %} · ' + f.code, f, f.code); }).join('')
+            + '</tbody></table><div class="sa-foot">{% tjs "İptal edilen ödemeler, kasalar arası aktarma ve elle bakiye düzeltmesi sayılmaz." %}</div></div>'
+            + '<div class="sa-panel"><div class="sa-panel-head"><i class="fa-solid fa-boxes-stacked" style="color:var(--sa-gold);"></i> {% tjs "Stok" %}</div>'
+            + '<table class="sa-table"><thead><tr><th class="l"></th><th>{% tjs "Gram" %}</th><th>{% tjs "Adet" %}</th></tr></thead><tbody>'
+            + stockRow('{% tjs "Giriş" %}', stock.in_gram, stock.in_piece, 'in') + stockRow('{% tjs "Çıkış" %}', stock.out_gram, stock.out_piece, 'out')
+            + '</tbody></table><div class="sa-foot">{% tjs "Alış, satış, iade, açılış ve düzeltmeler dahildir; mağazalar arası transfer sayılmaz." %}</div></div>';
+    }
+
+    function tlRow(it) {
+        var title = esc(it.title) + (it.barcode ? '<span class="sa-tl-bar">' + esc(it.barcode) + '</span>' : '')
+            + it.tags.map(function (t) { return '<span class="sa-tl-tag">' + esc(t) + '</span>'; }).join('');
+        var parts = [esc(it.employee)];
+        if (it.party) parts.push(esc(it.party));
+        if (it.no) parts.push('{% tjs "Fiş" %} ' + esc(it.no));
+        return '<div class="sa-tl-item' + (it.cancelled ? ' is-cancel' : '') + '"><div class="sa-tl-time">' + esc(it.time) + '</div>'
+            + '<span class="sa-tl-kind ' + esc(it.flow) + '">' + esc(it.kind) + '</span><div class="sa-tl-main"><div class="sa-tl-l1">' + title + '</div>'
+            + '<div class="sa-tl-l2">' + parts.join(' · ') + '</div></div><div class="sa-tl-right"><div class="sa-tl-amt">' + esc(it.amount) + '</div>'
+            + (it.cancelled ? '<span class="sa-tl-status cancel">{% tjs "İptal" %}</span>' : '') + '</div></div>';
+    }
+    // Gün başlıklarıyla dizer; `last` önceki sayfanın son günüdür.
+    function tlHtml(items, last) {
+        return items.map(function (it) {
+            var head = it.date !== last ? '<div class="sa-tl-day">' + esc(it.date) + '</div>' : '';
+            last = it.date;
+            return head + tlRow(it);
+        }).join('');
+    }
+    var lastDay = '', dataSeq = 0, tlSeq = 0, riskSeq = 0, staffSeq = 0;
+
+    function fillPeople(people) {
+        var sel = $id('saEmployee');
+        sel.innerHTML = '<option value="">{% tjs "Tüm Personel" %}</option>' + people.concat([{ id: 'unknown', name: '{% tjs "Bilinmeyen Personel" %}' }]).map(function (p) {
+            return '<option value="' + esc(p.id) + '">' + esc(p.name) + '</option>';
+        }).join('');
+        sel.value = state.employee;
+    }
+    function loadData() {
+        var seq = ++dataSeq;
+        $id('saCards').innerHTML = '<div class="sa-loading" style="grid-column:1/-1;">{% tjs "Yükleniyor…" %}</div>';
+        getJSON(URLS.data + '?' + query()).then(function (d) {
+            if (seq !== dataSeq) return;
+            SYM = d.symbol;
+            document.querySelectorAll('.sa-sym').forEach(function (el) { el.textContent = SYM; });
+            $id('saPeriod').textContent = d.period;
+            fillPeople(d.people);
+            renderCards(d);
+            renderStaff(d.staff);
+            renderMini(d.cashbox, d.stock);
+        }).catch(function (err) {
+            if (seq !== dataSeq) return;
+            $id('saCards').innerHTML = '<div class="sa-empty" style="grid-column:1/-1;">' + esc(err.message) + '</div>';
+            $id('saStaffWrap').innerHTML = $id('saMini').innerHTML = '';
+        });
+    }
+    function loadTimeline(append) {
+        if (!append) { state.page = 1; lastDay = ''; }
+        var seq = ++tlSeq, box = $id('saTimeline'), more = $id('saLoadMore');
+        getJSON(URLS.timeline + '?' + query({ page: state.page })).then(function (d) {
+            if (seq !== tlSeq) return;
+            $id('saTlCount').textContent = int(d.total) + ' {% tjs "kayıt" %}';
+            var html = tlHtml(d.items, lastDay);
+            if (append) box.insertAdjacentHTML('beforeend', html);
+            else box.innerHTML = html || empty('{% tjs "Bu dönemde gösterilecek işlem yok." %}');
+            if (d.items.length) lastDay = d.items[d.items.length - 1].date;
+            more.style.display = d.has_next ? 'block' : 'none';
+        }).catch(function (err) { if (seq === tlSeq && !append) box.innerHTML = empty(err.message); });
+    }
+    function loadRisks() {
+        var seq = ++riskSeq, panel = $id('saRiskPanel');
+        var names = { high: '{% tjs "Yüksek" %}', medium: '{% tjs "Orta" %}', low: '{% tjs "Düşük" %}' };
+        getJSON(URLS.risks + '?' + query()).then(function (d) {
+            if (seq !== riskSeq) return;
+            panel.style.display = d.events.length ? 'block' : 'none';
+            $id('saRiskCount').textContent = int(d.events.length) + ' {% tjs "uyarı" %} (' + Object.keys(names).map(function (k) { return names[k] + ' ' + int(d.counts[k]); }).join(' · ') + ')';
+            $id('saRiskWrap').innerHTML = d.events.map(function (e) {
+                return '<div class="sa-tl-item sa-risk"><span class="sa-tl-kind sev-' + esc(e.severity) + '">' + esc(names[e.severity]) + '</span>'
+                    + '<div class="sa-tl-main"><div class="sa-tl-l1">' + esc(e.title) + (e.employee ? ' · ' + esc(e.employee) : '') + '</div><div class="sa-tl-l2">' + esc(e.text) + '</div></div>'
+                    + '<div class="sa-tl-right">' + (e.no ? '{% tjs "Fiş" %} ' + esc(e.no) : '') + '</div></div>';
+            }).join('');
+        }).catch(function () { if (seq === riskSeq) panel.style.display = 'none'; });
+    }
+
+    function openStaff(id, name) {
+        var seq = ++staffSeq, body = $id('saModalBody');
+        $id('saModalTitle').textContent = name;
+        body.innerHTML = loading;
+        $id('saModal').classList.add('show');
+        var io = function (k, v) { return '<div class="sa-io"><span class="k">' + esc(k) + '</span><span>' + v + '</span></div>'; };
+        var box = function (title, inner) { return '<div class="sa-mini"><h4>' + esc(title) + '</h4>' + inner + '</div>'; };
+        var grid = function (columns, inner) { return '<div class="sa-mini-grid" style="grid-template-columns:repeat(' + columns + ',1fr);margin-bottom:.8rem;">' + inner + '</div>'; };
+        var list = function (rows) { return rows.length ? rows.map(function (r) { return io(r.name, int(r.count)); }).join('') : '<div style="font-size:.78rem;color:var(--sa-muted);">—</div>'; };
+        getJSON(URLS.staff.replace('STAFFID', encodeURIComponent(id)) + '?' + query()).then(function (d) {
+            if (seq !== staffSeq) return;
+            var s = d.summary, unit = ' ' + d.symbol, t = d.timeline;
+            body.innerHTML = grid(2,
+                box('{% tjs "Satış" %}', io('{% tjs "Ürün satırı" %}', int(s.sale_count)) + io('{% tjs "Tutar (KDV hariç)" %}' + unit, money(s.sale)) + io('HAS', gram(s.sold_hs)) + io('{% tjs "Alış" %}' + unit, money(s.purchase)))
+                + box('{% tjs "Tahsilat ve İptal" %}', io('{% tjs "Nakit" %}' + unit, money(s.income.CASH)) + io('{% tjs "Kart" %}' + unit, money(s.income.CREDIT_CARD)) + io('{% tjs "Havale" %}' + unit, money(s.income.TRANSFER)) + io('{% tjs "İptal edilen fiş" %}', int(s.cancel_receipts))))
+                + grid(2, box('{% tjs "Ödeme İptali" %}', '<div class="sa-card-val small">' + int(d.cancelled_payments) + '</div>')
+                    + box('{% tjs "Uyarı" %}', '<div class="sa-card-val small"' + (d.risks ? ' style="color:var(--sa-red)"' : '') + '>' + int(d.risks) + '</div>'))
+                + grid(2, box('{% tjs "En Çok Müşteri" %}', list(d.customers)) + box('{% tjs "En Çok Ürün" %}', list(d.products)))
+                + '<div style="font-weight:700;font-size:.9rem;padding:.5rem 0;">{% tjs "İşlemler" %} · ' + int(t.total) + (t.has_next ? ' ({% tjs "son 50 gösteriliyor" %})' : '') + '</div>'
+                + '<div style="border:1px solid var(--sa-line);border-radius:10px;overflow:hidden;">' + (tlHtml(t.items, '') || empty('{% tjs "İşlem yok." %}')) + '</div>';
+        }).catch(function (err) { if (seq === staffSeq) body.innerHTML = empty(err.message); });
+    }
+
+    // ── Finansal işlem izleri (yalnız yetkisi olana çizilir) ──
+    var ftPage = 1, ftSeq = 0;
+    function ftFilters() {
+        var value = function (id) { return ($id(id) || {}).value || ''; };
+        return { q: value('ftSearch').trim(), product: value('ftProduct'), status: value('ftStatus'), check: ($id('ftCheck') || {}).checked ? '1' : '' };
+    }
+    function trailRow(r) {
+        var opt = function (v, d) { return v === null ? '—' : fmt(v, d); };
+        var profit = function (v, d) { return '<td class="' + (v === null ? '' : num(v) < 0 ? 'neg' : 'pos') + '">' + opt(v, d) + '</td>'; };
+        return '<tr><td class="l">' + esc(r.date) + '<small>' + esc(r.employee) + '</small></td><td class="l">' + esc(r.no)
+            + (r.reasons.length ? '<i class="fa-solid fa-triangle-exclamation ft-flag" title="' + esc(r.reasons.join(' · ')) + '"></i>' : '') + '<small>' + esc(r.channel) + '</small></td>'
+            + '<td class="l">' + esc(r.kind) + '</td><td class="l ft-prod">' + esc(r.product) + '</td><td>' + int(r.piece) + '<small>' + gram(r.gram) + ' g</small></td>'
+            + '<td>' + money(r.amount) + '<small>' + gram(r.hs) + ' HAS</small></td><td>' + opt(r.rate, 2) + '</td><td>' + opt(r.cost, 2) + '<small>' + (r.cost_hs === null ? '' : gram(r.cost_hs) + ' HAS') + '</small></td>'
+            + profit(r.profit, 2) + profit(r.profit_hs, 3) + '<td class="l"><span class="ft-status ' + esc(r.status) + '">' + esc(r.status_text) + '</span></td></tr>';
+    }
+    function loadTrail(append) {
+        var body = $id('ftBody');
+        if (!body) return;
+        if (!append) ftPage = 1;
+        var seq = ++ftSeq, filters = ftFilters();
+        var line = function (text) { return '<tr><td colspan="11" style="padding:22px;text-align:center;">' + esc(text) + '</td></tr>'; };
+        document.querySelectorAll('[data-trail]').forEach(function (a) { a.href = a.dataset.trail + '?' + query(filters); });
+        if (!append) body.innerHTML = line('{% tjs "Yükleniyor…" %}');
+        getJSON(URLS.trail + '?' + query(Object.assign({ page: ftPage }, filters))).then(function (d) {
+            if (seq !== ftSeq) return;
+            var html = d.rows.map(trailRow).join(''), select = $id('ftProduct');
+            if (append) body.insertAdjacentHTML('beforeend', html);
+            else body.innerHTML = html || line('{% tjs "Bu dönemde kayıt yok." %}');
+            $id('ftCount').textContent = int(d.total) + ' {% tjs "kayıt" %}';
+            $id('ftBadge').style.display = d.to_check ? 'inline-block' : 'none';
+            $id('ftBadge').textContent = int(d.to_check) + ' {% tjs "kayıt kontrol edilmeli" %}';
+            $id('ftLoadMore').style.display = d.has_next ? 'block' : 'none';
+            var names = d.products.indexOf(filters.product) < 0 && filters.product ? d.products.concat([filters.product]) : d.products;
+            select.innerHTML = '<option value="">{% tjs "Tüm Ürünler" %}</option>' + names.map(function (n) { return '<option value="' + esc(n) + '">' + esc(n) + '</option>'; }).join('');
+            select.value = filters.product;
+        }).catch(function (err) { if (seq === ftSeq && !append) body.innerHTML = line(err.message); });
+    }
+
+    function reload() {
+        document.querySelectorAll('[data-export]').forEach(function (a) { a.href = a.dataset.export + '?' + query(); });
+        loadData(); loadTimeline(false); loadRisks(); loadTrail(false);
+    }
+    on('saPresets', 'click', function (ev) {
+        var chip = ev.target.closest('.sa-chip');
+        if (!chip) return;
+        this.querySelectorAll('.sa-chip').forEach(function (c) { c.classList.toggle('active', c === chip); });
+        var custom = chip.dataset.preset === 'custom';
+        $id('saCustom').classList.toggle('show', custom);
+        // Tarihler seçilene kadar ekrandaki dönem değişmez.
+        if (!custom) state.preset = chip.dataset.preset;
+        if (!custom || customDates()) reload();
+    });
+    function customDates() {
+        state.from = $id('saDateFrom').value; state.to = $id('saDateTo').value;
+        if (!state.from || !state.to) return false;
+        state.preset = 'custom';
+        return true;
+    }
+    ['saDateFrom', 'saDateTo'].forEach(function (id) { on(id, 'change', function () { if (customDates()) reload(); }); });
+    on('saStore', 'change', function () { state.store = this.value; state.employee = ''; reload(); });
+    on('saEmployee', 'change', function () { state.employee = this.value; reload(); });
+    on('saProcessType', 'change', function () { state.type = this.value; reload(); });
+    on('saLoadMore', 'click', function () { state.page += 1; loadTimeline(true); });
+    on('saToggleFilters', 'click', function () { $id('saFiltersBody').classList.toggle('show'); });
+    on('saStaffWrap', 'click', function (ev) { var b = ev.target.closest('.sa-link'); if (b) openStaff(b.dataset.emp, b.dataset.name); });
+    function closeModal() { $id('saModal').classList.remove('show'); }
+    on('saModalClose', 'click', closeModal);
+    on('saModal', 'click', function (ev) { if (ev.target === this) closeModal(); });
+    document.addEventListener('keydown', function (ev) { if (ev.key === 'Escape') closeModal(); });
+    on('ftToggle', 'click', function () { var f = $id('ftFilters'); f.style.display = f.style.display === 'none' ? 'flex' : 'none'; });
+    ['ftProduct', 'ftStatus', 'ftCheck'].forEach(function (id) { on(id, 'change', function () { loadTrail(false); }); });
+    var typing;
+    on('ftSearch', 'input', function () { clearTimeout(typing); typing = setTimeout(function () { loadTrail(false); }, 300); });
+    on('ftLoadMore', 'click', function () { ftPage += 1; loadTrail(true); });
+    reload();
+})();
+</script>
+{% endblock footer %}

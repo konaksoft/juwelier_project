@@ -1,0 +1,699 @@
+{% extends 'management/base.html' %}
+{% load i18n kp_i18n %}
+
+{% block header %}
+<style>
+.kp-sp, .kp-sp-modal {
+    --sp-bg: #f3f5f9;
+    --sp-card: #ffffff;
+    --sp-ink: #1e293b;
+    --sp-ink-soft: #334155;
+    --sp-muted: #6b7280;
+    --sp-line: #e7ebf1;
+    --sp-gold: #b8860b;
+    --sp-gold-soft: #faf3df;
+    --sp-green: #15803d;
+    --sp-green-soft: #e9f7ef;
+    --sp-blue: #1d4ed8;
+    --sp-blue-soft: #e9eefc;
+    --sp-purple: #6d28d9;
+    --sp-purple-soft: #f1ebfb;
+    --sp-red: #b91c1c;
+    --sp-red-soft: #fdeded;
+    --sp-line-soft: #eef1f6;
+    --sp-sub: #f8fafc;
+    --sp-soft: #f1f5f9;
+    --sp-soft-hover: #e5e9f0;
+    --sp-hover: #fafbfe;
+    --sp-faint: #aab2c0;
+    --sp-gold-line: #ecdcb0;
+    --sp-on-gold: #ffffff;
+    --sp-on-red: #ffffff;
+    --sp-blue-line: #c9d6f7;
+    --sp-red-line: #f3c6c6;
+    --sp-warn: #b45309;
+    --sp-warn-soft: #fff7ed;
+    /* DESIGN SYSTEM FAZ 0 (2026-08-08) — merkezi token'a alias; değer aynı. */
+    --sp-radius: var(--kp-radius-2xl, 14px);
+    --sp-shadow: var(--kp-shadow-md, 0 1px 2px rgba(16,24,40,.04), 0 6px 18px rgba(16,24,40,.05));
+}
+.kp-sp {
+    background: var(--sp-bg);
+    min-height: 100vh;
+    padding: 1.1rem 1.25rem calc(72px + env(safe-area-inset-bottom, 0px) + 12px);
+    color: var(--sp-ink);
+    font-family: inherit;
+}
+.kp-sp * { box-sizing: border-box; }
+
+.kp-sp .sp-head { display:flex; align-items:center; gap:.8rem; margin-bottom:1rem; flex-wrap:wrap; background:var(--sp-card); border:1px solid var(--sp-line); border-radius:var(--sp-radius); box-shadow:var(--sp-shadow); padding:.9rem 1.1rem; }
+.kp-sp .sp-head-icon {
+    width:46px; height:46px; border-radius:12px; flex:0 0 auto;
+    display:flex; align-items:center; justify-content:center;
+    background: linear-gradient(135deg, #d4af37 0%, var(--sp-gold) 100%);
+    color:var(--sp-on-gold); font-size:1.25rem;
+}
+.kp-sp .sp-head h1 { font-size:1.4rem; font-weight:800; margin:0; line-height:1.15; }
+.kp-sp .sp-head p { margin:.1rem 0 0; color:var(--sp-muted); font-size:.82rem; }
+
+/* Toolbar */
+.kp-sp .sp-toolbar {
+    display:flex; align-items:center; gap:.6rem; flex-wrap:wrap; margin-bottom:1rem;
+    background:var(--sp-card); border:1px solid var(--sp-line); border-radius:12px;
+    padding:.6rem .7rem; box-shadow:var(--sp-shadow);
+}
+.kp-sp .sp-periods { display:flex; gap:.3rem; flex-wrap:wrap; }
+.kp-sp .sp-pbtn {
+    border:1px solid transparent; background:transparent; color:var(--sp-ink-soft);
+    font-size:.82rem; font-weight:600; padding:.42rem .8rem; border-radius:8px;
+    cursor:pointer; white-space:nowrap;
+}
+.kp-sp .sp-pbtn:hover { background:var(--sp-soft); }
+.kp-sp .sp-pbtn.active { background:var(--sp-gold-soft); color:var(--sp-gold); border-color:var(--sp-gold-line); }
+.kp-sp .sp-field { display:flex; align-items:center; gap:.35rem; }
+.kp-sp .sp-toolbar input[type=date],
+.kp-sp .sp-toolbar select {
+    border:1px solid var(--sp-line); border-radius:8px; padding:.4rem .55rem;
+    font-size:.8rem; color:var(--sp-ink); background:var(--sp-card);
+}
+.kp-sp .sp-apply {
+    border:none; background:var(--sp-gold); color:var(--sp-on-gold); font-weight:700;
+    font-size:.82rem; padding:.45rem 1rem; border-radius:8px; cursor:pointer;
+}
+.kp-sp .sp-apply:hover { filter:brightness(1.05); }
+/* Tema i etiketine gri renk verir; renkli zemindeki simgeler zeminin yazı rengini alır. */
+.kp-sp .sp-head-icon i, .kp-sp .sp-apply i, .kp-sp .sp-kpi .k-ico i { color:inherit; }
+/* Filtrele düğmesi: seçimler kapalı panelde durur, düğmedeki sayı kaç filtre açık olduğunu söyler. */
+.kp-sp .sp-filterbtn { display:inline-flex; align-items:center; gap:.4rem; border:1px solid var(--sp-line); background:var(--sp-card); color:var(--sp-ink-soft); font-size:.82rem; font-weight:700; padding:.42rem .85rem; border-radius:8px; cursor:pointer; }
+.kp-sp .sp-filterbtn:hover { background:var(--sp-soft); }
+.kp-sp .sp-filterbtn i { color:inherit; }
+.kp-sp .sp-filterbtn .chev { font-size:.68rem; transition:transform .15s; }
+.kp-sp .sp-filterbtn[aria-expanded="true"] .chev { transform:rotate(180deg); }
+.kp-sp .sp-filterbtn.on, .kp-sp .sp-filterbtn[aria-expanded="true"] { background:var(--sp-gold-soft); color:var(--sp-gold); border-color:var(--sp-gold-line); }
+.kp-sp .sp-filterbtn .n { display:none; min-width:1.25rem; padding:.05rem .3rem; border-radius:999px; background:var(--sp-gold); color:var(--sp-on-gold); font-size:.7rem; text-align:center; }
+.kp-sp .sp-filterbtn.on .n { display:inline-block; }
+.kp-sp .sp-filterpanel { display:none; flex:0 0 100%; grid-template-columns:repeat(auto-fill, minmax(210px, 1fr)); gap:.75rem .9rem; margin-top:.15rem; padding:.85rem .25rem .3rem; border-top:1px solid var(--sp-line); }
+.kp-sp .sp-filterpanel.open { display:grid; }
+.kp-sp .sp-filterpanel .sp-field { flex-direction:column; align-items:stretch; gap:.3rem; min-width:0; }
+.kp-sp .sp-filterpanel .sp-field > label, .kp-sp .sp-filterpanel .sp-field > .lbl { margin:0; font-size:.74rem; font-weight:600; color:var(--sp-ink-soft); }
+.kp-sp .sp-filterpanel select { width:100%; min-width:0; min-height:36px; }
+.kp-sp .sp-filteracts { display:flex; align-items:flex-end; }
+.kp-sp .sp-clear { min-height:36px; border:1px solid var(--sp-line); background:var(--sp-card); color:var(--sp-ink-soft); font-size:.82rem; font-weight:600; padding:.45rem 1rem; border-radius:8px; cursor:pointer; }
+.kp-sp .sp-clear:hover { background:var(--sp-soft); }
+@media (max-width: 560px) { .kp-sp .sp-filterpanel { grid-template-columns:minmax(0,1fr); } .kp-sp .sp-filteracts button { flex:1; min-height:44px; } }
+.kp-sp .sp-filternote { display:none; align-items:center; gap:.55rem; flex-wrap:wrap; margin:-.4rem 0 1rem; padding:.55rem .8rem; border:1px solid var(--sp-gold-line); border-radius:10px; background:var(--sp-gold-soft); color:var(--sp-ink-soft); font-size:.8rem; }
+.kp-sp .sp-filternote.open { display:flex; }
+.kp-sp .sp-filternote button { margin-left:auto; border:1px solid var(--sp-line); background:var(--sp-card); color:var(--sp-ink-soft); border-radius:8px; padding:.35rem .7rem; font-size:.76rem; font-weight:600; cursor:pointer; }
+.kp-sp .sp-period-label { margin-left:auto; color:var(--sp-muted); font-size:.8rem; font-weight:600; }
+
+/* Cards */
+
+/* Table */
+.kp-sp .sp-tablewrap { background:var(--sp-card); border:1px solid var(--sp-line); border-radius:var(--sp-radius); box-shadow:var(--sp-shadow); overflow:hidden; }
+.kp-sp .sp-tabletitle { padding:.85rem 1rem; font-weight:700; font-size:.95rem; border-bottom:1px solid var(--sp-line); display:flex; align-items:center; gap:.5rem; }
+.kp-sp table.sp-table { width:100%; border-collapse:collapse; font-size:.82rem; }
+.kp-sp table.sp-table th, .kp-sp table.sp-table td { padding:.6rem .7rem; text-align:right; white-space:nowrap; }
+.kp-sp table.sp-table th:first-child, .kp-sp table.sp-table td:first-child { text-align:left; }
+.kp-sp table.sp-table thead th { background:var(--sp-sub); color:var(--sp-muted); font-weight:700; font-size:.72rem; text-transform:uppercase; letter-spacing:.02em; border-bottom:1px solid var(--sp-line); position:sticky; top:0; }
+.kp-sp table.sp-table tbody tr { border-bottom:1px solid var(--sp-soft); }
+.kp-sp table.sp-table tbody tr:hover { background:var(--sp-hover); }
+.kp-sp .sp-empname { font-weight:700; color:var(--sp-ink); }
+.kp-sp .sp-detail-btn { border:1px solid var(--sp-line); background:var(--sp-card); color:var(--sp-blue); border-radius:8px; padding:.3rem .65rem; font-size:.75rem; font-weight:600; cursor:pointer; }
+.kp-sp .sp-detail-btn:hover { background:var(--sp-blue-soft); }
+.kp-sp .sp-empty { padding:2rem; text-align:center; color:var(--sp-muted); font-size:.85rem; }
+
+/* 2026-12-16 — ekran düzeni: öne çıkan 4 rakam + gruplu ayrıntı + gruplu tablo */
+.kp-sp .sp-kpis { display:grid; grid-template-columns:repeat(4, minmax(0,1fr)); gap:.8rem; margin-bottom:.8rem; }
+.kp-sp .sp-kpi { background:var(--sp-card); border:1px solid var(--sp-line); border-radius:var(--sp-radius); box-shadow:var(--sp-shadow); padding:1rem 1.1rem; position:relative; overflow:hidden; min-width:0; }
+.kp-sp .sp-kpi::before { content:''; position:absolute; left:0; top:0; bottom:0; width:4px; background:var(--kpi-c, var(--sp-line)); }
+.kp-sp .sp-kpi .k-top { display:flex; align-items:center; gap:.5rem; color:var(--sp-muted); font-size:.76rem; font-weight:700; text-transform:uppercase; letter-spacing:.03em; }
+.kp-sp .sp-kpi .k-ico { width:30px; height:30px; border-radius:9px; display:flex; align-items:center; justify-content:center; background:var(--kpi-soft, var(--sp-soft)); color:var(--kpi-c, var(--sp-ink-soft)); font-size:.85rem; flex:0 0 auto; }
+.kp-sp .sp-kpi .k-val { font-size:1.65rem; font-weight:800; line-height:1.15; margin-top:.55rem; color:var(--sp-ink); font-variant-numeric:tabular-nums; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+.kp-sp .sp-kpi .k-val small { font-size:.85rem; font-weight:700; color:var(--sp-muted); margin-left:.2rem; }
+.kp-sp .sp-kpi .k-sub { margin-top:.45rem; font-size:.76rem; color:var(--sp-muted); display:flex; flex-wrap:wrap; gap:.15rem .7rem; }
+.kp-sp .sp-kpi .k-sub b { color:var(--sp-ink-soft); font-weight:700; font-variant-numeric:tabular-nums; }
+.kp-sp .sp-kpi.gold { --kpi-c:var(--sp-gold); --kpi-soft:var(--sp-gold-soft); }
+.kp-sp .sp-kpi.green { --kpi-c:var(--sp-green); --kpi-soft:var(--sp-green-soft); }
+.kp-sp .sp-kpi.purple { --kpi-c:var(--sp-purple); --kpi-soft:var(--sp-purple-soft); }
+.kp-sp .sp-kpi.blue { --kpi-c:var(--sp-blue); --kpi-soft:var(--sp-blue-soft); }
+.kp-sp .sp-kpi.purple .k-val { color:var(--sp-purple); }
+
+.kp-sp .sp-groups { display:grid; grid-template-columns:repeat(3, minmax(0,1fr)); gap:.8rem; margin-bottom:1rem; }
+.kp-sp .neg { color:var(--sp-red) !important; }
+
+.kp-sp .sp-tabletitle .cnt { margin-left:auto; font-size:.76rem; font-weight:600; color:var(--sp-muted); }
+.kp-sp table.sp-table { font-variant-numeric:tabular-nums; }
+.kp-sp table.sp-table thead tr.grp th { text-align:center; font-size:.68rem; padding:.4rem .7rem; border-bottom:1px solid var(--sp-line); border-left:1px solid var(--sp-line); background:var(--sp-soft); color:var(--sp-ink-soft); }
+.kp-sp table.sp-table thead tr.grp th:first-child { border-left:none; text-align:left; vertical-align:bottom; }
+.kp-sp table.sp-table .gs { border-left:1px solid var(--sp-line); }
+.kp-sp table.sp-table tbody td:first-child, .kp-sp table.sp-table tfoot td:first-child,
+.kp-sp table.sp-table thead tr.grp th:first-child { position:sticky; left:0; z-index:1; background:var(--sp-card); box-shadow:1px 0 0 var(--sp-line); }
+.kp-sp table.sp-table thead tr.grp th:first-child { background:var(--sp-soft); z-index:2; }
+.kp-sp table.sp-table tbody tr:hover td:first-child { background:var(--sp-hover); }
+.kp-sp table.sp-table tfoot td { padding:.7rem .7rem; text-align:right; white-space:nowrap; font-weight:800; background:var(--sp-sub); border-top:2px solid var(--sp-line); }
+.kp-sp table.sp-table tfoot td:first-child { text-align:left; background:var(--sp-sub); }
+.kp-sp .sp-empty i { display:block; font-size:1.5rem; margin-bottom:.5rem; color:var(--sp-faint); }
+.kp-sp .sp-empty.err i { color:var(--sp-red); }
+.kp-sp .sp-retry { margin-top:.7rem; border:1px solid var(--sp-line); background:var(--sp-card); color:var(--sp-blue); border-radius:8px; padding:.35rem .9rem; font-size:.78rem; font-weight:600; cursor:pointer; }
+.kp-sp details.sp-help { margin:.9rem .1rem 0; font-size:.78rem; color:var(--sp-muted); }
+.kp-sp details.sp-help summary { cursor:pointer; font-weight:700; color:var(--sp-ink-soft); list-style:none; display:inline-flex; align-items:center; gap:.4rem; }
+.kp-sp details.sp-help summary::-webkit-details-marker { display:none; }
+.kp-sp details.sp-help ul { margin:.5rem 0 0; padding-left:1.1rem; line-height:1.6; }
+@media (max-width: 1100px) { .kp-sp .sp-kpis { grid-template-columns:repeat(2, minmax(0,1fr)); } .kp-sp .sp-stats { grid-template-columns:minmax(0,1fr); } }
+@media (max-width: 560px) { .kp-sp .sp-sgrid { grid-template-columns:repeat(2, minmax(0,1fr)); } .kp-sp .sp-stat:nth-child(2n) { border-right:none; } .kp-sp .sp-stat:nth-child(-n+2) { border-bottom:1px solid var(--sp-line-soft); } }
+@media (max-width: 560px) { .kp-sp .sp-kpis { grid-template-columns:1fr; } .kp-sp .sp-kpi .k-val { font-size:1.4rem; } }
+
+/* Ayrıntı şeridi — 12 küçük rakam tek kartta */
+.kp-sp .sp-stats { display:grid; grid-template-columns:repeat(3, minmax(0, 1fr)); gap:.8rem; margin-bottom:1rem; }
+.kp-sp .sp-sgroup { background:var(--sp-card); border:1px solid var(--sp-line); border-radius:var(--sp-radius); box-shadow:var(--sp-shadow); overflow:hidden; min-width:0; }
+.kp-sp .sp-sgroup-head { display:flex; align-items:center; gap:.5rem; padding:.55rem .9rem; border-bottom:1px solid var(--sp-line-soft); font-size:.78rem; font-weight:800; color:var(--sp-ink-soft); }
+.kp-sp .sp-sgroup-head i { width:24px; height:24px; border-radius:7px; display:flex; align-items:center; justify-content:center; font-size:.72rem; background:var(--sp-blue-soft); color:var(--sp-blue); }
+.kp-sp .sp-sgroup.g-profit .sp-sgroup-head i { background:var(--sp-green-soft); color:var(--sp-green); }
+.kp-sp .sp-sgroup.g-other .sp-sgroup-head i { background:var(--sp-purple-soft); color:var(--sp-purple); }
+.kp-sp .sp-sgroup-head span { margin-left:auto; font-size:.68rem; font-weight:600; color:var(--sp-muted); }
+.kp-sp .sp-sgrid { display:grid; grid-template-columns:repeat(4, minmax(0, 1fr)); }
+.kp-sp .sp-stat { padding:.7rem .9rem .75rem; border-right:1px solid var(--sp-line-soft); min-width:0; }
+.kp-sp .sp-stat:last-child { border-right:none; }
+.kp-sp .sp-stat.total { background:var(--sp-green-soft); }
+.kp-sp .sp-stat .s-lbl { font-size:.7rem; color:var(--sp-muted); font-weight:600; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+.kp-sp .sp-stat .s-val { font-size:1.02rem; font-weight:800; color:var(--sp-ink); margin-top:.2rem; font-variant-numeric:tabular-nums; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+.kp-sp .sp-stat .s-val small { font-size:.7rem; font-weight:600; color:var(--sp-muted); margin-left:.15rem; }
+.kp-sp .sp-stat .s-val.zero { color:var(--sp-faint); font-weight:700; }
+.kp-sp .sp-stat .s-val .neg { color:var(--sp-red); }
+
+/* Tablo görünümü seçici + personel hücresi */
+.kp-sp .sp-views { margin-left:auto; display:inline-flex; background:var(--sp-soft); border-radius:9px; padding:3px; gap:2px; }
+.kp-sp .sp-vbtn { border:none; background:transparent; color:var(--sp-ink-soft); font-size:.76rem; font-weight:700; padding:.32rem .75rem; border-radius:7px; cursor:pointer; white-space:nowrap; }
+.kp-sp .sp-vbtn.active { background:var(--sp-card); color:var(--sp-gold); box-shadow:0 1px 2px rgba(16,24,40,.12); }
+.kp-sp .sp-tabletitle .cnt { margin-left:.6rem; }
+.kp-sp .sp-emp { display:flex; align-items:center; gap:.6rem; }
+.kp-sp .sp-avatar { width:30px; height:30px; border-radius:50%; flex:0 0 auto; display:flex; align-items:center; justify-content:center; background:var(--sp-gold-soft); color:var(--sp-gold); font-size:.72rem; font-weight:800; }
+.kp-sp .sp-avatar.unk { background:var(--sp-soft); color:var(--sp-muted); }
+.kp-sp table.sp-table.brief { font-size:.88rem; }
+.kp-sp table.sp-table.brief th, .kp-sp table.sp-table.brief td { padding:.75rem .9rem; }
+.kp-sp .sp-share { height:4px; border-radius:3px; background:var(--sp-line-soft); margin-top:.3rem; overflow:hidden; min-width:90px; }
+.kp-sp .sp-share > span { display:block; height:100%; background:var(--sp-green); border-radius:3px; }
+
+
+
+/* Modal */
+.kp-sp-modal { position:fixed; inset:0; background:rgba(15,23,42,.45); display:none; align-items:center; justify-content:center; z-index:1080; padding:2vh 1rem; }
+.kp-sp-modal.open { display:flex; }
+.kp-sp-modal .box { background:var(--sp-bg); border-radius:16px; width:100%; max-width:1120px; max-height:92vh; display:flex; flex-direction:column; box-shadow:0 24px 60px rgba(0,0,0,.25); overflow:hidden; }
+.kp-sp-modal .box-head { padding:.9rem 1.1rem; border-bottom:1px solid var(--sp-line); display:flex; align-items:center; gap:.75rem; background:var(--sp-card); }
+.kp-sp-modal .box-head .m-avatar { width:40px; height:40px; border-radius:50%; flex:0 0 auto; display:flex; align-items:center; justify-content:center; background:var(--sp-gold-soft); color:var(--sp-gold); font-size:.9rem; font-weight:800; }
+.kp-sp-modal .box-head h3 { margin:0; font-size:1.05rem; font-weight:800; line-height:1.2; }
+.kp-sp-modal .box-head .m-sub { font-size:.76rem; color:var(--sp-muted); margin-top:.1rem; }
+.kp-sp-modal .m-toggle { margin-left:auto; font-size:.78rem; display:flex; align-items:center; gap:.4rem; cursor:pointer; color:var(--sp-ink-soft); border:1px solid var(--sp-line); border-radius:9px; padding:.4rem .7rem; background:var(--sp-card); white-space:nowrap; }
+.kp-sp-modal .m-toggle input { accent-color:var(--sp-gold); }
+.kp-sp-modal .box-x { border:none; background:var(--sp-soft); width:34px; height:34px; border-radius:9px; cursor:pointer; font-size:1rem; color:var(--sp-ink-soft); flex:0 0 auto; }
+.kp-sp-modal .box-x:hover { background:var(--sp-soft-hover); }
+.kp-sp-modal .m-stats { display:grid; grid-template-columns:repeat(4, minmax(0,1fr)); gap:.6rem; padding:.8rem 1.1rem 0; }
+.kp-sp-modal .m-stat { background:var(--sp-card); border:1px solid var(--sp-line); border-radius:12px; padding:.6rem .8rem; min-width:0; }
+.kp-sp-modal .m-stat .l { font-size:.7rem; color:var(--sp-muted); font-weight:600; }
+.kp-sp-modal .m-stat .v { font-size:1.05rem; font-weight:800; margin-top:.15rem; font-variant-numeric:tabular-nums; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+.kp-sp-modal .box-body { padding:.8rem 1.1rem 1.1rem; overflow:auto; }
+.kp-sp-modal .m-tablewrap { background:var(--sp-card); border:1px solid var(--sp-line); border-radius:12px; overflow-x:auto; }
+.kp-sp-modal table { width:100%; border-collapse:collapse; font-size:.8rem; font-variant-numeric:tabular-nums; }
+.kp-sp-modal th, .kp-sp-modal td { padding:.6rem .7rem; text-align:right; white-space:nowrap; border-bottom:1px solid var(--sp-soft); }
+.kp-sp-modal th.l, .kp-sp-modal td.l { text-align:left; }
+.kp-sp-modal th.c, .kp-sp-modal td.c { text-align:center; }
+.kp-sp-modal thead th { background:var(--sp-sub); color:var(--sp-muted); font-size:.68rem; font-weight:700; text-transform:uppercase; letter-spacing:.02em; position:sticky; top:0; }
+.kp-sp-modal tbody tr.m-row:hover { background:var(--sp-hover); }
+.kp-sp-modal tbody tr.is-cancelled { background:var(--sp-red-soft); }
+.kp-sp-modal tbody tr.is-cancelled td.num { text-decoration:line-through; color:var(--sp-muted); }
+.kp-sp-modal tfoot td { font-weight:800; background:var(--sp-sub); border-top:2px solid var(--sp-line); border-bottom:none; }
+.kp-sp-modal .m-prod { font-weight:600; color:var(--sp-ink); }
+.kp-sp-modal .m-small { display:block; font-size:.68rem; color:var(--sp-muted); font-weight:500; margin-top:.1rem; }
+.kp-sp-modal .muted { color:var(--sp-faint); }
+.kp-sp-modal .pt-pill { display:inline-block; font-size:.66rem; font-weight:700; border-radius:6px; padding:.12rem .42rem; margin:0 .12rem; background:var(--sp-blue-soft); color:var(--sp-blue); }
+.kp-sp-modal .pt-pill.ok { background:var(--sp-green-soft); color:var(--sp-green); }
+.kp-sp-modal .pt-pill.bad { background:var(--sp-card); color:var(--sp-red); border:1px solid var(--sp-red-line); }
+.kp-sp-modal .pt-pill.warn { background:var(--sp-gold-soft); color:var(--sp-gold); }
+@media (max-width: 700px) { .kp-sp-modal .m-stats { grid-template-columns:repeat(2, minmax(0,1fr)); } .kp-sp-modal .m-toggle span { display:none; } }
+
+.kp-sp-modal td.sp-empty { text-align:center; padding:1.6rem 1rem; color:var(--sp-muted); font-size:.82rem; white-space:normal; }
+.kp-sp-modal td.sp-empty i { display:block; font-size:1.3rem; margin-bottom:.4rem; color:var(--sp-faint); }
+
+/* Gece modu (2026-12-16): yalnız renk değişkenleri değişir; düzen aynıdır. */
+[data-bs-theme="dark"] .kp-sp, [data-bs-theme="dark"] .kp-sp-modal {
+    color-scheme: dark;
+    --sp-bg:#14171d; --sp-card:#1d2129; --sp-ink:#e8ebf1; --sp-ink-soft:#c5cbd6; --sp-muted:#8f98a8;
+    --sp-line:#2e3440; --sp-line-soft:#272c36; --sp-sub:#232832; --sp-soft:#2a303b; --sp-soft-hover:#343b48;
+    --sp-hover:#232834; --sp-faint:#5d6675;
+    --sp-green:#4ade80; --sp-green-soft:#143021;
+    --sp-blue:#8ab0ff; --sp-blue-soft:#1c2947; --sp-blue-line:#2f4374;
+    --sp-purple:#b99cf7; --sp-purple-soft:#2a2146;
+    --sp-red:#f87171; --sp-red-soft:#3a1d1f; --sp-red-line:#6b2c2f; --sp-on-red:#2a0b0b;
+    --sp-warn:#fbbf24; --sp-warn-soft:#33250f;
+    --sp-shadow:0 1px 2px rgba(0,0,0,.35);
+}
+[data-bs-theme="dark"] .kp-sp-modal { background:rgba(0,0,0,.62); }
+[data-bs-theme="dark"] .kp-sp .sp-vbtn.active { box-shadow:0 1px 2px rgba(0,0,0,.5); }
+[data-bs-theme="dark"] .kp-sp input, [data-bs-theme="dark"] .kp-sp select { color:var(--sp-ink); }
+/* Almanya eki: indirme düğmeleri ve dar ekran */
+.kp-sp .sp-exports { margin-left:auto; display:flex; gap:.4rem; flex-wrap:wrap; }
+.kp-sp .sp-export { display:inline-flex; align-items:center; gap:.4rem; border:1px solid var(--sp-line); background:var(--sp-card); color:var(--sp-ink-soft); border-radius:8px; padding:.45rem .8rem; font-size:.8rem; font-weight:700; }
+.kp-sp .sp-export:hover { background:var(--sp-soft); color:var(--sp-ink); }
+.kp-sp .sp-tabletitle { flex-wrap:wrap; }
+.kp-sp-modal .box, .kp-sp-modal .box-body { background:var(--sp-bg); color:var(--sp-ink); }
+@media (max-width: 1100px) { .kp-sp .sp-stats { grid-template-columns:minmax(0,1fr); } }
+@media (max-width: 560px) {
+    .kp-sp { padding-left:.75rem; padding-right:.75rem; }
+    .kp-sp .sp-exports { margin-left:0; width:100%; }
+    .kp-sp .sp-export { flex:1; justify-content:center; }
+    .kp-sp .sp-views { margin-left:0; }
+    .kp-sp .sp-toolbar .sp-field { flex:1 1 100%; }
+    .kp-sp .sp-toolbar .sp-field > * { flex:1; min-width:0; }
+    .kp-sp .sp-period-label { margin-left:0; }
+}
+</style>
+{% endblock header %}
+
+{% block body %}
+<div class="kp-sp" id="kpSp" data-data-url="{% url 'reports:staff_data' %}" data-detail-url="{% url 'reports:staff_detail' %}">
+
+    <div class="sp-head">
+        <div class="sp-head-icon"><i class="fa-solid fa-user-clock"></i></div>
+        <div>
+            <h1>{% trans "Personel Performansı" %}</h1>
+            <p>{% trans "Personel bazlı günlük / haftalık / aylık satış, kâr ve tahsilat özeti" %}</p>
+        </div>
+        <div class="sp-exports">
+            <a class="sp-export" data-export="{% url 'reports:staff_export' 'xlsx' %}" href="{% url 'reports:staff_export' 'xlsx' %}"><i class="fa-solid fa-file-excel"></i> Excel</a>
+            <a class="sp-export" data-export="{% url 'reports:staff_export' 'pdf' %}" href="{% url 'reports:staff_export' 'pdf' %}" target="_blank" rel="noopener"><i class="fa-solid fa-file-pdf"></i> PDF</a>
+        </div>
+    </div>
+
+    <div class="sp-toolbar">
+        <div class="sp-periods" id="spPeriods">
+            <button type="button" class="sp-pbtn active" data-period="today">{% trans "Bugün" %}</button>
+            <button type="button" class="sp-pbtn" data-period="yesterday">{% trans "Dün" %}</button>
+            <button type="button" class="sp-pbtn" data-period="week">{% trans "Bu Hafta" %}</button>
+            <button type="button" class="sp-pbtn" data-period="month">{% trans "Bu Ay" %}</button>
+        </div>
+        <div class="sp-field">
+            <input type="date" id="spStart" aria-label="{% trans 'Başlangıç tarihi' %}"><span style="color:var(--sp-muted)">—</span><input type="date" id="spEnd" aria-label="{% trans 'Bitiş tarihi' %}">
+        </div>
+        {% if stores|length > 1 %}
+        <div class="sp-field">
+            <select id="spStore" aria-label="{% trans 'Mağaza' %}">
+                {% for item in stores %}<option value="{{ item.pk }}"{% if item.pk == store.pk %} selected{% endif %}>{{ item.title }}</option>{% endfor %}
+            </select>
+        </div>
+        {% endif %}
+        <div class="sp-field">
+            <select id="spEmployee" aria-label="{% trans 'Personel' %}"><option value="">{% trans "Tüm Personel" %}</option></select>
+        </div>
+        <button type="button" class="sp-filterbtn" id="spFilterBtn" aria-expanded="false" aria-controls="spFilterPanel">
+            <i class="fa-solid fa-filter"></i> {% trans "Filtrele" %} <span class="n" id="spFilterCount"></span>
+            <i class="fa-solid fa-chevron-down chev"></i>
+        </button>
+        <button type="button" class="sp-apply" id="spApply"><i class="fa-solid fa-magnifying-glass"></i> {% trans "Uygula" %}</button>
+        <span class="sp-period-label" id="spPeriodLabel"></span>
+
+        <div class="sp-filterpanel" id="spFilterPanel">
+            <div class="sp-field">
+                <label for="spType">{% trans "İşlem Tipi" %}</label>
+                <select id="spType">
+                    <option value="">{% trans "Tüm İşlemler" %}</option>
+                    {% for code, name in channels %}<option value="{{ code }}">{{ name }}</option>{% endfor %}
+                </select>
+            </div>
+            <div class="sp-field">
+                <label for="spCategory">{% trans "Kategori" %}</label>
+                <select id="spCategory"><option value="">{% trans "Tüm Kategoriler" %}</option></select>
+            </div>
+            <div class="sp-field">
+                <label for="spProduct">{% trans "Ürün" %}</label>
+                <select id="spProduct"><option value="">{% trans "Tüm Ürünler" %}</option></select>
+            </div>
+            <div class="sp-filteracts">
+                <button type="button" class="sp-clear" id="spPanelClear">{% trans "Temizle" %}</button>
+            </div>
+        </div>
+    </div>
+
+    <div class="sp-filternote" id="spFilterNote" role="status">
+        <i class="fa-solid fa-filter"></i><span id="spFilterText"></span>
+        <button type="button" id="spFilterClear"><i class="fa-solid fa-xmark"></i> {% trans "Filtreleri temizle" %}</button>
+    </div>
+
+    <div class="sp-kpis" id="spKpis"></div>
+    <div class="sp-stats" id="spStats"></div>
+
+    <div class="sp-tablewrap">
+        <div class="sp-tabletitle"><i class="fa-solid fa-users"></i> {% trans "Personel Listesi" %} <span class="cnt" id="spEmpCount"></span>
+            <div class="sp-views" id="spViews" role="group" aria-label="{% trans 'Tablo görünümü' %}">
+                <button type="button" class="sp-vbtn active" data-view="brief">{% trans "Kısa görünüm" %}</button>
+                <button type="button" class="sp-vbtn" data-view="full">{% trans "Tüm sütunlar" %}</button>
+            </div>
+        </div>
+        <div style="overflow-x:auto;">
+            <table class="sp-table" id="spTable">
+                <thead id="spTableHead"></thead>
+                <tbody id="spTableBody"><tr><td class="sp-empty">{% trans "Yükleniyor…" %}</td></tr></tbody>
+                <tfoot id="spTableFoot"></tfoot>
+            </table>
+        </div>
+    </div>
+
+    <details class="sp-help">
+        <summary><i class="fa-solid fa-circle-info"></i> {% trans "Bu rapor nasıl okunur?" %}</summary>
+        <ul>
+            <li>{% trans "Satış tutarı KDV hariçtir. Kâr, satış anında kaydedilen maliyetle hesaplanır; Kâr Raporu ile aynıdır." %}</li>
+            <li>{% trans "Maliyeti kayıtlı olmayan satış ciroya girer, kâra girmez." %}</li>
+            <li>{% trans "Müşteri iadeleri satıştan ve kârdan düşülmez, ayrıca gösterilir." %}</li>
+            <li>{% trans "Satış HAS, satışın has karşılığıdır; bir tahsilat yöntemi değildir." %}</li>
+            <li>{% trans "Kategori ya da ürün filtresi açıkken tahsilat gösterilmez, çünkü ödeme fişin tamamına aittir." %}</li>
+            <li>{% trans "Bir fişte birden çok personelin satırı varsa o fişin tahsilatı her birine yazılır; alt satırdaki toplam mağazanın gerçek tahsilatıdır." %}</li>
+        </ul>
+    </details>
+</div>
+
+<div class="kp-sp-modal" id="spModal" role="dialog" aria-modal="true" aria-labelledby="spModalTitle">
+    <div class="box">
+        <div class="box-head">
+            <span class="m-avatar" id="spModalAvatar"></span>
+            <div>
+                <h3 id="spModalTitle">{% trans "Personel Detayı" %}</h3>
+                <div class="m-sub" id="spModalSub"></div>
+            </div>
+            <label class="m-toggle"><input type="checkbox" id="spInclCancelled" aria-label="{% trans 'İptalleri göster' %}"> <span>{% trans "İptalleri göster" %}</span></label>
+            <button type="button" class="box-x" id="spModalClose" aria-label="{% trans 'Kapat' %}"><i class="fa-solid fa-xmark"></i></button>
+        </div>
+        <div class="m-stats" id="spModalStats"></div>
+        <div class="box-body">
+            <div class="m-tablewrap">
+                <table>
+                    <thead><tr>
+                        <th class="l">{% trans "Tarih / Saat" %}</th><th class="l">{% trans "Fiş No" %}</th>
+                        <th class="l">{% trans "Müşteri" %}</th><th class="l">{% trans "Ürün" %}</th>
+                        <th>{% trans "Adet" %}</th><th>{% trans "Gram" %}</th>
+                        <th>{% trans "Tutar" %} (<span class="sp-sym"></span>)</th><th>{% trans "Kâr" %} (<span class="sp-sym"></span>)</th>
+                        <th title="{% trans 'Satışın has karşılığı' %}">{% trans "HAS" %}</th>
+                        <th class="c">{% trans "Ödeme" %}</th><th class="c">{% trans "Durum" %}</th>
+                    </tr></thead>
+                    <tbody id="spModalBody"></tbody>
+                    <tfoot id="spModalFoot"></tfoot>
+                </table>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock body %}
+
+{% block footer %}
+<script>
+(function () {
+    var root = document.getElementById('kpSp');
+    if (!root) return;
+    var $id = function (id) { return document.getElementById(id); };
+    var on = function (id, event, fn) { var el = $id(id); if (el) el.addEventListener(event, fn); };
+    var LOCALE = '{% kp_js_locale %}', SYM = '';
+    var state = { period: 'today', start: '', end: '', store: ($id('spStore') || {}).value || '', employee: '', type: '', category: '', product: '' };
+    var byProduct = function () { return !!(state.category || state.product); };
+    var detailEmp = null, lastData = null;
+
+    var num = function (v) { return Number(v) || 0; };
+    var fmt = function (v, d) { return num(v).toLocaleString(LOCALE, { minimumFractionDigits: d, maximumFractionDigits: d }); };
+    var fmtMoney = function (v) { return fmt(v, 2); };
+    var fmtHS = function (v) { return fmt(v, 3); };
+    var fmtInt = function (v) { return fmt(v, 0); };
+    var esc = function (s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); };
+    var signed = function (v, text) { return '<span' + (num(v) < 0 ? ' class="neg"' : '') + '>' + text + '</span>'; };
+    var money = function (v) { return signed(v, fmtMoney(v)); };
+    var NA = '<span style="color:var(--sp-muted)" title="{% tjs "Tahsilat fişin tamamına aittir, tek bir ürüne bölünemez" %}">—</span>';
+    var pay = function (v) { return v === null || v === undefined ? NA : fmtMoney(v); };
+    var pct = function (v) { return v === null || v === undefined ? '—' : fmt(v, 1) + ' %'; };
+    // Satışı var ama hiçbirinin maliyeti bilinmiyorsa kâr 0 değil, bilinmiyordur.
+    var profitOf = function (e) { return e.unknown_cost && !num(e.known) ? '—' : money(e.profit); };
+
+    var view = 'brief';
+    try { if (window.localStorage.getItem('kpSpView') === 'full') view = 'full'; } catch (e) { /* özel mod */ }
+
+    function query(extra) {
+        var p = new URLSearchParams();
+        if (state.start && state.end) { p.set('start', state.start); p.set('end', state.end); }
+        else p.set('period', state.period);
+        ['store', 'employee', 'type', 'category', 'product'].forEach(function (k) { if (state[k]) p.set(k, state[k]); });
+        Object.keys(extra || {}).forEach(function (k) { p.set(k, extra[k]); });
+        return p.toString();
+    }
+    function getJSON(url) {
+        return fetch(url, { headers: { 'X-Requested-With': 'XMLHttpRequest' } }).then(function (r) {
+            return r.json().catch(function () { return {}; }).then(function (d) {
+                if (!r.ok || !d.result) throw new Error(d.msg || '{% tjs "Rapor şu anda yüklenemedi. Biraz sonra tekrar deneyin." %}');
+                return d;
+            });
+        });
+    }
+    function stateRow(icon, text, extra, cls) {
+        return '<tr><td colspan="' + (view === 'full' ? 18 : 8) + '" class="sp-empty ' + (cls || '') + '"><i class="fa-solid ' + icon + '"></i>' + esc(text) + (extra || '') + '</td></tr>';
+    }
+
+    function renderCards(s) {
+        var kpi = function (cls, icon, lbl, val, unit, subs) {
+            return '<div class="sp-kpi ' + cls + '"><div class="k-top"><span class="k-ico"><i class="fa-solid ' + icon + '"></i></span>' + esc(lbl) + '</div>'
+                + '<div class="k-val">' + val + (unit ? '<small>' + esc(unit) + '</small>' : '') + '</div>'
+                + '<div class="k-sub">' + subs.map(function (x) { return '<span>' + esc(x[0]) + ' <b>' + x[1] + '</b></span>'; }).join('') + '</div></div>';
+        };
+        var profitSubs = [['{% tjs "Maliyet" %}', fmtMoney(s.cost)]];
+        if (s.unknown_cost) profitSubs.push(['{% tjs "Maliyeti kayıtlı olmayan satış" %}', fmtInt(s.unknown_cost)]);
+        $id('spKpis').innerHTML = [
+            kpi('gold', 'fa-cash-register', '{% tjs "Toplam Satış" %}', fmtMoney(s.sale), SYM,
+                [['{% tjs "KDV hariç" %}', ''], ['{% tjs "Satış satırı" %}', fmtInt(s.sale_count)]]),
+            kpi('green', 'fa-chart-line', '{% tjs "Toplam Kâr" %}', profitOf(s), SYM, profitSubs),
+            kpi('purple', 'fa-percent', '{% tjs "Kâr Oranı" %}', s.margin === null ? '—' : fmt(s.margin, 1), s.margin === null ? '' : '%',
+                [['{% tjs "Fiş başına ortalama satış" %}', s.average === null ? '—' : fmtMoney(s.average) + ' ' + esc(SYM)]]),
+            byProduct()
+                ? kpi('blue', 'fa-wallet', '{% tjs "Tahsilat" %}', NA, '', [['{% tjs "Ürün filtresinde gösterilmez" %}', '']])
+                : kpi('blue', 'fa-wallet', '{% tjs "Tahsilat" %}', fmtMoney(s.collected), SYM,
+                    [['{% tjs "Nakit" %}', fmtMoney(s.payment.CASH)], ['{% tjs "Kart" %}', fmtMoney(s.payment.CREDIT_CARD)], ['{% tjs "Havale" %}', fmtMoney(s.payment.TRANSFER)]])
+        ].join('');
+
+        var stat = function (lbl, raw, val, unit, title, cls) {
+            return '<div class="sp-stat ' + (cls || '') + '" title="' + esc(title || lbl) + '"><div class="s-lbl">' + esc(lbl) + '</div>'
+                + '<div class="s-val' + (num(raw) === 0 ? ' zero' : '') + '">' + val + (unit ? '<small>' + esc(unit) + '</small>' : '') + '</div></div>';
+        };
+        var group = function (cls, icon, title, note, items) {
+            return '<div class="sp-sgroup ' + cls + '"><div class="sp-sgroup-head"><i class="fa-solid ' + icon + '"></i>' + esc(title)
+                + (note ? '<span>' + esc(note) + '</span>' : '') + '</div><div class="sp-sgrid"' + (items.length === 3 ? ' style="grid-template-columns:repeat(3,minmax(0,1fr))"' : '') + '>' + items.join('') + '</div></div>';
+        };
+        var soldCost = num(s.sold_hs) - num(s.profit_hs);
+        $id('spStats').innerHTML = [
+            group('g-sales', 'fa-cart-shopping', '{% tjs "Satış Hacmi" %}', '', [
+                stat('{% tjs "Ürün Satırı" %}', s.lines, fmtInt(s.lines), '', '{% tjs "Aynı fişteki 3 ürün 3 sayılır" %}'),
+                stat('{% tjs "Adet" %}', s.pieces, fmtInt(s.pieces), '', '{% tjs "Satılan adet" %}'),
+                stat('{% tjs "Gram" %}', s.gram, fmtHS(s.gram), 'g', '{% tjs "Satılan gram" %}'),
+                stat('{% tjs "HAS Karşılığı" %}', s.sold_hs, fmtHS(s.sold_hs), 'g', '{% tjs "Satışın has karşılığı" %}')
+            ]),
+            group('g-profit', 'fa-coins', '{% tjs "Kâr" %}', '{% tjs "satışlardan" %}', [
+                stat('{% tjs "Kâr (HAS)" %}', s.profit_hs, signed(s.profit_hs, fmtHS(s.profit_hs)), 'g', '{% tjs "Satılan has ile has maliyeti arasındaki fark" %}'),
+                stat('{% tjs "Maliyet" %}', s.cost, fmtMoney(s.cost), SYM),
+                stat('{% tjs "Brüt Kâr" %}', s.profit, profitOf(s), SYM, '', 'total')
+            ]),
+            group('g-other', 'fa-clipboard-list', '{% tjs "Alış ve Düzeltmeler" %}', '', [
+                stat('{% tjs "Toplam Alış" %}', s.purchase, fmtMoney(s.purchase), SYM, fmtInt(s.purchase_count) + ' {% tjs "ürün satırı" %}'),
+                stat('{% tjs "Müşteri İadesi" %}', s.returns, fmtMoney(s.returns), SYM, fmtInt(s.return_count) + ' {% tjs "ürün satırı" %}'),
+                stat('{% tjs "İptal Edilen" %}', s.cancel_count, '<span' + (num(s.cancel_count) > 0 ? ' class="neg"' : '') + '>' + fmtInt(s.cancel_count) + '</span>', '', '{% tjs "Personelin oluşturduğu, sonradan iptal edilen işlem" %}')
+            ])
+        ].join('');
+    }
+
+    function heads() {
+        var unit = ' (' + esc(SYM) + ')';
+        if (view === 'full') {
+            return '<tr class="grp"><th rowspan="2">{% tjs "Personel" %}</th><th colspan="6">{% tjs "Satış" %}</th><th colspan="4">{% tjs "Kâr" %}</th>'
+                + '<th colspan="3">{% tjs "Tahsilat" %}</th><th colspan="3">{% tjs "Alış ve Düzeltmeler" %}</th><th rowspan="2"></th></tr><tr>'
+                + '<th class="gs" title="{% tjs "Aynı fişteki 3 ürün 3 sayılır" %}">{% tjs "Ürün Satırı" %}</th><th>{% tjs "Satış Satırı" %}</th>'
+                + '<th title="{% tjs "KDV hariç" %}">{% tjs "Satış" %}' + unit + '</th><th>{% tjs "Satış HAS" %}</th><th>{% tjs "Adet" %}</th><th>{% tjs "Gram" %}</th>'
+                + '<th class="gs">{% tjs "Maliyet" %}' + unit + '</th><th>{% tjs "Kâr" %}' + unit + '</th><th>{% tjs "Kâr (HAS)" %}</th><th>{% tjs "Kâr Oranı" %}</th>'
+                + '<th class="gs">{% tjs "Nakit" %}</th><th>{% tjs "Kart" %}</th><th>{% tjs "Havale" %}</th>'
+                + '<th class="gs">{% tjs "Alış" %}' + unit + '</th><th>{% tjs "İade" %}' + unit + '</th><th>{% tjs "İptal" %}</th></tr>';
+        }
+        return '<tr><th>{% tjs "Personel" %}</th><th>{% tjs "Satış Satırı" %}</th><th title="{% tjs "KDV hariç" %}">{% tjs "Satış" %}' + unit + '</th>'
+            + '<th>{% tjs "Maliyet" %}' + unit + '</th><th>{% tjs "Kâr" %}' + unit + '</th><th>{% tjs "Kâr Oranı" %}</th>'
+            + '<th class="gs">{% tjs "Tahsilat" %}' + unit + '</th><th></th></tr>';
+    }
+    function initials(name) {
+        var parts = String(name || '').trim().split(/\s+/).filter(Boolean);
+        return ((parts.length ? parts[0].charAt(0) : '?') + (parts.length > 1 ? parts[parts.length - 1].charAt(0) : '')).toLocaleUpperCase(LOCALE);
+    }
+    var avatar = function (e) { return e.id === 'unknown' ? '<i class="fa-solid fa-question"></i>' : esc(initials(e.name)); };
+    function cells(e, share) {
+        var td = function (v, cls) { return '<td' + (cls ? ' class="' + cls + '"' : '') + '>' + v + '</td>'; };
+        var profit = '<b>' + profitOf(e) + '</b>' + share;
+        if (view === 'full') {
+            var cancel = num(e.cancel_count) > 0 ? '<span class="neg" style="font-weight:700">' + fmtInt(e.cancel_count) + '</span>' : '0';
+            return td(fmtInt(e.lines), 'gs') + td(fmtInt(e.sale_count)) + td(fmtMoney(e.sale)) + td(fmtHS(e.sold_hs)) + td(fmtInt(e.pieces)) + td(fmtHS(e.gram))
+                + td(fmtMoney(e.cost), 'gs') + td(profit) + td(signed(e.profit_hs, fmtHS(e.profit_hs))) + td(pct(e.margin))
+                + td(pay(e.payment.CASH), 'gs') + td(pay(e.payment.CREDIT_CARD)) + td(pay(e.payment.TRANSFER))
+                + td(fmtMoney(e.purchase), 'gs') + td(fmtMoney(e.returns)) + td(cancel);
+        }
+        return td(fmtInt(e.sale_count)) + td(fmtMoney(e.sale)) + td(fmtMoney(e.cost)) + td(profit) + td(pct(e.margin)) + td(pay(e.collected), 'gs');
+    }
+    function renderTable(d) {
+        var people = d.employees || [], body = $id('spTableBody'), foot = $id('spTableFoot');
+        $id('spTable').classList.toggle('brief', view !== 'full');
+        $id('spTableHead').innerHTML = heads();
+        document.querySelectorAll('#spViews .sp-vbtn').forEach(function (b) { b.classList.toggle('active', b.dataset.view === view); });
+        $id('spEmpCount').textContent = people.length ? fmtInt(people.length) + ' {% tjs "personel" %}' : '';
+        if (!people.length) {
+            body.innerHTML = stateRow('fa-inbox', byProduct() ? '{% tjs "Seçilen ürün için bu aralıkta tamamlanmış işlem bulunamadı." %}' : '{% tjs "Seçilen aralıkta tamamlanmış işlem bulunamadı." %}');
+            foot.innerHTML = '';
+            return;
+        }
+        var top = people.reduce(function (m, e) { return Math.max(m, num(e.profit)); }, 0);
+        body.innerHTML = people.map(function (e) {
+            var part = top > 0 && num(e.profit) > 0 ? Math.round(num(e.profit) / top * 100) : 0;
+            var share = view === 'full' ? '' : '<div class="sp-share"><span style="width:' + part + '%"></span></div>';
+            return '<tr><td><div class="sp-emp"><span class="sp-avatar' + (e.id === 'unknown' ? ' unk' : '') + '">' + avatar(e) + '</span>'
+                + '<span class="sp-empname">' + esc(e.name) + '</span></div></td>' + cells(e, share)
+                + '<td><button type="button" class="sp-detail-btn" data-emp="' + esc(e.id) + '">{% tjs "Detay" %}</button></td></tr>';
+        }).join('');
+        foot.innerHTML = '<tr><td>{% tjs "Toplam" %}</td>' + cells(d.summary, '') + '<td></td></tr>';
+    }
+
+    function fillSelect(id, allLabel, items, current) {
+        var sel = $id(id);
+        if (!sel) return;
+        // Seçili değer bu dönemde yoksa da listede kalır.
+        if (current && !items.some(function (it) { return it.id === current; })) items = items.concat([{ id: current, name: current }]);
+        sel.innerHTML = '<option value="">' + esc(allLabel) + '</option>' + items.map(function (it) {
+            return '<option value="' + esc(it.id) + '">' + esc(it.name) + '</option>';
+        }).join('');
+        sel.value = current || '';
+    }
+    var asItems = function (names) { return (names || []).map(function (n) { return { id: n, name: n }; }); };
+    function renderFilterState() {
+        var type = $id('spType'), active = [];
+        if (state.type && type && type.selectedIndex >= 0) active.push(type.options[type.selectedIndex].text.trim());
+        if (state.category) active.push(state.category);
+        if (state.product) active.push(state.product);
+        $id('spFilterBtn').classList.toggle('on', active.length > 0);
+        $id('spFilterCount').textContent = active.length || '';
+        $id('spFilterNote').classList.toggle('open', active.length > 0);
+        $id('spFilterText').innerHTML = '<b>' + active.map(esc).join(' · ') + '</b>'
+            + (byProduct() ? ' — {% tjs "Rakamlar yalnız seçilen ürünlere aittir. Tahsilat fişin tamamına ait olduğu için gösterilmez." %}' : '');
+        document.querySelectorAll('[data-export]').forEach(function (a) { a.href = a.dataset.export + '?' + query(); });
+    }
+
+    var seq = 0;
+    function load() {
+        var mine = ++seq;
+        renderFilterState();
+        $id('spTableBody').innerHTML = stateRow('fa-spinner fa-spin', '{% tjs "Yükleniyor…" %}');
+        getJSON(root.dataset.dataUrl + '?' + query()).then(function (d) {
+            if (mine !== seq) return;
+            lastData = d;
+            SYM = d.symbol || '';
+            document.querySelectorAll('.sp-sym').forEach(function (el) { el.textContent = SYM; });
+            $id('spPeriodLabel').textContent = d.period;
+            fillSelect('spEmployee', '{% tjs "Tüm Personel" %}', d.people.concat([{ id: 'unknown', name: '{% tjs "Bilinmeyen Personel" %}' }]), state.employee);
+            fillSelect('spCategory', '{% tjs "Tüm Kategoriler" %}', asItems(d.options.category), state.category);
+            fillSelect('spProduct', '{% tjs "Tüm Ürünler" %}', asItems(d.options.product), state.product);
+            renderCards(d.summary);
+            renderTable(d);
+        }).catch(function (err) {
+            if (mine !== seq) return;
+            lastData = null;
+            $id('spKpis').innerHTML = $id('spStats').innerHTML = $id('spTableFoot').innerHTML = '';
+            $id('spTableBody').innerHTML = stateRow('fa-triangle-exclamation', err.message,
+                '<div><button type="button" class="sp-retry" id="spRetry"><i class="fa-solid fa-rotate-right"></i> {% tjs "Tekrar dene" %}</button></div>', 'err');
+        });
+    }
+
+    var modalState = function (icon, text) { return '<tr><td colspan="11" class="sp-empty"><i class="fa-solid ' + icon + '"></i>' + esc(text) + '</td></tr>'; };
+    var detailSeq = 0;
+    function openDetail(id) {
+        var emp = ((lastData && lastData.employees) || []).filter(function (e) { return e.id === id; })[0];
+        if (!emp) return;
+        detailEmp = id;
+        var mine = ++detailSeq;
+        $id('spModalTitle').textContent = emp.name;
+        $id('spModalSub').textContent = '{% tjs "Satış işlemleri" %} · ' + lastData.period;
+        $id('spModalAvatar').innerHTML = avatar(emp);
+        var stat = function (l, v) { return '<div class="m-stat"><div class="l">' + esc(l) + '</div><div class="v">' + v + '</div></div>'; };
+        $id('spModalStats').innerHTML = stat('{% tjs "Satış" %} (' + SYM + ')', fmtMoney(emp.sale)) + stat('{% tjs "Toplam Kâr" %} (' + SYM + ')', profitOf(emp))
+            + stat('{% tjs "Kâr Oranı" %}', pct(emp.margin)) + stat('{% tjs "Tahsilat" %} (' + SYM + ')', pay(emp.collected));
+        $id('spModalBody').innerHTML = modalState('fa-spinner fa-spin', '{% tjs "Yükleniyor…" %}');
+        $id('spModalFoot').innerHTML = '';
+        $id('spModal').classList.add('open');
+        var extra = { employee: id };
+        if ($id('spInclCancelled').checked) extra.cancelled = '1';
+        var dash = '<span class="muted">—</span>';
+        getJSON(root.dataset.detailUrl + '?' + query(extra)).then(function (d) {
+            if (mine !== detailSeq) return;
+            if (!d.rows.length) { $id('spModalBody').innerHTML = modalState('fa-inbox', '{% tjs "Bu personele ait satış işlemi bulunamadı." %}'); return; }
+            var amount = 0, profit = 0, active = 0;
+            $id('spModalBody').innerHTML = d.rows.map(function (r) {
+                if (!r.cancelled) { amount += num(r.revenue); profit += num(r.profit); active += 1; }
+                return '<tr class="m-row' + (r.cancelled ? ' is-cancelled' : '') + '"><td class="l">' + esc(r.date) + '</td><td class="l">' + esc(r.no) + '</td>'
+                    + '<td class="l">' + (esc(r.customer) || dash) + '</td>'
+                    + '<td class="l"><span class="m-prod">' + esc(r.product) + '</span><span class="m-small">' + esc(r.channel) + '</span></td>'
+                    + '<td>' + fmtInt(r.piece) + '</td><td>' + (num(r.gram) ? fmtHS(r.gram) : dash) + '</td>'
+                    + '<td class="num"><b>' + fmtMoney(r.revenue) + '</b></td>'
+                    + '<td class="num">' + (r.profit === null ? '<span class="muted" title="{% tjs "Maliyet kayıtlı değil" %}">—</span>' : money(r.profit)) + '</td>'
+                    + '<td class="num">' + fmtHS(r.sold_hs) + '</td>'
+                    + '<td class="c">' + (r.payments.map(function (t) { return '<span class="pt-pill">' + esc(t) + '</span>'; }).join('') || dash) + '</td>'
+                    + '<td class="c"><span class="pt-pill ' + (r.cancelled ? 'bad' : 'ok') + '">' + esc(r.status) + '</span></td></tr>';
+            }).join('');
+            $id('spModalFoot').innerHTML = '<tr><td class="l" colspan="6">{% tjs "Toplam" %} <span class="m-small" style="display:inline;margin-left:.4rem">' + fmtInt(active) + ' {% tjs "satış satırı" %}'
+                + (active !== d.rows.length ? ' ({% tjs "iptaller hariç" %})' : '') + '</span></td><td>' + fmtMoney(amount) + '</td><td>' + money(profit) + '</td><td colspan="3"></td></tr>';
+        }).catch(function (err) { if (mine === detailSeq) $id('spModalBody').innerHTML = modalState('fa-triangle-exclamation', err.message); });
+    }
+
+    on('spPeriods', 'click', function (ev) {
+        var btn = ev.target.closest('.sp-pbtn');
+        if (!btn) return;
+        this.querySelectorAll('.sp-pbtn').forEach(function (b) { b.classList.toggle('active', b === btn); });
+        state.period = btn.dataset.period;
+        state.start = state.end = $id('spStart').value = $id('spEnd').value = '';
+        load();
+    });
+    function togglePanel(open) {
+        var panel = $id('spFilterPanel');
+        if (open === undefined) open = !panel.classList.contains('open');
+        panel.classList.toggle('open', open);
+        $id('spFilterBtn').setAttribute('aria-expanded', open ? 'true' : 'false');
+    }
+    on('spApply', 'click', function () {
+        var start = $id('spStart').value, end = $id('spEnd').value;
+        if (start && end) {
+            state.start = start; state.end = end;
+            document.querySelectorAll('#spPeriods .sp-pbtn').forEach(function (b) { b.classList.remove('active'); });
+        }
+        togglePanel(false);
+        load();
+    });
+    on('spFilterBtn', 'click', function () { togglePanel(); });
+    function clearFilters() { state.type = state.category = state.product = $id('spType').value = ''; load(); }
+    on('spFilterClear', 'click', clearFilters);
+    on('spPanelClear', 'click', clearFilters);
+    on('spStore', 'change', function () { state.store = this.value; state.employee = state.category = state.product = ''; load(); });
+    on('spEmployee', 'change', function () { state.employee = this.value; load(); });
+    on('spType', 'change', function () { state.type = this.value; load(); });
+    on('spCategory', 'change', function () { state.category = this.value; state.product = ''; load(); });
+    on('spProduct', 'change', function () { state.product = this.value; load(); });
+    on('spTableBody', 'click', function (ev) {
+        if (ev.target.closest('#spRetry')) { load(); return; }
+        var btn = ev.target.closest('.sp-detail-btn');
+        if (btn) openDetail(btn.dataset.emp);
+    });
+    on('spViews', 'click', function (ev) {
+        var btn = ev.target.closest('.sp-vbtn');
+        if (!btn || btn.dataset.view === view) return;
+        view = btn.dataset.view;
+        try { window.localStorage.setItem('kpSpView', view); } catch (e) { /* özel mod */ }
+        if (lastData) renderTable(lastData);
+    });
+    on('spInclCancelled', 'change', function () { if (detailEmp !== null) openDetail(detailEmp); });
+    function closeModal() { $id('spModal').classList.remove('open'); }
+    on('spModalClose', 'click', closeModal);
+    on('spModal', 'click', function (ev) { if (ev.target === this) closeModal(); });
+    document.addEventListener('keydown', function (ev) { if (ev.key === 'Escape') closeModal(); });
+    load();
+})();
+</script>
+{% endblock footer %}
