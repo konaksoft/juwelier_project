@@ -241,6 +241,27 @@ class OtherChannelTests(ProfitTestCase):
                     self.assertEqual(engine.pending_purchase_profit(self.store_b, moved), D(10))
                 self.assertEqual(engine.pending_purchase_profit(self.store_a, self.coin), left)
 
+    def test_transfer_creates_the_missing_product(self):
+        bar = Products.objects.create(name='Bar', store=self.store_a, category=self.gold, gram=5, product_mileage=995,
+                                      is_gram_bullion=True)
+        for product, pieces, gram, weight in ((self.coin, 2, D(0), D(2)), (bar, 0, D(5), D(0))):
+            with self.subTest(product=product.name):
+                StockService.record_entry(
+                    product=product, store=self.store_a, quantity_pieces=pieces, quantity_gram=gram, reason='PURCHASE',
+                    ref_type='test', ref_id='T', unit_cost_hs=D('0.9'), unit_cost_eur=D(90))
+                transfer = StoreTransfer.objects.create(
+                    transfer_no=f'N-{product.name}', source_store=self.store_a, destination_store=self.store_b)
+                item = StoreTransferItem.objects.create(
+                    transfer=transfer, item_type='STOCK', product=product, quantity_pieces=pieces, quantity_gram=gram,
+                    unit_cost_hs=D('0.9'), unit_cost_eur=D(90))
+                StoreTransferService._dispatch_stock_item(item, transfer, self.user)
+                StoreTransferService._accept_stock_item(item, transfer, self.user)
+                copy = Products.objects.get(name=product.name, store=self.store_b)
+                self.assertEqual((copy.gram, copy.is_gram_bullion, copy.is_vat_exempt),
+                                 (weight, product.is_gram_bullion, product.is_vat_exempt))
+                stock = StockSnapshot.objects.get(product=copy, store=self.store_b)
+                self.assertEqual((stock.stock_pieces, stock.stock_gram), (pieces, gram or D(4)))
+
     def test_repair_command_only_writes_with_fix(self):
         sale = self.deal(self.ring, 'SALE', '700', has='7')
         old = {'cost_amount_eur': 60, 'cost_amount_hs': D('0.6'), 'gross_profit': 640, 'net_profit': D('518.4')}

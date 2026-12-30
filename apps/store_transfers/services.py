@@ -178,8 +178,8 @@ def _resolve_destination_product(source_product: Products, destination_store: St
 
     Bu strateji, kuyumcuların her şubede aynı ürünleri (22 Ayar, 14 Ayar vb.)
     tanımlamadan transfer yapabilmesini sağlar — hedef şubede ürün otomatik
-    oluşur. Yeni kayıt soft-delete bayrağı temiz, is_completed=False, gram=0
-    durumda gelir; stok hareketi accept'te yazılır.
+    oluşur. Yeni kayıt soft-delete bayrağı temiz, is_completed=False, gram ürününde
+    gram=0 gelir; stok hareketi accept'te yazılır.
 
     DİKKAT: Yeni Products kaydı oluştururken kaynak ürünün özel uzantı
     tablolarını (WatchDetail, DiamondDetail) KOPYALAMAZ. Bu durumda
@@ -237,14 +237,18 @@ def _resolve_destination_product(source_product: Products, destination_store: St
         return name_match
 
     # 3. Yeni kayıt: kaynaktan klonla
+    from apps.process.profit_engine import by_gram
     new_product = Products(
         store=destination_store,
         name=source_product.name,
         barcode=source_product.barcode,
         material_type=source_product.material_type,
-        gram=Decimal('0'),  # stok accept'te yazılacak
+        # Gram ürününde stok accept'te yazılır; adetle satılanda gram bir adedin ağırlığıdır
+        gram=Decimal('0') if by_gram(source_product) else source_product.gram,
         product_mileage=source_product.product_mileage,
-        gold_dry=source_product.gold_dry,
+        is_gram_bullion=source_product.is_gram_bullion,
+        is_scrap=source_product.is_scrap,
+        is_vat_exempt=source_product.is_vat_exempt,
         gold_rate=source_product.gold_rate,
         category_id=getattr(source_product, 'category_id', None),
         # Fiyat alanları kopyalanmaz — hedef şube kendi fiyatını belirler
