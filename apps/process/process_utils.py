@@ -5,7 +5,6 @@ fast_views.py'den taşındı — Pavo/Invoice bağımlılığı olmayan saf yard
 from django.utils.translation import gettext as _kpt
 import logging
 from decimal import Decimal, ROUND_HALF_UP
-from django.conf import settings as _dj_settings
 
 from django.core.exceptions import ValidationError
 
@@ -13,8 +12,6 @@ from apps.process.models import Payment
 from apps.products.models import Products
 from apps.settings.currency import get_store_primary_currency
 from apps.settings.models import StoreConfiguration
-from apps.stock_management.models import StockSnapshot
-from apps.stock_management.services.stock_service import wac_per_unit
 from apps.banking.services import FXBalanceGuard
 
 log = logging.getLogger(__name__)
@@ -221,53 +218,3 @@ def _process_barter_currency_entry(process_no, product, qty, unit_price, total_a
         is_approved=_is_approved,
     )
     return fx_account, qty
-
-
-def _calculate_and_save_profit(process, operation_type, purchase_amount, sale_amount, qty):
-    if operation_type != 'SALE':
-        return
-    try:
-        p_cost = _dec(purchase_amount)
-        p_sale = _dec(sale_amount)
-
-        if p_cost <= Decimal('0') and process.product:
-            _snap = StockSnapshot.objects.filter(
-                product=process.product, store=process.store
-            ).first()
-            urun_has_maliyet = wac_per_unit(process.product, _snap.weighted_avg_cost_hs) if _snap else Decimal('0')
-            urun_tl_maliyet = wac_per_unit(process.product, _snap.weighted_avg_cost_eur) if _snap else Decimal('0')
-
-            if not _snap or (urun_has_maliyet <= Decimal('0') and urun_tl_maliyet <= Decimal('0')):
-                urun_has_maliyet = getattr(process.product, 'buy_price_hs', 0)
-                urun_tl_maliyet = getattr(process.product, 'buy_price_eur', 0)
-
-            if urun_has_maliyet and _dec(urun_has_maliyet) > Decimal('0'):
-                kur = _dec(getattr(process, 'hs_rate_buy_eur', 0))
-                if kur <= Decimal('0'):
-                    kur = _dec(getattr(process, 'hs_rate_sale_eur', 0))
-                if kur > Decimal('0'):
-                    p_cost = _dec(urun_has_maliyet) * kur
-            elif urun_tl_maliyet and _dec(urun_tl_maliyet) > Decimal('0'):
-                p_cost = _dec(urun_tl_maliyet)
-
-        if p_cost > Decimal('0') and p_sale > Decimal('0'):
-            cost_amount_eur = _dec(p_cost * qty, '0.01')
-            gross_profit_val = (p_sale - p_cost) * qty
-            process.gross_profit = _dec(gross_profit_val, '0.01')
-            tax_amount = gross_profit_val * _dj_settings.VAT_RATE
-            process.net_profit = _dec(gross_profit_val - tax_amount, '0.01')
-            process.cost_amount_eur = cost_amount_eur
-
-            hs_rate = _dec(
-                getattr(process, 'hs_rate_buy_eur', None)
-                or getattr(process, 'hs_rate_sale_eur', None)
-                or 0
-            )
-            if hs_rate > Decimal('0'):
-                process.cost_amount_hs = _dec(cost_amount_eur / hs_rate, '0.001')
-            else:
-                process.cost_amount_hs = Decimal('0.000')
-
-            process.save(update_fields=['gross_profit', 'net_profit', 'cost_amount_eur', 'cost_amount_hs'])
-    except Exception as e:
-        log.error("Kâr hesaplama hatası: %s", e)

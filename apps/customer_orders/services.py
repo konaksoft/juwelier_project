@@ -20,13 +20,13 @@ from apps.customer_orders.models import (
 from apps.customers.services.collection import quote_payment
 from apps.customers.services.ledger import LedgerService
 from apps.gold_purchases.models import GoldPurchases
-from apps.process.fast_views import _calculate_and_save_profit
+from apps.process import profit_engine
 from apps.process.models import Process
 from apps.process.views import generate_process_no
 from apps.products.models import Products
 from apps.settings.currency import get_store_primary_currency
-from apps.stock_management.models import StockLedger, StockSnapshot
-from apps.stock_management.services.stock_service import InsufficientStockError, StockService, wac_per_unit
+from apps.stock_management.models import StockLedger
+from apps.stock_management.services.stock_service import InsufficientStockError, StockService
 from apps.stores.models import Stores
 from apps.stores.services import compute_store_has_tl
 
@@ -695,11 +695,8 @@ def _deliver_line(order, line, process_no, audit, rates):
         price_hs=(base / rate_sale).quantize(MILLI, ROUND_HALF_UP) if rate_sale else ZERO, date=timezone.now())
     if product:
         _take_from_stock(item, product, process, audit, rate_buy)
-        snapshot = StockSnapshot.objects.filter(product=product, store=order.store).first()
-        # Sikke ve külçede stok maliyeti gram başınadır, satış adetle yapılır
-        cost = wac_per_unit(product, snapshot.weighted_avg_cost_eur if snapshot else ZERO) or product.buy_price_eur or ZERO
-        _calculate_and_save_profit(process=process, operation_type='SALE', purchase_amount=cost, sale_amount=unit_net,
-                                   qty=line.quantity, vat_exempt=product.is_vat_exempt)
+        profit_engine.safely(profit_engine.seal_sale, process,
+                             stock_before=profit_engine.stock_of(order.store, product) + line.quantity)
     CustomerOrderDelivery.objects.create(
         item=item, quantity=line.quantity, amount=amount, vat_amount=vat, amount_base=base, is_final=is_final,
         price_adjusted=is_final and by_gram and (line.adjust_price or line.settle_has), process=process,

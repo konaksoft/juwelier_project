@@ -673,6 +673,12 @@ class StoreTransferService:
                 f"mevcut {snap.stock_pieces}, gereken {qty_pieces}."
             )
 
+        from apps.process.profit_engine import by_gram, pending_share
+        in_gram = by_gram(item.product)
+        item.purchase_profit_eur = pending_share(
+            transfer.source_store, item.product, qty_gram if in_gram else Decimal(qty_pieces),
+            snap.stock_gram if in_gram else Decimal(snap.stock_pieces)) or None
+
         ledger_out = StockService.record_exit(
             product=item.product,
             store=transfer.source_store,
@@ -690,7 +696,7 @@ class StoreTransferService:
             ),
         )
         item.source_stock_ledger = ledger_out
-        item.save(update_fields=['source_stock_ledger', 'updated_on'])
+        item.save(update_fields=['source_stock_ledger', 'purchase_profit_eur', 'updated_on'])
 
     # ----------------------------------------------------------------
     # ACCEPT (IN_TRANSIT → ACCEPTED)

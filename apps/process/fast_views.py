@@ -16,6 +16,7 @@ from apps.helpers.errors import error_text
 from apps.stores.access import price_products, scope_products, scope_to_store
 from apps.products.models import Products
 from apps.customers.models import Customers
+from apps.process import profit_engine
 from apps.process.models import Process, Payment
 # PavoTerminal, PavoLocalSale kaldırıldı — pavo app Juwelier Plus'ta yok
 from apps.settings.models import StoreConfiguration
@@ -37,7 +38,6 @@ from apps.banking.services import (
 # --- FAZ 3: StockSnapshot ve PriceService entegrasyonu ---
 from apps.stock_management.models import StockSnapshot
 from apps.stock_management.services.price_service import PriceService
-from apps.stock_management.services.stock_service import wac_per_unit
 
 # pavo_process ve invoice_process kaldırıldı — pavo/invoices app Juwelier Plus'ta yok
 from apps.process.invoice_process import create_invoice_from_process  # stub
@@ -605,73 +605,6 @@ def _handle_pavo_transaction(raw_pavo, total_amount, pos_reference):
     pavo_inquiry_data = _pavo_pick_inquiry_fields(pavo_obj, pavo_data)
 
     return pavo_data, pavo_paid_total, pavo_inquiry_data, pavo_invoice_no, pavo_sale_number, pavo_terminal_serial, pos_reference
-
-
-def _calculate_and_save_profit(process, operation_type, purchase_amount, sale_amount, qty, vat_exempt=False):
-    """
-    Kar/Zarar Hesaplama ve maliyet mühürleme.
-    - Eğer arayüzden maliyet 0 gelirse, veritabanından Has/TL maliyetini otomatik bulur.
-    """
-    if operation_type == 'SALE':
-        try:
-            p_cost = _dec(purchase_amount)
-            p_sale = _dec(sale_amount)
-
-            # FAZ 3: Maliyet 0 gelirse StockSnapshot WAC'tan dinamik bul
-            if p_cost <= Decimal('0') and process.product:
-
-                # Önce StockSnapshot'tan WAC değerlerini al
-                _snap = StockSnapshot.objects.filter(
-                    product=process.product,
-                    store=process.store
-                ).first()
-
-                # Snapshot maliyeti gram başınadır; adetle satılanda qty adettir.
-                urun_has_maliyet = wac_per_unit(process.product, _snap.weighted_avg_cost_hs) if _snap else Decimal('0')
-                urun_tl_maliyet = wac_per_unit(process.product, _snap.weighted_avg_cost_eur) if _snap else Decimal('0')
-
-                # Fallback: Snapshot yoksa ürün kartından oku
-                if not _snap or (urun_has_maliyet <= Decimal('0') and urun_tl_maliyet <= Decimal('0')):
-                    urun_has_maliyet = getattr(process.product, 'buy_price_hs', 0)
-                    urun_tl_maliyet = getattr(process.product, 'buy_price_eur', 0)
-
-                # 1. Has Maliyeti varsa, işlem anındaki kur ile TL'ye çevir
-                if urun_has_maliyet and _dec(urun_has_maliyet) > Decimal('0'):
-                    kur = _dec(getattr(process, 'hs_rate_buy_eur', 0))
-                    if kur <= Decimal('0'):
-                        kur = _dec(getattr(process, 'hs_rate_sale_eur', 0))
-
-                    if kur > Decimal('0'):
-                        p_cost = _dec(urun_has_maliyet) * kur
-
-                # 2. Direkt TL maliyeti tanımlıysa onu kullan
-                elif urun_tl_maliyet and _dec(urun_tl_maliyet) > Decimal('0'):
-                    p_cost = _dec(urun_tl_maliyet)
-
-            # Maliyet ve Satış 0'dan büyükse veritabanına kârı yaz
-            if p_cost > Decimal('0') and p_sale > Decimal('0'):
-                cost_amount_eur = _dec(p_cost * qty, '0.01')
-                gross_profit_val = (p_sale - p_cost) * qty
-
-                process.gross_profit = _dec(gross_profit_val, '0.01')
-
-                tax_amount = Decimal('0') if vat_exempt else gross_profit_val * _dj_settings.VAT_RATE
-                process.net_profit = _dec(gross_profit_val - tax_amount, '0.01')
-                process.cost_amount_eur = cost_amount_eur
-
-                # cost_amount_hs: TL maliyetini Has'a çevir (hs_rate_buy_eur kullan)
-                hs_rate = _dec(
-                    getattr(process, 'hs_rate_buy_eur', None) or getattr(process, 'hs_rate_sale_eur', None) or 0)
-                if hs_rate > Decimal('0'):
-                    process.cost_amount_hs = _dec(cost_amount_eur / hs_rate, '0.001')
-                else:
-                    process.cost_amount_hs = Decimal('0.000')
-
-                process.save(update_fields=['gross_profit', 'net_profit', 'cost_amount_eur', 'cost_amount_hs'])
-        except Exception as e:
-            # İsteğe bağlı: Hataları görmek için loglayabilirsiniz
-            import logging
-            logging.getLogger(__name__).error(f"Kâr hesaplama hatası: {e}")
 
 
 def _process_payments_and_balances(
@@ -1354,8 +1287,13 @@ def add_fast_process(request):
                 customer=customer if hasattr(Process, 'customer') else None
             )
 
-            _calculate_and_save_profit(process, operation_type, purchase_amount, sale_amount, qty,
-                                       vat_exempt=product.is_vat_exempt)
+            if operation_type == 'SALE':
+                profit_engine.include_vat(process)
+                profit_engine.safely(
+                    profit_engine.seal_sale, process, stock_before=profit_engine.stock_of(store, product),
+                    form_cost=_dec(purchase_amount) * qty)
+            elif operation_type == 'PURCHASE':
+                profit_engine.safely(profit_engine.seal_purchase, process)
 
             # --- STOK HAREKETİ ---
             prod_mv = 'ENTRY' if operation_type == 'PURCHASE' else 'EXIT'
@@ -1363,7 +1301,9 @@ def add_fast_process(request):
                 product, prod_mv,
                 int(qty if not is_gram_bullion else 0),
                 _dec(qty if is_gram_bullion else Decimal('0'), '0.001'),
-                0, user, 'Hızlı işlem', process_no
+                0, user, 'Hızlı işlem', process_no,
+                unit_cost_hs=price_hs / qty if operation_type == 'PURCHASE' and qty else Decimal('0'),
+                unit_cost_eur=total_amount / qty if operation_type == 'PURCHASE' and qty else None,
             )
 
             # --- FAZ 18: DÖVİZ BOZMA (ÇİFT TARAFLI) KONTROLÜ ---

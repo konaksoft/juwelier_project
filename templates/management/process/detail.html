@@ -549,13 +549,46 @@
                                                 {% endif %}
                                             </span>
                                         </div>
+                                        {# Kâr motoru: toplam, alış ve satış kârı #}
+                                        {% with profit=item.financials.profit %}
+                                            {% if profit.cost != None %}
+                                                <div class="pd-fin-row">
+                                                    <span class="pd-fin-label">{% trans "Toplam Maliyet (€)" %}</span>
+                                                    <span class="pd-fin-value">{{ profit.cost|floatformat:2 }} €</span>
+                                                </div>
+                                            {% endif %}
+                                            {% if profit.reference != None %}
+                                                <div class="pd-fin-row">
+                                                    <span class="pd-fin-label">{% trans "Kart Fiyatıyla Değeri" %}</span>
+                                                    <span class="pd-fin-value">{{ profit.reference|floatformat:2 }} €</span>
+                                                </div>
+                                            {% endif %}
+                                            {% if profit.total != None %}
+                                                <div class="pd-fin-row">
+                                                    <span class="pd-fin-label">{% trans "Toplam Kâr" %}</span>
+                                                    <span class="pd-fin-value {% if profit.total >= 0 %}profit-pos{% else %}profit-neg{% endif %}">{{ profit.total|floatformat:2 }} €</span>
+                                                </div>
+                                            {% endif %}
+                                            {% if profit.purchase != None %}
+                                                <div class="pd-fin-row">
+                                                    <span class="pd-fin-label">{% if profit.sale != None %}{% trans "Alışta Kazanılan Kısmı" %}{% else %}{% trans "Alış Kârı" %}{% endif %}</span>
+                                                    <span class="pd-fin-value {% if profit.purchase >= 0 %}profit-pos{% else %}profit-neg{% endif %}">{{ profit.purchase|floatformat:2 }} €</span>
+                                                </div>
+                                            {% endif %}
+                                            {% if profit.sale != None %}
+                                                <div class="pd-fin-row">
+                                                    <span class="pd-fin-label">{% trans "Satışta Kazanılan Kısmı" %}</span>
+                                                    <span class="pd-fin-value {% if profit.sale >= 0 %}profit-pos{% else %}profit-neg{% endif %}">{{ profit.sale|floatformat:2 }} €</span>
+                                                </div>
+                                            {% endif %}
+                                        {% endwith %}
                                         {# Kâr / Giriş notu #}
-                                        {% if item.is_entry %}
+                                        {% if item.is_entry and item.financials.profit.purchase == None %}
                                             <div class="pd-fin-row">
                                                 <span class="pd-fin-label">{% trans "Kâr Durumu" %}</span>
                                                 <span class="pd-fin-value muted-val">{% trans "Giriş işlemi" %}</span>
                                             </div>
-                                        {% else %}
+                                        {% elif not item.is_entry %}
                                             <div class="pd-fin-row">
                                                 <span class="pd-fin-label">{% trans "Brüt Kâr (HS)" %}</span>
                                                 <span class="pd-fin-value {% if item.financials.gross_profit_hs != None %}{% if item.financials.gross_profit_hs >= 0 %}profit-pos{% else %}profit-neg{% endif %}{% else %}muted-val{% endif %}">

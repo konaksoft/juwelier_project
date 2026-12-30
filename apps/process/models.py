@@ -140,6 +140,16 @@ class Process(models.Model):
         blank=True,
         verbose_name=_lazy("Maliyet (Has)")
     )
+    # Kâr motorunun mühürlediği alanlar (apps/process/profit_engine.py). NULL = hesaplanmadı / bilinmiyor.
+    gross_profit_hs = models.DecimalField(
+        max_digits=14, decimal_places=4, null=True, blank=True, verbose_name=_lazy("Brüt Kâr (Has)"))
+    # Alış: kart fiyatından değer ve ödenenle farkı
+    reference_buy_eur = models.DecimalField(max_digits=15, decimal_places=2, null=True, blank=True)
+    purchase_profit_eur = models.DecimalField(
+        max_digits=15, decimal_places=2, null=True, blank=True, verbose_name=_lazy("Alış Kârı"))
+    # Satış: toplam kârın alışta zaten tanınmış payı
+    recognized_profit_eur = models.DecimalField(max_digits=15, decimal_places=2, null=True, blank=True)
+    profit_source = models.CharField(max_length=10, blank=True, default='')
     # --- KAR ALANLARI GÜNCELLEMESİ BİTİŞ ---
 
     process_mileage = models.CharField(max_length=50, default=0)
