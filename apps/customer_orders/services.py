@@ -131,6 +131,10 @@ def _log(order, action, audit, detail='', request_key=None):
         request_key=request_key or None, user=audit.get('actor'))
 
 
+# Perakende sepetinden açılan siparişin CREATED kaydındaki işaret
+RETAIL_KEY = 'source:retail'
+
+
 def _fmt(amount, currency):
     return f'{money(amount):.2f} {currency}'
 
@@ -401,7 +405,7 @@ def create_order(*, store, customer, currency, lines, audit, notes='', estimated
         request_key=request_key or None, created_by=audit.get('actor'))
     _write_items(order, lines)
     _refresh_order(order)
-    _log(order, Action.CREATED, audit, _fmt(order.total, currency))
+    _log(order, Action.CREATED, audit, _fmt(order.total, currency), RETAIL_KEY if basket else None)
     if deposit:
         payment = _collect(order, deposit, audit, is_deposit=True)
         _log(order, Action.COLLECTED, audit, _fmt(payment.amount, payment.currency))
@@ -434,7 +438,7 @@ def update_order(*, order_id, store, customer, lines, audit, notes='', estimated
 # ---------------------------------------------------------------- durum
 
 @transaction.atomic
-def set_status(*, order_id, store, status, audit):
+def set_status(*, order_id, store, status, audit, note=''):
     order, _done = _lock(order_id, store)
     _require_open(order)
     if status not in CustomerOrder.MANUAL_STATUSES:
@@ -448,7 +452,7 @@ def set_status(*, order_id, store, status, audit):
         order.save(update_fields=['status', 'updated_at'])
         if status == Status.READY:
             order.items.filter(status=ItemStatus.WAITING_SUPPLY).update(status=ItemStatus.READY)
-        _log(order, Action.STATUS, audit)
+        _log(order, Action.STATUS, audit, note)
     return order
 
 
@@ -774,28 +778,69 @@ def cancel_item(*, order_id, store, item_id, audit):
     if not item.is_open:
         raise OrderError(_('“%(product)s” zaten teslim edilmiş ya da iptal edilmiş.') % {'product': item.name})
     others = order.items.exclude(pk=item.pk).exclude(status=ItemStatus.CANCELED).exists()
-    if item.delivered_quantity > 0:
-        item.remainder_canceled = True
-    elif not others:
+    if item.delivered_quantity <= 0 and not others:
         raise OrderError(_('Siparişte başka ürün yok. Siparişin tamamını iptal edin.'))
-    else:
-        item.status = ItemStatus.CANCELED
-    _bound(order).filter(item=item).update(status=CustomerOrderProcurement.Status.CANCELED)
-    _refresh_item(item)
+    return order, _close_items(order, [item], audit)
+
+
+def _close_items(order, items, audit):
+    """Ürünlerin teslim edilmeyen kısmını kapatır; cari iptali yönetici onayı bekliyorsa True döner."""
+    for item in items:
+        if item.delivered_quantity > 0:
+            item.remainder_canceled = True
+        else:
+            item.status = ItemStatus.CANCELED
+        _bound(order).filter(item=item).update(status=CustomerOrderProcurement.Status.CANCELED)
+        _refresh_item(item)
     _refresh_order(order)
+    names = ', '.join(item.name for item in items)
     pending = False
     if order.transferred > 0 and order.collected + order.transferred > order.total:
-        pending = _reverse_transfers(order, audit, f'{order.order_no} {item.name}')
+        pending = _reverse_transfers(order, audit, f'{order.order_no} {names}')
         _refresh_order(order)
         if order.remaining > 0:
             _transfer(order, order.remaining, audit)
-    _log(order, Action.ITEM_CANCELED, audit, item.name)
-    return order, pending
+    _log(order, Action.ITEM_CANCELED, audit, names)
+    return pending
+
+
+def remainder(order):
+    """Bir kısmı teslim edilmiş siparişin iptal edilebilecek kalanı: açık ürünler ve toplamdan düşecek tutar.
+
+    Teslim başlamadıysa ya da açık ürün kalmadıysa None.
+    """
+    if order.status != Status.PARTIALLY_DELIVERED:
+        return None
+    items = [item for item in order.items.prefetch_related('deliveries') if item.is_open]
+    if not items:
+        return None
+    amount = sum((item.total - sum((d.amount for d in item.deliveries.all() if not d.is_reversed), ZERO)
+                  for item in items), ZERO)
+    paid = order.collected + order.transferred
+    return {'items': items, 'amount': amount, 'credit': max(paid - (order.total - amount), ZERO)}
+
+
+@transaction.atomic
+def cancel_remainder(*, order_id, store, audit):
+    """Kısmen teslim edilmiş siparişte teslim edilmeyen her şeyi iptal eder; teslim edilen satış değişmez.
+
+    (order, cari iptali onay bekliyor mu) döner.
+    """
+    order, _done = _lock(order_id, store)
+    _require_open(order)
+    rest = remainder(order)
+    if rest is None:
+        raise OrderError(_('Siparişin iptal edilecek kalanı yok.'))
+    items = rest['items']
+    for item in items:
+        item.order = order
+    return order, _close_items(order, items, audit)
 
 
 @transaction.atomic
 def cancel_order(*, order_id, store, refund_payments, audit):
     """Siparişi kapatır. refund_payments: tahsilatlar alındıkları kasadan, alındıkları para biriminde iade edilir.
+    None: seçim yapılmamış; tahsilatı olan sipariş kapatılmaz.
 
     (order, cari iptali onay bekliyor mu) döner.
     """
@@ -803,6 +848,8 @@ def cancel_order(*, order_id, store, refund_payments, audit):
     _require_open(order)
     if CustomerOrderDelivery.objects.filter(item__order=order, is_reversed=False).exists():
         raise OrderError(_('Teslim edilmiş ürün var. Önce teslimin satışını İşlemler ekranından iptal edin.'))
+    if refund_payments is None and order.collected > 0:
+        raise OrderError(_('Bu siparişte kapora var. İade edilip edilmeyeceğini seçin.'), code='DEPOSIT_CHOICE_REQUIRED')
     pending = _reverse_transfers(order, audit, f"{order.order_no} {_('sipariş iptali')}")
     if refund_payments:
         open_rows = order.payments.filter(

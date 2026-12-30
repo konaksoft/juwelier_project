@@ -364,6 +364,36 @@ class CancelTests(OrderTestCase):
         self.post('cancel-item', order, item=str(chain.pk))
         self.assertEqual((order.total, order.transferred, order.remaining), (D('100.00'), D('100.00'), D('0')))
 
+    def test_deposit_needs_a_decision(self):
+        order = self.order(deposit=(self.eur, '30'))
+        self.assertEqual(self.post('cancel', order, 400)['code'], 'DEPOSIT_CHOICE_REQUIRED')
+        self.assertEqual((order.status, self.eur.get_balance()), ('CREATED', D('30.00')))
+        plain = self.order()
+        self.post('cancel', plain)
+        self.assertEqual(plain.status, 'CANCELED')
+
+    def test_canceling_everything_undelivered(self):
+        order = self.order(self.line(quantity='4', unit_price='25'), self.line(name='Kolye', unit_price='50'),
+                           deposit=(self.eur, '120'))
+        ring, chain = order.items.all()
+        self.post('cancel-remainder', order, 400)
+        self.deliver(order, {'item': ring, 'quantity': 1})
+        rest = self.client.get(reverse('customer_orders:detail', args=[order.pk])).json()['order']['remainder']
+        self.assertEqual((rest['amount'], rest['credit']), ('125.00', '95.00'))
+        self.post('cancel-remainder', order)
+        ring.refresh_from_db()
+        chain.refresh_from_db()
+        self.assertEqual((order.status, order.total, order.refundable), ('DELIVERED', D('25.00'), D('95.00')))
+        self.assertEqual((ring.status, ring.remainder_canceled, chain.status), ('DELIVERED', True, 'CANCELED'))
+        self.assertEqual(self.eur.get_balance(), D('120.00'))
+        self.post('cancel-remainder', order, 400)
+
+    def test_canceling_the_remainder_reduces_the_transferred_debt(self):
+        order = self.order(self.line(), self.line(name='Kolye', unit_price='50'))
+        self.deliver(order, {'item': order.items.first()}, to_ledger=True)
+        self.post('cancel-remainder', order)
+        self.assertEqual((order.total, order.transferred, order.remaining), (D('100.00'), D('100.00'), D('0')))
+
     def test_wrong_collection_is_reversed_once(self):
         order = self.order(deposit=(self.eur, '30'))
         payment = order.payments.get()
@@ -385,6 +415,12 @@ class StatusTests(OrderTestCase):
         self.assertFalse(order.items.filter(status='WAITING_SUPPLY').exists())
         self.post('status', order, 400, status='DELIVERED')
         self.assertTrue(CustomerOrderEvent.objects.filter(order=order, action='STATUS').exists())
+
+
+    def test_status_note_is_kept(self):
+        order = self.order()
+        self.post('status', order, status='PREPARING', note='Taş bekleniyor')
+        self.assertIn('Taş bekleniyor', order.events.get(action='STATUS').detail)
 
 
 class PageTests(OrderTestCase):
@@ -437,6 +473,21 @@ class PageTests(OrderTestCase):
         self.assertEqual(ids(**{'tab': 'all', 'search[value]': 'kolye'}), {str(ready.pk)})
         self.assertEqual(ids(**{'tab': 'all', 'search[value]': 'SP0001 ada'}), {str(waiting.pk)})
 
+    def test_supply_filter_follows_the_stock(self):
+        stocked = self.order(self.line(product=str(self.make_product(pieces=3).pk), quantity='2'))
+        short = self.order(self.line(product=str(self.make_product(name='Kolye', pieces=1).pk), quantity='2'))
+        rows = {row['id']: row['supply']['code'] for row in self.get_list(tab='open')['data']}
+        self.assertEqual(rows, {str(stocked.pk): 'stock', str(short.pk): 'waiting'})
+        self.assertEqual([row['id'] for row in self.get_list(tab='open', supply='waiting')['data']], [str(short.pk)])
+        self.assertEqual([row['id'] for row in self.get_list(tab='open', supply='in_stock')['data']], [str(stocked.pk)])
+
+    def test_detail_page(self):
+        order = self.order()
+        url = reverse('customer_orders:detail-page', args=[order.pk])
+        self.assertContains(self.client.get(url), 'coPage')
+        CustomerOrder.objects.filter(pk=order.pk).update(store=self.store_b)
+        self.assertEqual(self.client.get(url).status_code, 404)
+
     def test_product_search(self):
         self.make_product(name='Ata Lira', pieces=2, sale_price_eur=D('500'))
         self.make_product(name='Ata Başkası', store=self.store_b)
@@ -458,11 +509,11 @@ class AccessTests(OrderTestCase):
         order = self.order(deposit=(self.eur, '10'))
         item, payment = order.items.get(), order.payments.get()
         CustomerOrder.objects.filter(pk=order.pk).update(store=self.store_b)
-        for name in ('detail', 'receipt'):
+        for name in ('detail', 'detail-page', 'receipt'):
             self.assertEqual(self.client.get(reverse(f'customer_orders:{name}', args=[order.pk])).status_code, 404)
         self.assertEqual(self.client.get(reverse('customer_orders:list')).json()['data'], [])
         for name, data in (('status', {'status': 'READY'}), ('item-ready', {'item': str(item.pk), 'ready': True}),
-                           ('collect', self.pay(self.eur, 1)), ('transfer', {}), ('refund', self.pay(self.eur, 1)),
+                           ('collect', self.pay(self.eur, 1)), ('transfer', {}), ('cancel-remainder', {}), ('refund', self.pay(self.eur, 1)),
                            ('deliver', {'items': [{'item': str(item.pk), 'quantity': '1'}]}), ('cancel', {}),
                            ('reverse-payment', {'payment': str(payment.pk)}), ('cancel-item', {'item': str(item.pk)}),
                            ('procure-cancel', {'item': str(item.pk)}), ('procure', {
@@ -492,7 +543,7 @@ class AccessTests(OrderTestCase):
         order = self.order(deposit=(self.eur, '10'))
         self.staff('ABC1310D')
         self.post('collect', order, **self.pay(self.eur, 5))
-        for name in ('cancel', 'cancel-item', 'refund', 'reverse-payment', 'procure', 'procure-cancel'):
+        for name in ('cancel', 'cancel-item', 'cancel-remainder', 'refund', 'reverse-payment', 'procure', 'procure-cancel'):
             self.post(name, order, 403)
         supplier = Suppliers.objects.create(company_name='S', store=self.store_a)
         bind = {'item': str(order.items.get().pk), 'supplier': str(supplier.pk), 'quantity': '1', 'amount': '40',
@@ -652,6 +703,10 @@ class BasketTests(OrderTestCase):
         self.assertEqual((item['quantity'], item['unit_price'], item['vat'], item['status']), ('2', '50.00', True, 'READY'))
         order = self.order({**item, 'ready': True}, basket=data['rows'])
         self.assertEqual(order.total, D('119.00'))
+        self.order()
+        for kind, retail in (('retail', True), ('orders', False)):
+            rows = self.client.get(reverse('customer_orders:list'), {'tab': 'all', 'kind': kind}).json()['data']
+            self.assertEqual([(entry['id'] == str(order.pk), entry['retail']) for entry in rows], [(retail, retail)])
         row.refresh_from_db()
         self.assertEqual((row.is_status, row.is_deleted), ('CANCELED', True))
         self.assertEqual(StockSnapshot.objects.get(product=product).stock_pieces, 2)

@@ -12,7 +12,7 @@ from django.conf import settings
 from django.db import models
 from django.db.models import Q
 from django.utils.formats import number_format
-from django.utils.translation import gettext_lazy as _lazy
+from django.utils.translation import gettext as _, gettext_lazy as _lazy
 
 ZERO = Decimal('0')
 # Ayar → milyem
@@ -21,6 +21,10 @@ KARATS = {8: 333, 9: 375, 10: 417, 14: 585, 18: 750, 20: 833, 21: 875, 22: 916, 
 
 def _public_token():
     return secrets.token_urlsafe(16)
+
+
+def _plain(value):
+    return number_format(f'{value.normalize():f}', force_grouping=True)
 
 
 class CustomerOrder(models.Model):
@@ -152,7 +156,19 @@ class CustomerOrderItem(models.Model):
 
     @property
     def quantity_text(self):
-        return number_format(f'{self.quantity.normalize():f}', force_grouping=True)
+        return _plain(self.quantity)
+
+    @property
+    def unit_short(self):
+        return _('gr') if self.unit == self.Unit.GRAM else self.get_unit_display()
+
+    @property
+    def delivered_text(self):
+        return f'{_plain(self.delivered_quantity)} {self.unit_short}'
+
+    @property
+    def open_text(self):
+        return f'{_plain(self.open_quantity)} {self.unit_short}'
 
     @property
     def is_open(self):

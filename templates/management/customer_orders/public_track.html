@@ -1,46 +1,59 @@
-{% load i18n kp_i18n %}{% get_current_language as KP_LC %}<!doctype html>
+{% load i18n kp_i18n static %}{% get_current_language as KP_LC %}<!doctype html>
 <html lang="{{ KP_LC }}">
 <head>
     <meta charset="utf-8">
     <title>{% trans "Sipariş Takibi" %} · {{ order.order_no }}</title>
     <meta name="viewport" content="width=device-width,initial-scale=1">
     <meta name="robots" content="noindex,nofollow">
+    <link rel="icon" href="{% static 'theme/img/new_logo/1.png' %}">
     <style>
-        :root { --ink: #1a253a; --muted: #5b6b82; --line: #e2e6ee; --ok: #15803d; }
+        :root { --brand: #1a253a; --ink: #e3eaf2; --muted: #99a6b8; --line: #2a3d66; --card: #152036; --ok: #10b981; --warn: #f59e0b; }
         * { box-sizing: border-box; }
-        body { margin: 0; background: #f3f5f9; color: var(--ink); font: 16px/1.5 system-ui, -apple-system, "Segoe UI", Roboto, Arial, sans-serif; }
-        main { max-width: 560px; margin: 0 auto; padding: 24px 16px 40px; }
-        section { background: #fff; border: 1px solid var(--line); border-radius: 14px; padding: 20px; margin-bottom: 14px; }
-        h1 { font-size: 1.3rem; margin: 0; } h2 { font-size: 1rem; margin: 0 0 10px; }
-        p { margin: 4px 0; } .muted { color: var(--muted); font-size: .92rem; }
-        ol, ul { list-style: none; margin: 0; padding: 0; }
-        ol li { display: flex; gap: 12px; align-items: center; padding: 8px 0; color: var(--muted); }
-        ol li::before { content: ""; flex: 0 0 14px; height: 14px; border-radius: 50%; border: 2px solid #b6c0cf; }
-        ol li.done { color: var(--ink); } ol li.done::before { background: var(--ok); border-color: var(--ok); }
-        ol li.current { font-weight: 700; }
-        ul li { display: flex; justify-content: space-between; gap: 12px; padding: 10px 0; border-top: 1px solid var(--line); overflow-wrap: anywhere; }
-        ul li:first-child { border-top: 0; } ul li span:last-child { text-align: right; }
-        .canceled { color: #b91c1c; font-weight: 700; }
+        body { margin: 0; color: var(--ink); min-height: 100dvh; font-family: system-ui, -apple-system, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+               background: radial-gradient(circle, #2a3d66 40%, #1a253a 70%, #0f1b2b); }
+        .wrap { max-width: 720px; margin: 0 auto; padding: 16px; }
+        .topbar { display: flex; align-items: center; gap: 12px; padding: 12px 18px; background: var(--brand); border-radius: 10px;
+                  border-bottom: 1px solid #0b1424; box-shadow: 0 8px 24px rgba(0, 0, 0, .22), inset 0 0 0 1px rgba(255, 255, 255, .03); }
+        .topbar img { height: 44px; }
+        .topbar h1 { margin: 0; color: #fff; font-size: 17px; font-weight: 800; }
+        .topbar p { margin: 4px 0 0; color: var(--muted); font-size: 12px; }
+        .panel { background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 16px; margin-top: 12px; box-shadow: 0 6px 22px rgba(0, 0, 0, .25); }
+        .banner { text-align: center; padding: 18px 12px; margin: 12px 0; border-radius: 10px; border: 1px solid var(--line); background: linear-gradient(180deg, #1f2d4a 0%, #18253e 100%); }
+        .banner .label { display: block; margin-bottom: 8px; color: var(--muted); font-size: 12px; }
+        .banner p { margin: 12px 0 0; font-weight: 600; font-size: 14px; color: var(--ok); }
+        .badge { display: inline-flex; padding: 8px 14px; border-radius: 999px; border: 1px solid; font-weight: 800; font-size: 14px; }
+        .ok { border-color: var(--ok); color: var(--ok); } .warn { border-color: var(--warn); color: var(--warn); } .off { border-color: #6b7280; color: #9ca3af; }
+        ol { list-style: none; display: flex; margin: 16px 0 4px; padding: 0; }
+        ol li { flex: 1 1 0; min-width: 0; padding: 0 4px; text-align: center; font-size: 12px; color: var(--muted); overflow-wrap: anywhere; }
+        ol li::before { content: ""; display: block; height: 6px; margin-bottom: 8px; border-radius: 999px; background: #2a3d66; }
+        ol li.done { color: var(--ink); } ol li.done::before { background: var(--ok); } ol li.current { font-weight: 700; }
+        .kv { display: flex; justify-content: space-between; align-items: center; gap: 10px; padding: 12px 0; border-bottom: 1px solid #20304f; }
+        .kv:last-child { border-bottom: 0; }
+        .k { color: var(--muted); font-size: 13px; } .v { font-size: 14px; font-weight: 600; text-align: right; overflow-wrap: anywhere; min-width: 0; }
+        .foot { margin-top: 18px; padding: 12px; font-size: 12px; color: var(--muted); text-align: center; border-top: 1px solid var(--line); }
     </style>
 </head>
-<body><main>
-    <section>
-        <h1>{{ store_meta.company_title|default:store_meta.branch_title }}</h1>
-        <p>{{ greeting }}</p>
-        <p class="muted">{% trans "Sipariş No" %}: <b>{{ order.order_no }}</b> · {{ created_at|date:"d.m.Y" }}</p>
-        {% if order.estimated_delivery and not canceled and order.status != 'DELIVERED' %}<p class="muted">{% trans "Tahmini Teslim Tarihi" %}: <b>{{ order.estimated_delivery|date:"d.m.Y" }}</b></p>{% endif %}
-    </section>
-    <section>
-        <h2>{% trans "Durum" %}</h2>
-        {% if canceled %}<p class="canceled">{{ order.get_status_display }}</p>{% else %}
-            <ol>{% for step in steps %}<li class="{% if step.done %}done{% endif %}{% if step.current %} current{% endif %}">{{ step.label }}</li>{% endfor %}</ol>
-            {% if order.status == 'PARTIALLY_DELIVERED' %}<p class="muted">{{ order.get_status_display }}</p>{% endif %}
-        {% endif %}
-    </section>
-    <section>
-        <h2>{% trans "Ürünler" %}</h2>
-        <ul>{% for item in items %}<li><span>{{ item.name }}</span><span class="muted">{{ item.quantity_text }} {{ item.get_unit_display }}</span></li>{% endfor %}</ul>
-    </section>
-    {% if store_meta.address or store_meta.phone %}<p class="muted">{{ store_meta.address|default:"" }}{% if store_meta.phone %} · {% trans "Tel:" %} {{ store_meta.phone }}{% endif %}</p>{% endif %}
-</main></body>
+<body><div class="wrap">
+    <div class="topbar">
+        <img src="{% static 'theme/img/new_logo/1.png' %}" alt="">
+        <div><h1>{% trans "Sipariş Takibi" %}</h1><p>{{ store_meta.company_title|default:store_meta.branch_title }}</p></div>
+    </div>
+    <div class="panel">
+        <div>{{ greeting }}</div>
+        <div class="banner">
+            <span class="label">{% trans "Sipariş Durumu" %}</span>
+            <span class="badge {% if canceled %}off{% elif order.status == 'READY' or order.status == 'DELIVERED' %}ok{% else %}warn{% endif %}">{{ order.get_status_display }}</span>
+            {% if order.status == 'READY' %}<p>{% trans "Siparişiniz hazır, mağazamızdan teslim alabilirsiniz." %}</p>{% endif %}
+            {% if order.status == 'DELIVERED' %}<p>{% trans "Siparişiniz teslim edildi. Bizi tercih ettiğiniz için teşekkür ederiz." %}</p>{% endif %}
+            {% if not canceled %}<ol>{% for step in steps %}<li class="{% if step.done %}done{% endif %}{% if step.current %} current{% endif %}">{{ step.label }}</li>{% endfor %}</ol>{% endif %}
+        </div>
+        <div class="kv"><span class="k">{% trans "Sipariş No" %}</span><span class="v">{{ order.order_no }}</span></div>
+        {% for item in items %}<div class="kv"><span class="k">{% if forloop.first %}{% trans "Ürün" %}{% endif %}</span><span class="v">{{ item.name }} · {{ item.quantity_text }} {{ item.get_unit_display }}</span></div>{% endfor %}
+        {% if order.estimated_delivery and not canceled and order.status != 'DELIVERED' %}<div class="kv"><span class="k">{% trans "Tahmini Teslim" %}</span><span class="v">{{ order.estimated_delivery|date:"d.m.Y" }}</span></div>{% endif %}
+        <div class="kv"><span class="k">{% trans "Sipariş Tarihi" %}</span><span class="v">{{ created_at }}</span></div>
+        <div class="kv"><span class="k">{% trans "Son Güncelleme" %}</span><span class="v">{{ updated_at }}</span></div>
+        {% if store_meta.address or store_meta.phone %}<div class="kv"><span class="k">{% trans "Mağaza" %}</span><span class="v">{{ store_meta.address|default:store_meta.branch_title }}{% if store_meta.phone %} · {{ store_meta.phone }}{% endif %}</span></div>{% endif %}
+    </div>
+    <div class="foot">{% trans "Bu sayfa yalnız sipariş takibi içindir. Ayrıntılı bilgi için lütfen mağazanızla iletişime geçin." %}</div>
+</div></body>
 </html>
