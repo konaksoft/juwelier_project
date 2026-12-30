@@ -1,4 +1,5 @@
 """Müşteri tahsilatı mağazanın ana para birimindeki kasayla çalışır."""
+import json
 from decimal import Decimal
 from unittest.mock import patch
 
@@ -6,7 +7,8 @@ from django.urls import reverse
 
 from apps.banking.models import BankAccount, CashboxLedger
 from apps.customers.models import CustomerLedger, Customers
-from apps.process.models import Payment
+from apps.customers.views import _get_process_ledger_balance
+from apps.process.models import Payment, Process
 from apps.settings.models import StoreConfiguration
 from apps.stores.testing import TwoStoreTestCase
 
@@ -164,3 +166,50 @@ class CollectionCurrencyTests(TwoStoreTestCase):
         self.client.post(reverse('customers:cari-reverse', args=[self.customer.id]), {
             'entry_id': entry.id, 'reason': 'test'})
         self.client.force_login(self.user)
+
+    def _sale_debt(self, process_no, hs, eur, tx=CustomerLedger.DEBT):
+        Process.objects.create(store=self.store_a, customer=self.customer, process_no=process_no,
+                               transaction_type='SALE', amount=Decimal(eur), price_hs=Decimal(hs))
+        CustomerLedger.objects.create(
+            customer=self.customer, store=self.store_a, transaction_type=tx,
+            amount_hs=Decimal(hs), amount_eur=Decimal(eur), exchange_rate_eur=Decimal('100'),
+            process_no=process_no, is_approved=True)
+
+    def _collect_selected(self, register, amount, process_nos, direction='collection'):
+        return self.client.post(reverse('customers:save_debt_collection'), {
+            'customer_id': self.customer.id, 'currency_type': 'TL', 'amount': amount,
+            'exchange_rate': '100', 'direction': direction,
+            'selected_processes': json.dumps(process_nos),
+            'bank_account_id': register.id}).json()
+
+    def test_collection_closes_the_selected_process(self):
+        self._sale_debt('S1', '3', '300')
+        self._sale_debt('S2', '4', '400')
+        register = self._register('EUR')
+        response = self._collect_selected(register, '200', ['S1'])
+        self.assertTrue(response['result'], response)
+        self.assertEqual(register.get_balance(), Decimal('200'))
+        self.assertEqual(_get_process_ledger_balance(self.customer, 'S1'), (Decimal('1'), Decimal('100')))
+        self.assertEqual(_get_process_ledger_balance(self.customer, 'S2'), (Decimal('4'), Decimal('400')))
+        self.assertEqual(Customers.objects.get(pk=self.customer.pk).balance_hs, Decimal('15'))
+
+    def test_collection_is_shared_between_selected_processes(self):
+        self._sale_debt('S1', '3', '300')
+        self._sale_debt('S2', '4', '400')
+        register = self._register('EUR')
+        response = self._collect_selected(register, '700', ['S1', 'S2'])
+        self.assertTrue(response['result'], response)
+        self.assertEqual(register.get_balance(), Decimal('700'))
+        for process_no in ('S1', 'S2'):
+            self.assertEqual(_get_process_ledger_balance(self.customer, process_no), (0, 0))
+        response = self._collect_selected(register, '100', ['S1'])
+        self.assertFalse(response['result'])
+        self.assertEqual(register.get_balance(), Decimal('700'))
+
+    def test_payment_closes_a_selected_credit(self):
+        self._sale_debt('S1', '3', '300', tx=CustomerLedger.CREDIT)
+        register = self._register('EUR')
+        response = self._collect_selected(register, '300', ['S1'], direction='payment_to_customer')
+        self.assertTrue(response['result'], response)
+        self.assertEqual(register.get_balance(), Decimal('-300'))
+        self.assertEqual(_get_process_ledger_balance(self.customer, 'S1'), (0, 0))
