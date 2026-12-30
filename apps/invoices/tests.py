@@ -1,13 +1,19 @@
 """Alman faturası: KDV türleri, numara, değişmezlik, iptal, e-fatura dosyası ve mağaza izolasyonu."""
 import io
+import zipfile
+from datetime import timedelta
 from decimal import Decimal as D
 
 from django.core.exceptions import ValidationError
+from django.db import connection
+from django.test.utils import CaptureQueriesContext
 from django.urls import reverse
 from django.utils import timezone
 from lxml import etree
+from openpyxl import load_workbook
 from pypdf import PdfReader
 
+from apps.accounts.models import UserStoreAccess
 from apps.backups.services import BackupService
 from apps.customers.models import Customers
 from apps.invoices import services
@@ -15,6 +21,7 @@ from apps.invoices.einvoice import NS
 from apps.invoices.models import Invoice, InvoiceCounter, InvoiceLine, InvoiceSettings, TaxTreatment
 from apps.process.models import Payment, Process
 from apps.products.models import Products
+from apps.roles.decorators import MENU_STORE
 from apps.stores.models import Stores
 from apps.stores.testing import TwoStoreTestCase
 
@@ -211,6 +218,187 @@ class InvoiceTests(TwoStoreTestCase):
         self.client.post(reverse('invoices:detail', args=[invoice.pk]), {**data, 'unit_price': ['NaN', '']})
         invoice.refresh_from_db()
         self.assertEqual(invoice.total, D('119'))
+
+    # ── Liste ekranı ──
+
+    def data(self, **params):
+        return self.client.get(reverse('invoices:data'), params).json()
+
+    def act(self, name, *invoices):
+        return self.client.post(reverse('invoices:action', args=[name]), {'ids': [i.pk for i in invoices]}).json()
+
+    def test_list_filters_sorts_and_counts(self):
+        gold = self.free([('1', '100', 'INVESTMENT_GOLD')], buyer_name='Anna Klein')
+        firm = self.free([('1', '200', 'STANDARD')], buyer_name='Weber GmbH', buyer_is_business=True,
+                         buyer_vat_id='DE111', payment_method='CARD')
+        old = self.free([('1', '50', 'STANDARD')], buyer_name='<b>Alt</b>')
+        Invoice.objects.filter(pk=old.pk).update(created_at=timezone.now() - timedelta(days=60))
+        services.issue(gold.pk, self.store_a)
+        services.cancel(gold.pk, self.store_a, self.user)
+        result = self.data(tab='draft')
+        self.assertEqual((result['count'], result['summary']['tabs']), (2, {'draft': 2, 'issued': 2}))
+        self.assertEqual((result['summary']['total'], result['summary']['cancelled']), (4, 1))
+        self.assertIn('250,00', result['summary']['amount'])
+        self.assertIn('&lt;b&gt;Alt', result['rows'])
+        for params, expected in (
+                ({'tab': 'draft', 'buyer': 'business'}, 1), ({'tab': 'draft', 'payment': 'CARD'}, 1),
+                ({'tab': 'draft', 'q': 'de111'}, 1), ({'tab': 'draft', 'date': 'today'}, 1),
+                ({'tab': 'draft', 'date': 'custom', 'to': str(timezone.localdate() - timedelta(days=30))}, 1),
+                ({'tab': 'issued', 'kind': 'CANCELLATION'}, 1), ({'tab': 'issued', 'status': 'CANCELLED'}, 1),
+                ({'tab': 'issued', 'q': gold.buyer_name}, 2), ({'tab': 'draft', 'store': str(self.store_b.pk)}, 0)):
+            with self.subTest(params):
+                self.assertEqual(self.data(**params)['count'], expected)
+        rows = self.data(tab='draft', sort='-total')['rows']
+        self.assertLess(rows.index(str(firm.pk)), rows.index(str(old.pk)))
+        for params in ({'sort': 'pdf'}, {'tab': 'x'}, {'store': 'x'}, {'status': 'x'}, {'date': 'x'},
+                       {'date': 'custom', 'from': '2026-13-40'},
+                       {'date': 'custom', 'from': '2026-02-02', 'to': '2026-01-01'}):
+            with self.subTest(params):
+                self.assertEqual(self.client.get(reverse('invoices:data'), params).status_code, 400)
+
+    def test_list_pages_on_the_server_without_extra_queries(self):
+        for _n in range(3):
+            self.free([('1', '10', 'STANDARD')])
+        self.data()
+        with CaptureQueriesContext(connection) as few:
+            self.data()
+        for _n in range(9):
+            self.free([('1', '10', 'STANDARD')])
+        with CaptureQueriesContext(connection) as many:
+            result = self.data(size='10', page='1')
+        self.assertEqual((result['count'], result['pages'], result['rows'].count('<tr')), (12, 2, 10))
+        self.assertLessEqual(len(many), len(few))
+        self.assertEqual(self.data(size='10', page='99')['page'], 2)
+
+    def test_bulk_issue_reports_each_invoice(self):
+        good, second = self.free([('1', '10', 'STANDARD')]), self.free([('1', '20', 'STANDARD')])
+        empty = self.free([])
+        result = self.act('issue', second, empty, good)
+        self.assertEqual((len(result['done']), len(result['failed'])), (2, 1))
+        good.refresh_from_db(), second.refresh_from_db(), empty.refresh_from_db()
+        self.assertEqual((good.number, second.number, empty.status),
+                         (f'RE-{self.year}-00001', f'RE-{self.year}-00002', 'DRAFT'))
+        result = self.act('delete', good, empty)
+        self.assertEqual((len(result['done']), len(result['failed'])), (1, 1))
+        self.assertTrue(Invoice.objects.filter(pk=good.pk).exists())
+        self.assertFalse(self.act('cancel', good, second)['result'])
+        self.assertTrue(self.act('cancel', good)['result'])
+        self.assertFalse(self.act('issue')['result'])
+        self.assertEqual(self.client.post(reverse('invoices:action', args=['x'])).status_code, 404)
+
+    def test_cancel_from_list_needs_store_menu(self):
+        invoice = self.free([('1', '10', 'STANDARD')])
+        services.issue(invoice.pk, self.store_a)
+        self.user.role.roledetail_set.filter(permission__code=MENU_STORE).delete()
+        self.assertFalse(self.act('cancel', invoice)['result'])
+        self.assertFalse(Invoice.objects.filter(kind='CANCELLATION').exists())
+
+    def test_bulk_pdf_keeps_the_original_files(self):
+        issued, draft = self.free([('1', '10', 'STANDARD')]), self.free([('1', '20', 'STANDARD')])
+        services.issue(issued.pk, self.store_a)
+        issued.refresh_from_db()
+        url, ids = reverse('invoices:bulk-pdf'), [issued.pk, draft.pk]
+        single = self.client.post(url, {'ids': [issued.pk], 'mode': 'download'})
+        self.assertEqual(single.content, bytes(issued.pdf))
+        archive = zipfile.ZipFile(io.BytesIO(self.client.post(url, {'ids': ids, 'mode': 'download'}).content))
+        self.assertEqual(archive.read(f'{issued.number}.pdf'), bytes(issued.pdf))
+        self.assertEqual(len(archive.namelist()), 2)
+        printed = PdfReader(io.BytesIO(self.client.post(url, {'ids': ids, 'mode': 'print'}).content))
+        self.assertEqual(len(printed.pages), 2)
+
+    def test_exports_follow_the_filter_and_net_off_cancellations(self):
+        for name in ('Anna', 'Berta'):
+            invoice = self.free([('2', '100', 'STANDARD')], buyer_name=name)
+            services.issue(invoice.pk, self.store_a)
+        services.cancel(invoice.pk, self.store_a, self.user)
+
+        def sheet(what, **params):
+            response = self.client.get(reverse('invoices:export', args=[what, 'xlsx']), {'tab': 'issued', **params})
+            return [row for row in load_workbook(io.BytesIO(response.content)).worksheets[-1].values]
+        rows = sheet('invoices', q='Anna')
+        self.assertEqual((len(rows), rows[1][2]), (3, 'Anna'))
+        self.assertEqual(sheet('invoices')[-1][-2], 200)
+        products = sheet('products')
+        self.assertEqual((products[1][0], products[1][1]), ('X', 2))
+        self.assertEqual(len(sheet('lines')), 5)
+        pdf = self.client.get(reverse('invoices:export', args=['invoices', 'pdf']), {'tab': 'issued'})
+        self.assertEqual(pdf.content[:5], b'%PDF-')
+        for args, params, status in ((['lines', 'xlsx'], {'tab': 'draft'}, 400), (['x', 'xlsx'], {}, 404),
+                                     (['invoices', 'csv'], {}, 404)):
+            self.assertEqual(self.client.get(reverse('invoices:export', args=args), params).status_code, status)
+
+    def test_branch_is_view_only(self):
+        self.sale(store=self.store_b, no='B1')
+        foreign = services.draft_from_sale(self.store_b, 'B1', self.admin)
+        url = reverse('invoices:detail', args=[foreign.pk])
+        UserStoreAccess.objects.create(user=self.user, store=self.store_b, is_active=True)
+        # Başka firmanın mağazası erişim kaydı olsa bile görünmez
+        self.assertEqual((self.data()['count'], self.client.get(url).status_code), (0, 404))
+        Stores.objects.filter(pk=self.store_b.pk).update(company=self.store_a.company)
+        self.assertEqual(self.data()['count'], 1)
+        self.assertContains(self.client.get(reverse('invoices:index')), 'data-filter="store"')
+        self.assertNotContains(self.client.get(url), 'id="invForm"')
+        self.assertEqual(self.client.get(reverse('invoices:pdf', args=[foreign.pk])).content[:5], b'%PDF-')
+        for name in ('issue', 'delete', 'cancel'):
+            self.assertFalse(self.act(name, foreign)['result'])
+        self.assertEqual(self.client.post(url, {'payment_method': 'CASH'}).status_code, 404)
+        foreign.refresh_from_db()
+        self.assertEqual(foreign.status, 'DRAFT')
+
+    # ── Hazırlama ekranı ──
+
+    def form(self, **extra):
+        return {**BUYER, 'buyer_country': 'DE', 'delivery_date': '2026-12-01', 'payment_method': 'TRANSFER',
+                'paid_amount': '0', 'prices_include_vat': '1', 'description': ['Gravur'], 'quantity': ['1'],
+                'unit': ['C62'], 'unit_price': ['119'], 'treatment': ['STANDARD'], **extra}
+
+    def test_preview_saves_nothing(self):
+        response = self.client.post(reverse('invoices:preview-new'), self.form())
+        text = PdfReader(io.BytesIO(response.content)).pages[0].extract_text()
+        self.assertIn('ENTWURF', text)
+        self.assertIn('Gravur', text)
+        self.assertFalse(Invoice.objects.exists())
+        self.assertFalse(InvoiceCounter.objects.exists())
+        invoice = self.free([('1', '10', 'STANDARD')])
+        self.client.post(reverse('invoices:preview', args=[invoice.pk]), self.form(buyer_name='Anders'))
+        invoice.refresh_from_db()
+        self.assertEqual((invoice.buyer_name, invoice.lines.get().description), (BUYER['buyer_name'], 'X'))
+
+    def test_new_form_saves_or_reports_without_leftovers(self):
+        ajax = {'HTTP_X_REQUESTED_WITH': 'XMLHttpRequest'}
+        url = reverse('invoices:new')
+        response = self.client.post(url, self.form(unit_price=['abc']), **ajax)
+        self.assertEqual((response.status_code, Invoice.objects.count()), (400, 0))
+        response = self.client.post(url, self.form(issue='1'), **ajax)
+        invoice = Invoice.objects.get()
+        self.assertEqual(response.json()['url'], reverse('invoices:detail', args=[invoice.pk]))
+        self.assertEqual((invoice.status, invoice.total, invoice.total_net), ('ISSUED', D('119'), D('100')))
+
+    def test_buyer_link_must_belong_to_the_store(self):
+        mine, other = (Customers.objects.create(first_name=name, last_name='Kunde', address='Weg 2')
+                       for name in ('Mein', 'Fremd'))
+        mine.store.add(self.store_a)
+        other.store.add(self.store_b)
+        found = self.client.get(reverse('invoices:buyers'), {'q': 'kunde'}).json()['rows']
+        self.assertEqual([(row['ref'], row['buyer_street']) for row in found], [(f'c:{mine.pk}', 'Weg 2')])
+        url = reverse('invoices:new')
+        for reference in (f'c:{other.pk}', f's:{mine.pk}', 'c:x', 'x'):
+            self.client.post(url, self.form(buyer_ref=reference))
+            self.assertFalse(Invoice.objects.exists(), reference)
+        self.client.post(url, self.form(buyer_ref=f'c:{mine.pk}'))
+        invoice = Invoice.objects.get()
+        self.assertEqual(invoice.customer, mine)
+        # Alan hiç gönderilmezse bağ korunur
+        self.client.post(reverse('invoices:detail', args=[invoice.pk]), self.form())
+        invoice.refresh_from_db()
+        self.assertEqual(invoice.customer, mine)
+
+    def test_invoiced_sale_leaves_the_pending_list(self):
+        self.sale()
+        url = reverse('invoices:sales')
+        self.assertContains(self.client.get(url, {'q': 'p1'}), 'P1')
+        self.draft()
+        self.assertNotContains(self.client.get(url), 'P1')
 
     def test_other_store_and_missing_menu_are_refused(self):
         self.sale(store=self.store_b, no='B1')

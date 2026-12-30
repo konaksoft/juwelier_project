@@ -1,46 +1,163 @@
 {% extends 'management/base.html' %}
 {% load i18n %}
+{% block header %}{% include 'management/invoices/_css.html' %}{% endblock header %}
 {% block body %}
-<div class="app-main flex-column flex-row-fluid p-5" id="kt_app_main">
-    {% trans "Faturalar" as heading %}{% include 'management/invoices/_head.html' %}
-    {% if settings_missing %}
-        <div class="alert alert-warning">{% trans "Fatura kesmeden önce firma bilgilerinizi kaydedin." %}
-            <a href="{% url 'invoices:settings' %}" class="fw-bold">{% trans "Fatura Ayarları" %}</a></div>
-    {% endif %}
-    <div class="card"><div class="card-body">
-        <form method="get" class="d-flex flex-wrap gap-2 mb-4">
-            <input type="search" name="q" value="{{ q }}" class="form-control w-auto flex-grow-1" aria-label="{% trans "Ara" %}" placeholder="{% trans "Fatura no, alıcı ya da işlem no" %}">
-            <select name="status" class="form-select w-auto" aria-label="{% trans "Durum" %}">
-                <option value="">{% trans "Tüm durumlar" %}</option>
-                {% for value, label in statuses %}<option value="{{ value }}" {% if value == status %}selected{% endif %}>{{ label }}</option>{% endfor %}
-            </select>
-            <button class="btn btn-light-primary">{% trans "Ara" %}</button>
-        </form>
-        <div class="table-responsive"><table class="table table-row-bordered align-middle">
-            <thead><tr class="fw-bold text-gray-700">
-                <th>{% trans "Fatura No" %}</th><th>{% trans "Tarih" %}</th><th>{% trans "Alıcı" %}</th>
-                <th>{% trans "İşlem No" %}</th><th class="text-end">{% trans "Tutar" %}</th>
-                <th class="text-end">{% trans "Açık tutar" %}</th><th>{% trans "Durum" %}</th></tr></thead>
-            <tbody>
-            {% for invoice in page %}
-                <tr>
-                    <td><a href="{% url 'invoices:detail' invoice.pk %}" class="fw-bold">{% if invoice.number %}{{ invoice.number }}{% else %}{% trans "Taslak" %}{% endif %}</a>
-                        {% if invoice.original %}<div class="text-muted fs-7">{% trans "İptal edilen:" %} {{ invoice.original.number }}</div>{% endif %}</td>
-                    <td>{% if invoice.issue_date %}{{ invoice.issue_date|date:"d.m.Y" }}{% else %}{{ invoice.created_at|date:"d.m.Y" }}{% endif %}</td>
-                    <td>{{ invoice.buyer_name|default:"-" }}</td><td>{{ invoice.process_no|default:"-" }}</td>
-                    <td class="text-end text-nowrap">{{ invoice.total }} €</td>
-                    <td class="text-end text-nowrap">{% if invoice.status == 'ISSUED' and invoice.kind == 'INVOICE' %}{{ invoice.open_amount }} €{% else %}-{% endif %}</td>
-                    <td><span class="badge badge-light-{% if invoice.status == 'ISSUED' %}success{% elif invoice.status == 'DRAFT' %}warning{% else %}danger{% endif %}">{{ invoice.get_status_display }}</span></td>
-                </tr>
-            {% empty %}<tr><td colspan="7" class="text-center text-muted py-8">{% trans "Henüz fatura yok." %}</td></tr>{% endfor %}
-            </tbody></table></div>
-        {% if page.paginator.num_pages > 1 %}
-            <div class="d-flex justify-content-between align-items-center">
-                {% if page.has_previous %}<a class="btn btn-sm btn-light" href="?q={{ q|urlencode }}&status={{ status }}&page={{ page.previous_page_number }}">{% trans "Önceki" %}</a>{% else %}<span></span>{% endif %}
-                <span>{{ page.number }} / {{ page.paginator.num_pages }}</span>
-                {% if page.has_next %}<a class="btn btn-sm btn-light" href="?q={{ q|urlencode }}&status={{ status }}&page={{ page.next_page_number }}">{% trans "Sonraki" %}</a>{% else %}<span></span>{% endif %}
+<div class="app-main flex-column flex-row-fluid kp-inv-main" id="kt_app_main">
+<div class="kp-inv" id="kpInvoicePage">
+    <div class="kp-inv-head">
+        <div class="kp-inv-head-title">
+            <span class="kp-inv-head-ico" aria-hidden="true"><i class="fa-solid fa-file-invoice-dollar"></i></span>
+            <h1 class="kp-inv-title">{% trans "Fatura Yönetimi" %}</h1>
+            <p class="kp-inv-subtitle">{% trans "Faturalarınızı yönetin, görüntüleyin ve raporlayın." %}</p>
+        </div>
+        <div class="kp-inv-head-actions">
+            <a href="{% url 'invoices:new' %}" class="kp-inv-btn kp-inv-btn--amber"><i class="fa-solid fa-plus"></i><span>{% trans "Yeni Fatura" %}</span></a>
+            <button type="button" class="kp-inv-btn kp-inv-btn--primary" data-bs-toggle="offcanvas" data-bs-target="#invReport"><i class="fa-solid fa-filter"></i><span>{% trans "Filtrele / Rapor Al" %}</span></button>
+        </div>
+    </div>
+    {% if settings_missing %}<div class="alert alert-warning">{% trans "Fatura kesmeden önce firma bilgilerinizi kaydedin." %}
+        <a href="{% url 'invoices:settings' %}" class="fw-bold">{% trans "Fatura Ayarları" %}</a></div>{% endif %}
+
+    <div class="kp-inv-kpis" id="invKpis" aria-live="polite">
+        <div class="kp-inv-kpi is-accent is-loading" data-kpi="total"><div class="kp-inv-kpi-icon tone-blue"><i class="fa-solid fa-file-lines"></i></div>
+            <div class="kp-inv-kpi-body"><div class="kp-inv-kpi-title">{% trans "Tüm Faturalar" %}</div><div class="kp-inv-kpi-value">—</div><div class="kp-inv-kpi-meta">{% trans "Toplam" %}</div></div></div>
+        <div class="kp-inv-kpi is-loading" data-kpi="issued"><div class="kp-inv-kpi-icon tone-green"><i class="fa-solid fa-circle-check"></i></div>
+            <div class="kp-inv-kpi-body"><div class="kp-inv-kpi-title">{% trans "Kesilen Faturalar" %}</div><div class="kp-inv-kpi-value">—</div><div class="kp-inv-kpi-meta is-good">&nbsp;</div></div></div>
+        <div class="kp-inv-kpi is-loading" data-kpi="draft"><div class="kp-inv-kpi-icon tone-amber"><i class="fa-solid fa-file-lines"></i></div>
+            <div class="kp-inv-kpi-body"><div class="kp-inv-kpi-title">{% trans "Taslak Faturalar" %}</div><div class="kp-inv-kpi-value">—</div><div class="kp-inv-kpi-meta">&nbsp;</div></div></div>
+        <div class="kp-inv-kpi is-loading" data-kpi="cancelled"><div class="kp-inv-kpi-icon tone-red"><i class="fa-solid fa-ban"></i></div>
+            <div class="kp-inv-kpi-body"><div class="kp-inv-kpi-title">{% trans "İptal Edilenler" %}</div><div class="kp-inv-kpi-value">—</div><div class="kp-inv-kpi-meta">&nbsp;</div></div></div>
+        <div class="kp-inv-kpi is-loading" data-kpi="amount"><div class="kp-inv-kpi-icon tone-gray"><i class="fa-solid fa-coins"></i></div>
+            <div class="kp-inv-kpi-body"><div class="kp-inv-kpi-title">{% trans "Toplam Fatura Tutarı" %}</div><div class="kp-inv-kpi-value">—</div><div class="kp-inv-kpi-meta">{% trans "Tüm zamanlar" %}</div></div></div>
+    </div>
+
+    <div class="kp-inv-tabbar">
+        <ul class="nav kp-inv-tabs" role="tablist">
+            <li class="nav-item" role="presentation"><button type="button" class="nav-link active" data-tab="draft" role="tab" aria-selected="true"><i class="fa-solid fa-file-pen"></i><span>{% trans "Taslak Faturalar" %}</span><span class="kp-inv-count" data-count="draft">–</span></button></li>
+            <li class="nav-item" role="presentation"><button type="button" class="nav-link" data-tab="issued" role="tab" aria-selected="false"><i class="fa-solid fa-file-invoice-dollar"></i><span>{% trans "Kesilen Faturalar" %}</span><span class="kp-inv-count" data-count="issued">–</span></button></li>
+        </ul>
+        <div class="kp-inv-tabbar-tools">
+            {% if stores %}<label class="kp-inv-branch" id="invBranchField"><i class="fa-solid fa-code-branch" aria-hidden="true"></i>
+                <select class="kp-inv-select" data-filter="store" aria-label="{% trans "Mağaza" %}"><option value="">{% trans "Tüm Yetkili Şubeler" %}</option>
+                    {% for store in stores %}<option value="{{ store.pk }}">{{ store.title }}</option>{% endfor %}</select></label>{% endif %}
+            <div class="dropdown"><button type="button" class="kp-inv-icon-btn" data-bs-toggle="dropdown" aria-expanded="false" title="{% trans "Diğer işlemler" %}" aria-label="{% trans "Diğer işlemler" %}"><i class="fa-solid fa-ellipsis-vertical"></i></button>
+                <ul class="dropdown-menu dropdown-menu-end kp-inv-dd">
+                    <li><a class="dropdown-item" href="{% url 'invoices:settings' %}"><i class="fa-solid fa-gear"></i>{% trans "Fatura Ayarları" %}</a></li>
+                    <li><a class="dropdown-item" href="{% url 'invoices:new' %}#sales"><i class="fa-solid fa-receipt"></i>{% trans "Faturası kesilmemiş satışlar" %}</a></li>
+                    <li><button type="button" class="dropdown-item" id="invRefresh"><i class="fa-solid fa-arrows-rotate"></i>{% trans "Listeyi Yenile" %}</button></li>
+                </ul></div>
+        </div>
+    </div>
+
+    <div class="kp-inv-card">
+        <div class="kp-inv-filters">
+            <div class="kp-inv-quick" role="group" aria-label="{% trans "Tarih" %}">
+                <button type="button" class="kp-inv-chip active" data-date="">{% trans "Tümü" %}</button>
+                <button type="button" class="kp-inv-chip" data-date="today">{% trans "Bugün" %}</button>
+                <button type="button" class="kp-inv-chip" data-date="yesterday">{% trans "Dün" %}</button>
+                <button type="button" class="kp-inv-chip" data-date="this_week">{% trans "Bu Hafta" %}</button>
+                <button type="button" class="kp-inv-chip" data-date="this_month">{% trans "Bu Ay" %}</button>
+                <div class="dropdown">
+                    <button type="button" class="kp-inv-chip" id="invRangeBtn" data-bs-toggle="dropdown" data-bs-auto-close="outside" data-bs-popper-config='{"strategy":"fixed"}' aria-expanded="false"><span>{% trans "Özel Aralık" %}</span><i class="fa-solid fa-calendar-days"></i></button>
+                    <div class="dropdown-menu kp-inv-range-menu" aria-labelledby="invRangeBtn">
+                        <div class="row g-2">
+                            <div class="col-6"><label for="invFrom">{% trans "Başlangıç" %}</label><input type="date" id="invFrom"></div>
+                            <div class="col-6"><label for="invTo">{% trans "Bitiş" %}</label><input type="date" id="invTo"></div>
+                        </div>
+                        <div class="kp-inv-range-err" id="invRangeErr" role="alert"></div>
+                        <div class="d-flex justify-content-end gap-2 mt-3">
+                            <button type="button" class="btn btn-sm btn-light fw-semibold" id="invRangeClear">{% trans "Temizle" %}</button>
+                            <button type="button" class="btn btn-sm btn-primary fw-semibold" id="invRangeApply">{% trans "Uygula" %}</button>
+                        </div>
+                    </div>
+                </div>
             </div>
-        {% endif %}
-    </div></div>
+            <span class="kp-inv-vsep" aria-hidden="true"></span>
+            <div class="kp-inv-selects">
+                <label class="kp-inv-field"><span>{% trans "Durum" %}</span><select class="kp-inv-select" data-filter="status"><option value="">{% trans "Tümü" %}</option>{% for value, label in statuses %}<option value="{{ value }}">{{ label }}</option>{% endfor %}</select></label>
+                <label class="kp-inv-field"><span>{% trans "Belge Tipi" %}</span><select class="kp-inv-select" data-filter="kind"><option value="">{% trans "Tümü" %}</option>{% for value, label in kinds %}<option value="{{ value }}">{{ label }}</option>{% endfor %}</select></label>
+                <label class="kp-inv-field"><span>{% trans "Müşteri Tipi" %}</span><select class="kp-inv-select" data-filter="buyer"><option value="">{% trans "Tümü" %}</option><option value="private">{% trans "Bireysel" %}</option><option value="business">{% trans "İşletme" %}</option></select></label>
+                <label class="kp-inv-field"><span>{% trans "Ödeme Türü" %}</span><select class="kp-inv-select" data-filter="payment"><option value="">{% trans "Tümü" %}</option>{% for value, label in payment_methods %}<option value="{{ value }}">{{ label }}</option>{% endfor %}</select></label>
+            </div>
+            <span class="kp-inv-vsep" aria-hidden="true"></span>
+            <div class="kp-inv-find">
+                <div class="kp-inv-search"><i class="fa-solid fa-magnifying-glass"></i><input type="search" id="invSearch" class="kp-inv-search-input" autocomplete="off" placeholder="{% trans "Müşteri, fatura no, işlem no, USt-IdNr. ile ara..." %}" aria-label="{% trans "Ara" %}"></div>
+                <button type="button" class="kp-inv-clear" data-clear>{% trans "Temizle" %}</button>
+            </div>
+        </div>
+
+        <div class="kp-inv-bulk" id="invBulk" hidden>
+            <div class="kp-inv-bulk-count"><b>0</b> {% trans "fatura seçildi" %}</div>
+            <div class="kp-inv-bulk-actions">
+                <button type="button" class="kp-inv-bulk-btn is-primary" data-bulk="issue" data-draft-only><i class="fa-solid fa-check"></i><span>{% trans "Faturaları Kes" %}</span></button>
+                <button type="button" class="kp-inv-bulk-btn" data-bulk="print"><i class="fa-solid fa-print"></i><span>{% trans "Yazdır" %}</span></button>
+                <button type="button" class="kp-inv-bulk-btn" data-bulk="download"><i class="fa-solid fa-file-arrow-down"></i><span>{% trans "PDF İndir" %}</span></button>
+                <button type="button" class="kp-inv-bulk-btn is-danger" data-bulk="delete" data-draft-only><i class="fa-solid fa-trash-can"></i><span>{% trans "Sil" %}</span></button>
+                <button type="button" class="kp-inv-bulk-link" data-bulk="clear">{% trans "Seçimi temizle" %}</button>
+            </div>
+        </div>
+
+        <div class="kp-inv-table-wrap"><table class="table kp-inv-table align-middle" id="invTable">
+            <thead><tr>
+                <th><input class="form-check-input kp-inv-check" id="invCheckAll" type="checkbox" aria-label="{% trans "Tümünü seç" %}"></th>
+                <th data-sort="number">{% trans "Fatura No" %}</th><th data-sort="buyer">{% trans "Müşteri" %}</th><th data-sort="date">{% trans "Tarih" %}</th>
+                <th data-sort="total">{% trans "Tutar" %}</th><th>{% trans "Ödeme Bilgisi" %}</th><th data-sort="status">{% trans "Durum" %}</th>
+                <th>{% trans "Belge Tipi" %}</th><th>{% trans "E-Fatura" %}</th><th class="text-center">{% trans "İşlemler" %}</th>
+            </tr></thead><tbody></tbody></table></div>
+
+        <div class="kp-inv-foot">
+            <div class="kp-inv-foot-total">{% trans "Toplam" %} <span id="invTotal">0</span> {% trans "kayıt" %}</div>
+            <div class="kp-inv-pager">
+                <select id="invPageSize" class="kp-inv-select" aria-label="{% trans "Sayfa başına kayıt" %}">{% for size in page_sizes %}<option value="{{ size }}" {% if size == 25 %}selected{% endif %}>{{ size }}</option>{% endfor %}</select>
+                <nav class="kp-inv-pages" id="invPages" aria-label="{% trans "Sayfalar" %}"></nav>
+            </div>
+            <form class="kp-inv-goto" id="invGoto" novalidate><label for="invGotoInput">{% trans "Sayfaya git" %}</label><input type="number" min="1" step="1" id="invGotoInput" value="1" inputmode="numeric"><button type="submit">{% trans "Git" %}</button></form>
+        </div>
+    </div>
+    <div class="kp-inv-menu" id="invRowMenu" role="menu" hidden></div>
 </div>
+</div>
+
+<div class="offcanvas offcanvas-end kp-inv-drawer" tabindex="-1" id="invReport" aria-labelledby="invReportTitle">
+    <div class="offcanvas-header border-bottom">
+        <h4 class="offcanvas-title fw-bold" id="invReportTitle"><i class="fa-solid fa-file-invoice text-primary me-2"></i>{% trans "Fatura Raporu" %}</h4>
+        <button type="button" class="btn-close" data-bs-dismiss="offcanvas" aria-label="{% trans "Kapat" %}"></button>
+    </div>
+    <div class="offcanvas-body">
+        <p class="text-muted fs-7 mb-5">{% trans "Tarih aralığı seçerek Excel veya PDF çıktısı alın." %}</p>
+        <div class="mb-5"><div class="form-label fw-bold text-gray-800">{% trans "Rapor Tipi" %}</div>
+            <div class="d-flex flex-column gap-2">
+                <label class="btn btn-outline btn-outline-dashed btn-active-light-primary d-flex align-items-center p-3"><input class="form-check-input me-3" type="radio" name="invReportTab" value="draft"><span class="fw-semibold"><i class="fa-solid fa-file-pen me-2 text-muted"></i>{% trans "Taslak Faturalar" %}</span></label>
+                <label class="btn btn-outline btn-outline-dashed btn-active-light-primary d-flex align-items-center p-3"><input class="form-check-input me-3" type="radio" name="invReportTab" value="issued"><span class="fw-semibold"><i class="fa-solid fa-file-invoice-dollar me-2 text-muted"></i>{% trans "Kesilen Faturalar" %}</span></label>
+            </div></div>
+        <div class="mb-4"><div class="form-label fw-bold text-gray-800">{% trans "Tarih Aralığı" %}</div>
+            <div class="btn-group btn-group-sm flex-wrap w-100 mb-3" role="group">
+                <button type="button" class="btn btn-light btn-active-primary" data-report-date="">{% trans "Tümü" %}</button>
+                <button type="button" class="btn btn-light btn-active-primary" data-report-date="today">{% trans "Bugün" %}</button>
+                <button type="button" class="btn btn-light btn-active-primary" data-report-date="yesterday">{% trans "Dün" %}</button>
+                <button type="button" class="btn btn-light btn-active-primary" data-report-date="this_week">{% trans "Bu Hafta" %}</button>
+                <button type="button" class="btn btn-light btn-active-primary" data-report-date="this_month">{% trans "Bu Ay" %}</button>
+            </div>
+            <div class="row g-2">
+                <div class="col-6"><label class="form-label fs-8 text-muted mb-1" for="invReportFrom">{% trans "Başlangıç" %}</label><input type="date" id="invReportFrom" class="form-control form-control-sm"></div>
+                <div class="col-6"><label class="form-label fs-8 text-muted mb-1" for="invReportTo">{% trans "Bitiş" %}</label><input type="date" id="invReportTo" class="form-control form-control-sm"></div>
+            </div></div>
+        <div class="notice d-flex bg-light-primary rounded border-primary border border-dashed p-3 mb-4"><i class="fa-solid fa-circle-info fs-3 text-primary me-3 mt-1"></i>
+            <div class="fw-semibold fs-7 text-gray-700"><b id="invReportName"></b> · <span id="invReportPeriod"></span><div>{% trans "Listedeki filtreler ve arama da rapora uygulanır." %}</div></div></div>
+        <div class="d-grid gap-2">
+            <button type="button" class="btn btn-light-primary fw-bold" id="invReportApply"><i class="fa-solid fa-filter me-1"></i> {% trans "Filtreyi Uygula" %}</button>
+            <div class="row g-2">
+                <div class="col-6"><button type="button" class="btn btn-light-success fw-bold w-100" data-export="invoices.xlsx"><i class="fa-solid fa-file-excel me-1"></i> {% trans "Excel İndir" %}</button></div>
+                <div class="col-6"><button type="button" class="btn btn-light-danger fw-bold w-100" data-export="invoices.pdf"><i class="fa-solid fa-file-pdf me-1"></i> {% trans "PDF İndir" %}</button></div>
+            </div>
+            <div class="d-grid gap-2" id="invLineReports">
+                <button type="button" class="btn btn-light-success fw-bold" data-export="lines.xlsx"><i class="fa-solid fa-list-ul me-1"></i> {% trans "Fatura Kalemleri Excel" %}</button>
+                <button type="button" class="btn btn-light-success fw-bold" data-export="products.xlsx"><i class="fa-solid fa-layer-group me-1"></i> {% trans "Ürün Özeti Excel" %}</button>
+            </div>
+            <button type="button" class="btn btn-light fw-bold" data-clear><i class="fa-solid fa-xmark me-1"></i> {% trans "Temizle" %}</button>
+        </div>
+    </div>
+</div>
+{% include 'management/invoices/_preview_modal.html' %}
 {% endblock body %}
+{% block footer %}{% include 'management/invoices/_config.html' %}{% endblock footer %}
