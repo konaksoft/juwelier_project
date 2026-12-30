@@ -1,16 +1,18 @@
-"""Kasa raporları. Bakiye yalnız onaylı ve iptal edilmemiş Payment kayıtlarından hesaplanır.
+"""Kasa raporları. Bakiye onaylı ve iptal edilmemiş Payment kayıtları ile Payment oluşturmayan iki işlemden
+(sipariş ödemesi ve şubeler arası transfer, `book_moves`) hesaplanır.
 
 Her hesap kendi para biriminde gösterilir; ana para birimi toplamına döviz hesapları karışmaz.
 """
-from django.db.models import Count, Q, Sum
+from django.db.models import Count, Exists, OuterRef, Q, Sum
 from django.utils.translation import gettext as _
 from django.utils.translation import gettext_lazy as _lazy
 
 from apps.banking.bank_views import _extract_fx_code_from_reference
-from apps.banking.models import BankAccount, DailyCashClose, IncomeExpenseLedger
+from apps.banking.models import BankAccount, CashboxLedger, DailyCashClose, IncomeExpenseLedger
 from apps.banking.services import get_currency_code_from_product
 from apps.process.models import Payment, Process
 from apps.roles.decorators import MENU_BANK, MENU_CASH
+from apps.store_transfers.models import StoreTransfer
 
 from .engine import MAX_ROWS, ZERO, Card, Column, Report, Table, dec, format_number, ratio, report
 from .profit import goods, net_amount, person, total
@@ -32,6 +34,50 @@ def native_amount(payment, account_currency, primary):
     return dec(payment.amount if payment.currency_amount is None else payment.currency_amount)
 
 
+class BookMove:
+    """Yalnız kasa defterinde duran hareket; raporlar Payment gibi okur."""
+    process_group_id = net_amount = None
+
+    def __init__(self, ctx, entry):
+        order = next(iter(entry.customer_order_payments.all()), None)
+        account = self.bank_account = entry.cashbox
+        own = account.currency == ctx.currency
+        base = order.amount_base if order else entry.amount_eur_equivalent or ctx.in_primary(entry.amount, entry.currency)
+        self.is_order, self.date, self.is_output = order is not None, entry.created_on, not entry.is_inflow
+        self.amount, self.currency_amount = dec(entry.amount if own else base), entry.amount
+        self.process_no, self.notes, self.performed_by = entry.process_no, entry.description, entry.created_by
+        self.reference = f'[{entry.currency}]' if account.currency == 'FX' else ''
+        self.payment_type = (order.payment_type if order else '') or ('CASH' if account.account_type == 'CASH' else 'TRANSFER')
+        # İptal edilen tahsilat ile onu geri alan satır
+        self.is_undone = bool(order and (order.parent_id or hasattr(order, 'counter')))
+        self.label = _('Şube Transferi') if not order else _('Sipariş iadesi') if self.is_output else _('Sipariş tahsilatı')
+
+    def get_payment_type_display(self):
+        return dict(Payment.PAYMENT_TYPE_CHOICES).get(self.payment_type, self.payment_type)
+
+
+def book_entries(ctx):
+    """Payment oluşturmayan para hareketleri: sipariş ödemeleri ve şubeler arası transferler."""
+    return CashboxLedger.objects.filter(cashbox__store=ctx.store, cashbox__is_deleted=False).filter(
+        Q(pk__in=CashboxLedger.objects.filter(customer_order_payments__isnull=False).values('pk'))
+        | Exists(StoreTransfer.objects.filter(transfer_no=OuterRef('process_no')))).select_related('cashbox', 'created_by')
+
+
+def book_moves(ctx):
+    """Dönemdeki defter hareketleri, en yeni üstte. Yoldaki paranın ara hesabı hareket sayılmaz."""
+    entries = ctx.in_period(book_entries(ctx), 'created_on').filter(cashbox__is_inter_branch_transit_account=False)
+    return [BookMove(ctx, entry) for entry in entries.prefetch_related(
+        'customer_order_payments__counter').order_by('-created_on')]
+
+
+def flows(moves, key):
+    """Hareketleri gruplar: anahtar → [giren, çıkan]."""
+    groups = {}
+    for move in moves:
+        groups.setdefault(key(move), [ZERO, ZERO])[move.is_output] += move.amount
+    return groups
+
+
 def account_lines(ctx):
     """Hesap ve para birimi başına dönem başı, giren, çıkan, dönem sonu."""
     since, until = ctx.bounds
@@ -51,8 +97,24 @@ def account_lines(ctx):
             line['open'] += -amount if payment.is_output else amount
         else:
             line['out' if payment.is_output else 'in'] += amount
+    for entry in book_entries(ctx).filter(created_on__lt=until):
+        account = entry.cashbox
+        transit = account.is_inter_branch_transit_account
+        code = entry.currency if entry.currency != 'FX' else _('Belirtilmemiş')
+        line = lines.setdefault((account.pk, code), {
+            'account': _('Şubeler arası yolda') if transit else account.name, 'type': account.account_type,
+            'type_name': account.get_account_type_display(), 'code': code, 'open': ZERO, 'in': ZERO, 'out': ZERO,
+            'transit': transit})
+        if entry.created_on < since:
+            line['open'] += entry.signed_amount
+        else:
+            line['in' if entry.is_inflow else 'out'] += entry.amount
     rows = []
     for line in lines.values():
+        if line.setdefault('transit', False):
+            # Dönem içinde yola çıkıp varan para bu şubede giriş çıkış yapmış sayılmaz.
+            net = line['in'] - line['out']
+            line['in'], line['out'] = max(net, ZERO), max(-net, ZERO)
         line['close'] = line['open'] + line['in'] - line['out']
         if any(line[key] for key in ('open', 'in', 'out')):
             rows.append(line)
@@ -104,10 +166,15 @@ def cash_bank(ctx):
     kinds = dict(Payment.PAYMENT_TYPE_CHOICES)
     groups = ctx.in_period(payments(ctx)).filter(bank_account__currency=ctx.currency).values('payment_type').annotate(
         money_in=Sum('amount', filter=Q(is_output=False)), money_out=Sum('amount', filter=Q(is_output=True)))
+    kind_rows = {str(kinds.get(g['payment_type'], g['payment_type'])): [dec(g['money_in']), dec(g['money_out'])]
+                 for g in groups.order_by('payment_type')}
+    own = [move for move in book_moves(ctx) if move.bank_account.currency == ctx.currency]
+    for kind, amounts in flows(own, lambda m: str(m.get_payment_type_display() if m.is_order else m.label)).items():
+        line = kind_rows.setdefault(kind, [ZERO, ZERO])
+        line[0], line[1] = line[0] + amounts[0], line[1] + amounts[1]
     result.tables.append(Table(_('Ödeme Türüne Göre'), [
         Column('kind', _('Ödeme Türü')), Column('in', _('Giren'), 'money', True), Column('out', _('Çıkan'), 'money', True)],
-        [{'kind': str(kinds.get(g['payment_type'], g['payment_type'])), 'in': dec(g['money_in']), 'out': dec(g['money_out'])}
-         for g in groups.order_by('payment_type')],
+        [{'kind': kind, 'in': money_in, 'out': money_out} for kind, (money_in, money_out) in kind_rows.items()],
         note=_('%(code)s hesapları, komisyon düşülmeden önceki tutarlar') % {'code': ctx.currency}))
     return result
 
@@ -122,19 +189,19 @@ def bank_balance(ctx):
         description=_lazy('Her para girişi ve çıkışı tek tek'))
 def cash_moves(ctx):
     queryset = ctx.in_period(payments(ctx)).select_related('bank_account', 'performed_by').order_by('-date')
-    rows = []
-    for p in queryset[:MAX_ROWS]:
+    booked, rows = book_moves(ctx), []
+    for p in sorted([*queryset[:MAX_ROWS], *booked], key=lambda move: move.date, reverse=True)[:MAX_ROWS]:
         account = p.bank_account
         code = account.currency if account else ctx.currency
         amount = native_amount(p, code, ctx.currency)
         if code == 'FX':
             code = _extract_fx_code_from_reference(p.reference) or _('Belirtilmemiş')
         rows.append({'date': p.date, 'no': p.process_no, 'account': account.name if account else '',
-                     'kind': p.get_payment_type_display(), 'in': None if p.is_output else amount,
+                     'kind': getattr(p, 'label', '') or p.get_payment_type_display(), 'in': None if p.is_output else amount,
                      'out': amount if p.is_output else None, 'code': code, 'user': person(p.performed_by),
                      'text': p.notes or p.reference or ''})
     return Report(
-        cards=[Card(_('Hareket Sayısı'), queryset.count(), 'int')],
+        cards=[Card(_('Hareket Sayısı'), queryset.count() + len(booked), 'int')],
         tables=[Table(_('Hareketler'), [
             Column('date', _('Tarih'), 'datetime'), Column('no', _('İşlem No')), Column('account', _('Hesap')),
             Column('kind', _('Ödeme Türü')), Column('in', _('Giren'), 'fx'), Column('out', _('Çıkan'), 'fx'),

@@ -26,6 +26,9 @@ Görünüm `static/management/css/kp-report-center.css` içindedir (Türkiye sü
 
 - Ciro KDV hariçtir: `amount − vat_amount`. Yalnız `COMPLETED` işlemler sayılır.
 - Maliyeti kayıtlı olmayan satış kâra girmez, sayısı notta yazılır. Eksik maliyet tahmin edilmez.
+- Sipariş ödemesi ve şubeler arası transfer `Payment` oluşturmaz; `cash.book_moves` / `account_lines` onları kasa
+  defterinden ekler. Kasaya bakan yeni rapor `payments` ile birlikte `book_moves` da okur. Yoldaki para gönderen
+  şubede "Şubeler arası yolda" satırıdır.
 - Brüt kâr iadelerden öncedir. Maliyeti kayıtlı iadeler "İade Sonrası Kâr" kartında düşülür.
 - Bedeli has olan toptan satışta tutar yazılmaz; ciro maliyet + kârdır.
 - Kasa bacağı (`bank_account` dolu) ve döviz ürünleri mal raporlarına girmez.

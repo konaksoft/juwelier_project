@@ -5,7 +5,7 @@ from django.db.models import Q, Sum
 from django.utils.translation import gettext as _
 
 from .access import can_open
-from .cash import account_lines, payments
+from .cash import account_lines, book_moves, flows, payments
 from .documents import findings
 from .engine import ZERO, Context, dec, format_number, format_value, ratio
 from .parties import assets
@@ -58,7 +58,8 @@ def figures(ctx, can):
     if can['cash']:
         moved = ctx.in_period(payments(ctx)).aggregate(
             money_in=Sum('amount', filter=Q(is_output=False)), money_out=Sum('amount', filter=Q(is_output=True)))
-        data['in'], data['out'] = dec(moved['money_in']), dec(moved['money_out'])
+        booked = flows(book_moves(ctx), lambda move: '').get('', (ZERO, ZERO))
+        data['in'], data['out'] = dec(moved['money_in']) + booked[0], dec(moved['money_out']) + booked[1]
     return data
 
 

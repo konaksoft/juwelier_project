@@ -8,14 +8,14 @@ from dataclasses import dataclass, field, replace
 from decimal import Decimal
 from typing import Any, Optional
 
-from django.db.models import Case, Count, DecimalField, Exists, ExpressionWrapper, F, OuterRef, Q, Sum, Value, When
+from django.db.models import Case, Count, DecimalField, Exists, ExpressionWrapper, F, OuterRef, Sum, Value, When
 from django.utils import timezone
 from django.utils.functional import cached_property
 from django.utils.translation import gettext as _
 from django.utils.translation import gettext_lazy as _lazy
 
-from apps.banking.models import CashboxLedger, IncomeExpenseLedger
-from apps.customer_orders.models import CustomerOrder, CustomerOrderDelivery, CustomerOrderProcurement
+from apps.banking.models import IncomeExpenseLedger
+from apps.customer_orders.models import CustomerOrderProcurement
 from apps.gold_purchases.models import GoldPurchases
 from apps.products.fx_rates import get_fx_rates_for_store
 from apps.stock_management.models import StockSnapshot
@@ -26,7 +26,7 @@ from apps.suppliers.models import Suppliers
 from .cash import account_lines
 from .engine import ZERO, Context, dec
 from .operations import custody_lines
-from .parties import customer_balances, supplier_balances
+from .parties import customer_balances, order_balances, supplier_balances
 from .profit import supplier_name, total
 from .stock import PIECE_MATERIALS, stock_rows
 
@@ -93,24 +93,6 @@ def split_labor(row):
     return (metal, has - metal) if ZERO < metal < has else (has, ZERO)
 
 
-def ledger_only_cash(store):
-    """Yalnız kasa defterine yazılan para: sipariş tahsilatları ve şubeler arası transferler.
-
-    Kasa bakiyesi Payment kayıtlarından okunur; bu iki işlem Payment oluşturmaz.
-    """
-    entries = CashboxLedger.objects.filter(cashbox__store=store, cashbox__is_deleted=False).filter(
-        Q(pk__in=CashboxLedger.objects.filter(customer_order_payments__isnull=False).values('pk'))
-        | Exists(StoreTransfer.objects.filter(transfer_no=OuterRef('process_no'))))
-    lines = {}
-    for entry in entries.select_related('cashbox'):
-        account = entry.cashbox
-        line = lines.setdefault((account.name, account.account_type, entry.currency), {
-            'account': account.name, 'type': account.account_type, 'type_name': account.get_account_type_display(),
-            'code': entry.currency, 'close': ZERO, 'transit': account.is_inter_branch_transit_account})
-        line['close'] += entry.signed_amount
-    return lines
-
-
 class StorePosition:
     def __init__(self, store, user):
         today = timezone.localdate()
@@ -130,18 +112,12 @@ class StorePosition:
     @cached_property
     def accounts(self):
         """Hesap ve para birimi başına bakiye."""
-        lines = {(row['account'], row['type'], row['code']): {**row, 'transit': False} for row in account_lines(self.ctx)}
-        for key, extra in ledger_only_cash(self.store).items():
-            if key in lines:
-                lines[key]['close'] += extra['close']
-            else:
-                lines[key] = extra
-        for row in lines.values():
+        rows = [row for row in account_lines(self.ctx) if not row['transit'] or row['close']]
+        for row in rows:
             row['rate'] = self.ctx.fx_rate(row['code'])
             row['value'] = self.ctx.in_primary(row['close'], row['code'])
             row['has'] = self.in_has(row['value'])
-        return sorted((row for row in lines.values() if not row['transit'] or row['close']),
-                      key=lambda row: (row['type_name'], row['account'], row['code']))
+        return rows
 
     def cash_lines(self):
         totals = {}
@@ -268,17 +244,7 @@ class StorePosition:
 
     @cached_property
     def orders(self):
-        """Alınan para ile teslim edilen ürünün farkı. Artı: müşteriye ürün (ya da iade) borcu."""
-        handed = dict(CustomerOrderDelivery.objects.filter(
-            item__order__store=self.store, is_reversed=False).values_list('item__order').annotate(total=Sum('amount')))
-        rows = []
-        for order in CustomerOrder.objects.filter(store=self.store).select_related('customer'):
-            paid = order.collected + order.transferred
-            delivered = handed.get(order.pk, ZERO)
-            if paid != delivered:
-                rows.append({'order': order, 'paid': paid, 'delivered': delivered, 'balance': paid - delivered,
-                             'code': order.currency})
-        return rows
+        return order_balances(self.store)
 
     def order_lines(self):
         for side, group, sign, name in ((ASSET, 'receivable', -1, _('Teslim edilen siparişlerden alacak')),

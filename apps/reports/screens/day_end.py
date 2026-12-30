@@ -19,7 +19,7 @@ from apps.customer_orders.models import CustomerOrderDelivery
 from apps.invoices.models import Invoice
 from apps.process.models import Process
 
-from ..cash import account_lines, payments
+from ..cash import account_lines, book_moves, flows, payments
 from ..engine import ZERO, Context, dec
 from ..pages import page_required, pick_store, stores_of
 from ..profit import customer_name, goods, person, supplier_name
@@ -135,6 +135,12 @@ def channels(ctx):
             money_in=Sum('amount', filter=Q(is_output=False)), money_out=Sum('amount', filter=Q(is_output=True))):
         line = lines[group['payment_type']]
         line['in'], line['out'] = dec(group['money_in']), dec(group['money_out'])
+    own = [move for move in book_moves(ctx) if move.bank_account.currency == ctx.currency]
+    for kind, (money_in, money_out) in flows(own, lambda move: move.payment_type).items():
+        if kind in lines:
+            lines[kind]['in'] += money_in
+            lines[kind]['out'] += money_out
+    for line in lines.values():
         line['net'] = line['in'] - line['out']
     return lines
 
