@@ -69,8 +69,8 @@ MANAGER_VIEWS = {
     'customers:delete', 'customers:cari-reverse', 'customers:cari-reverse-product-collection',
     'custody:delete', 'custody:reverse', 'custody:to_stock_reverse',
     'process:cancel_group', 'process:cancel_row',
-    'customer_orders:cancel', 'customer_orders:cancel-item', 'customer_orders:refund',
-    'customer_orders:reverse-payment', 'customer_orders:procure-cancel',
+    'customer_orders:cancel', 'customer_orders:cancel-item', 'customer_orders:cancel-remainder',
+    'customer_orders:refund', 'customer_orders:reverse-payment', 'customer_orders:procure-cancel',
 }
 
 # Yazma isteği olmasa da denetlenen ekranlar

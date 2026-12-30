@@ -21,7 +21,8 @@ from apps.banking.exchange_rate_service import get_current_fx_rate
 from apps.banking.models import BankAccount
 from apps.customer_orders import procurement, services
 from apps.customer_orders.models import (
-    KARATS, CustomerOrder, CustomerOrderItem, CustomerOrderPayment, CustomerOrderProcurement, default_vat_rate,
+    KARATS, CustomerOrder, CustomerOrderDelivery, CustomerOrderEvent, CustomerOrderItem, CustomerOrderPayment,
+    CustomerOrderProcurement, default_vat_rate,
 )
 from apps.customer_orders.services import DeliveryLine, ItemInput, Money, OrderError
 from apps.customers.models import Customers
@@ -201,7 +202,9 @@ def _item_input(user, row, known):
 # ---------------------------------------------------------------- okuma
 
 def _orders(store):
-    return CustomerOrder.objects.filter(store=store).select_related('customer', 'store', 'created_by')
+    retail = CustomerOrderEvent.objects.filter(order=OuterRef('pk'), request_key=services.RETAIL_KEY)
+    return CustomerOrder.objects.filter(store=store).select_related('customer', 'store', 'created_by').annotate(
+        is_retail=Exists(retail))
 
 
 def _get(request, order_id):
@@ -230,7 +233,8 @@ def _number(value):
 def _summary(order):
     return {
         'id': str(order.pk), 'order_no': order.order_no, 'created_at': _local(order.created_at),
-        'customer': str(order.customer), 'customer_phone': order.customer.phone or '',
+        'customer': str(order.customer), 'customer_id': str(order.customer_id),
+        'customer_phone': order.customer.phone or '', 'branch': order.store.title or '', 'retail': order.is_retail,
         'currency': order.currency, 'total': str(order.total), 'collected': str(order.collected),
         'transferred': str(order.transferred), 'remaining': str(order.remaining),
         'refundable': str(order.refundable), 'status': order.status, 'status_display': order.get_status_display(),
@@ -257,9 +261,8 @@ def _can_procure(user):
     return has_menu(user, MENU_WHOLESALE, MENU_STORE)
 
 
-@login_required(login_url='login')
-@menu_required(MENU_RETAIL, MENU_CUSTOMERS)
-def index(request):
+def _page_context(request):
+    """Liste ve detay sayfasının ortak verisi (pencereler ve JavaScript ayarları)."""
     store = request.user.store
     primary = get_store_primary_currency(store)
     currencies = list(dict.fromkeys((primary, *services.ORDER_CURRENCIES)))
@@ -270,10 +273,9 @@ def index(request):
         'id': str(account.pk), 'name': account.name, 'type': account.account_type,
         'currency': primary if account.currency.upper() == 'TRY' else account.currency.upper(),
     } for account in accounts]
-    write_log(request, 'Müşteri Siparişleri', 'Müşteri siparişleri görüntülendi.')
-    return render(request, 'management/customer_orders/index.html', {
-        'title': _('Müşteri Siparişleri'),
+    return {
         'karats': KARATS.items(),
+        'manual_statuses': [(status.value, status.label) for status in CustomerOrder.MANUAL_STATUSES],
         'order_types': CustomerOrderItem.OrderType.choices,
         'suppliers': Suppliers.objects.filter(store=store, is_deleted=False).order_by('company_name') if store else [],
         'config': {
@@ -282,10 +284,89 @@ def index(request):
             'canProcure': _can_procure(request.user), 'karats': KARATS,
             'supplyCurrencies': procurement.currencies(store),
         },
-    })
+    }
 
 
-SORTS = {'0': 'created_at', '1': 'customer__first_name', '3': 'total', '4': 'estimated_delivery', '5': 'status'}
+@login_required(login_url='login')
+@menu_required(MENU_RETAIL, MENU_CUSTOMERS)
+def index(request):
+    write_log(request, 'Müşteri Siparişleri', 'Müşteri siparişleri görüntülendi.')
+    return render(request, 'management/customer_orders/index.html', {
+        'title': _('Müşteri Siparişleri'), **_page_context(request)})
+
+
+@login_required(login_url='login')
+@menu_required(MENU_RETAIL, MENU_CUSTOMERS)
+@require_GET
+def detail_page(request, order_id):
+    order = _get(request, order_id)
+    return render(request, 'management/customer_orders/detail.html', {
+        'title': f"{_('Sipariş')} {order.order_no}", 'order': order, **_page_context(request)})
+
+
+SORTS = {'1': 'created_at', '2': 'customer__first_name', '4': 'total', '5': 'estimated_delivery', '6': 'status'}
+
+
+def _supply_label(items, stock):
+    """Listenin tedarik sütunu: (kod, metin)."""
+    live = [item for item in items if item.status != ItemStatus.CANCELED]
+    waiting = [item for item in live if item.status == ItemStatus.WAITING_SUPPLY]
+    if not live:
+        return 'none', _('İptal Edildi')
+    if not waiting:
+        return 'ready', _('Hazır')
+    if all(_covered(item, stock) for item in waiting):
+        return 'stock', _('Stokta Mevcut')
+    if any(item.active_supply for item in waiting):
+        return 'bound', _('Tedarikçiden bekleniyor')
+    return 'waiting', _('Tedarik Bekliyor')
+
+
+def _delivery_label(items):
+    live = [item for item in items if item.status != ItemStatus.CANCELED]
+    done = [item for item in live if item.status == ItemStatus.DELIVERED]
+    if not live:
+        return 'none', _('İptal Edildi')
+    if len(done) == len(live):
+        if any(item.remainder_canceled for item in live) or len(live) < len(items):
+            return 'partial', _('Kalanı İptal')
+        return 'done', _('Teslim Edildi')
+    if done:
+        return 'partial', _('Kısmi') + f' ({len(done)}/{len(live)})'
+    if any(item.status == ItemStatus.PARTIALLY_DELIVERED for item in live):
+        return 'partial', _('Kısmi Teslim')
+    return 'waiting', _('Bekliyor')
+
+
+def _covered(item, stock):
+    row = stock.get(item.product_id)
+    if row is None:
+        return False
+    return (row.stock_gram if item.unit == 'GRAM' else row.stock_pieces) >= item.quantity
+
+
+def _line(item):
+    live = [row for row in item.deliveries.all() if not row.is_reversed]
+    return {
+        'name': item.name, 'quantity': _number(item.quantity), 'by_gram': item.unit == 'GRAM',
+        'unit': item.get_unit_display(), 'karat': item.karat, 'fineness': _number(item.fineness),
+        'gram': _number(item.gram), 'right_has': _number(item.right_has), 'status': item.status,
+        'status_display': item.get_status_display(), 'delivered': _number(item.delivered_quantity),
+        'rest_canceled': item.remainder_canceled,
+        # Sipariş edilenden başka stok kartıyla teslim
+        'delivered_as': sorted({row.process.product.name for row in live if row.process and row.process.product
+                                and row.process.product.name != item.name}),
+    }
+
+
+def _settlement(items):
+    """Teslimdeki ağırlık/has farkının sipariş parasındaki etkisi ve teslim fişleri."""
+    rows = [row for item in items for row in item.deliveries.all() if not row.is_reversed]
+    diff = sum((item.total - item.ordered_total for item in items
+                if item.status == ItemStatus.DELIVERED and any(
+                    row.price_adjusted for row in item.deliveries.all() if not row.is_reversed)), Decimal('0'))
+    return {'amount': str(diff), 'receipts': list(dict.fromkeys(
+        row.process.process_no for row in rows if row.process and row.process.process_no))}
 
 
 @staff_view
@@ -293,8 +374,11 @@ SORTS = {'0': 'created_at', '1': 'customer__first_name', '3': 'total', '4': 'est
 def order_list(request):
     params = request.GET
     base = _orders(request.user.store)
-    waiting = CustomerOrderItem.objects.filter(order=OuterRef('pk'), status=ItemStatus.WAITING_SUPPLY)
-    base = base.annotate(has_waiting=Exists(waiting))
+    stocked = StockSnapshot.objects.filter(store=request.user.store, product=OuterRef('product'))
+    waiting = CustomerOrderItem.objects.filter(order=OuterRef('pk'), status=ItemStatus.WAITING_SUPPLY).exclude(
+        Q(unit='GRAM') & Exists(stocked.filter(stock_gram__gte=OuterRef('quantity')))).exclude(
+        Q(unit='PIECE') & Exists(stocked.filter(stock_pieces__gte=OuterRef('quantity'))))
+    base = base.annotate(has_waiting=Exists(waiting))  # stoktan karşılanamayan ürünü var
     opened = Q(status__in=CustomerOrder.OPEN_STATUSES)
     counts = base.aggregate(
         all=Count('pk'), open=Count('pk', filter=opened),
@@ -323,6 +407,11 @@ def order_list(request):
         qs = qs.filter(opened, has_waiting=False)
     elif supply == 'ready':
         qs = qs.filter(status=Status.READY)
+    kind = params.get('kind')
+    if kind in ('retail', 'orders'):
+        qs = qs.filter(is_retail=kind == 'retail')
+    elif kind == 'overdue':
+        qs = qs.filter(opened, estimated_delivery__lt=timezone.localdate())
     total = qs.count()
     for word in (params.get('search[value]') or '').split():
         found = CustomerOrderItem.objects.filter(order=OuterRef('pk'), name__icontains=word)
@@ -338,20 +427,21 @@ def order_list(request):
             return default
     start, length = number('start', 0), min(number('length', 25) or 25, 200)
     filtered = qs.count()
-    page = qs.order_by(f'{prefix}{sort}', '-created_at').prefetch_related(
-        Prefetch('items', CustomerOrderItem.objects.order_by('position')))[start:start + length]
+    page = list(qs.order_by(f'{prefix}{sort}', '-created_at').prefetch_related(
+        Prefetch('items', CustomerOrderItem.objects.order_by('position')), 'items__procurements',
+        Prefetch('items__deliveries', CustomerOrderDelivery.objects.select_related('process__product')),
+    )[start:start + length])
+    stock = {row.product_id: row for row in StockSnapshot.objects.filter(store=request.user.store, product__in={
+        item.product_id for order in page for item in order.items.all() if item.product_id})}
     rows = []
     for order in page:
         items = list(order.items.all())
-        live = [item for item in items if item.status != ItemStatus.CANCELED]
+        supply_code, supply_text = _supply_label(items, stock)
+        delivery_code, delivery_text = _delivery_label(items)
         rows.append({
-            **_summary(order),
-            'items': [{'name': item.name, 'quantity': _number(item.quantity), 'unit': item.get_unit_display(),
-                       'status': item.status} for item in items[:3]],
-            'item_count': len(items),
-            'ready_count': sum(item.status != ItemStatus.WAITING_SUPPLY for item in live),
-            'delivered_count': sum(item.status == ItemStatus.DELIVERED for item in live),
-            'live_count': len(live), 'whatsapp': _whatsapp_url(request, order),
+            **_summary(order), 'items': [_line(item) for item in items], 'settlement': _settlement(items),
+            'supply': {'code': supply_code, 'text': supply_text},
+            'delivery': {'code': delivery_code, 'text': delivery_text},
         })
     return JsonResponse({'draw': number('draw', 1), 'recordsTotal': total, 'recordsFiltered': filtered, 'data': rows,
                          'counts': counts, 'receivable': money})
@@ -435,11 +525,37 @@ def _supply(item, can_procure):
     return data
 
 
+def _deliveries(item):
+    return [{
+        'quantity': _number(row.quantity), 'amount': str(row.amount), 'is_final': row.is_final,
+        'process_no': row.process.process_no if row.process else '',
+        'product': row.process.product.name if row.process and row.process.product else '',
+        'reversed': row.is_reversed, 'user': _person(row.delivered_by), 'at': _local(row.created_at),
+        'fineness': _number(row.fineness), 'metal_has': _number(row.metal_has), 'has_diff': _number(row.has_diff),
+        'has_rate': _number(row.has_rate), 'metal_diff': str(row.metal_diff_amount or 0),
+        'labor_diff': str(row.labor_diff_amount or 0), 'price_adjusted': row.price_adjusted,
+    } for row in item.deliveries.all()]
+
+
+def _profit(item, can_manage):
+    """Teslim edilen kısmın satış kaydındaki kârı (ana para birimi, KDV hariç); yalnız Mağaza Yönetimi görür."""
+    sales = [(row, row.process) for row in item.deliveries.all() if not row.is_reversed and row.process]
+    if not can_manage or not sales:
+        return None
+    if any(sale.cost_amount_eur is None or sale.cost_amount_eur <= 0 for _row, sale in sales):
+        return {'known': False}
+    cost = sum((sale.cost_amount_eur for _row, sale in sales), Decimal('0'))
+    gross = sum((sale.gross_profit or 0 for _row, sale in sales), Decimal('0'))
+    return {'known': True, 'revenue': str(cost + gross), 'cost': str(cost), 'gross': str(gross),
+            'margin': str((gross / (cost + gross) * 100).quantize(Decimal('0.01'))) if cost + gross > 0 else None}
+
+
 @staff_view
 @require_GET
 def detail(request, order_id):
     order = _get(request, order_id)
-    can_procure = _can_procure(request.user)
+    can_procure, can_manage = _can_procure(request.user), has_menu(request.user, MENU_STORE)
+    rest = services.remainder(order)
     buy, sale = services.has_rates(order)
     items = [{
         'id': str(item.pk), 'name': item.name, 'description': item.description, 'order_type': item.order_type,
@@ -449,13 +565,15 @@ def detail(request, order_id):
         'total': str(item.total), 'status': item.status, 'status_display': item.get_status_display(),
         'delivered': _number(item.delivered_quantity), 'open': _number(item.open_quantity),
         'product': str(item.product_id) if item.product_id else '',
-        'product_name': item.product.name if item.product else '',
+        'product_name': item.product.name if item.product else '', 'ordered_total': str(item.ordered_total),
+        'rest_canceled': item.remainder_canceled, 'deliveries': _deliveries(item), 'profit': _profit(item, can_manage),
         'supplier': str(item.supplier_id) if item.supplier_id else '',
         'supplier_name': item.supplier.company_name if item.supplier else '',
         'fineness': _number(item.fineness), 'labor_per_gram': str(item.labor_per_gram), 'right_has': _number(item.right_has),
         'delivered_has': _number(sum((d.metal_has or 0 for d in item.deliveries.all() if not d.is_reversed), Decimal('0'))),
         'image': item.image.url if item.image else '', 'supply': _supply(item, can_procure),
-    } for item in order.items.select_related('product', 'supplier').prefetch_related('deliveries', Prefetch(
+    } for item in order.items.select_related('product', 'supplier').prefetch_related(Prefetch(
+        'deliveries', CustomerOrderDelivery.objects.select_related('process__product', 'delivered_by')), Prefetch(
         'procurements', CustomerOrderProcurement.objects.select_related('supplier', 'product', 'process')))]
     payments = [{
         'id': str(row.pk), 'kind': row.kind, 'kind_display': _('Kapora') if row.is_deposit else row.get_kind_display(),
@@ -468,21 +586,13 @@ def detail(request, order_id):
         'action': row.get_action_display(), 'status': row.get_status_display(), 'detail': row.detail,
         'user': _person(row.user), 'at': _local(row.created_at),
     } for row in order.events.select_related('user')]
-    deliveries = [{
-        'item': row.item.name, 'quantity': _number(row.quantity), 'unit': row.item.get_unit_display(),
-        'amount': str(row.amount), 'process_no': row.process.process_no if row.process else '',
-        'reversed': row.is_reversed, 'user': _person(row.delivered_by), 'at': _local(row.created_at),
-        'fineness': _number(row.fineness), 'metal_has': _number(row.metal_has), 'has_diff': _number(row.has_diff),
-        'has_rate': _number(row.has_rate), 'metal_diff': str(row.metal_diff_amount or 0),
-        'labor_diff': str(row.labor_diff_amount or 0),
-    } for row in services.CustomerOrderDelivery.objects.filter(item__order=order).select_related(
-        'item', 'process', 'delivered_by')]
     return JsonResponse({'result': True, 'order': {
-        **_summary(order), 'customer_id': str(order.customer_id), 'notes': order.notes, 'fx_rate': _number(order.fx_rate),
+        **_summary(order), 'notes': order.notes, 'fx_rate': _number(order.fx_rate),
         'created_by': _person(order.created_by), 'items': items, 'payments': payments, 'events': events,
-        'deliveries': deliveries, 'track_url': _track_url(request, order), 'whatsapp': _whatsapp_url(request, order),
-        'items_locked': bool(deliveries), 'has_rates': {'buy': str(buy), 'sale': str(sale)},
+        'delivered': any(not row['reversed'] for item in items for row in item['deliveries']), 'track_url': _track_url(request, order), 'whatsapp': _whatsapp_url(request, order),
+        'items_locked': any(item['deliveries'] for item in items), 'has_rates': {'buy': str(buy), 'sale': str(sale)},
         'manual': order.status in CustomerOrder.MANUAL_STATUSES,
+        'remainder': {'amount': str(rest['amount']), 'credit': str(rest['credit'])} if rest else None,
     }})
 
 
@@ -528,7 +638,8 @@ def _context(request, order_id):
 @require_POST
 def change_status(request, order_id):
     data, common = _context(request, order_id)
-    return _ok(services.set_status(status=data.get('status'), **common), _('Durum güncellendi.'))
+    note = str(data.get('note') or '').strip()[:500]
+    return _ok(services.set_status(status=data.get('status'), note=note, **common), _('Durum güncellendi.'))
 
 
 @staff_view
@@ -657,9 +768,20 @@ def cancel_item(request, order_id):
 @require_POST
 def cancel(request, order_id):
     data, common = _context(request, order_id)
-    order, pending = services.cancel_order(refund_payments=bool(data.get('refund')), **common)
+    refund_payments = data.get('refund')
+    order, pending = services.cancel_order(
+        refund_payments=None if refund_payments is None else bool(refund_payments), **common)
     write_log(request, 'Müşteri Siparişi', f'{order.order_no} iptal edildi.')
     return _ok(order, _with_pending(_('Sipariş iptal edildi.'), pending))
+
+
+@staff_view
+@require_POST
+def cancel_remainder(request, order_id):
+    _data, common = _context(request, order_id)
+    order, pending = services.cancel_remainder(**common)
+    write_log(request, 'Müşteri Siparişi', f'{order.order_no} siparişinin kalanı iptal edildi.')
+    return _ok(order, _with_pending(_('Siparişin kalanı iptal edildi.'), pending))
 
 
 # ---------------------------------------------------------------- fiş ve takip
@@ -676,11 +798,13 @@ def _store_meta(store):
 @require_GET
 def receipt(request, order_id):
     order = _get(request, order_id)
+    items = list(order.items.prefetch_related(
+        Prefetch('deliveries', CustomerOrderDelivery.objects.select_related('process'))))
     with translation.override(store_language(order)):
         return render(request, 'management/customer_orders/order_thermal.html', {
-            'order': order, 'items': order.items.all(), 'store_meta': _store_meta(order.store),
+            'order': order, 'items': items, 'diff': Decimal(_settlement(items)['amount']), 'store_meta': _store_meta(order.store),
             'symbol': SYMBOLS.get(order.currency, order.currency), 'created_at': _local(order.created_at),
-            'created_by': _person(order.created_by), 'vat_total': sum((i.vat_amount for i in order.items.all()), 0),
+            'created_by': _person(order.created_by), 'vat_total': sum((i.vat_amount for i in items), 0),
             'track_url': _track_url(request, order), 'paper': '58' if request.GET.get('paper') == '58' else '80',
             'auto_print': request.GET.get('print') == '1',
         })
@@ -699,7 +823,8 @@ def public_track(request, token):
             'order': order,
             'greeting': _('Merhaba %(name)s, siparişinizin güncel durumu:') % {'name': order.customer.first_name},
             'items': [i for i in order.items.all() if i.status != ItemStatus.CANCELED or order.status == Status.CANCELED],
-            'store_meta': _store_meta(order.store), 'created_at': timezone.localtime(order.created_at),
+            'store_meta': _store_meta(order.store), 'created_at': _local(order.created_at),
+            'updated_at': _local(order.updated_at),
             'canceled': order.status == Status.CANCELED,
             'steps': [{'label': step.label, 'done': position <= reached, 'current': position == reached}
                       for position, step in enumerate(STEPS)],
