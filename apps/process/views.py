@@ -23,6 +23,7 @@ from django.shortcuts import render
 from django.contrib.auth.decorators import login_required
 from django.http import HttpResponse
 from apps.helpers.errors import error_text
+from apps.invoices.services import can_invoice
 from apps.process.models import Process, Payment
 from apps.custody.models import CustomerCustodyLedger
 from reportlab.pdfbase import pdfmetrics
@@ -392,18 +393,7 @@ def get_all(request):
     from datetime import datetime, date
     from decimal import Decimal
 
-    try:
-        from apps.invoices.models import Invoice
-    except Exception:
-        Invoice = None
-
-    def _normalize_http_url(u: str) -> str:
-        s = (u or '').strip()
-        if not s:
-            return ''
-        if s.startswith('http://') or s.startswith('https://'):
-            return s
-        return 'https://' + s.lstrip('/')
+    from apps.invoices.models import Invoice
 
     draw = int(request.GET.get("draw", "1"))
     length = int(request.GET.get("length", "25"))
@@ -506,22 +496,12 @@ def get_all(request):
     page_rows = list(grouped if length == -1 else grouped[start:start + length])
     process_nos = [r["process_no"] for r in page_rows]
 
-    # --- INVOICE LOOKUP GÜNCELLEMESİ ---
     invoices_by_pno = {}
-    if Invoice and process_nos:
-        inv_qs = (Invoice.objects
-                  .filter(store_id=user_store_id, is_deleted=False, process__process_no__in=process_nos)
-                  .order_by("process__process_no", "-id")
-                  .values("id", "invoice_no", "process__process_no", "pavo_sale_data", "invoice_type"))
-        for r in inv_qs:
-            pno = r.get("process__process_no")
-            if pno and pno not in invoices_by_pno:
-                invoices_by_pno[pno] = {
-                    "id": r.get("id"),
-                    "invoice_no": r.get("invoice_no") or "",
-                    "pavo_sale_data": r.get("pavo_sale_data") or {},
-                    "invoice_type": r.get("invoice_type")
-                }
+    if process_nos and user_store_id:
+        for inv in Invoice.objects.filter(
+                store_id=user_store_id, kind=Invoice.Kind.INVOICE, process_no__in=process_nos,
+                status__in=[Invoice.Status.DRAFT, Invoice.Status.ISSUED]).only('id', 'number', 'process_no'):
+            invoices_by_pno[inv.process_no] = inv
 
     ENTRY_SET = {"PURCHASE", "STOCK_IN", "RETURN", "ORDER_IN"}
     EXIT_SET = {"SALE"}
@@ -592,28 +572,10 @@ def get_all(request):
             cn = (fn + " " + ln).strip()
             cust_name = cn if cn else "-"
 
-        invoice_url = ""
-        invoice_no = ""
-        invoice_id = None
-
-        inv_row = invoices_by_pno.get(pno)
-        if inv_row and inv_row.get("id"):
-            invoice_no = inv_row.get("invoice_no") or str(inv_row.get("id"))
-            invoice_id = str(inv_row.get("id"))
-
-            try:
-                sd = inv_row.get("pavo_sale_data") or {}
-                inq = ""
-                if isinstance(sd, dict):
-                    inq = sd.get("SaleInquieryLink") or sd.get("SaleInquiryLink") or ""
-                inq = _normalize_http_url(str(inq))
-                if inq:
-                    invoice_url = inq
-                else:
-                    # invoices:detail kaldırıldı — invoices app Juwelier Plus'ta yok
-                    invoice_url = ""
-            except Exception:
-                invoice_url = ""
+        inv = invoices_by_pno.get(pno)
+        invoice_url = reverse('invoices:detail', args=[inv.pk]) if inv else ""
+        invoice_no = (inv.number or "") if inv else ""
+        invoice_id = str(inv.pk) if inv else None
 
         data.append({
             "process_no": pno,
@@ -636,6 +598,7 @@ def get_all(request):
             "invoice_url": invoice_url,
             "invoice_no": invoice_no,
             "invoice_id": invoice_id,
+            "can_invoice": can_invoice(request.user, procs),
         })
 
     return JsonResponse({
@@ -960,6 +923,7 @@ def process_detail_page(request, process_no: str):
         "total_profit_hs_raw": float(total_profit_hs),
         "profit_cls": profit_cls,
         "public_token": public_token,
+        "can_invoice": can_invoice(request.user, qs),
         "customer_phone_clean": customer_phone_clean,
         "title": f"İşlem Detayı — {process_no}",
     }

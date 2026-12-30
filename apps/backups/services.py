@@ -31,7 +31,7 @@ from django.conf import settings
 from django.core import serializers
 from django.core.files.base import ContentFile
 from django.db import transaction
-from django.db.models import Q
+from django.db.models import F, Q
 from django.utils import timezone
 
 # --- Modellerin İmport Edilmesi -----------------------------------------------
@@ -42,7 +42,7 @@ from apps.customers.models import Customers, CustomerLedger
 from apps.gold_purchases.models import GoldPurchases, ProductCategory, BarcodeTemplate
 from apps.helpers.media_access import with_random_suffix
 from apps.stock_management.models import StockSnapshot, StockLedger
-# Invoice, Pavo modelleri kaldırıldı — invoices ve pavo app Juwelier Plus'ta yok
+from apps.invoices.models import Invoice, InvoiceCounter, InvoiceLine, InvoiceSettings
 from apps.process.models import Process, Payment, ProcessGroup
 from apps.repairs.models import Repairs
 from apps.suppliers.models import Suppliers, SupplierLedger
@@ -285,7 +285,8 @@ class BackupService:
         sections['01_foundation'].extend(list(StoreConfiguration.objects.filter(store__in=self.store_ids)))
         sections['01_foundation'].extend(list(StoreLabelSettings.objects.filter(store__in=self.store_ids)))
         sections['01_foundation'].extend(list(_filter_active(StorePriceCache.objects.filter(store__in=self.store_ids))))
-        # StoreEInvoiceSettings, InvoiceSequence, EInvoiceCreditRequest kaldırıldı — invoices app yok
+        sections['01_foundation'].extend(InvoiceSettings.objects.filter(store__in=self.store_ids))
+        sections['01_foundation'].extend(InvoiceCounter.objects.filter(store__in=self.store_ids))
 
         # ----- 02: users -----
         users = _filter_active(Users.objects.filter(store__in=self.store_ids))
@@ -361,7 +362,10 @@ class BackupService:
             sections['06_process'].extend(list(payments))
 
         # ----- 07: finance -----
-        # Invoice, InvoiceItem, InvoicePaymentAllocation kaldırıldı — invoices app yok
+        invoices = Invoice.objects.filter(store__in=self.store_ids)
+        # İptal faturası asıl faturaya bağlıdır; önce asıllar yazılır
+        sections['07_finance'].extend(invoices.order_by(F('original').asc(nulls_first=True)))
+        sections['07_finance'].extend(InvoiceLine.objects.filter(invoice__in=invoices))
         sections['07_finance'].extend(list(
             BankTransaction.objects.filter(store__in=self.store_ids)
         ))
@@ -849,7 +853,8 @@ class BackupService:
         StoreConfiguration.objects.filter(store_id__in=store_ids).delete()
         StoreLabelSettings.objects.filter(store_id__in=store_ids).delete()
         StorePriceCache.objects.filter(store_id__in=store_ids).delete()
-        # StoreEInvoiceSettings, InvoiceSequence kaldırıldı — invoices app yok
+        InvoiceSettings.objects.filter(store_id__in=store_ids).delete()
+        InvoiceCounter.objects.filter(store_id__in=store_ids).delete()
 
         # Roller — orphan store'a bağlı mağazaya özel roller de temizlenmeli.
         # RoleDetail önce silinmeli (role FK), ardından Roles.
@@ -909,7 +914,10 @@ class BackupService:
         _delete_self_ref_safely(SupplierLedger, supplier__store__in=stores_qs)
         CustomerCustodyLedger.objects.filter(store__in=stores_qs).delete()
 
-        # ── Adım 3+4: Pavo ve Fatura kaldırıldı — ilgili app'ler Juwelier Plus'ta yok ──
+        # ── Adım 3+4: Faturalar (iptal faturası asıl faturayı RESTRICT ile tutar) ──
+        invoices = Invoice.objects.filter(store__in=stores_qs)
+        invoices.filter(original__isnull=False).delete()
+        invoices.delete()
 
         # ── Adım 5: Payment ───────────────────────────────────────────────────
         # Adım 1'de tüm CashboxLedger (PROTECT kaynağı) zaten temizlendi.
@@ -979,7 +987,6 @@ class BackupService:
         StoreConfiguration.objects.filter(store__in=stores_qs).delete()
         StoreLabelSettings.objects.filter(store__in=stores_qs).delete()
         StorePriceCache.objects.filter(store__in=stores_qs).delete()
-        # StoreEInvoiceSettings, InvoiceSequence, EInvoiceCreditRequest kaldırıldı — invoices app yok
 
         # ── Adım 13: Kasa Hesapları → Mağazalar (son) ─────────────────────────
         BankAccount.objects.filter(store__in=stores_qs).delete()
@@ -995,7 +1002,7 @@ class BackupService:
             Users, ContactConsent, OtpCode, ProductCategory, Suppliers, BarcodeTemplate, Customers, Workshops,
             Products, Bracelets, GoldPurchases, StockSnapshot, StockLedger, ProcessGroup, Process, Payment,
             BankTransaction, CustomerLedger, SupplierLedger, CashboxLedger, IncomeExpenseLedger,
-            CustomerCustodyLedger, Repairs,
+            CustomerCustodyLedger, Repairs, InvoiceSettings, InvoiceCounter, Invoice, InvoiceLine,
         ]
         if DIAMOND_WATCH_AVAILABLE:
             models += [DiamondDetail, DiamondStone, WatchDetail]
@@ -1003,7 +1010,13 @@ class BackupService:
             models.append(Scraps)
         if COUNTS_AVAILABLE:
             models += [InventoryCountSession, InventoryCountItem]
-        return RestoreGuard(self.company, models)
+        guard = RestoreGuard(self.company, models)
+        stores = Stores.objects.filter(company=self.company)
+        if self._store_id:
+            stores = stores.filter(pk=self._store_id)
+        guard.issued_invoices = set(Invoice.objects.filter(store__in=stores).exclude(
+            status=Invoice.Status.DRAFT).values_list('pk', flat=True))
+        return guard
 
     def _load_backup_data(self, json_data, guard):
         """
@@ -1014,6 +1027,9 @@ class BackupService:
             'json', json_data, ignorenonexistent=True
         ))
         guard.check([obj.object for obj in objects])
+        restored = {obj.object.pk for obj in objects if isinstance(obj.object, Invoice)}
+        if guard.issued_invoices - restored:
+            raise ValueError('Yedekten sonra kesilmiş faturalar var; geri yükleme onları silerdi. İşlem durduruldu.')
         count = 0
         for obj in objects:
             obj.save()

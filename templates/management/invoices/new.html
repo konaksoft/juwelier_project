@@ -1,0 +1,31 @@
+{% extends 'management/base.html' %}
+{% load i18n %}
+{% block body %}
+<div class="app-main flex-column flex-row-fluid p-5" id="kt_app_main">
+    {% trans "Yeni Fatura" as heading %}{% include 'management/invoices/_head.html' %}
+    <div class="card mb-5"><div class="card-body d-flex flex-wrap justify-content-between align-items-center gap-3">
+        <div>{% trans "Satışa bağlı olmayan bir fatura yazmak için boş fatura açın." %}</div>
+        <form method="post">{% csrf_token %}<button class="btn btn-light-primary">{% trans "Boş Fatura" %}</button></form>
+    </div></div>
+    <div class="card"><div class="card-body">
+        <h2 class="fs-5">{% trans "Faturası kesilmemiş satışlar" %}</h2>
+        <form method="get" class="d-flex gap-2 my-4">
+            <input type="search" name="q" value="{{ q }}" class="form-control" aria-label="{% trans "Ara" %}" placeholder="{% trans "İşlem no ya da müşteri" %}">
+            <button class="btn btn-light-primary">{% trans "Ara" %}</button>
+        </form>
+        <div class="table-responsive"><table class="table table-row-bordered align-middle">
+            <thead><tr class="fw-bold text-gray-700"><th>{% trans "İşlem No" %}</th><th>{% trans "Tarih" %}</th>
+                <th>{% trans "Müşteri" %}</th><th class="text-end">{% trans "Tutar" %}</th><th></th></tr></thead>
+            <tbody>
+            {% for sale in sales %}
+                <tr><td>{{ sale.process_no }}</td><td>{{ sale.last|date:"d.m.Y H:i" }}</td>
+                    <td>{{ sale.customer__first_name|default:"" }} {{ sale.customer__last_name|default:"" }} {{ sale.supplier__company_name|default:"" }}</td>
+                    <td class="text-end text-nowrap">{{ sale.total }} €</td>
+                    <td class="text-end"><form method="post" action="{% url 'invoices:from-sale' %}">{% csrf_token %}
+                        <input type="hidden" name="process_no" value="{{ sale.process_no }}">
+                        <button class="btn btn-sm btn-primary">{% trans "Fatura Hazırla" %}</button></form></td></tr>
+            {% empty %}<tr><td colspan="5" class="text-center text-muted py-8">{% trans "Faturası kesilmemiş satış yok." %}</td></tr>{% endfor %}
+            </tbody></table></div>
+    </div></div>
+</div>
+{% endblock body %}
