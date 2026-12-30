@@ -1554,6 +1554,18 @@ def _build_xray_item_payload(p, ENTRY_SET):
             gross_profit_hs = None
             profit_margin_pct = None
 
+    # Kâr motorunun mühürlediği değerler, ekranda yeniden hesaplananın yerine geçer.
+    profit = None
+    if p.profit_source:
+        from apps.process.profit_engine import components
+        profit = {key: float(value) if isinstance(value, Decimal) else value
+                  for key, value in components(p).items()}
+        if (getattr(p, 'transaction_type', '') or '') in ('SALE', 'RETURN'):
+            gross_profit_hs = p.gross_profit_hs if profit['total'] is not None else None
+            cost_total_hs = p.cost_amount_hs or None
+            profit_margin_pct = (float(round(p.gross_profit / p.cost_amount_eur * 100, 2))
+                                 if profit['total'] is not None else None)
+
     try:
         recorded_profit_tl = float(Decimal(str(getattr(p, 'gross_profit', 0) or 0)))
     except Exception:
@@ -1594,6 +1606,7 @@ def _build_xray_item_payload(p, ENTRY_SET):
             'gross_profit_hs': (float(gross_profit_hs) if gross_profit_hs is not None else None),
             'profit_margin_pct': profit_margin_pct,
             'recorded_profit_tl': recorded_profit_tl,
+            'profit': profit,
             'hs_rate_sale_eur': float(getattr(p, 'hs_rate_sale_eur', 0) or 0),
         },
         'data_quality': {

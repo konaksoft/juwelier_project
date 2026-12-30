@@ -21,6 +21,7 @@ from apps.process.invoice_process import create_retail_bulk_invoice
 from apps.products.fx_rates import get_fx_average_costs
 from apps.products.models import Products
 from apps.customers.models import Customers, CustomerLedger
+from apps.process import profit_engine
 from apps.process.models import Process, Payment
 from apps.custody.models import CustomerCustodyLedger
 from apps.gold_purchases.models import GoldPurchases
@@ -33,7 +34,6 @@ from apps.settings.models import StoreConfiguration
 from apps.process.notifications import trigger_transaction_notifications, fmt_tl
 from apps.process.views import own_process_no_or_new, parse_commission, update_product_stock
 from apps.process.fast_views import (
-    _calculate_and_save_profit,
     _build_currency_extra,
     _get_approval_status,
     _process_currency_exchange,
@@ -58,7 +58,7 @@ from apps.bracelets.views import (
 )
 
 # --- FAZ 3: StockService ve StockSnapshot entegrasyonu ---
-from apps.stock_management.services.stock_service import StockService, piece_weight, wac_per_unit
+from apps.stock_management.services.stock_service import StockService, wac_per_unit
 from apps.stock_management.models import StockSnapshot, StockLedger
 from apps.stock_management.services.price_service import PriceService
 # pavo_process kaldırıldı — pavo app Juwelier Plus'ta yok
@@ -162,6 +162,29 @@ def _is_unique_single_product(product: Products) -> bool:
     yapılır ve GoldPurchases (tezgah) kontrolüne girmez.
     """
     return bool(product.barcode)
+
+
+def _unique_piece_move(process, direction, return_cost):
+    """Barkodlu parçanın stok hareketi: (gram, gram ya da adet başına has, euro).
+
+    Ekran yalnız adet gönderir; gram ürün kartından gelir. Geri alınan parçanın kart maliyeti bu alışta
+    ödenen toplamdır; iadede ise satıldığı maliyettir.
+    """
+    product, store = process.product, process.store
+    gram = _dec(process.gram, '0.001') or profit_engine.unit_weight(product)
+    if direction == 'EXIT':
+        snap = StockSnapshot.objects.filter(product=product, store=store).first()
+        return min(gram, snap.stock_gram) if snap else gram, Decimal('0'), None
+    count = Decimal(process.piece or 1)
+    has, eur = (Decimal(process.price_hs or 0) / count, Decimal(process.amount or 0) / count)
+    if return_cost:
+        has, eur = return_cost
+    if eur > 0:
+        product.buy_price_hs, product.buy_price_eur = _dec(has, '0.001'), _dec(eur)
+        Products.objects.filter(pk=product.pk).update(
+            buy_price_hs=product.buy_price_hs, buy_price_eur=product.buy_price_eur)
+    units = gram or Decimal('1')
+    return gram, _dec(has / units, '0.0001'), _dec(eur / units)
 
 
 # ============================================================================
@@ -1419,14 +1442,10 @@ def complete_process(request):
                 )
                 # POS tutarı esas alınıyor mu? Genelde sepet tutarı değişmez ama burada paid_total için kullanacağız.
 
-            # R-FAZ 3 NOTU: Kâr hesaplama bloku stok güncelleme döngüsünden
-            # SONRAYA taşındı. Maliyet artık `StockSnapshot.weighted_avg_cost_eur`
-            # üzerinden okunur (Products.buy_price_eur yerine) → güncel WAC ile
-            # tutarlı.
-
             # 6. STOK VE EMANET
             ENTRY_SET = {'PURCHASE', 'STOCK_IN', 'RETURN', 'ORDER_IN'}
             net_hs = Decimal('0')
+            _fx_costs = None
 
             for p in procs:
                 mv = 'ENTRY' if p.transaction_type in ENTRY_SET else 'EXIT'
@@ -1434,41 +1453,18 @@ def complete_process(request):
                 phs = _dec(p.price_hs)
                 net_hs += (phs if mv == 'ENTRY' else -phs)
 
-                # Ortak ürünün fiyatı bütün mağazalarındır; bir mağazanın alışı onu değiştirmez.
-                if prod and p.transaction_type == 'PURCHASE' and prod.store_id and not prod.is_currency:
-                    # FAZ 3: WAC hesaplaması artık StockService.record_entry() tarafından
-                    # otomatik yapılıyor. Burada sadece Products tablosundaki
-                    # global fiyat referanslarını güncelliyoruz (geriye dönük uyumluluk).
-                    #
-                    # UAT REGRESYON FIX (2026-04-29): Eski kod `prod.save(update_fields=...)`
-                    # ile yazıyordu. Products.save() override'ı her durumda full_clean()
-                    # tetikliyor → clean() Python instance'ın TÜM alanlarını (özellikle
-                    # `gram`'ı) doğruluyor. Eğer `Products.gram` veritabanında negatif
-                    # kalmışsa (legacy alan; "negatif kalsa bile patlamaz" prensibi
-                    # uygulanan diğer akışların aksine) ValidationError fırlatıyor:
-                    #     {'gram': "Gram negatif olamaz."}
-                    # Çözüm: `Products.objects.filter(id=...).update(...)` ile atomic
-                    # SQL UPDATE — instance dirty olmaz, full_clean() tetiklenmez.
-                    # `update_scrap_pool_weighted_mileage` (scraps/views.py ONARIM
-                    # FAZI 5 / ADIM A) ile tutarlı pattern.
-                    is_gram = getattr(prod, 'is_gram_bullion', False)
-                    new_qty = _dec(p.gram) if is_gram else _dec(p.piece)
-
-                    if new_qty > Decimal('0'):
-                        # StockSnapshot'tan güncel WAC bilgisini oku
-                        _snap = StockSnapshot.objects.filter(product=prod, store=store).first()
-                        if _snap:
-                            # Products tablosundaki referans fiyatları WAC ile güncelle
-                            _new_buy_hs = wac_per_unit(prod, _snap.weighted_avg_cost_hs).quantize(Decimal('0.001'))
-                            _new_buy_tl = wac_per_unit(prod, _snap.weighted_avg_cost_eur).quantize(Decimal('0.01'))
-                            Products.objects.filter(id=prod.id).update(
-                                buy_price_hs=_new_buy_hs,
-                                buy_price_eur=_new_buy_tl,
-                            )
-                            # Python instance senkronu (loop'un sonraki adımlarında
-                            # tutarlı okuma için)
-                            prod.buy_price_hs = _new_buy_hs
-                            prod.buy_price_eur = _new_buy_tl
+                # Kâr, mal hareket etmeden ve kasa kaydı yazılmadan önceki maliyetle mühürlenir.
+                # Alış kart fiyatını değiştirmez: kart fiyatı alış kârının ölçüsüdür, ödenen tutar stoktadır.
+                _return_cost = None
+                if p.transaction_type == 'SALE' and prod:
+                    if prod.is_currency and _fx_costs is None:
+                        _fx_costs = get_fx_average_costs(store)
+                    profit_engine.safely(profit_engine.seal_sale, p, fx_costs=_fx_costs,
+                                         stock_before=profit_engine.stock_of(store, prod))
+                elif p.transaction_type == 'PURCHASE' and prod:
+                    profit_engine.safely(profit_engine.seal_purchase, p)
+                elif p.transaction_type == 'RETURN' and prod:
+                    _return_cost = profit_engine.safely(profit_engine.seal_return, p)
 
                 if (custody_flag and not procs.filter(process_mileage='CUSTODY').exists()) or (
                         p.process_mileage == 'CUSTODY'):
@@ -1511,10 +1507,12 @@ def complete_process(request):
                         # Alış (ENTRY) → is_completed=False ("Tezgahta")
                         prod.is_completed = (mv == 'EXIT')
                         prod.save(update_fields=['is_completed'])
+                        _u_gram, _u_hs, _u_eur = _unique_piece_move(p, mv, _return_cost)
                         # R-FAZ 5: process_id=p.id → StockLedger ref_id per-line
                         # olur, böylece cancel_stock_entry tek satırı reverse eder.
-                        update_product_stock(prod, mv, p.piece, p.gram, p.waiting_stock,
+                        update_product_stock(prod, mv, p.piece, _u_gram, p.waiting_stock,
                                              request.user, "Perakende", process_no,
+                                             unit_cost_hs=_u_hs, unit_cost_eur=_u_eur,
                                              process_id=p.id)
                     elif is_scrap_product:
                         # R-FAZ 7: Hurda PURCHASE/SALE her iki yön de
@@ -1564,6 +1562,7 @@ def complete_process(request):
                             update_product_stock(prod, mv, p.piece, p.gram, p.waiting_stock,
                                                  request.user, "Perakende", process_no,
                                                  unit_cost_hs=_hp_unit_cost_hs,
+                                                 unit_cost_eur=(_dec(p.amount) / _hp_gram if _hp_gram > 0 else None),
                                                  process_id=p.id)
                             # 3) R-FAZ 6: legacy Products.gram artırma + buy_price_eur yenileme.
                             _hp_unit_buy_tl = _dec(getattr(p, 'unit_price', 0) or 0)
@@ -1591,6 +1590,10 @@ def complete_process(request):
                                 _gen_unit_cost_hs = (
                                     _gen_mileage / Decimal('1000')
                                 ).quantize(Decimal('0.001'))
+                                if p.gram:
+                                    _gen_unit_cost_eur = _dec(Decimal(p.amount or 0) / p.gram)
+                            elif _return_cost:
+                                _gen_unit_cost_hs, _gen_unit_cost_eur = _return_cost
                             else:
                                 # Sarrafiye: maliyet fiilen ödenen has ve euro tutarıdır.
                                 _gen_qty = Decimal(p.piece or 0) or Decimal(p.gram or 0)
@@ -1633,55 +1636,6 @@ def complete_process(request):
                             "Bilezik havuz milyem WAC güncelleme hatası "
                             "(process_id=%s): %s", _bp.id, _bp_err,
                         )
-
-            # ─────────────────────────────────────────────────
-            # R-FAZ 3 — KAR HESAPLAMA (Stok güncellemeden SONRA, WAC üzerinden)
-            # ─────────────────────────────────────────────────
-            # Maliyet bazı `StockSnapshot.weighted_avg_cost_eur` (per gram veya
-            # per piece). Önceki sürüm `Products.buy_price_eur` okuyordu — bu
-            # son giriş fiyatıdır, ağırlıklı ortalama değildir; ardışık
-            # alımlardan sonra kâr çarpıtılıyordu.
-            # Döviz ortalaması, bu işlemin kasa kayıtları yazılmadan önce okunur.
-            _fx_costs = (get_fx_average_costs(store)
-                         if any(p.product and p.product.is_currency for p in procs) else {})
-            for p in procs:
-                if p.transaction_type == 'SALE' and p.product and p.product.is_currency:
-                    _fx_cost = _fx_costs.get(get_currency_code_from_product(p.product))
-                    if _fx_cost:
-                        p.cost_amount_eur = _dec(_fx_cost * p.piece)
-                        p.gross_profit = p.net_profit = _dec(p.amount) - p.cost_amount_eur
-                        p.save(update_fields=['cost_amount_eur', 'gross_profit', 'net_profit'])
-                elif p.transaction_type == 'SALE' and p.product:
-                    sale_amount_per_unit = _dec(p.unit_price) if getattr(p, 'unit_price', None) else _dec(p.amount)
-
-                    # WAC TL: per-gram veya per-piece (StockSnapshot tasarımı).
-                    _profit_snap = StockSnapshot.objects.filter(
-                        product=p.product, store=store,
-                    ).first()
-                    if _profit_snap and _profit_snap.weighted_avg_cost_eur:
-                        purchase_amount_per_unit = _dec(
-                            wac_per_unit(p.product, _profit_snap.weighted_avg_cost_eur))
-                    elif _profit_snap and _profit_snap.weighted_avg_cost_hs and piece_weight(p.product):
-                        purchase_amount_per_unit = _dec(
-                            wac_per_unit(p.product, _profit_snap.weighted_avg_cost_hs)
-                            * Decimal(p.hs_rate_buy_eur or p.hs_rate_sale_eur or 0))
-                    else:
-                        # Snapshot yoksa fallback: Products.buy_price_eur
-                        purchase_amount_per_unit = _dec(getattr(p.product, 'buy_price_eur', 0))
-
-                    qty = _dec(p.gram) if getattr(p.product, 'is_gram_bullion', False) else _dec(p.piece)
-
-                    try:
-                        _calculate_and_save_profit(
-                            process=p,
-                            operation_type='SALE',
-                            purchase_amount=purchase_amount_per_unit,
-                            sale_amount=sale_amount_per_unit,
-                            qty=qty,
-                            vat_exempt=p.product.is_vat_exempt,
-                        )
-                    except Exception as e:
-                        _log.warning(f"Kâr hesaplama hatası (Process ID: {p.id}): {e}")
 
             # ─────────────────────────────────────────────────
             # FAZ 19: TAKAS vs DÖVİZ BOZMA AYRIMI

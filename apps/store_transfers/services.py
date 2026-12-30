@@ -178,8 +178,8 @@ def _resolve_destination_product(source_product: Products, destination_store: St
 
     Bu strateji, kuyumcuların her şubede aynı ürünleri (22 Ayar, 14 Ayar vb.)
     tanımlamadan transfer yapabilmesini sağlar — hedef şubede ürün otomatik
-    oluşur. Yeni kayıt soft-delete bayrağı temiz, is_completed=False, gram=0
-    durumda gelir; stok hareketi accept'te yazılır.
+    oluşur. Yeni kayıt soft-delete bayrağı temiz, is_completed=False, gram ürününde
+    gram=0 gelir; stok hareketi accept'te yazılır.
 
     DİKKAT: Yeni Products kaydı oluştururken kaynak ürünün özel uzantı
     tablolarını (WatchDetail, DiamondDetail) KOPYALAMAZ. Bu durumda
@@ -237,14 +237,18 @@ def _resolve_destination_product(source_product: Products, destination_store: St
         return name_match
 
     # 3. Yeni kayıt: kaynaktan klonla
+    from apps.process.profit_engine import by_gram
     new_product = Products(
         store=destination_store,
         name=source_product.name,
         barcode=source_product.barcode,
         material_type=source_product.material_type,
-        gram=Decimal('0'),  # stok accept'te yazılacak
+        # Gram ürününde stok accept'te yazılır; adetle satılanda gram bir adedin ağırlığıdır
+        gram=Decimal('0') if by_gram(source_product) else source_product.gram,
         product_mileage=source_product.product_mileage,
-        gold_dry=source_product.gold_dry,
+        is_gram_bullion=source_product.is_gram_bullion,
+        is_scrap=source_product.is_scrap,
+        is_vat_exempt=source_product.is_vat_exempt,
         gold_rate=source_product.gold_rate,
         category_id=getattr(source_product, 'category_id', None),
         # Fiyat alanları kopyalanmaz — hedef şube kendi fiyatını belirler
@@ -262,6 +266,28 @@ def _resolve_destination_product(source_product: Products, destination_store: St
         new_product.name, new_product.id, destination_store.id,
     )
     return new_product
+
+
+def _move_barcoded_piece(product: Products, transfer: StoreTransfer) -> bool:
+    """Barkodlu parça kopyalanmaz: ürün kartı ve tezgâh kaydı hedef şubeye taşınır (Türkiye sürümüyle aynı).
+
+    False: barkodsuz ürün ya da kaynakta adedi kalan saat/pırlanta kartı; bunlar hedefteki kartla eşleşir.
+    """
+    from apps.gold_purchases.models import GoldPurchases
+    from apps.process.profit_engine import is_metal, is_unique
+    if not is_unique(product):
+        return False
+    target = transfer.destination_store
+    if Products.objects.filter(store=target, barcode=product.barcode, is_deleted=False).exclude(pk=product.pk).exists():
+        if not is_metal(product):
+            return False
+        raise TransferError(f"Hedef şubede {product.barcode} barkodlu başka bir ürün var.")
+    if StockSnapshot.objects.filter(product=product, store=transfer.source_store, stock_pieces__gt=0).exists():
+        return False
+    Products.objects.filter(pk=product.pk).update(store=target)
+    product.store = target
+    GoldPurchases.objects.filter(product=product, is_deleted=False).update(store=target)
+    return True
 
 
 def _refresh_transfer_totals(transfer: StoreTransfer) -> None:
@@ -673,6 +699,15 @@ class StoreTransferService:
                 f"mevcut {snap.stock_pieces}, gereken {qty_pieces}."
             )
 
+        from apps.process.profit_engine import by_gram, is_unique, pending_share, unit_weight
+        if is_unique(item.product) and not qty_gram:
+            # Barkodlu parça ekrandan yalnız adetle gelir; gramı da çıkmalı, kabul ve ret aynı gramı yazar.
+            qty_gram = item.quantity_gram = min(unit_weight(item.product) * qty_pieces, snap.stock_gram)
+        in_gram = by_gram(item.product)
+        item.purchase_profit_eur = pending_share(
+            transfer.source_store, item.product, qty_gram if in_gram else Decimal(qty_pieces),
+            snap.stock_gram if in_gram else Decimal(snap.stock_pieces)) or None
+
         ledger_out = StockService.record_exit(
             product=item.product,
             store=transfer.source_store,
@@ -690,7 +725,7 @@ class StoreTransferService:
             ),
         )
         item.source_stock_ledger = ledger_out
-        item.save(update_fields=['source_stock_ledger', 'updated_on'])
+        item.save(update_fields=['source_stock_ledger', 'purchase_profit_eur', 'quantity_gram', 'updated_on'])
 
     # ----------------------------------------------------------------
     # ACCEPT (IN_TRANSIT → ACCEPTED)
@@ -836,7 +871,10 @@ class StoreTransferService:
             )
 
         # Hedef şubedeki ayna ürünü çöz (gerekirse oluşturur)
-        dest_product = _resolve_destination_product(item.product, transfer.destination_store)
+        if _move_barcoded_piece(item.product, transfer):
+            dest_product = item.product
+        else:
+            dest_product = _resolve_destination_product(item.product, transfer.destination_store)
 
         qty_gram = item.quantity_gram or Decimal('0')
         qty_pieces = item.quantity_pieces or 0

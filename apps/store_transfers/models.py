@@ -355,6 +355,8 @@ class StoreTransferItem(models.Model):
         default=Decimal('0'),
         help_text=_('Kaynak şubedeki WAC TL değeri (tarihsel kopya).'),
     )
+    # Malla birlikte taşınan, alışta tanınmış ve henüz satışla kapanmamış kâr
+    purchase_profit_eur = models.DecimalField(max_digits=15, decimal_places=2, null=True, blank=True)
 
     # ── KAYNAK / HEDEF KASA SEÇİMİ (CASH için) ─────────────────
     # FAZ 46: DRAFT aşamasında kaynak şubedeki kasa açıkça seçilir.

@@ -16,6 +16,7 @@ from django.utils.translation import gettext as _
 
 from apps.banking.models import BankAccount
 from apps.banking.services import FX_SENTINEL_MAP, SUPPORTED_FX_CURRENCIES, FXBalanceReader
+from apps.process import profit_engine as profit
 from apps.process.models import Payment, Process
 from apps.process.wholesale_receipt import WholesaleReceipt, kind_from_process_no
 from apps.settings.currency import get_store_primary_currency
@@ -624,8 +625,7 @@ def _post_stock(p, user, table):
             reweigh = None
         if reweigh:
             reweigh(product=p.product, store=p.store, new_gram=p.gram, new_mileage=mileage)
-    if not incoming:
-        _seal_profit(p, table)
+    _seal_profit(p, table)
     paid = p.amount / quantity if incoming and p.ledger_currency and quantity else None
     before = _stock_of(p) if paid and not p.gram else None
     update_product_stock(
@@ -649,32 +649,20 @@ def _stock_of(p):
 
 
 def _seal_profit(p, table):
-    """Satış anındaki maliyet ve kâr satıra yazılır; sonraki kur değişimi geçmişi değiştirmez."""
-    if p.transaction_type != 'SALE':
+    """Alış ve satış kârı stok hareketinden önce satıra yazılır; sonraki kur değişimi geçmişi değiştirmez."""
+    if p.product.is_currency:
         return
-    snap = _stock_of(p)
-    unit = (snap.weighted_avg_cost_hs if snap else None) or ZERO
-    if p.product.barcode and p.product.buy_price_hs:
-        cost = Decimal(p.product.buy_price_hs)
-    else:
-        # Stok maliyeti, girişte olduğu gibi gramı olan üründe gram başınadır (sikke dahil).
-        cost = unit * (p.gram if p.gram > 0 else p.piece)
-    rate = table['HS']['sell'] or table['HS']['buy']
-    if cost <= 0:
-        # Has değeri olmayan ürün (saat, pırlanta): alışta ödenen ana para tutarı maliyettir.
-        cost_eur = (snap.weighted_avg_cost_eur if snap else ZERO) * p.piece
-        if cost_eur <= 0 and p.product.barcode:
-            cost_eur = Decimal(p.product.buy_price_eur or 0)
-        if cost_eur > 0 and p.ledger_currency:
-            p.cost_amount_eur = quant(cost_eur, 'EUR')
-            p.gross_profit = p.net_profit = quant(p.amount - cost_eur, 'EUR')
-        return
-    p.cost_amount_hs, p.hs_rate_sale_eur = quant(cost, 'HS'), rate or None
-    if rate:
-        sold = p.amount if p.ledger_currency else (p.price_hs or ZERO) * rate
-        p.cost_amount_eur = quant(cost * rate, 'EUR')
-        p.gross_profit = quant(sold - cost * rate, 'EUR')
-        p.net_profit = p.gross_profit
+    buy, sell = table['HS']['buy'] or table['HS']['sell'], table['HS']['sell'] or table['HS']['buy']
+    p.hs_rate_buy_eur, p.hs_rate_sale_eur = quant(buy, 'EUR') or None, quant(sell, 'EUR') or None
+    p.save(update_fields=['hs_rate_buy_eur', 'hs_rate_sale_eur'])
+    in_has = not p.ledger_currency  # bedel has: tutar has değerinden okunur
+    if p.transaction_type == 'SALE':
+        profit.safely(profit.seal_sale, p, stock_before=profit.stock_of(p.store, p.product),
+                      settled_has_rate=sell if in_has else None)
+    elif p.transaction_type == 'PURCHASE':
+        profit.safely(profit.seal_purchase, p, paid=(p.price_hs or ZERO) * buy if in_has else None)
+    elif p.transaction_type == 'SUPPLIER_RETURN':
+        profit.safely(profit.seal_supplier_return, p)
 
 
 # ── Sepetsiz işlemler ──────────────────────────────────────────────────────
