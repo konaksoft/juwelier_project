@@ -43,7 +43,7 @@ from apps.gold_purchases.models import GoldPurchases, ProductCategory, BarcodeTe
 from apps.helpers.media_access import with_random_suffix
 from apps.stock_management.models import CostAdjustment, StockSnapshot, StockLedger
 # Invoice, Pavo modelleri kaldırıldı — invoices ve pavo app Juwelier Plus'ta yok
-from apps.process.models import Process, Payment, ProcessGroup
+from apps.process.models import Process, Payment, ProcessGroup, WholesaleReceipt
 from apps.repairs.models import Repairs
 from apps.suppliers.models import Suppliers, SupplierLedger
 from apps.workshops.models import Workshops
@@ -356,7 +356,20 @@ class BackupService:
             ProcessGroup.objects.filter(store__in=self.store_ids)
         ))
         processes = _filter_active(Process.objects.filter(store__in=self.store_ids))
-        sections['06_process'].extend(list(processes))
+        process_rows = list(processes)
+        saved_ids = {p.pk for p in process_rows}
+        for p in process_rows:
+            if p.returned_from_id not in saved_ids:  # iptal edilmiş alış yedeğe girmez
+                p.returned_from_id = None
+        sections['06_process'].extend(process_rows)
+        # Toptan fişleri: yedeğe girmeyen tedarikçi ya da çalışana bağlantı boşaltılır
+        saved_ids = {obj.pk for rows in sections.values() for obj in rows}
+        receipts = list(WholesaleReceipt.objects.filter(store__in=self.store_ids))
+        for receipt in receipts:
+            for field in ('supplier_id', 'target_supplier_id', 'employee_id', 'canceled_by_id'):
+                if getattr(receipt, field) not in saved_ids:
+                    setattr(receipt, field, None)
+        sections['06_process'].extend(receipts)
         proc_nos = list(processes.exclude(process_no__isnull=True)
                                  .exclude(process_no__exact='')
                                  .values_list('process_no', flat=True))
@@ -948,6 +961,7 @@ class BackupService:
             Q(customer__store__in=stores_qs)
         ).delete()
         ProcessGroup.objects.filter(store__in=stores_qs).delete()
+        WholesaleReceipt.objects.filter(store__in=stores_qs).delete()
 
         # ── Adım 7: Tamir / Banka İşlemi ──────────────────────────────────────
         Repairs.objects.filter(store__in=stores_qs).delete()
@@ -1006,7 +1020,7 @@ class BackupService:
             Products, Bracelets, GoldPurchases, StockSnapshot, StockLedger, StoreProductSetting, CostAdjustment,
             ProcessGroup, Process, Payment,
             BankTransaction, CustomerLedger, SupplierLedger, CashboxLedger, IncomeExpenseLedger,
-            CustomerCustodyLedger, Repairs,
+            CustomerCustodyLedger, Repairs, WholesaleReceipt,
         ]
         if DIAMOND_WATCH_AVAILABLE:
             models += [DiamondDetail, DiamondStone, WatchDetail]

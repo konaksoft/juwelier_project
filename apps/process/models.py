@@ -55,6 +55,7 @@ class Process(models.Model):
         ('SALE', _lazy('Satış')),
         ('RETURN', _lazy('İade')),
         ('PAYMENT', _lazy('Ödeme')),
+        ('SUPPLIER_RETURN', _lazy('Tedarikçiye İade')),
     ]
 
     STATUS_CHOICES = [
@@ -206,6 +207,21 @@ class Process(models.Model):
     )
 
     waiting_stock = models.BooleanField(default=False)
+
+    # --- Toptan fiş satırı ---
+    # Kasa satırında yön: True = kasadan çıkar. NULL = eski kayıt, yön transaction_type'tan okunur.
+    is_cash_out = models.BooleanField(null=True, blank=True)
+    # Cariye işlenen eksen ve tutar; ödenen paradan (ya da has değerinden) farklıysa dolar.
+    ledger_currency = models.CharField(max_length=10, null=True, blank=True)
+    ledger_amount = models.DecimalField(max_digits=14, decimal_places=3, null=True, blank=True)
+    settlement_rate = models.DecimalField(max_digits=18, decimal_places=6, null=True, blank=True)
+    returned_from = models.ForeignKey('self', on_delete=models.SET_NULL, null=True, blank=True,
+                                      related_name='supplier_returns')
+    item_note = models.CharField(max_length=255, blank=True, default='')
+    # Ürün karşılığı bağlama: yalnız bilgi kaydı; stok, kasa ve cariyi etkilemez.
+    bound_currency = models.CharField(max_length=10, null=True, blank=True)
+    bound_rate = models.DecimalField(max_digits=18, decimal_places=6, null=True, blank=True)
+    bound_amount = models.DecimalField(max_digits=15, decimal_places=2, null=True, blank=True)
 
     invoice_no = models.CharField(max_length=64, null=True, blank=True, verbose_name=_lazy("Fatura No"))
     invoice_url = models.CharField(max_length=255, null=True, blank=True, verbose_name=_lazy("Fatura Linki"))
@@ -577,3 +593,6 @@ class Payment(models.Model):
                 name='payment_approved_idx',
             ),
         ]
+
+
+from apps.process.wholesale_receipt import WholesaleReceipt  # noqa: E402,F401

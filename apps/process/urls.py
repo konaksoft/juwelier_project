@@ -5,6 +5,7 @@ from apps.process.fast_views import *
 from apps.process.wholesale_views import *
 from apps.process.operations import *
 from apps.process.goods_entry_views import goods_entry_dispatch
+from apps.process import wholesale_api
 
 app_name = 'process'
 
@@ -48,6 +49,17 @@ path('add-bracelet-to-retail-process', add_bracelet_to_retail_process, name='add
 
     # FAZ 21: Tedarikçi nakit ödeme (kasa entegrasyonu)
     path('supplier-cash-payment', supplier_cash_payment, name='supplier-cash-payment'),
+
+    # Toptan işlem ekranı
+    path('ws/state', wholesale_api.ws_state, name='ws-state'),
+    path('ws/products', wholesale_api.ws_products, name='ws-products'),
+    path('ws/receipts', wholesale_api.ws_receipts, name='ws-receipts'),
+    path('ws/export', wholesale_api.ws_export, name='ws-export'),
+    path('ws/returnable', wholesale_api.ws_returnable, name='ws-returnable'),
+    path('ws/receipt/<uuid:pk>', wholesale_api.ws_receipt, name='ws-receipt'),
+    path('ws/print/<uuid:pk>', wholesale_api.ws_print, name='ws-print'),
+    path('ws/action/<slug:name>', wholesale_api.ws_action, name='ws-action'),
+    path('ws/r/<str:token>', wholesale_api.ws_public, name='ws-public'),
 
     # Çoklu Hurda Girişi (Multi-Row)
     path('add-scrap-multi-to-wholesale', add_scrap_multi_to_wholesale_process, name='add-scrap-multi-wholesale'),

@@ -84,6 +84,10 @@ def own_process_no_or_new(process_no, user):
         if (own.filter(is_status='IN_PROGRESS', is_deleted=False).exists()
                 and not own.filter(is_status='COMPLETED').exists()):
             return process_no
+        from apps.process.models import WholesaleReceipt
+        if user.store_id and WholesaleReceipt.objects.filter(
+                store_id=user.store_id, process_no=process_no, status=WholesaleReceipt.Status.DRAFT).exists():
+            return process_no
     return generate_process_no()
 
 
@@ -530,7 +534,7 @@ def get_all(request):
                 }
 
     ENTRY_SET = {"PURCHASE", "STOCK_IN", "RETURN", "ORDER_IN"}
-    EXIT_SET = {"SALE"}
+    EXIT_SET = {"SALE", "SUPPLIER_RETURN"}
 
     all_procs = list(
         base_queryset.filter(process_no__in=process_nos)
@@ -1063,6 +1067,8 @@ def _build_public_item_payload(p, ENTRY_SET):
     Müşteri-yönlü payload — iç finansal veriler (WAC, maliyet, kâr) HARİÇ.
     """
     is_entry = (getattr(p, 'transaction_type', '') or '') in ENTRY_SET
+    if p.is_cash_out is not None:  # toptan kasa satırı: yönü kendisi taşır
+        is_entry = not p.is_cash_out
     prod = getattr(p, 'product', None)
 
     image_url = ''
@@ -1431,6 +1437,8 @@ def _safe_str(v, default='—'):
 def _build_xray_item_payload(p, ENTRY_SET):
     """Tek bir Process satırı için payload üretir — her erişim defensive."""
     is_entry = (getattr(p, 'transaction_type', '') or '') in ENTRY_SET
+    if p.is_cash_out is not None:  # toptan kasa satırı: yönü kendisi taşır
+        is_entry = not p.is_cash_out
 
     # ─── Ürün ───
     product_payload = None

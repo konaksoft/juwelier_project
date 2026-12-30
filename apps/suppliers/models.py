@@ -146,7 +146,9 @@ class Suppliers(models.Model):
                 bkt['receivable'] += r['total']
             else:  # bizim BORCUMUZ
                 bkt['payable'] += r['total']
-            bkt['net'] = bkt['receivable'] - bkt['payable']
+        for bkt in out.values():
+            net = bkt['net'] = bkt['receivable'] - bkt['payable']
+            bkt['receivable'], bkt['payable'] = max(net, Decimal('0')), max(-net, Decimal('0'))
         return out
 
     def get_balance(self):
