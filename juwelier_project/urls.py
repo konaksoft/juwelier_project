@@ -19,6 +19,7 @@ urlpatterns = [
     path('accounts/', include('apps.accounts.urls'), name='accounts'),
     path('suppliers/', include('apps.suppliers.urls'), name='suppliers'),
     path('dashboard/', include('apps.dashboard.urls'), name='dashboard'),
+    path('reports/', include('apps.reports.urls'), name='reports'),
     path('kuyumplus/', include('apps.kuyumplus.urls'), name='kuyumplus'),
     path('locations/', include('apps.definitions.locations.urls'), name='locations'),
     path('categories/', include('apps.definitions.categories.urls'), name='categories'),

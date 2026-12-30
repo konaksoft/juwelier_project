@@ -1,0 +1,271 @@
+{% extends 'management/base.html' %}
+{% load i18n kp_i18n %}
+
+{% block header %}
+<style>
+.rc { --ink: #1e293b; --muted: #64748b; --line: #e2e8f0; --gold: #94690a; --gold-soft: #faf3df; --card: #fff; color: var(--ink); padding: 18px 20px 48px; }
+.rc a, .rc button { font: inherit; }
+.rc-head { display: flex; flex-wrap: wrap; gap: 12px 24px; align-items: end; justify-content: space-between; margin-bottom: 18px; }
+.rc-head h1 { font-size: 22px; margin: 0; color: var(--ink); }
+.rc-head p { margin: 2px 0 0; color: var(--muted); font-size: 13px; }
+.rc-period { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.rc-input { height: 38px; border: 1px solid #cbd5e1; border-radius: 8px; padding: 0 10px; background: var(--card); color: var(--ink); font-size: 13px; }
+.rc-btn { height: 38px; border: 1px solid #cbd5e1; border-radius: 8px; padding: 0 12px; background: var(--card); color: var(--ink); font-size: 13px; cursor: pointer; display: inline-flex; align-items: center; gap: 7px; }
+.rc-btn:hover, .rc-btn[aria-pressed="true"] { border-color: var(--gold); background: var(--gold-soft); color: var(--gold); }
+.rc-btn:focus-visible, .rc-input:focus-visible, .rc-open:focus-visible, .rc-star:focus-visible { outline: 2px solid var(--gold); outline-offset: 1px; }
+.rc-tools { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 18px; }
+.rc-tools .rc-input { flex: 1 1 260px; max-width: 460px; }
+.rc-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 16px; align-items: start; }
+.rc-cat { background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 14px 8px 8px; }
+.rc-cat h2 { font-size: 15px; margin: 0 8px 8px; display: flex; gap: 9px; align-items: center; color: var(--ink); }
+.rc-cat h2 i { color: var(--gold); width: 20px; text-align: center; }
+.rc-cat ul { list-style: none; margin: 0; padding: 0; }
+.rc-row { display: flex; align-items: center; border-radius: 8px; }
+.rc-row:hover { background: #f8fafc; }
+.rc-open { flex: 1; min-width: 0; text-align: left; border: 0; background: none; padding: 8px; color: var(--ink); cursor: pointer; border-radius: 8px; }
+.rc-open strong { display: block; font-size: 13px; font-weight: 600; }
+.rc-open span { display: block; font-size: 12px; color: var(--muted); }
+.rc-star { border: 0; background: none; color: #94a3b8; width: 36px; height: 36px; cursor: pointer; border-radius: 8px; }
+.rc-star[aria-pressed="true"] { color: #b8860b; }
+.rc-none { color: var(--muted); padding: 24px 0; }
+[hidden] { display: none !important; }
+#rcModal .modal-body { color: #1e293b; min-height: 240px; }
+#rcModal .modal-header { flex-wrap: wrap; gap: 8px; }
+.rc-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-left: auto; align-items: center; }
+#rcModal .rc-actions .btn { width: auto; margin: 0; }
+.rc-party { position: relative; margin-bottom: 14px; max-width: 460px; }
+.rc-party .rc-input { width: 100%; }
+.rc-party ul { list-style: none; margin: 4px 0 0; padding: 4px; border: 1px solid #e2e8f0; border-radius: 8px; max-height: 260px; overflow: auto; }
+.rc-party li button { width: 100%; text-align: left; border: 0; background: none; padding: 8px; border-radius: 6px; color: #1e293b; }
+.rc-party li button:hover, .rc-party li button:focus { background: #faf3df; }
+.rr-meta, .rr-table-note, .rr-empty, .rr-card-label, .rr-card-sub { color: #64748b; font-size: 12px; }
+.rr-cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 10px; margin: 12px 0; }
+.rr-card { border: 1px solid #e2e8f0; border-radius: 10px; padding: 10px 12px; }
+.rr-card-value { font-size: 18px; font-weight: 600; font-variant-numeric: tabular-nums; }
+.rr-notes { margin: 0 0 8px; padding: 8px 12px 8px 28px; background: #f8fafc; border-radius: 8px; font-size: 12px; color: #475569; }
+.rr-section h3 { font-size: 14px; margin: 20px 0 6px; }
+.rr-scroll { overflow: auto; max-height: 60vh; border: 1px solid #e2e8f0; border-radius: 8px; }
+.rr-table { width: 100%; border-collapse: separate; border-spacing: 0; font-size: 12px; }
+.rr-table th, .rr-table td { padding: 7px 10px; border-bottom: 1px solid #eef2f6; white-space: nowrap; text-align: left; }
+.rr-table td:not(.num) { max-width: 320px; overflow: hidden; text-overflow: ellipsis; }
+.rr-table th { position: sticky; top: 0; background: #f8fafc; font-weight: 600; }
+.rr-table .num { text-align: right; font-variant-numeric: tabular-nums; }
+.rr-table tfoot td { position: sticky; bottom: 0; background: #faf6ea; font-weight: 600; }
+.neg { color: #b91c1c; }
+@media (max-width: 991.98px) { .rc { padding: 34px 14px 90px; } }
+</style>
+{% endblock header %}
+
+{% block body %}
+<div class="rc" id="rc">
+    <div class="rc-head">
+        <div>
+            <h1>{% trans "Rapor Merkezi" %}</h1>
+            <p>{% trans "Dönemi seçin, raporu açın, Excel ya da PDF olarak indirin." %}</p>
+        </div>
+        <div class="rc-period">
+            <button type="button" class="rc-btn" data-range="today">{% trans "Bugün" %}</button>
+            <button type="button" class="rc-btn" data-range="week">{% trans "Bu Hafta" %}</button>
+            <button type="button" class="rc-btn" data-range="month" aria-pressed="true">{% trans "Bu Ay" %}</button>
+            <button type="button" class="rc-btn" data-range="last">{% trans "Geçen Ay" %}</button>
+            <button type="button" class="rc-btn" data-range="year">{% trans "Bu Yıl" %}</button>
+            <input type="date" class="rc-input" id="rcStart" value="{{ start|date:'Y-m-d' }}" aria-label="{% trans "Başlangıç Tarihi" %}">
+            <span aria-hidden="true">–</span>
+            <input type="date" class="rc-input" id="rcEnd" value="{{ end|date:'Y-m-d' }}" aria-label="{% trans "Bitiş Tarihi" %}">
+        </div>
+    </div>
+    {% if no_store %}<p class="rc-none">{% trans "Kullanıcıya bağlı mağaza bulunamadı." %}</p>{% endif %}
+    <div class="rc-tools">
+        <input type="search" class="rc-input" id="rcSearch" placeholder="{% trans "Rapor ara" %}" aria-label="{% trans "Rapor ara" %}">
+        <button type="button" class="rc-btn" id="rcFavorites" aria-pressed="false"><i class="fa-solid fa-star"></i> {% trans "Favorilerim" %}</button>
+        <a class="rc-btn" href="{% url 'dashboard:index' %}"><i class="fa-solid fa-chart-simple"></i> {% trans "Raporlar ve Grafikler" %}</a>
+    </div>
+    <div class="rc-grid">
+        {% for group in groups %}
+        <section class="rc-cat">
+            <h2><i class="fa-solid {{ group.icon }}" aria-hidden="true"></i>{{ group.title }}</h2>
+            <ul>
+                {% for spec in group.reports %}
+                <li class="rc-row" data-key="{{ spec.key }}">
+                    <button type="button" class="rc-open" data-key="{{ spec.key }}" data-dated="{{ spec.dated|yesno:'1,0' }}" data-picker="{{ spec.picker }}">
+                        <strong>{{ spec.title }}</strong><span>{{ spec.description }}</span>
+                    </button>
+                    <button type="button" class="rc-star" aria-pressed="false" aria-label="{% trans "Favorilere ekle" %}: {{ spec.title }}"><i class="fa-solid fa-star"></i></button>
+                </li>
+                {% endfor %}
+            </ul>
+        </section>
+        {% endfor %}
+    </div>
+    <p class="rc-none" id="rcNone" hidden>{% trans "Rapor bulunamadı." %}</p>
+</div>
+
+<div class="modal fade" id="rcModal" tabindex="-1" aria-labelledby="rcTitle" aria-hidden="true">
+    <div class="modal-dialog modal-xl modal-fullscreen-lg-down modal-dialog-scrollable">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h2 class="modal-title fs-4" id="rcTitle"></h2>
+                <div class="rc-actions">
+                    <a class="btn btn-sm btn-light-success" id="rcExcel"><i class="fa-solid fa-file-excel"></i> Excel</a>
+                    <a class="btn btn-sm btn-light-danger" id="rcPdf" target="_blank" rel="noopener"><i class="fa-solid fa-file-pdf"></i> PDF</a>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="{% trans "Kapat" %}"></button>
+                </div>
+            </div>
+            <div class="modal-body">
+                <div class="rc-party" id="rcParty" hidden>
+                    <input type="search" class="rc-input" id="rcPartySearch" autocomplete="off">
+                    <ul id="rcPartyList" hidden></ul>
+                </div>
+                <div id="rcBody" aria-live="polite"></div>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock body %}
+
+{% block footer %}
+<script>
+(function () {
+    const base = "{% url 'reports:center' %}", today = "{{ today|date:'Y-m-d' }}";
+    const el = id => document.getElementById(id);
+    const start = el('rcStart'), end = el('rcEnd'), search = el('rcSearch'), favoritesOnly = el('rcFavorites');
+    const rows = [...document.querySelectorAll('.rc-row')], ranges = [...document.querySelectorAll('[data-range]')];
+    const FAVORITES = 'kp_report_favorites';
+    let current = null, party = null, ticket = 0, timer = null;
+
+    let favorites = [];
+    try { favorites = JSON.parse(localStorage.getItem(FAVORITES)) || []; } catch (e) { favorites = []; }
+
+    /* ── Dönem ── */
+    const iso = d => d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
+    ranges.forEach(button => button.addEventListener('click', () => {
+        const now = new Date(today + 'T12:00:00'), y = now.getFullYear(), m = now.getMonth();
+        let from = now, to = now;
+        if (button.dataset.range === 'week') from = new Date(y, m, now.getDate() - (now.getDay() + 6) % 7);
+        if (button.dataset.range === 'month') from = new Date(y, m, 1);
+        if (button.dataset.range === 'last') { from = new Date(y, m - 1, 1); to = new Date(y, m, 0); }
+        if (button.dataset.range === 'year') from = new Date(y, 0, 1);
+        start.value = iso(from);
+        end.value = iso(to);
+        ranges.forEach(b => b.setAttribute('aria-pressed', b === button));
+    }));
+    [start, end].forEach(input => input.addEventListener('change', () => ranges.forEach(b => b.setAttribute('aria-pressed', 'false'))));
+
+    /* ── Arama ve favoriler ── */
+    const plain = text => text.toLocaleLowerCase('tr').normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/ı/g, 'i');
+    function filter() {
+        const words = plain(search.value).split(/\s+/).filter(Boolean), only = favoritesOnly.getAttribute('aria-pressed') === 'true';
+        let shown = 0;
+        rows.forEach(row => {
+            const text = plain(row.textContent + ' ' + row.closest('.rc-cat').querySelector('h2').textContent);
+            row.hidden = !words.every(w => text.includes(w)) || (only && !favorites.includes(row.dataset.key));
+            if (!row.hidden) shown++;
+        });
+        document.querySelectorAll('.rc-cat').forEach(cat => { cat.hidden = !cat.querySelector('.rc-row:not([hidden])'); });
+        el('rcNone').hidden = shown > 0;
+    }
+    rows.forEach(row => {
+        const star = row.querySelector('.rc-star');
+        star.setAttribute('aria-pressed', favorites.includes(row.dataset.key));
+        star.addEventListener('click', () => {
+            const key = row.dataset.key, on = !favorites.includes(key);
+            favorites = on ? favorites.concat(key) : favorites.filter(k => k !== key);
+            star.setAttribute('aria-pressed', on);
+            try { localStorage.setItem(FAVORITES, JSON.stringify(favorites)); } catch (e) { /* özel pencere */ }
+            filter();
+        });
+    });
+    search.addEventListener('input', filter);
+    favoritesOnly.addEventListener('click', () => {
+        favoritesOnly.setAttribute('aria-pressed', favoritesOnly.getAttribute('aria-pressed') !== 'true');
+        filter();
+    });
+
+    /* ── Rapor ── */
+    function message(text) {
+        const p = document.createElement('p');
+        p.className = 'rr-empty';
+        p.textContent = text;
+        el('rcBody').replaceChildren(p);
+    }
+    function address(output) {
+        const query = new URLSearchParams();
+        if (current.dated) { query.set('start', start.value); query.set('end', end.value); }
+        if (party) query.set('party', party);
+        return base + current.key + '/' + output + '/?' + query;
+    }
+    function ready(on) {
+        [['rcExcel', 'xlsx'], ['rcPdf', 'pdf']].forEach(([id, output]) => {
+            el(id).hidden = !on;
+            if (on) el(id).href = address(output);
+        });
+    }
+    async function load() {
+        const mine = ++ticket;
+        ready(false);
+        message("{% tjs "Rapor hazırlanıyor…" %}");
+        try {
+            const response = await fetch(address('view'), {headers: {'X-Requested-With': 'XMLHttpRequest'}});
+            const html = (response.headers.get('content-type') || '').includes('text/html');
+            const body = html ? await response.text() : (await response.json()).msg;
+            if (mine !== ticket) return;
+            if (response.ok && html && !response.redirected) { el('rcBody').innerHTML = body; ready(true); }
+            else message(!html && body ? body : "{% tjs "Rapor açılamadı. Lütfen tekrar deneyin." %}");
+        } catch (e) {
+            if (mine === ticket) message("{% tjs "Rapor açılamadı. Lütfen tekrar deneyin." %}");
+        }
+    }
+    async function findParty() {
+        const picker = current.picker, mine = ++ticket;
+        const response = await fetch(base + 'parties/' + picker + '/?q=' + encodeURIComponent(el('rcPartySearch').value)).catch(() => null);
+        if (mine !== ticket) return;
+        if (!response || !response.ok) { message("{% tjs "Rapor açılamadı. Lütfen tekrar deneyin." %}"); return; }
+        const items = (await response.json()).items;
+        if (mine !== ticket) return;
+        el('rcPartyList').replaceChildren(...items.map(item => {
+            const li = document.createElement('li'), button = document.createElement('button');
+            button.type = 'button';
+            button.textContent = item.name + (item.phone ? ' · ' + item.phone : '');
+            button.addEventListener('click', () => {
+                party = item.id;
+                el('rcPartySearch').value = item.name;
+                el('rcPartyList').hidden = true;
+                load();
+            });
+            li.append(button);
+            return li;
+        }));
+        el('rcPartyList').hidden = !items.length;
+        message(items.length ? '' : "{% tjs "Kayıt yok." %}");
+    }
+    el('rcPartySearch').addEventListener('input', () => {
+        party = null;
+        ready(false);
+        clearTimeout(timer);
+        timer = setTimeout(findParty, 250);
+    });
+    document.querySelectorAll('.rc-open').forEach(button => button.addEventListener('click', () => {
+        current = {key: button.dataset.key, dated: button.dataset.dated === '1', picker: button.dataset.picker};
+        party = null;
+        clearTimeout(timer);
+        el('rcTitle').textContent = button.querySelector('strong').textContent;
+        el('rcParty').hidden = !current.picker;
+        bootstrap.Modal.getOrCreateInstance(el('rcModal')).show();
+        if (!current.picker) { load(); return; }
+        const label = current.picker === 'supplier' ? "{% tjs "Tedarikçi ara" %}" : "{% tjs "Müşteri ara" %}";
+        el('rcPartySearch').value = '';
+        el('rcPartySearch').placeholder = label;
+        el('rcPartySearch').setAttribute('aria-label', label);
+        ready(false);
+        findParty();
+    }));
+    el('rcModal').addEventListener('hidden.bs.modal', () => { ticket++; el('rcBody').replaceChildren(); });
+
+    /* Bağlantıyla doğrudan rapor: /reports/#bank_balance */
+    window.addEventListener('load', () => {
+        const wanted = rows.find(row => row.dataset.key === location.hash.slice(1));
+        if (wanted) wanted.querySelector('.rc-open').click();
+    });
+})();
+</script>
+{% endblock footer %}
