@@ -124,3 +124,8 @@ class InsufficientFXBalanceError(Exception):
 | `/banking/bank-accounts?include_balance=true` GET | Bakiyeli hesap listesi |
 | `/banking/fx-breakdown?account_id=X` GET | FX döviz bazlı bakiye |
 | `/process/get-sales-wholesale` GET | Sepet DataTable verileri |
+
+## Almanya: Döviz kurları (2026-12)
+
+- Tek kaynak `apps/products/fx_rates.py`: mağazanın elle girdiği kur → mağazanın kendi ürününün fiyatı → ECB. Kur 6 hanelidir (1 TRY ≈ 0,02 €).
+- Döviz ürünleri `{KOD}EUR` adındadır (`USDEUR`, `TRYEUR`). Miktar yalnız döviz kasasındaki Payment kayıtlarından okunur; döviz satışında ve iptalinde stok hareketi yoktur.

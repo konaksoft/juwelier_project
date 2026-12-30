@@ -116,39 +116,18 @@ def get_current_has_rate(store=None) -> Optional[Decimal]:
 
 
 def get_current_fx_rate(currency_code: str, store=None) -> Optional[Decimal]:
-    """1 birim dövizin güncel TL ALIŞ kuru.
+    """1 birim dövizin mağaza ana parası (Almanya: euro) cinsinden ALIŞ kuru.
 
     Args:
-        currency_code: 'USD', 'EUR', 'GBP'
+        currency_code: 'USD', 'TRY', 'GBP' ...
         store: opsiyonel.
 
     Returns:
         Decimal kur veya None.
     """
-    code = (currency_code or '').upper()
-    if code not in ('USD', 'EUR', 'GBP'):
-        return None
-
-    try:
-        from apps.stock_management.models import PriceQuote
-        metal_map = {
-            'USD': PriceQuote.MetalType.USD,
-            'EUR': PriceQuote.MetalType.EUR,
-            'GBP': PriceQuote.MetalType.GBP,
-        }
-        quote = (
-            PriceQuote.objects
-            .filter(metal_type=metal_map[code])
-            .order_by('-id')
-            .values('buy_price_eur')
-            .first()
-        )
-        if quote and quote['buy_price_eur'] and quote['buy_price_eur'] > 0:
-            return Decimal(quote['buy_price_eur'])
-    except Exception:
-        pass
-
-    return None
+    from apps.products.fx_rates import get_fx_rate
+    rate = get_fx_rate(store, currency_code)
+    return rate.buy if rate else None
 
 
 def assert_rate_in_tolerance(

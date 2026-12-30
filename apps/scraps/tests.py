@@ -16,7 +16,7 @@ class ScrapsIsolationTests(TwoStoreTestCase):
         url = reverse('scraps:change-status')
         self.assertEqual(self.client.post(url, {'ids[]': [own.pk, foreign.pk]}).status_code, 404)
         self.assertEqual(Scraps.objects.filter(is_active=True).count(), 2)
-        self.assertEqual(Products.objects.filter(is_active=True).count(), 2)
+        self.assertEqual(Products.objects.filter(name='U', is_active=True).count(), 2)
         self.assertTrue(self.client.post(url, {'ids[]': [own.pk]}).json()['result'])
         own.refresh_from_db()
         self.assertFalse(own.is_active)

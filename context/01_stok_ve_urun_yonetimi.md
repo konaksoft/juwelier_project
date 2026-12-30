@@ -292,3 +292,12 @@
 - Yükleme sırası: config → field_groups → renderer → validator → manager (ÖNEMLİ, bağımlılık zinciri)
 - `<form data-product-form>` attribute'u ile otomatik bootstrap
 - Yeni material_type eklemek için sadece `CONFIG` objesine anahtar eklenir
+
+## Almanya: Sarrafiye ve Döviz ürünleri (2026-12)
+
+- Hazır ürünler ortaktır (`store=NULL`, `is_protected=True`), `products/0004` ile eklenir. Mağazaya özel kur, sıra ve gizleme `StoreProductSetting`'tedir; ortak ürünün kaydı mağaza işlemiyle değişmez.
+- Mağazanın has fiyatı `StockSnapshot.custom_*` alanlarındadır; 0 ya da boş ise ürünün kendi fiyatı geçerlidir (`store_products.effective_has_prices`).
+- **Adetli altında (çeyrek, külçe, sikke) `StockSnapshot` gram ve GRAM BAŞINA maliyet tutar.** Çevirme `stock_service.piece_weight` ile StockService içinde yapılır; adet başına maliyet gösterirken `wac_per_unit` kullanılır.
+- `Products.is_vat_exempt`: satışta KDV eklenmez (§ 25c UStG yatırım altını).
+- Ortalama maliyet yalnız `stock_management/services/cost_adjustment_service.py` ile elle düzeltilir (`adjust_cost`, `reverse_cost`). Her düzeltme `CostAdjustment` satırıdır: silinmez, ters kayıtla geri alınır; stok miktarı ve geçmiş satışların kârı değişmez. Dövizde aynı satırı `get_fx_average_costs` tarihinden itibaren geçerli maliyet olarak okur.
+- `StoreProductSetting` ve `CostAdjustment` tam yedeğe girer. Ortak ürünler yedeğe girmez ama geri yüklemede silinmez; onlara bağlı stok satırları korunur.

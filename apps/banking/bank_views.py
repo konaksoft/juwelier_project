@@ -1512,7 +1512,7 @@ def adjustment_payment(request):
     _adj_extra = {}
     acct_currency = getattr(account, 'currency', 'TRY') or 'TRY'
 
-    if acct_currency == 'FX' and adj_currency and adj_currency != 'TRY':
+    if acct_currency == 'FX' and adj_currency and adj_currency != _get_store_primary_currency(store):
         _adj_extra['currency_amount'] = abs_amount
         # FAZ 13.3: Sentinel rate SSOT'tan alınır (services.FX_SENTINEL_MAP).
         _adj_extra['exchange_rate'] = FX_SENTINEL_MAP.get(adj_currency, Decimal('0.09'))
@@ -1646,7 +1646,7 @@ def manual_expense(request):
     # 1) Payment kaydı (is_output=True → kasa bakiyesi anında düşer)
     # ────────────────────────────────────────────────────────────────
     _pay_extra = {}
-    if acct_currency == 'FX' and exp_currency and exp_currency != 'TRY':
+    if acct_currency == 'FX' and exp_currency and exp_currency != _get_store_primary_currency(store):
         _pay_extra['currency_amount'] = amount
         _pay_extra['exchange_rate'] = FX_SENTINEL_MAP.get(exp_currency, Decimal('0.09'))
     elif acct_currency != 'TRY' and acct_currency != 'FX':

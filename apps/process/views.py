@@ -30,7 +30,9 @@ from reportlab.pdfbase.ttfonts import TTFont
 from xhtml2pdf.default import DEFAULT_FONT
 
 # --- FAZ 3: Eski Inventories import'lari kaldirildi, StockService eklendi ---
-from apps.stock_management.services.stock_service import StockService, InsufficientStockError
+from apps.stock_management.services.stock_service import (
+    StockService, InsufficientStockError, piece_weight, wac_per_unit,
+)
 from apps.stock_management.models import StockSnapshot, StockLedger
 from apps.stock_management.services.price_service import PriceService
 
@@ -158,7 +160,7 @@ def _qty_display(p: Process) -> str:
 
 def update_product_stock(product, transaction_type, quantity_pieces, quantity_weight, waiting_stock, user=None,
                          description=None, process_no=None, unit_cost_hs=Decimal('0.000'),
-                         process_id=None):
+                         process_id=None, unit_cost_eur=None):
     """
     FAZ 3 REFACTORED: Artik dogrudan Inventories tablosuna yazmak yerine
     StockService.record_entry() / record_exit() kullanir.
@@ -229,8 +231,12 @@ def update_product_stock(product, transaction_type, quantity_pieces, quantity_we
         pass
 
     # TL maliyet hesapla
-    unit_cost_eur = Decimal('0.00')
-    if hs_rate_eur > 0 and unit_cost_hs > 0:
+    # unit_cost_eur verilmisse alista fiilen odenen birim tutardir; piyasa kurundan turetilmez.
+    if unit_cost_eur is not None:
+        unit_cost_eur = Decimal(str(unit_cost_eur)).quantize(Decimal('0.01'), rounding=ROUND_HALF_UP)
+    else:
+        unit_cost_eur = Decimal('0.00')
+    if not unit_cost_eur and hs_rate_eur > 0 and unit_cost_hs > 0:
         unit_cost_eur = (Decimal(str(unit_cost_hs)) * hs_rate_eur).quantize(Decimal('0.01'), rounding=ROUND_HALF_UP)
 
     # Reason mapping: description'dan en uygun StockLedger.Reason'i sec
@@ -1800,17 +1806,20 @@ def fulfill_waiting_stock(request):
             #      Bunun yerine StockSnapshot.weighted_avg_cost_hs (zaten birim) kullan.
             #   4) Hiçbiri yoksa unit_cost_hs=0 — StockService EXIT için WAC değişmez,
             #      ENTRY için snapshot mevcut değerini korur.
+            # Çeyrek, külçe gibi adetle satılanda gram boş gelir; maliyet adet başına verilir.
+            by_piece = gram <= Decimal('0') and piece_weight(product) > 0
+            cost_qty = Decimal(piece) if by_piece else gram
             unit_cost_hs = Decimal('0.000')
             cost_total_hs = Decimal(str(proc.cost_amount_hs or 0))
 
-            if cost_total_hs > Decimal('0') and gram > Decimal('0'):
-                unit_cost_hs = (cost_total_hs / gram).quantize(
+            if cost_total_hs > Decimal('0') and cost_qty > Decimal('0'):
+                unit_cost_hs = (cost_total_hs / cost_qty).quantize(
                     Decimal('0.0001'), rounding=ROUND_HALF_UP
                 )
             elif mv == 'ENTRY':
                 entry_total_hs = Decimal(str(proc.price_hs or 0))
-                if entry_total_hs > Decimal('0') and gram > Decimal('0'):
-                    unit_cost_hs = (entry_total_hs / gram).quantize(
+                if entry_total_hs > Decimal('0') and cost_qty > Decimal('0'):
+                    unit_cost_hs = (entry_total_hs / cost_qty).quantize(
                         Decimal('0.0001'), rounding=ROUND_HALF_UP
                     )
             else:
@@ -1820,7 +1829,9 @@ def fulfill_waiting_stock(request):
                         product=product, store=store
                     ).only('weighted_avg_cost_hs').first()
                     if _exit_snap and _exit_snap.weighted_avg_cost_hs:
-                        unit_cost_hs = Decimal(str(_exit_snap.weighted_avg_cost_hs)).quantize(
+                        _exit_wac = _exit_snap.weighted_avg_cost_hs
+                        unit_cost_hs = Decimal(str(
+                            wac_per_unit(product, _exit_wac) if by_piece else _exit_wac)).quantize(
                             Decimal('0.0001'), rounding=ROUND_HALF_UP
                         )
                 except Exception:
