@@ -1,0 +1,39 @@
+{% load i18n invoice_format %}{% for invoice in invoices %}
+<tr data-id="{{ invoice.pk }}">
+    <td><input class="form-check-input kp-inv-check row-check" type="checkbox" value="{{ invoice.pk }}" aria-label="{% trans "Faturayı seç" %}"></td>
+    <td><a href="{% url 'invoices:detail' invoice.pk %}" class="kp-cell-no">{% if invoice.number %}{{ invoice.number }}{% else %}{% trans "Taslak" %}{% endif %}</a>
+        <div class="kp-inv-sub kp-no-sub"><span class="kp-tag kp-tag--branch" title="{% trans "Mağaza" %}">{{ invoice.store.title }}</span></div>
+        {% if invoice.original %}<div class="kp-inv-sub">{% trans "İptal edilen:" %} {{ invoice.original.number }}</div>{% endif %}</td>
+    <td class="kp-cell-cust"><div class="kp-cell-cust-name" title="{{ invoice.buyer_name }}">{{ invoice.buyer_name|default:"—" }}</div>
+        {% if invoice.buyer_vat_id %}<div class="kp-inv-sub">{% trans "USt-IdNr." %}: {{ invoice.buyer_vat_id }}</div>{% elif invoice.buyer_is_business %}<div class="kp-inv-sub">{% trans "İşletme" %}</div>{% endif %}</td>
+    <td class="kp-cell-date">{{ invoice.moment|date:"d.m.Y" }}<div class="kp-inv-sub">{{ invoice.moment|date:"H:i" }}</div></td>
+    <td><span class="kp-cell-amount">{{ invoice.total|eur }}</span>
+        {% if invoice.status == 'ISSUED' and invoice.kind == 'INVOICE' and invoice.open_amount > 0 %}<div class="kp-inv-sub">{% trans "Açık" %}: {{ invoice.open_amount|eur }}</div>{% endif %}</td>
+    <td><div class="kp-pay">
+        <span class="kp-pay-ico pay-{% if invoice.payment_method == 'CASH' %}cash{% elif invoice.payment_method == 'CARD' %}card{% else %}bank{% endif %}"><i class="fa-solid {% if invoice.payment_method == 'CASH' %}fa-money-bill-wave{% elif invoice.payment_method == 'CARD' %}fa-credit-card{% else %}fa-building-columns{% endif %}"></i></span>
+        <div><div class="kp-pay-label">{{ invoice.get_payment_method_display }}</div>{% if invoice.process_no %}<div class="kp-inv-sub">{% trans "İşlem No" %}: {{ invoice.process_no }}</div>{% endif %}</div></div></td>
+    <td><span class="kp-pill kp-pill--{% if invoice.status == 'ISSUED' %}success{% elif invoice.status == 'DRAFT' %}muted{% else %}danger{% endif %}">{{ invoice.get_status_display }}</span></td>
+    <td>{{ invoice.get_kind_display }}</td>
+    <td>{% if invoice.is_draft %}
+            {% if invoice.missing %}<button type="button" class="kp-inv-missing" data-act="missing"><i class="fa-solid fa-circle-exclamation"></i><span>{% trans "Eksik bilgi var" %}</span></button>
+                <template class="inv-missing">{% for error in invoice.missing %}<li>{{ error }}</li>{% endfor %}</template>
+            {% else %}<span class="kp-pill kp-pill--ready">{% trans "Kesilmeye hazır" %}</span>{% endif %}
+        {% elif not invoice.has_xml %}<span class="kp-dash" title="{% trans "Alıcı adı yazılmadığı için e-fatura verisi yok" %}">—</span>
+        {% else %}<span class="kp-pill kp-pill--primary" title="ZUGFeRD{% if invoice.buyer_is_business %} + XRechnung{% endif %}">{% if invoice.buyer_is_business %}XRechnung{% else %}ZUGFeRD{% endif %}</span>{% endif %}</td>
+    <td><div class="kp-acts">
+        <button type="button" class="kp-act kp-act--view" data-act="view" title="{% trans "Önizle" %}" aria-label="{% trans "Önizle" %}"><i class="fa-solid fa-eye"></i></button>
+        {% if invoice.is_draft and invoice.own %}<a href="{% url 'invoices:detail' invoice.pk %}" class="kp-act kp-act--edit" title="{% trans "Düzenle" %}" aria-label="{% trans "Düzenle" %}"><i class="fa-solid fa-pen-to-square"></i></a>
+            <button type="button" class="kp-act kp-act--del" data-act="delete" title="{% trans "Sil" %}" aria-label="{% trans "Sil" %}"><i class="fa-solid fa-trash-can"></i></button>
+        {% else %}<button type="button" class="kp-act kp-act--edit" disabled title="{% if invoice.is_draft %}{% trans "Başka mağazanın faturası yalnız görüntülenir" %}{% else %}{% trans "Kesilmiş fatura düzenlenemez" %}{% endif %}" aria-label="{% trans "Düzenle" %}"><i class="fa-solid fa-pen-to-square"></i></button>
+            <button type="button" class="kp-act kp-act--del" data-act="cancel" {% if not invoice.can_cancel %}disabled{% endif %} title="{% trans "Faturayı İptal Et" %}" aria-label="{% trans "Faturayı İptal Et" %}"><i class="fa-solid fa-ban"></i></button>{% endif %}
+        <button type="button" class="kp-act kp-act--more" data-act="more" aria-haspopup="menu" aria-expanded="false" title="{% trans "Diğer işlemler" %}" aria-label="{% trans "Diğer işlemler" %}"><i class="fa-solid fa-ellipsis-vertical"></i></button></div>
+        <template class="inv-menu">
+            {% if invoice.is_draft and invoice.own %}<button type="button" class="kp-inv-menu-item" role="menuitem" data-act="issue"><i class="fa-solid fa-check"></i><span>{% trans "Faturayı Kes" %}</span></button>{% endif %}
+            <button type="button" class="kp-inv-menu-item" role="menuitem" data-act="pdf"><i class="fa-solid fa-file-pdf"></i><span>{% trans "PDF İndir" %}</span></button>
+            {% if invoice.has_xml and not invoice.is_draft and invoice.buyer_is_business %}<button type="button" class="kp-inv-menu-item" role="menuitem" data-act="xml"><i class="fa-solid fa-file-code"></i><span>{% trans "XRechnung İndir" %}</span></button>{% endif %}
+            {% if invoice.can_cancel %}<button type="button" class="kp-inv-menu-item" role="menuitem" data-act="cancel"><i class="fa-solid fa-ban"></i><span>{% trans "Faturayı İptal Et" %}</span></button>{% endif %}
+            <div class="kp-inv-menu-sep" role="separator"></div>
+            {% if invoice.process_no and invoice.own %}<a class="kp-inv-menu-item" role="menuitem" href="{% url 'process:detail' invoice.process_no %}"><i class="fa-solid fa-receipt"></i><span>{% trans "Satışı Aç" %}</span></a>{% endif %}
+            <a class="kp-inv-menu-item" role="menuitem" href="{% url 'invoices:detail' invoice.pk %}"><i class="fa-solid fa-up-right-from-square"></i><span>{% trans "Belge Detayı" %}</span></a>
+        </template></td>
+</tr>{% endfor %}

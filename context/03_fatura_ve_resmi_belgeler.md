@@ -9,7 +9,10 @@
 - KDV türleri (`TaxTreatment`): normal %19, §25a fark vergilendirmesi, §25c yatırım altını, §13b KDV alıcıda, §19 küçük işletme. Zorunlu Almanca ibareler `TAX_NOTES` içindedir, çevrilmez.
 - 250 € üstünde alıcının adı ve adresi zorunludur (§33 UStDV).
 - E-fatura: PDF içine gömülü `factur-x.xml` (ZUGFeRD, EN 16931) ve ayrı XRechnung 3.0 dosyası (`einvoice.py`). Test faturaları resmi doğrulayıcılardan geçti (KoSIT 1.6.3 + XRechnung 3.0.2 kuralları, veraPDF 1.30.4 PDF/A-3b); `einvoice.py` ya da `pdf.py` değişirse yeniden doğrulanmalı. PostgreSQL 17 üzerinde testler ve aynı anda kesme denemesi geçti.
-- Yetki: ekranlar `ABC1706D`; iptal ve ayarlar ayrıca mağaza yönetimi ister. Yalnız kullanıcının kendi mağazası.
+- Yetki: ekranlar `ABC1706D`; iptal ve ayarlar ayrıca mağaza yönetimi ister. Yazma işlemleri yalnız kullanıcının kendi mağazasında yapılır; aynı firmada `UserStoreAccess` kaydı olan şubelerin faturaları yalnız görüntülenir (`listing.visible_stores`).
+- Liste (`index`): görünüm Türkiye sürümündeki gibidir; süzme, sıralama ve sayfalama sunucudadır (`listing.py`, `invoices:data`). Tablo, kartlar ve indirilen Excel/PDF aynı süzgeci kullanır. İptal edilen fatura ile iptal faturası tutar kartına girmez.
+- Toplu işlem (`invoices:action`): kesme ve silme; her fatura ayrı işlenir, sonuç fatura fatura bildirilir. İptal yalnız tek tek yapılır. Toplu PDF indirme özgün dosyaları ZIP olarak verir, çünkü birleştirilen PDF'te gömülü e-fatura verisi kaybolur; birleşik dosya yalnız yazdırmak içindir.
+- Ön izleme (`documents.preview_pdf`): filigranlıdır, numara vermez, hiçbir şey kaydetmez. Hazırlama ekranındaki tutarlar da yalnız ön izlemedir; kesin hesabı sunucu yapar.
 - Yedek: faturalar yedeğe girer; yedekten sonra kesilmiş fatura varsa geri yükleme durur.
 - Kapsam dışı: TSE (KassenSichV), e-posta ile gönderim, §25a marj kaydı.
 

@@ -1,10 +1,16 @@
-{% load i18n l10n %}
-<tr>
-    <td><input name="description" class="form-control form-control-sm" maxlength="255" value="{{ line.description }}" aria-label="{% trans "Açıklama" %}"></td>
-    <td><input name="quantity" class="form-control form-control-sm text-end" inputmode="decimal" value="{% if line %}{{ line.quantity|unlocalize }}{% else %}1{% endif %}" aria-label="{% trans "Miktar" %}"></td>
-    <td><select name="unit" class="form-select form-select-sm" aria-label="{% trans "Birim" %}">{% for value, label in units %}<option value="{{ value }}" {% if value == line.unit %}selected{% endif %}>{{ label }}</option>{% endfor %}</select></td>
-    <td><input name="unit_price" class="form-control form-control-sm text-end" inputmode="decimal" value="{% if line %}{{ line.unit_price|unlocalize }}{% endif %}" aria-label="{% trans "Birim fiyat" %}"></td>
-    <td><select name="treatment" class="form-select form-select-sm" aria-label="{% trans "KDV türü" %}">{% for value, label in treatments %}<option value="{{ value }}" {% if line and value == line.tax_treatment or not line and value == default_treatment %}selected{% endif %}>{{ label }}</option>{% endfor %}</select></td>
-    <td class="text-end text-nowrap">{% if line %}{{ line.amount }} €{% endif %}</td>
-    <td><button type="button" class="btn btn-sm btn-icon btn-light-danger js-remove" aria-label="{% trans "Kalemi sil" %}"><i class="fa-solid fa-trash"></i></button></td>
-</tr>
+{% load i18n l10n invoice_format %}{# line: kayıtlı kalem ya da boş; locked: satıştan gelen kalem #}
+<div class="sf-line" data-line data-qty="{{ line.quantity|unlocalize }}" data-amount="{{ line.amount|unlocalize }}">
+    <span class="sf-no"></span>
+    <div class="sf-prd"><span class="sf-prd-thumb"><i class="fa-solid fa-ring"></i></span>
+        <input class="sf-in sf-in-desc" name="{% if locked %}description_{{ line.pk }}{% else %}description{% endif %}" maxlength="255" value="{{ line.description }}" placeholder="{% trans "Ürün ya da hizmet adı" %}" aria-label="{% trans "Açıklama" %}"></div>
+    <label class="sf-cell" data-label="{% trans "Miktar" %}">{% if locked %}<b class="sf-ro">{{ line.quantity|plain_number }}</b>{% else %}<input class="sf-in num" name="quantity" inputmode="decimal" data-number="3" value="{% if line %}{{ line.quantity|unlocalize }}{% else %}1{% endif %}" aria-label="{% trans "Miktar" %}">{% endif %}</label>
+    <label class="sf-cell" data-label="{% trans "Birim" %}">{% if locked %}<span class="sf-ro">{{ line.get_unit_display }}</span><input type="hidden" data-unit value="{{ line.unit }}">{% else %}<select class="sf-in" name="unit" aria-label="{% trans "Birim" %}">{% for value, label in units %}<option value="{{ value }}" {% if value == line.unit %}selected{% endif %}>{{ label }}</option>{% endfor %}</select>{% endif %}</label>
+    <label class="sf-cell" data-label="{% trans "Birim Fiyat" %}">{% if locked %}<b class="sf-ro">{{ line.unit_price|eur }}</b>{% else %}<input class="sf-in num" name="unit_price" inputmode="decimal" data-number="4" value="{% if line %}{{ line.unit_price|unlocalize }}{% endif %}" placeholder="0,00" aria-label="{% trans "Birim Fiyat" %}">{% endif %}</label>
+    <div class="sf-cell" data-label="{% trans "Tutar (KDV Hariç)" %}"><b class="sf-ro" data-out="net"></b></div>
+    <div class="sf-cell sf-c" data-label="{% trans "KDV Oranı" %}"><b class="sf-ro" data-out="rate"></b></div>
+    <div class="sf-cell" data-label="{% trans "KDV Tutarı" %}"><b class="sf-ro" data-out="vat"></b></div>
+    <label class="sf-cell" data-label="{% trans "Toplam" %}">{% if locked %}<b class="sf-ro" data-out="total"></b>{% else %}<input class="sf-in num sf-in-total" data-total inputmode="decimal" placeholder="0,00" aria-label="{% trans "Kalem toplamı" %}">{% endif %}</label>
+    <div class="sf-line-acts">{% if not locked %}<button type="button" data-line-act="copy" title="{% trans "Kalemi çoğalt" %}" aria-label="{% trans "Kalemi çoğalt" %}"><i class="fa-regular fa-copy"></i></button><button type="button" data-line-act="remove" title="{% trans "Kalemi sil" %}" aria-label="{% trans "Kalemi sil" %}"><i class="fa-solid fa-trash"></i></button>{% endif %}</div>
+    <div class="sf-prd sf-prd-tax"><span class="sf-prd-thumb is-tax"><i class="fa-solid fa-scale-balanced"></i></span>
+        <select class="sf-in" name="{% if locked %}treatment_{{ line.pk }}{% else %}treatment{% endif %}" data-treatment aria-label="{% trans "KDV türü" %}">{% for value, label in treatments %}<option value="{{ value }}" {% if line and value == line.tax_treatment or not line and value == default_treatment %}selected{% endif %}>{{ label }}</option>{% endfor %}</select></div>
+</div>

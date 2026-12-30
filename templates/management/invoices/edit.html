@@ -1,0 +1,151 @@
+{% extends 'management/base.html' %}
+{% load i18n kp_i18n l10n invoice_format static %}
+{% block header %}{% include 'management/invoices/_css.html' %}{% endblock header %}
+{% block body %}
+<div class="app-main flex-column flex-row-fluid kp-inv-main" id="kt_app_main">
+<form method="post" class="sf-page" id="invForm" novalidate data-new="{{ is_new|yesno:'1,' }}" data-sale="{{ invoice.process_no|yesno:'1,' }}" data-vat="{{ vat_percent|unlocalize }}" data-has="{{ has_rate|default_if_none:''|unlocalize }}"
+      action="{% if is_new %}{% url 'invoices:new' %}{% else %}{% url 'invoices:detail' invoice.pk %}{% endif %}" data-preview="{% if is_new %}{% url 'invoices:preview-new' %}{% else %}{% url 'invoices:preview' invoice.pk %}{% endif %}">{% csrf_token %}
+    <div class="sf-pagehead">
+        <div><nav class="sf-crumb" aria-label="{% trans "Faturalar" %}"><a href="{% url 'invoices:index' %}">{% trans "Faturalar" %}</a><i class="fa-solid fa-chevron-right" aria-hidden="true"></i><span aria-current="page">{% if invoice.process_no %}{% trans "Satış Faturası" %}{% else %}{% trans "Serbest Fatura" %}{% endif %}</span></nav>
+            <div class="sf-pagehead-titlerow"><span class="kp-inv-head-ico" aria-hidden="true"><i class="fa-solid fa-file-invoice-dollar"></i></span>
+                <h1 class="sf-pagehead-ttl">{% if invoice.process_no %}{% trans "Satış Faturası" %}{% else %}{% trans "Serbest Fatura" %}{% endif %}</h1></div>
+            <div class="sf-pagehead-sub">{% if invoice.process_no %}{% trans "İşlem No" %}: <a href="{% url 'process:detail' invoice.process_no %}">{{ invoice.process_no }}</a>{% else %}{% trans "Hızlı, pratik ve hatasız fatura oluşturun." %}{% endif %}</div></div>
+        <div class="sf-pagehead-acts">
+            <button type="submit" class="sf-hbtn" name="save" value="1"><i class="fa-solid fa-floppy-disk"></i>{% trans "Taslak Kaydet" %}</button>
+            <button type="button" class="sf-hbtn sf-hbtn-prev" id="invShowPreview"><i class="fa-solid fa-eye"></i>{% trans "Önizle" %}</button>
+            <button type="submit" class="sf-hbtn sf-hbtn-main" name="issue" value="1"><i class="fa-solid fa-check"></i>{% trans "Faturayı Kes" %}</button>
+            <div class="sf-hmore"><button type="button" class="sf-hbtn sf-hbtn-more" data-menu="#invMoreMenu" aria-haspopup="menu" aria-expanded="false" aria-label="{% trans "Diğer işlemler" %}"><i class="fa-solid fa-ellipsis-vertical"></i></button>
+                <div class="sf-hmenu" id="invMoreMenu" hidden>{% include 'management/invoices/_menu.html' %}{% if not is_new %}<button type="button" class="is-danger" data-delete-draft data-id="{{ invoice.pk }}"><i class="fa-solid fa-trash-can"></i>{% trans "Taslağı Sil" %}</button>{% endif %}</div></div>
+        </div>
+    </div>
+    {% if settings_missing %}<div class="alert alert-warning">{% trans "Fatura kesmeden önce firma bilgilerinizi kaydedin." %} <a href="{% url 'invoices:settings' %}" class="fw-bold">{% trans "Fatura Ayarları" %}</a></div>{% endif %}
+    {% for warning in warnings %}<div class="alert alert-warning py-3">{{ warning }}</div>{% endfor %}
+    {% if errors %}<div class="alert alert-primary"><b>{% trans "Kesmeden önce tamamlayın:" %}</b><ul class="mb-0">{% for error in errors %}<li>{{ error }}</li>{% endfor %}</ul></div>{% endif %}
+
+    <div class="sf-card sf-idcard">
+        <div class="sf-biz">
+            <div class="sf-biz-cust"><label for="invBuyerSearch">{% trans "Müşteri" %}</label>
+                <div class="sf-cust-row">
+                    <div class="sf-combo">
+                        <span class="sf-cust-ava" aria-hidden="true"><i class="fa-solid fa-user"></i></span>
+                        <span class="sf-cust-txt"><input id="invBuyerSearch" autocomplete="off" role="combobox" aria-expanded="false" aria-controls="invBuyerList" placeholder="{% trans "Müşteri seçin ya da adını yazın" %}" {% if invoice.process_no %}readonly{% endif %}><small id="invBuyerSub"></small></span>
+                        <button type="button" id="invBuyerClear" aria-label="{% trans "Müşteriyi kaldır" %}" title="{% trans "Müşteriyi kaldır" %}" hidden><i class="fa-solid fa-xmark"></i></button>
+                        <div class="sf-combo-list" id="invBuyerList" role="listbox" hidden></div>
+                    </div>
+                    {% if not invoice.process_no %}<input type="hidden" name="buyer_ref" value="{% if invoice.customer_id %}c:{{ invoice.customer_id }}{% elif invoice.supplier_id %}s:{{ invoice.supplier_id }}{% endif %}">
+                    <button type="button" class="btn btn-light-primary sf-new-cust" data-bs-toggle="modal" data-bs-target="#invCustomer"><i class="fa-solid fa-user-plus"></i><span>{% trans "Yeni Müşteri" %}</span></button>{% endif %}
+                </div></div>
+            <div><label for="delivery_date">{% trans "Teslim tarihi" %}</label><input type="date" class="sf-in sf-date" id="delivery_date" name="delivery_date" value="{{ invoice.delivery_date|date:"Y-m-d" }}"></div>
+            <div><button type="button" class="sf-toggle" id="invInfoToggle" aria-expanded="false" aria-controls="invInfo"><i class="fa-solid fa-sliders"></i><span>{% trans "Fatura Bilgileri" %}<small id="invInfoSub"></small></span><i class="fa-solid fa-chevron-down"></i></button></div>
+        </div>
+        <div class="sf-buyer">
+            <label class="sf-switch sf-b-biz"><input type="checkbox" name="buyer_is_business" {% if invoice.buyer_is_business %}checked{% endif %}><span class="sf-track"></span><span>{% trans "Alıcı bir işletme" %}</span></label>
+            <div class="sf-b-name"><label for="buyer_name">{% trans "Ad / Firma unvanı" %}</label><input class="sf-in" id="buyer_name" name="buyer_name" maxlength="255" value="{{ invoice.buyer_name }}"></div>
+            <div class="sf-b-street"><label for="buyer_street">{% trans "Sokak ve numara" %}</label><input class="sf-in" id="buyer_street" name="buyer_street" maxlength="255" value="{{ invoice.buyer_street }}"></div>
+            <div class="sf-b-zip"><label for="buyer_postal_code">{% trans "Posta kodu" %}</label><input class="sf-in" id="buyer_postal_code" name="buyer_postal_code" maxlength="10" value="{{ invoice.buyer_postal_code }}"></div>
+            <div class="sf-b-city"><label for="buyer_city">{% trans "Şehir" %}</label><input class="sf-in" id="buyer_city" name="buyer_city" maxlength="100" value="{{ invoice.buyer_city }}"></div>
+            <div class="sf-b-country"><label for="buyer_country">{% trans "Ülke" %}</label><input class="sf-in" id="buyer_country" name="buyer_country" maxlength="2" value="{{ invoice.buyer_country }}"></div>
+            <div class="sf-b-mail"><label for="buyer_email">{% trans "E-posta" %}</label><input type="email" class="sf-in" id="buyer_email" name="buyer_email" maxlength="254" value="{{ invoice.buyer_email }}"></div>
+            <div class="sf-b-vat"><label for="buyer_vat_id">{% trans "KDV numarası (USt-IdNr.)" %}</label><input class="sf-in" id="buyer_vat_id" name="buyer_vat_id" maxlength="20" value="{{ invoice.buyer_vat_id }}"></div>
+            <div class="sf-b-ref"><label for="buyer_reference">{% trans "Alıcı referansı / Leitweg-ID" %}</label><input class="sf-in" id="buyer_reference" name="buyer_reference" maxlength="100" value="{{ invoice.buyer_reference }}"></div>
+        </div>
+        <div class="sf-info" id="invInfo" hidden>
+            <div><label for="payment_method">{% trans "Ödeme yöntemi" %}</label><select class="sf-in" id="payment_method" name="payment_method">{% for value, label in payment_methods %}<option value="{{ value }}" {% if value == invoice.payment_method %}selected{% endif %}>{{ label }}</option>{% endfor %}</select></div>
+            <div><label for="paid_amount">{% trans "Ödenen tutar (€)" %}</label><input class="sf-in num" id="paid_amount" name="paid_amount" inputmode="decimal" data-number="2" value="{{ invoice.paid_amount|unlocalize }}"></div>
+            <div><label for="due_date">{% trans "Son ödeme tarihi" %}</label><input type="date" class="sf-in" id="due_date" name="due_date" value="{{ invoice.due_date|date:"Y-m-d" }}"></div>
+            <p>{% trans "Fatura tarihi ve numarası, fatura kesildiği anda verilir." %}</p>
+        </div>
+    </div>
+
+    <div class="sf-work">
+        <div class="sf-main">
+            <div class="sf-card sf-ctrlcard">
+                <div class="sf-ctrl-inner">
+                    <div class="sf-tplbar" id="sales">
+                        {% if is_new %}<div class="sf-tplbar-head"><span class="sf-tplbar-ttl"><i class="fa-solid fa-receipt"></i> {% trans "Faturası kesilmemiş satışlar" %}</span>
+                            <input type="search" class="sf-in" id="invSaleSearch" placeholder="{% trans "İşlem no ya da müşteri" %}" aria-label="{% trans "Satış ara" %}"></div>
+                            <div class="sf-sales" id="invSales"></div>
+                        {% elif invoice.process_no %}<div class="sf-tplbar-head"><span class="sf-tplbar-ttl"><i class="fa-solid fa-lock"></i> {% trans "Satıştan gelen fatura" %}</span></div>
+                            <p>{% trans "Miktar ve tutar satıştan gelir, değiştirilemez." %}</p><a class="sf-tpl-chip" href="{% url 'process:detail' invoice.process_no %}"><i class="fa-solid fa-receipt"></i>{% trans "Satışı Aç" %} · {{ invoice.process_no }}</a>
+                        {% else %}<div class="sf-tplbar-head"><span class="sf-tplbar-ttl"><i class="fa-solid fa-file-pen"></i> {% trans "Fatura Taslağı" %}</span></div>
+                            <p>{% trans "Taslak kesilene kadar değiştirilebilir ve silinebilir." %}</p>{% endif %}
+                    </div>
+                    <div class="sf-ratebar">
+                        {% if not invoice.process_no %}<div class="sf-rate-col"><label class="sf-ctrl-lbl" for="invHas">{% trans "Has Fiyatı" %} <small>· 24K</small></label>
+                            <div class="sf-has"><input class="sf-in num" id="invHas" inputmode="decimal" placeholder="0,00"><button type="button" id="invHasReset" title="{% trans "Güncel mağaza kurunu getir" %}" aria-label="{% trans "Güncel mağaza kurunu getir" %}"><i class="fa-solid fa-rotate"></i></button></div>
+                            <div class="sf-rate-sub">{% trans "Mağaza güncel kuru, €/g" %}</div></div>{% endif %}
+                        <div class="sf-rate-col"><span class="sf-ctrl-lbl">{% trans "Normal KDV" %}</span><div class="sf-rate-val">{{ vat_percent|percent }}</div><div class="sf-rate-sub">§12 UStG</div></div>
+                        <div class="sf-rate-col"><span class="sf-ctrl-lbl">{% trans "Fiyat türü" %}</span>
+                            {% if invoice.process_no %}<div class="sf-rate-sub">{% trans "Fiyatlar KDV dahil" %}</div>
+                            {% else %}<input type="hidden" name="prices_include_vat" value="{% if invoice.prices_include_vat %}1{% else %}0{% endif %}">
+                            <label class="sf-switch"><input type="checkbox" id="invInclusive" {% if invoice.prices_include_vat %}checked{% endif %}><span class="sf-track"></span><span id="invInclusiveText"></span></label>{% endif %}</div>
+                        <div class="sf-rate-col sf-ctrl-tax"><label class="sf-ctrl-lbl" for="invAllTreatment"><i class="fa-solid fa-scale-balanced"></i> {% trans "KDV türü (tüm kalemler)" %}</label>
+                            <select class="sf-in" id="invAllTreatment"><option value="">{% trans "Kalem kalem seçili" %}</option>{% for value, label in treatments %}<option value="{{ value }}">{{ label }}</option>{% endfor %}</select>
+                            <div class="sf-rate-sub">{% trans "Seçim bütün kalemlere uygulanır; kalem satırından ayrıca değiştirilebilir." %}</div></div>
+                    </div>
+                </div>
+                {% if not invoice.process_no %}<div class="sf-calc">
+                    <div class="sf-seg" role="group" aria-label="{% trans "Hesaplama yöntemi" %}">
+                        <button type="button" class="is-on" data-mode="total" aria-pressed="true"><i class="fa-solid fa-equals"></i>{% trans "Toplamdan Gram" %}</button>
+                        <button type="button" data-mode="gram" aria-pressed="false"><i class="fa-solid fa-scale-balanced"></i>{% trans "Gramdan Tutar" %}</button>
+                        <button type="button" data-mode="has" aria-pressed="false"><i class="fa-solid fa-coins"></i>{% trans "Has Üzerinden" %}</button>
+                        <button type="button" data-mode="piece" aria-pressed="false"><i class="fa-solid fa-hashtag"></i>{% trans "Adetten Tutar" %}</button>
+                        <select class="sf-in" id="invPurity" aria-label="{% trans "Ayar" %}"><option value="1">24K · 1000</option><option value="0.916">22K · 916</option><option value="0.75">18K · 750</option><option value="0.585" selected>14K · 585</option><option value="0.375">9K · 375</option><option value="0.333">8K · 333</option></select>
+                    </div>
+                    <div class="sf-mainvals"><div><label class="sf-ctrl-lbl" for="invCalcIn" id="invCalcInLabel"></label><input class="sf-in sf-bigin num" id="invCalcIn" inputmode="decimal" placeholder="0,00"></div>
+                        <div class="sf-mainarrow" aria-hidden="true"><i class="fa-solid fa-arrow-right"></i></div>
+                        <div><span class="sf-ctrl-lbl" id="invCalcOutLabel"></span><output class="sf-bigout" id="invCalcOut"></output></div></div>
+                    <div class="sf-calc-hint" id="invCalcHint">{% trans "Sonuç, seçili kaleme yazılır." %}</div>
+                </div>{% endif %}
+            </div>
+
+            <div class="sf-card sf-items-card">
+                <div class="sf-items-head"><div><h2 class="sf-items-ttl"><i class="fa-solid fa-gem"></i> {% trans "Fatura Kalemleri" %}</h2>
+                    <span class="sf-items-sub">{% if invoice.process_no %}{% trans "Miktar ve tutar satıştan gelir, değiştirilemez." %}{% else %}{% trans "Ürün ve hizmet kalemlerinizi ekleyin." %}{% endif %}</span></div>
+                    {% if not invoice.process_no %}<div class="sf-items-head-r"><button type="button" class="sf-hd-add" data-add-line><i class="fa-solid fa-plus"></i> {% trans "Yeni Kalem Ekle" %}</button>
+                        <button type="button" class="sf-hd-more" id="invClearLines"><i class="fa-solid fa-eraser"></i> {% trans "Kalemleri Temizle" %}</button></div>{% endif %}</div>
+                <div class="sf-itemswrap"><div class="sf-thead" aria-hidden="true"><span>#</span><span>{% trans "Ürün / Hizmet Açıklaması" %}</span><span>{% trans "Miktar" %}</span><span>{% trans "Birim" %}</span><span>{% trans "Birim Fiyat" %}</span><span>{% trans "Tutar (KDV Hariç)" %}</span><span>{% trans "KDV Oranı" %}</span><span>{% trans "KDV Tutarı" %}</span><span>{% trans "Toplam" %}</span><span>{% if not invoice.process_no %}{% trans "İşlemler" %}{% endif %}</span></div>
+                    <div id="invLines">{% for line in lines %}{% include 'management/invoices/_line_row.html' with locked=invoice.process_no %}{% endfor %}</div></div>
+                <div class="sf-items-foot">{% if not invoice.process_no %}<button type="button" class="btn-add-row" data-add-line><i class="fa-solid fa-plus"></i> {% trans "Yeni Kalem Ekle" %}</button>{% else %}<span></span>{% endif %}
+                    <div>{% trans "Toplam Adet" %}: <b data-sum="pieces">0</b> <span class="ms-3">{% trans "Kalem Sayısı" %}: <b data-sum="count">0</b></span></div></div>
+            </div>
+
+            <div class="sf-card sf-notecard"><label class="sf-items-ttl" for="note"><i class="fa-solid fa-pen-to-square"></i> {% trans "Fatura Açıklaması" %}</label>
+                <textarea class="sf-in" id="note" name="note" rows="3" placeholder="{% trans "Fatura açıklaması, ürün detayı veya müşteri notu yazın..." %}">{{ invoice.note }}</textarea>
+                <div class="sf-rate-sub">{% trans "Açıklama faturaya ve e-faturaya yazılır. Belge dili Almancadır." %}</div></div>
+            <div class="sf-keys"><span><b>Ctrl + Enter</b> {% trans "Faturayı Kes" %}</span><span><b>Ctrl + S</b> {% trans "Taslak Kaydet" %}</span><span><b>Esc</b> {% trans "açık alanı kapat" %}</span></div>
+        </div>
+        <div class="sf-aside"><div class="sf-card sf-summary">
+            <div class="sf-sum-ttl"><i class="fa-solid fa-receipt"></i> {% trans "Fatura Özeti" %}</div>
+            <div class="sf-sum-row"><span>{% trans "Net (KDV'li)" %}</span><b data-sum="taxed"></b></div>
+            <div class="sf-sum-row"><span>{% trans "KDV gösterilmeyen" %}</span><b data-sum="untaxed"></b></div>
+            <div class="sf-sum-row is-sub"><span>{% trans "Ara Toplam" %} <small>({% trans "KDV Hariç" %})</small></span><b data-sum="net"></b></div>
+            <div class="sf-sum-row"><span>{% trans "KDV" %} ({{ vat_percent|percent }})</span><b class="is-vat" data-sum="vat"></b></div>
+            <div class="sf-sum-row" data-rounding hidden><span>{% trans "Yuvarlama" %}</span><b data-sum="rounding"></b></div>
+            <div class="sf-grand"><span>{% trans "Genel Toplam" %}</span><b data-sum="total"></b><small>{% trans "KDV Dahil" %}</small></div>
+            <div class="sf-minicards"><div><span>{% trans "Toplam Gram" %}</span><b data-sum="gram"></b></div><div><span>{% trans "Kalem Sayısı" %}</span><b data-sum="count"></b></div></div>
+            <div class="sf-sum-row"><span>{% trans "Ödenen" %}</span><b data-sum="paid"></b></div>
+            <div class="sf-sum-row"><span>{% trans "Açık tutar" %}</span><b data-sum="open"></b></div>
+            <div class="sf-sum-note"><i class="fa-solid fa-lock"></i>{% trans "Fatura oluşturulduğunda hiçbir ödeme veya kasa hareketi oluşturulmaz." %}</div>
+        </div></div>
+    </div>
+</form>
+{% if not invoice.process_no %}<template id="invLineTemplate">{% include 'management/invoices/_line_row.html' with line=None locked=None %}</template>{% endif %}
+{% if is_new %}<template id="invSalesInitial">{% include 'management/invoices/_sales.html' %}</template>{% endif %}
+</div>
+
+<div class="modal fade kp-form-modal" id="invCustomer" tabindex="-1" aria-labelledby="invCustomerTitle" aria-hidden="true"><div class="modal-dialog modal-dialog-centered"><form class="modal-content" novalidate>
+    <div class="modal-header"><div class="kp-fm-icon" aria-hidden="true"><i class="fa-solid fa-user-plus"></i></div><div class="kp-fm-heading"><h5 class="modal-title" id="invCustomerTitle">{% trans "Yeni Müşteri" %}</h5><p class="kp-fm-subtitle">{% trans "Müşteri kaydedilir ve faturaya seçilir." %}</p></div>
+        <button type="button" class="kp-fm-close" data-bs-dismiss="modal" aria-label="{% trans "Kapat" %}"><i class="fa-solid fa-xmark"></i></button></div>
+    <div class="modal-body"><div class="alert alert-danger py-2" data-error hidden></div><div class="kp-fm-grid">
+        <div class="kp-fm-field"><label class="form-label kp-fm-required" for="cu_first">{% trans "Ad" %}</label><input class="form-control" id="cu_first" name="first_name" maxlength="100" required></div>
+        <div class="kp-fm-field"><label class="form-label kp-fm-required" for="cu_last">{% trans "Soyad" %}</label><input class="form-control" id="cu_last" name="last_name" maxlength="100" required></div>
+        <div class="kp-fm-field"><label class="form-label" for="cu_phone">{% trans "Telefon" %}</label><input class="form-control" id="cu_phone" name="phone" type="tel" maxlength="20"></div>
+        <div class="kp-fm-field"><label class="form-label" for="cu_email">{% trans "E-posta" %}</label><input class="form-control" id="cu_email" name="email" type="email" maxlength="254"></div>
+        <div class="kp-fm-field kp-fm-full"><label class="form-label" for="cu_address">{% trans "Sokak ve numara" %}</label><input class="form-control" id="cu_address" name="address" maxlength="255"></div>
+    </div></div>
+    <div class="modal-footer"><button type="button" class="btn kp-fm-btn-ghost" data-bs-dismiss="modal">{% trans "Vazgeç" %}</button><button class="btn kp-fm-btn-primary">{% trans "Kaydet" %}</button></div>
+</form></div></div>
+{% include 'management/invoices/_preview_modal.html' %}
+{% endblock body %}
+{% block footer %}{% include 'management/invoices/_config.html' %}<script src="{% static 'management/js/custom/invoice-form.js' %}?v=20261230a"></script>{% endblock footer %}

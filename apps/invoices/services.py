@@ -3,6 +3,7 @@ import uuid
 from datetime import timedelta
 from decimal import Decimal
 
+from django.conf import settings
 from django.core.exceptions import ValidationError
 from django.db import transaction
 from django.db.models import Sum
@@ -19,6 +20,7 @@ from apps.roles.decorators import MENU_BANK, has_menu
 from apps.stores.models import Stores
 
 SMALL_AMOUNT_LIMIT = Decimal('250')  # §33 UStDV: bu tutara kadar alıcı bilgisi gerekmez
+VAT_PERCENT = (settings.VAT_RATE * 100).normalize()
 PAYMENT_METHODS = {'CASH': 'CASH', 'CREDIT_CARD': 'CARD', 'TRANSFER': 'TRANSFER'}
 
 
@@ -78,21 +80,27 @@ def suggest_treatment(process, small_business):
     return TaxTreatment.STANDARD
 
 
+def customer_buyer(customer):
+    return {
+        'customer': customer, 'buyer_name': str(customer).strip()[:255],
+        'buyer_street': (customer.address or '')[:255],
+        'buyer_city': customer.city.name if customer.city else '', 'buyer_email': customer.email or ''}
+
+
+def supplier_buyer(supplier):
+    return {
+        'supplier': supplier, 'buyer_is_business': True, 'buyer_name': supplier.company_name or '',
+        'buyer_street': (supplier.company_address or '')[:255],
+        'buyer_postal_code': supplier.post_code or '',
+        'buyer_city': supplier.city.name if supplier.city else '', 'buyer_email': supplier.email or ''}
+
+
 def _buyer_fields(rows):
     customer = next((r.customer for r in rows if r.customer), None)
     if customer:
-        return {
-            'customer': customer, 'buyer_name': str(customer).strip()[:255],
-            'buyer_street': (customer.address or '')[:255],
-            'buyer_city': customer.city.name if customer.city else '', 'buyer_email': customer.email or ''}
+        return customer_buyer(customer)
     supplier = next((r.supplier for r in rows if r.supplier), None)
-    if supplier:
-        return {
-            'supplier': supplier, 'buyer_is_business': True, 'buyer_name': supplier.company_name or '',
-            'buyer_street': (supplier.company_address or '')[:255],
-            'buyer_postal_code': supplier.post_code or '',
-            'buyer_city': supplier.city.name if supplier.city else '', 'buyer_email': supplier.email or ''}
-    return {}
+    return supplier_buyer(supplier) if supplier else {}
 
 
 def _paid_for_sale(store, process_no, total):
@@ -253,6 +261,12 @@ def issue(invoice_id, store):
     if invoice.process_no:
         _mark_sale(invoice, invoice.number)
     return invoice
+
+
+@transaction.atomic
+def delete_draft(invoice_id, store):
+    """Satır kilitlenir: o sırada kesilen fatura taslak sanılıp silinemez."""
+    Invoice.objects.select_for_update().get(pk=invoice_id, store=store).delete()
 
 
 def _mark_sale(invoice, number):
