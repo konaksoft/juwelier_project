@@ -132,8 +132,6 @@ SIDEBAR = (
     Group('finans', _('Finans'), 'fa-solid fa-wallet', (
         Leaf('cashbox', _('Kasa Yönetimi'), 'fa-solid fa-vault', 'bank-management:index',
              menus(MENU_CASH), ('bank-management',)),
-        Leaf('openbanking', _('Açık Bankacılık'), 'fa-solid fa-building-columns', 'banking:index',
-             menus(MENU_BANK), ('banking',)),
         Leaf('invoices', _('Faturalar'), 'fa-solid fa-file-invoice-dollar', 'invoices:index',
              every(has_store, menus(MENU_BANK)), ('invoices',)),
     )),

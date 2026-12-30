@@ -35,7 +35,7 @@ class SidebarMenuTests(TwoStoreTestCase):
         self.assertEqual(menu['islemler'], ['retail', 'wholesale', 'operations'])
         self.assertEqual(menu['urun'], ['products', 'barcoded', 'unbarcoded', 'repairs', 'counts'])
         self.assertEqual(menu['cari'], ['customers', 'suppliers', 'customer_orders', 'custody'])
-        self.assertEqual(menu['finans'], ['cashbox', 'openbanking', 'invoices'])
+        self.assertEqual(menu['finans'], ['cashbox', 'invoices'])
         self.assertEqual(menu['magaza'], ['store_settings', 'store_transfers', 'workshops'])
         self.assertEqual(menu['ayarlar'], ['supports'])
 
