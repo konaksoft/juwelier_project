@@ -3,7 +3,7 @@
 {% load static %}
 {% block header %}
     <link href="{% static 'management/css/kp-pos-shell.css' %}?v=20261214b" rel="stylesheet" type="text/css"/>
-    <link href="{% static 'management/css/wholesale.css' %}?v=20261230d" rel="stylesheet" type="text/css"/>
+    <link href="{% static 'management/css/wholesale.css' %}?v=20261230h" rel="stylesheet" type="text/css"/>
 {% endblock header %}
 
 {% block body %}
@@ -11,34 +11,186 @@
     <div class="fi-shell">
         {% include 'management/transactions_board/_pos_icon_rail.html' %}
         <div class="fi-shell-main">
-            <div class="ws">
-                <section class="ws-side" aria-label="{% trans "Tedarikçiler" %}">
-                    <div class="ws-row between">
-                        <h2>{% trans "Tedarikçiler" %}</h2>
-                        {% if request.user|menu_allowed:'ABC1011D' %}
-                            <button type="button" class="ws-btn small" id="wsNewSupplier">{% trans "Yeni tedarikçi" %}</button>
-                        {% endif %}
+<div class="toptan-container ws-root">
+    <nav class="tw-crumb" aria-label="{% trans "Sayfa yolu" %}">
+        <span class="tw-crumb-root">{% trans "Toptan İşlem" %}</span>
+        <i class="fa-solid fa-chevron-right tw-crumb-sep" aria-hidden="true"></i>
+        <span class="tw-crumb-cur" id="twCrumbSupplier">{% trans "Tedarikçi seçin" %}</span>
+    </nav>
+    <header class="tw-pagehead" id="twPageHead">
+        <div class="tw-ph-id">
+            <div class="tw-ph-titlerow">
+                <h1 class="tw-ph-name" id="twSupplierName">{% trans "Tedarikçi seçilmedi" %}</h1>
+                <span class="tw-ph-status" id="twSupplierStatus" hidden>
+                    <i class="fa-solid fa-circle-check"></i> {% trans "Aktif Tedarikçi" %}
+                </span>
+            </div>
+            <div class="tw-ph-meta" id="twSupplierMeta"></div>
+        </div>
+        <div class="tw-picker" id="twSupplierPickerBar">
+            <i class="fa-solid fa-magnifying-glass tw-picker-ic" aria-hidden="true"></i>
+            <div class="tw-picker-field" id="twPickerField"><div class="ws-takip-supplier tw-select-home" id="twSelectHome"><select id="balance_supplier_select" class="form-select w-100"></select></div></div>
+        </div>
+        <div class="tw-ph-actions">
+            <button type="button" class="tw-btn-ghost" id="twEditCariBtn" disabled title="{% trans "Tedarikçi kartını / cari bilgilerini düzenle" %}">
+                <i class="fa-solid fa-pen-to-square"></i> {% trans "Cari Düzenle" %}
+            </button>
+            <button type="button" class="tw-btn-ghost tw-btn-icon" id="twVirmanBtn" title="{% trans "Toptancılar Arası Virman — cari borç/alacağı başka bir toptancıya devret" %}">
+                <i class="fa-solid fa-arrow-right-arrow-left"></i>
+            </button>
+            {% if request.user|menu_allowed:'ABC1011D' %}
+            <button type="button" class="tw-btn-ghost tw-btn-icon" id="wsNewSupplier" title="{% trans "Yeni tedarikçi" %}" aria-label="{% trans "Yeni tedarikçi" %}">
+                <i class="fa-solid fa-user-plus"></i>
+            </button>
+            {% endif %}
+            <div class="tw-cta-split">
+                <button type="button" class="tw-cta" id="twNewTxBtn" disabled>
+                    <i class="fa-solid fa-plus"></i> {% trans "Yeni Toptan İşlem" %}
+                </button>
+                <button type="button" class="tw-cta-caret" id="twNewTxCaret" disabled aria-expanded="false" aria-haspopup="true" title="{% trans "İşlem türü seçerek başla" %}">
+                    <i class="fa-solid fa-chevron-down"></i>
+                </button>
+                <div class="tw-cta-menu" id="twNewTxMenu" role="menu"></div>
+            </div>
+        </div>
+    </header>
+    <div class="row height-total-right">
+        <div class="col-md-12 col-12">
+            <div class="retail-card summary supplier-summary" id="supplierGate">
+                <div class="tw-cari-grid">
+                    <div class="tw-cari-hero" id="wsCariPanoHead">
+                        <div class="tw-hero-head">
+                            <span id="wsCariPanoTitle" class="tw-hero-title">{% trans "Güncel Cari Durumu" %}</span>
+                            <span id="wsCariPanoSub" class="tw-hero-sub">{% trans "Tedarikçi seçildiğinde bakiye gösterilir" %}</span>
+                            <button type="button" id="kpwCariRefreshBtn" class="tw-hero-refresh" title="{% trans "Bakiyeyi yenile" %}" aria-label="{% trans "Bakiyeyi yenile" %}">
+                                <i class="fa-solid fa-rotate"></i>
+                            </button>
+                        </div>
+                        <div class="tw-hero-body">
+                            <div class="tw-hero-main">
+                                <span class="tw-hero-k">{% trans "GÜNCEL CARİ" %}</span>
+                                <span class="tw-hero-v" id="twHeroValue">—</span>
+                                <span class="tw-hero-dir" id="twHeroDir">{% trans "TEDARİKÇİ SEÇİN" %}</span>
+                            </div>
+                            <div class="tw-hero-side">
+                                <span class="tw-hero-k">{% trans "DURUM" %}</span>
+                                <span class="tw-hero-state" id="twHeroState">—</span>
+                                <span class="tw-hero-note" id="twHeroNote"></span>
+                            </div>
+                            <div class="tw-hero-tools">
+                                <button type="button" id="wsCariDuzeltBtn" disabled class="tw-hero-fixbtn" title="{% trans "Cari bakiyeyi düzelt / sıfırla (Cari Düzeltme)" %}">
+                                    <i class="fa-solid fa-sliders"></i> {% trans "Cari Düzelt" %}
+                                </button>
+                            </div>
+                        </div>
                     </div>
-                    <input type="search" id="wsSupplierSearch" placeholder="{% trans "Tedarikçi ara" %}"
-                           aria-label="{% trans "Tedarikçi ara" %}" autocomplete="off">
-                    <ul class="ws-list" id="wsSuppliers"></ul>
-                </section>
-                <main class="ws-main" id="wsMain"><p class="ws-empty">{% trans "Yükleniyor…" %}</p></main>
+                    <div id="wsCariPanel" class="tw-cur-strip ws-cari-panel">
+                    </div>
+                </div>
+                <div id="balancePlaceholder" class="ws-supplier-empty-state mt-2">
+                    <i class="fa-solid fa-id-badge ws-supplier-empty-icon"></i>
+                    <div class="ws-supplier-empty-title">
+                        {% trans "Toptan işlem yapmak için önce tedarikçi seçin" %}
+                    </div>
+                    <div class="ws-supplier-empty-sub">
+                        {% trans "Tedarikçi seçtikten sonra bakiye, son işlemler ve yeni fiş işlemleri burada görünecek." %}
+                    </div>
+                </div>
             </div>
         </div>
     </div>
-    <dialog class="ws-dialog" id="wsDialog"></dialog>
+    <div class="row mt-3">
+        <div class="col-md-12 col-12">
+            <div class="retail-card summary tw-tx-card" id="recentMovementsCard">
+                <div class="tw-toolbar">
+                    <div class="tw-search">
+                        <i class="fa-solid fa-magnifying-glass"></i>
+                        <input type="text" id="kpwSearchInput" placeholder="{% trans "Fiş, ürün veya açıklama ara..." %}" autocomplete="off" spellcheck="false" aria-label="{% trans "Fiş, ürün veya açıklama ara" %}">
+                        <button type="button" class="tw-search-x" id="twSearchClear" title="{% trans "Aramayı temizle" %}" aria-label="{% trans "Aramayı temizle" %}" style="display:none;">
+                            <i class="fa-solid fa-xmark"></i>
+                        </button>
+                    </div>
+                    <div class="tw-pills" id="kpwFilterPills" role="tablist">
+                        <button type="button" class="tw-pill is-active" data-kpwf="all">{% trans "Tümü" %}</button>
+                        <button type="button" class="tw-pill is-buy" data-kpwf="alis">{% trans "Alış" %}</button>
+                        <button type="button" class="tw-pill is-sell" data-kpwf="satis">{% trans "Satış" %}</button>
+                        <button type="button" class="tw-pill is-cari" data-kpwf="cari">{% trans "Cari İşlem" %}</button>
+                        <button type="button" class="tw-pill is-bind" data-kpwf="bagla">{% trans "Açıkta Bağlama" %}</button>
+                        <button type="button" class="tw-pill is-return" data-kpwf="iade">{% trans "Tedarikçiye İade" %}</button>
+                        <button type="button" class="tw-pill is-wm" data-kpwf="wm">{% trans "İşçilik / Hizmet" %}</button>
+                    </div>
+                    <div class="tw-tools">
+                        <span class="tw-daterange" id="kpwDateBar">
+                            <i class="fa-solid fa-calendar-days"></i>
+                            <span class="tw-daterange-lbl">{% trans "Tarih Aralığı" %}</span>
+                            <input type="date" id="kpwDateFrom" aria-label="{% trans "Başlangıç tarihi" %}">
+                            <span class="tw-daterange-dash">–</span>
+                            <input type="date" id="kpwDateTo" aria-label="{% trans "Bitiş tarihi" %}">
+                        </span>
+                        <button type="button" class="tw-tool-btn" id="kpwSearchBtn">
+                            <i class="fa-solid fa-filter"></i> {% trans "Filtrele" %}
+                        </button>
+                        <button type="button" class="tw-tool-btn" id="kpwDateClear">
+                            <i class="fa-solid fa-filter-circle-xmark"></i> {% trans "Filtreleri Temizle" %}
+                        </button>
+                        <button type="button" class="tw-tool-btn is-excel" id="kpwExcelBtn">
+                            <i class="fa-solid fa-file-excel"></i> {% trans "Excel" %}
+                        </button>
+                    </div>
+                </div>
+                <div class="tw-tx-head">
+                    <h5 class="tw-tx-title">{% trans "Toptan İşlemler" %}</h5>
+                    <span class="tw-tx-count" id="recentMovementsCount">—</span>
+                    <a href="#" id="kpwAllTxLink" class="tw-tx-all">{% trans "Tüm İşlemleri Görüntüle" %}</a>
+                </div>
+                <div class="ws-recent-empty py-3" id="recentMovementsEmpty">
+                    <i class="fa-solid fa-clock-rotate-left"></i>
+                    <span>{% trans "Tedarikçi seçildiğinde son hareketler burada görüntülenir." %}</span>
+                </div>
+                <div id="recentMovementsTableWrap" style="display:none;">
+                    <div id="recentFisList" class="ws-fis-list"></div>
+                    <div class="tw-nomatch" id="twNoMatch" style="display:none;">
+                        <i class="fa-solid fa-magnifying-glass-minus"></i>
+                        <span>{% trans "Süzgeçlerle eşleşen işlem bulunamadı." %}</span>
+                    </div>
+                </div>
+                <button type="button" class="tw-tool-btn tw-more-rows" id="wsMore" hidden><i class="fa-solid fa-chevron-down"></i> {% trans "Daha fazla göster" %}</button>
+                <div class="tw-period" id="twPeriodSummary" style="display:none;">
+                    <span class="tw-period-lbl">
+                        <i class="fa-solid fa-chart-simple"></i> {% trans "Seçili Dönem Özeti" %}
+                        <em id="twPeriodRange"></em>
+                    </span>
+                    <span class="tw-period-cell is-buy">
+                        <span class="k">{% trans "Aldıklarımız" %}</span><span class="v" id="twPeriodBuy">—</span>
+                    </span>
+                    <span class="tw-period-cell is-sell">
+                        <span class="k">{% trans "Verdiklerimiz" %}</span><span class="v" id="twPeriodSell">—</span>
+                    </span>
+                    <span class="tw-period-cell is-cari">
+                        <span class="k">{% trans "Cari İşlem" %}</span><span class="v" id="twPeriodCari">—</span>
+                    </span>
+                    <span class="tw-period-cell is-net">
+                        <span class="k">{% trans "Dönem Net" %}</span><span class="v" id="twPeriodNet">—</span>
+                    </span>
+                    <span class="tw-period-void" id="twPeriodVoid" style="display:none;"></span>
+                    <button type="button" class="tw-period-btn" id="twPeriodReport">
+                        <i class="fa-solid fa-file-arrow-down"></i> {% trans "Detaylı Rapor" %}
+                    </button>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+        </div>
+    </div>
+    {% include 'management/transactions_board/_wholesale_workspace.html' %}
+    {% include 'management/transactions_board/_wholesale_modals.html' %}
 {% endblock body %}
 
 {% block footer %}
-    {{ ws_kinds|json_script:"wsKinds" }}
-    {{ ws_statuses|json_script:"wsStatuses" }}
     <script>
         window.WS_CONFIG = {
             csrf: "{{ csrf_token }}",
-            zero: "00000000-0000-0000-0000-000000000000",
-            kinds: JSON.parse(document.getElementById('wsKinds').textContent),
-            statuses: JSON.parse(document.getElementById('wsStatuses').textContent),
             urls: {
                 state: "{% url 'process:ws-state' %}",
                 products: "{% url 'process:ws-products' %}",
@@ -48,160 +200,299 @@
                 receipt: "{% url 'process:ws-receipt' '00000000-0000-0000-0000-000000000000' %}",
                 print: "{% url 'process:ws-print' '00000000-0000-0000-0000-000000000000' %}",
                 action: "{% url 'process:ws-action' '__name__' %}",
-                supplierAdd: "{% url 'suppliers:add' %}"
+                supplierAdd: "{% url 'suppliers:add' %}",
+                supplier: "{% url 'suppliers:detail' '00000000-0000-0000-0000-000000000000' %}",
+                report: "{% url 'suppliers:download-report' '00000000-0000-0000-0000-000000000000' %}"
             },
             t: {
-                account: "{% tjs "Kasa" %}",
-                addCash: "{% tjs "Fişe ekle" %}",
-                addIn: "{% tjs "Alışı fişe ekle" %}",
-                addOut: "{% tjs "Satışı fişe ekle" %}",
-                addReturn: "{% tjs "İadeyi fişe ekle" %}",
-                adjust: "{% tjs "Cari Düzelt" %}",
-                adjustHint: "{% tjs "Bakiyeyi yazdığınız değere getirir. Kasa ve stok değişmez." %}",
-                after: "{% tjs "Yeni bakiye" %}",
-                all: "{% tjs "Tümü" %}",
-                allSuppliers: "{% tjs "Tüm tedarikçiler" %}",
-                amount: "{% tjs "Tutar" %}",
-                back: "{% tjs "Vazgeç" %}",
-                backToList: "{% tjs "Listeye dön" %}",
-                balance: "{% tjs "Bakiye" %}",
-                balancePart: "{% tjs "Kapanacak bakiye" %}",
-                loading: "{% tjs "Yükleniyor..." %}",
-                before: "{% tjs "Önceki bakiye" %}",
-                bind: "{% tjs "Bağla" %}",
-                bindGive: "{% tjs "Alacağımıza yazılacak" %}",
-                bindPrice: "{% tjs "Fiyatı bağla" %}",
-                bindPriceHint: "{% tjs "Satırın has karşılığını bugünkü kurla not eder. Cari bakiye değişmez." %}",
-                bindTake: "{% tjs "Borcumuza yazılacak" %}",
-                binding: "{% tjs "Açıkta Bağla" %}",
-                bindingHint: "{% tjs "Ürün ve kasa hareketi olmadan iki birimi kurdan bağlar." %}",
-                bound: "{% tjs "Bağlama kaydedildi." %}",
-                boundFor: "{% tjs "Bağlanan karşılık" %}",
-                bracelet: "{% tjs "Bilezik" %}",
-                byGram: "{% tjs "Gramla" %}",
-                byPiece: "{% tjs "Adetle" %}",
-                cancelAsk: "{% tjs "Fişin stok, kasa ve cari hareketleri geri alınacak. İptal edilsin mi?" %}",
-                cancelReceipt: "{% tjs "Fişi iptal et" %}",
-                canceled: "{% tjs "İptal edildi" %}",
-                cashAmount: "{% tjs "Kasa tutarı" %}",
-                cashCurrency: "{% tjs "Para birimi" %}",
-                chooseSupplier: "{% tjs "Tedarikçi seçin" %}",
-                chooseSupplierFirst: "{% tjs "Önce fişte tedarikçi seçin." %}",
-                close: "{% tjs "Kapat" %}",
-                collect: "{% tjs "Tahsilat Al" %}",
-                collectNow: "{% tjs "Karşılığını şimdi tahsil et" %}",
-                collected: "{% tjs "Tahsilat kaydedildi." %}",
-                company: "{% tjs "Firma adı" %}",
-                complete: "{% tjs "İşlemi tamamla" %}",
-                completed: "{% tjs "İşlem tamamlandı." %}",
-                convert: "{% tjs "Borç / Alacak Çevir" %}",
-                convertFrom: "{% tjs "Çevrilecek bakiye" %}",
-                convertTo: "{% tjs "Yeni birim" %}",
-                converted: "{% tjs "Bakiye çevrildi." %}",
-                counterCurrency: "{% tjs "Karşılık para birimi" %}",
-                currentBalance: "{% tjs "Şu anki bakiye" %}",
-                date: "{% tjs "Tarih" %}",
-                direction: "{% tjs "Yön" %}",
-                discard: "{% tjs "Taslağı sil" %}",
-                discardAsk: "{% tjs "Fişteki satırlar silinecek. Taslak silinsin mi?" %}",
-                drafts: "{% tjs "Açık taslaklar" %}",
-                effect: "{% tjs "Cari etki" %}",
-                emptySlip: "{% tjs "Henüz satır yok." %}",
-                entryMode: "{% tjs "Giriş şekli" %}",
-                equals: "{% tjs "Karşılığı" %}",
-                excel: "{% tjs "Excel indir" %}",
-                factor: "{% tjs "0,995 saflık çarpanı" %}",
-                expired: "{% tjs "Oturumunuz kapandı. Sayfayı yenileyip tekrar giriş yapın." %}",
-                failed: "{% tjs "İşlem yapılamadı. Lütfen tekrar deneyin." %}",
-                firstName: "{% tjs "Yetkili adı" %}",
-                from: "{% tjs "Başlangıç" %}",
-                given: "{% tjs "Verdiklerimiz" %}",
-                gram: "{% tjs "Gram" %}",
-                gramEach: "{% tjs "Adet başı gram" %}",
-                has: "{% tjs "HAS" %}",
-                karat: "{% tjs "Ayar" %}",
-                karatUnit: "{% tjs "ayar" %}",
-                kind: "{% tjs "İşlem türü" %}",
-                laborHas: "{% tjs "İşçilik hası" %}",
-                laborMileage: "{% tjs "İşçilik milyemi" %}",
-                lastName: "{% tjs "Yetkili soyadı" %}",
-                lineNote: "{% tjs "Satır notu" %}",
-                loading: "{% tjs "Yükleniyor…" %}",
-                mileage: "{% tjs "Milyem" %}",
-                more: "{% tjs "Daha fazla göster" %}",
-                name: "{% tjs "Ad" %}",
-                net: "{% tjs "Net" %}",
-                newBalance: "{% tjs "Yeni bakiye" %}",
-                newDeal: "{% tjs "İşlem Yap" %}",
-                newSupplier: "{% tjs "Yeni tedarikçi" %}",
-                noAccount: "{% tjs "Bu para biriminde kasa yok" %}",
-                noBalance: "{% tjs "Bakiye yok" %}",
-                noProduct: "{% tjs "Ürün bulunamadı." %}",
-                noRows: "{% tjs "Bu süzgece uyan işlem yok." %}",
-                noSupplier: "{% tjs "Tedarikçi bulunamadı." %}",
-                noSupplierYet: "{% tjs "Tedarikçi seçilmedi" %}",
-                note: "{% tjs "Not" %}",
-                nothingToReturn: "{% tjs "Bu tedarikçiden iade edilebilecek alış yok." %}",
-                nothingToSettle: "{% tjs "Kapatılacak bakiye yok." %}",
-                ok: "{% tjs "Tamam" %}",
-                other: "{% tjs "Para ve çevirme" %}",
-                paid: "{% tjs "Ödeme kaydedildi." %}",
-                pay: "{% tjs "Ödeme Yap" %}",
-                payNow: "{% tjs "Karşılığını şimdi öde" %}",
-                pcs: "{% tjs "adet" %}",
-                perGram: "{% tjs "Gram fiyatı" %}",
-                perKilo: "{% tjs "Kilo fiyatı" %}",
-                phone: "{% tjs "Telefon" %}",
-                piece: "{% tjs "Adet" %}",
-                poolHint: "{% tjs "Gramla alınan mal, seçilen ayarın ya da adın havuzuna eklenir." %}",
-                poolKind: "{% tjs "Ürün türü" %}",
-                pricedIn: "{% tjs "Cariye işlenecek birim" %}",
-                print: "{% tjs "Yazdır" %}",
-                productHint: "{% tjs "Ad, kategori ya da barkod" %}",
-                productSearch: "{% tjs "Ürün ara" %}",
-                rate: "{% tjs "Kur" %}",
-                rateUnit: "{% tjs "Kur birimi" %}",
-                reason: "{% tjs "Neden" %}",
-                received: "{% tjs "Aldıklarımız" %}",
-                remove: "{% tjs "Sil" %}",
-                returnFrom: "{% tjs "İade edilecek alış" %}",
-                returnHint: "{% tjs "İade, alıştaki has ve fiyat oranıyla yazılır." %}",
-                returnQuantity: "{% tjs "İade miktarı" %}",
-                save: "{% tjs "Kaydet" %}",
-                saved: "{% tjs "Kaydedildi." %}",
-                scrap: "{% tjs "Hurda" %}",
-                search: "{% tjs "Ara" %}",
-                searchHint: "{% tjs "Fiş no, ürün, tedarikçi, not" %}",
-                settleHint: "{% tjs "Tutar, fişin sonundaki bakiyeden düşer." %}",
-                side: "{% tjs "Yön" %}",
-                slip: "{% tjs "Fiş" %}",
-                status: "{% tjs "Durum" %}",
-                supplier: "{% tjs "Tedarikçi" %}",
-                tabCash: "{% tjs "Nakit / Döviz" %}",
-                tabIn: "{% tjs "Mal Aldık" %}",
-                tabOut: "{% tjs "Mal Verdik" %}",
-                tabPool: "{% tjs "Hurda / Bilezik Al" %}",
-                tabReturn: "{% tjs "İade Et" %}",
-                tabSettle: "{% tjs "Bakiye Kapat" %}",
-                targetSupplier: "{% tjs "Hedef tedarikçi" %}",
-                theyOwe: "{% tjs "Alacağımız" %}",
-                to: "{% tjs "Bitiş" %}",
-                total: "{% tjs "Toplam" %}",
-                totalPrice: "{% tjs "Toplam fiyat" %}",
-                transfer: "{% tjs "Aktar" %}",
-                transferred: "{% tjs "Bakiye aktarıldı." %}",
-                unbindPrice: "{% tjs "Bağlamayı kaldır" %}",
-                unit: "{% tjs "Birim" %}",
-                unitHas: "{% tjs "Birim has" %}",
-                virman: "{% tjs "Virman" %}",
-                virmanHint: "{% tjs "Bakiyeyi çevirmeden başka tedarikçiye aktarır." %}",
-                weGive: "{% tjs "Para verdik" %}",
-                weOwe: "{% tjs "Borcumuz" %}",
-                weTake: "{% tjs "Para aldık" %}",
-                willCollect: "{% tjs "Kasaya para girecek." %}",
-                willPay: "{% tjs "Kasadan para çıkacak." %}",
+                "+{n} para birimi": "{% tjs "+{n} para birimi" %}",
+                "ALACAK": "{% tjs "ALACAK" %}",
+                "ALACAKLIYIZ": "{% tjs "ALACAKLIYIZ" %}",
+                "ALDIĞIMIZ": "{% tjs "ALDIĞIMIZ" %}",
+                "Adet girin.": "{% tjs "Adet girin." %}",
+                "Aktif": "{% tjs "Aktif" %}",
+                "Alacak": "{% tjs "Alacak" %}",
+                "Alacak Arttı": "{% tjs "Alacak Arttı" %}",
+                "Alacak Azaldı": "{% tjs "Alacak Azaldı" %}",
+                "Alacak Bakiyesi": "{% tjs "Alacak Bakiyesi" %}",
+                "Alacak artırır": "{% tjs "Alacak artırır" %}",
+                "Alacaklıyız": "{% tjs "Alacaklıyız" %}",
+                "Aldık": "{% tjs "Aldık" %}",
+                "Altın ayarını seçin.": "{% tjs "Altın ayarını seçin." %}",
+                "Alış": "{% tjs "Alış" %}",
+                "Ayar ve gram girin": "{% tjs "Ayar ve gram girin" %}",
+                "Açık Taslaklar": "{% tjs "Açık Taslaklar" %}",
+                "Açık bakiye": "{% tjs "Açık bakiye" %}",
+                "Açık bakiye yok": "{% tjs "Açık bakiye yok" %}",
+                "Açık borç": "{% tjs "Açık borç" %}",
+                "Açık borç/alacak bakiyesi yok.": "{% tjs "Açık borç/alacak bakiyesi yok." %}",
+                "Açıklama": "{% tjs "Açıklama" %}",
+                "Açıkta Bağlama": "{% tjs "Açıkta Bağlama" %}",
+                "Açıkta bağlama ve borç/alacak çevirme işlemleri": "{% tjs "Açıkta bağlama ve borç/alacak çevirme işlemleri" %}",
+                "BAKİYE VAR": "{% tjs "BAKİYE VAR" %}",
+                "BAKİYE YOK": "{% tjs "BAKİYE YOK" %}",
+                "BORÇ": "{% tjs "BORÇ" %}",
+                "BORÇLUYUZ": "{% tjs "BORÇLUYUZ" %}",
+                "Bakiye dengede": "{% tjs "Bakiye dengede" %}",
+                "Bakiye kaydı bulunmuyor.": "{% tjs "Bakiye kaydı bulunmuyor." %}",
+                "Bakiye yok": "{% tjs "Bakiye yok" %}",
+                "Barkodlu Ürünler": "{% tjs "Barkodlu Ürünler" %}",
+                "Barkodsuz Ürünler": "{% tjs "Barkodsuz Ürünler" %}",
+                "Bağlanan": "{% tjs "Bağlanan" %}",
+                "Bilezik": "{% tjs "Bilezik" %}",
+                "Birden çok hurda ya da bilezik kalemini birlikte alın": "{% tjs "Birden çok hurda ya da bilezik kalemini birlikte alın" %}",
+                "Birim": "{% tjs "Birim" %}",
+                "Birim Fiyat": "{% tjs "Birim Fiyat" %}",
+                "Borcumuz artar / alacağımız azalır": "{% tjs "Borcumuz artar / alacağımız azalır" %}",
+                "Borcumuz azalır / alacağımız artar": "{% tjs "Borcumuz azalır / alacağımız artar" %}",
+                "Borç": "{% tjs "Borç" %}",
+                "Borç Arttı": "{% tjs "Borç Arttı" %}",
+                "Borç Azaldı": "{% tjs "Borç Azaldı" %}",
+                "Borç Bakiyesi": "{% tjs "Borç Bakiyesi" %}",
+                "Borç artar / alacak azalır": "{% tjs "Borç artar / alacak azalır" %}",
+                "Borç artırır": "{% tjs "Borç artırır" %}",
+                "Borç azalır / alacak artar": "{% tjs "Borç azalır / alacak artar" %}",
+                "Borçluyuz": "{% tjs "Borçluyuz" %}",
+                "Bu carinin devredilebilir bakiyesi yok.": "{% tjs "Bu carinin devredilebilir bakiyesi yok." %}",
+                "Bu cariye ait virman hareketi bulunmuyor.": "{% tjs "Bu cariye ait virman hareketi bulunmuyor." %}",
+                "Bu fiş kasaya hareket yazmadı.": "{% tjs "Bu fiş kasaya hareket yazmadı." %}",
+                "Bu fişe bağlı hareket kaydı bulunamadı.": "{% tjs "Bu fişe bağlı hareket kaydı bulunamadı." %}",
+                "Bu fişte ödeme kaydı yok (cariye işlendi).": "{% tjs "Bu fişte ödeme kaydı yok (cariye işlendi)." %}",
+                "Bu fişteki satırlar henüz tamamlanmadı. Kaldığınız yerden devam edebilir ya da taslağı iptal edip yeni fiş açabilirsiniz.": "{% tjs "Bu fişteki satırlar henüz tamamlanmadı. Kaldığınız yerden devam edebilir ya da taslağı iptal edip yeni fiş açabilirsiniz." %}",
+                "Bu işlem için yetkiniz yok.": "{% tjs "Bu işlem için yetkiniz yok." %}",
+                "Bu işlem {at} tarihinde {who} tarafından oluşturuldu.": "{% tjs "Bu işlem {at} tarihinde {who} tarafından oluşturuldu." %}",
+                "Bu işlemde aldığımız kalem yok.": "{% tjs "Bu işlemde aldığımız kalem yok." %}",
+                "Bu işlemde verdiğimiz kalem yok.": "{% tjs "Bu işlemde verdiğimiz kalem yok." %}",
+                "Bu para biriminde kasa yok": "{% tjs "Bu para biriminde kasa yok" %}",
+                "Bu İşlem": "{% tjs "Bu İşlem" %}",
+                "Bu İşlemin Etkisi": "{% tjs "Bu İşlemin Etkisi" %}",
+                "Cari Bakiyesi": "{% tjs "Cari Bakiyesi" %}",
+                "Cari Etkisi": "{% tjs "Cari Etkisi" %}",
+                "Cari Sonuç": "{% tjs "Cari Sonuç" %}",
+                "Cari alacağınızı kasaya kısmen veya tamamen tahsil edebilirsiniz.": "{% tjs "Cari alacağınızı kasaya kısmen veya tamamen tahsil edebilirsiniz." %}",
+                "Cari açık": "{% tjs "Cari açık" %}",
+                "Cari borcunuzu kasadan kısmen veya tamamen ödeyebilirsiniz.": "{% tjs "Cari borcunuzu kasadan kısmen veya tamamen ödeyebilirsiniz." %}",
+                "Cari borç/alacak işlemleri": "{% tjs "Cari borç/alacak işlemleri" %}",
+                "Cari değişmedi": "{% tjs "Cari değişmedi" %}",
+                "Cari değişmez": "{% tjs "Cari değişmez" %}",
+                "Cari kapalı": "{% tjs "Cari kapalı" %}",
+                "Cari İşlem": "{% tjs "Cari İşlem" %}",
+                "Cari İşlemler": "{% tjs "Cari İşlemler" %}",
+                "Cariye işlenecek": "{% tjs "Cariye işlenecek" %}",
+                "DENGE": "{% tjs "DENGE" %}",
+                "DENGEDE": "{% tjs "DENGEDE" %}",
+                "Denge": "{% tjs "Denge" %}",
+                "Dengede": "{% tjs "Dengede" %}",
+                "Detay": "{% tjs "Detay" %}",
+                "Detaylı Görüntüle": "{% tjs "Detaylı Görüntüle" %}",
+                "Değişim": "{% tjs "Değişim" %}",
+                "Diğer Dövizler": "{% tjs "Diğer Dövizler" %}",
+                "Durum": "{% tjs "Durum" %}",
+                "Döviz": "{% tjs "Döviz" %}",
+                "Fiş": "{% tjs "Fiş" %}",
+                "Fiş No": "{% tjs "Fiş No" %}",
+                "Fiş Sonrası Cari": "{% tjs "Fiş Sonrası Cari" %}",
+                "Fiş Tamamlanamadı": "{% tjs "Fiş Tamamlanamadı" %}",
+                "Fiş Tarihi": "{% tjs "Fiş Tarihi" %}",
+                "Fiş iptal edildi.": "{% tjs "Fiş iptal edildi." %}",
+                "Fiş içindeki işlemleri aç/kapat": "{% tjs "Fiş içindeki işlemleri aç/kapat" %}",
+                "Fiş sonrası": "{% tjs "Fiş sonrası" %}",
+                "Fiş sonrası bakiye": "{% tjs "Fiş sonrası bakiye" %}",
+                "Fiş temizlensin mi?": "{% tjs "Fiş temizlensin mi?" %}",
+                "Fiş tutarı tedarikçi cari bakiyesine bırakılacak.": "{% tjs "Fiş tutarı tedarikçi cari bakiyesine bırakılacak." %}",
+                "Fiş Öncesi Cari": "{% tjs "Fiş Öncesi Cari" %}",
+                "Fiş Özeti": "{% tjs "Fiş Özeti" %}",
+                "Fiş İçindeki İşlemler": "{% tjs "Fiş İçindeki İşlemler" %}",
+                "Fişe Devam Et": "{% tjs "Fişe Devam Et" %}",
+                "Fişe satır ekleyince aktif olur": "{% tjs "Fişe satır ekleyince aktif olur" %}",
+                "Fişi Temizle": "{% tjs "Fişi Temizle" %}",
+                "Fişi yazdır": "{% tjs "Fişi yazdır" %}",
+                "Fişin sonunda açık bakiye kalmıyor.": "{% tjs "Fişin sonunda açık bakiye kalmıyor." %}",
+                "Fişteki satırlar silinir ve yeni boş bir fiş başlar.": "{% tjs "Fişteki satırlar silinir ve yeni boş bir fiş başlar." %}",
+                "FİŞ": "{% tjs "FİŞ" %}",
+                "Gram girin.": "{% tjs "Gram girin." %}",
+                "HAS": "{% tjs "HAS" %}",
+                "HAS bakiyesi değişmez": "{% tjs "HAS bakiyesi değişmez" %}",
+                "Has": "{% tjs "Has" %}",
+                "Hedef": "{% tjs "Hedef" %}",
+                "Hurda Alımı": "{% tjs "Hurda Alımı" %}",
+                "Hurda Havuzları": "{% tjs "Hurda Havuzları" %}",
+                "Hızlı detayı aç/kapat": "{% tjs "Hızlı detayı aç/kapat" %}",
+                "Kalan": "{% tjs "Kalan" %}",
+                "Kalan Cari Borç": "{% tjs "Kalan Cari Borç" %}",
+                "Kalem": "{% tjs "Kalem" %}",
+                "Kalem yok.": "{% tjs "Kalem yok." %}",
+                "Kalemi sil": "{% tjs "Kalemi sil" %}",
+                "Kapanacak Borç": "{% tjs "Kapanacak Borç" %}",
+                "Kapatılacak {cur}": "{% tjs "Kapatılacak {cur}" %}",
+                "Karışık İşlem": "{% tjs "Karışık İşlem" %}",
+                "Karşılık Değer": "{% tjs "Karşılık Değer" %}",
+                "Karşılığı": "{% tjs "Karşılığı" %}",
+                "Karşılığı Bağla": "{% tjs "Karşılığı Bağla" %}",
+                "Karşılığını şimdi tahsil et": "{% tjs "Karşılığını şimdi tahsil et" %}",
+                "Karşılığını şimdi öde": "{% tjs "Karşılığını şimdi öde" %}",
+                "Kasa": "{% tjs "Kasa" %}",
+                "Kasa bakiyesi": "{% tjs "Kasa bakiyesi" %}",
+                "Kasa hareketi oluşmaz.": "{% tjs "Kasa hareketi oluşmaz." %}",
+                "Kasa seçilince gelir": "{% tjs "Kasa seçilince gelir" %}",
+                "Kasa Çıkışı": "{% tjs "Kasa Çıkışı" %}",
+                "Kasada yeterli bakiye yok.": "{% tjs "Kasada yeterli bakiye yok." %}",
+                "Kasadan Öde": "{% tjs "Kasadan Öde" %}",
+                "Kasadan ödeme ya da kasaya tahsilat": "{% tjs "Kasadan ödeme ya da kasaya tahsilat" %}",
+                "Kasaya Tahsil Et": "{% tjs "Kasaya Tahsil Et" %}",
+                "Kaydedildi.": "{% tjs "Kaydedildi." %}",
+                "Kaynak": "{% tjs "Kaynak" %}",
+                "Kaynak cari seçtiğinizde devredilebilir bakiyeler listelenir.": "{% tjs "Kaynak cari seçtiğinizde devredilebilir bakiyeler listelenir." %}",
+                "Kur": "{% tjs "Kur" %}",
+                "Kur, canlı kurdan %10’dan fazla farklı.": "{% tjs "Kur, canlı kurdan %10’dan fazla farklı." %}",
+                "Kısmi ödeme yapıldı": "{% tjs "Kısmi ödeme yapıldı" %}",
+                "Liste boş — soldan kalem ekleyin.": "{% tjs "Liste boş — soldan kalem ekleyin." %}",
+                "Listeyi Fişe Aktar": "{% tjs "Listeyi Fişe Aktar" %}",
+                "Listeyi Fişe Aktar ({n} kalem)": "{% tjs "Listeyi Fişe Aktar ({n} kalem)" %}",
+                "Mal Aldık": "{% tjs "Mal Aldık" %}",
+                "Mal Verdik": "{% tjs "Mal Verdik" %}",
+                "Metal HAS": "{% tjs "Metal HAS" %}",
+                "Mevcut Alacak": "{% tjs "Mevcut Alacak" %}",
+                "Mevcut Bakiye": "{% tjs "Mevcut Bakiye" %}",
+                "Mevcut Borç": "{% tjs "Mevcut Borç" %}",
+                "Miktar": "{% tjs "Miktar" %}",
+                "Miktar ya da tutar yazılırsa diğeri hesaplanır.": "{% tjs "Miktar ya da tutar yazılırsa diğeri hesaplanır." %}",
+                "Miktar yazılırsa birim fiyat hesaplanır.": "{% tjs "Miktar yazılırsa birim fiyat hesaplanır." %}",
+                "Milyem": "{% tjs "Milyem" %}",
+                "Milyem girin.": "{% tjs "Milyem girin." %}",
+                "Nakit / Döviz": "{% tjs "Nakit / Döviz" %}",
+                "Net": "{% tjs "Net" %}",
+                "Net Değer": "{% tjs "Net Değer" %}",
+                "Net Etki": "{% tjs "Net Etki" %}",
+                "Net HAS": "{% tjs "Net HAS" %}",
+                "Oturum sona ermiş. Sayfayı yenileyip tekrar giriş yapın.": "{% tjs "Oturum sona ermiş. Sayfayı yenileyip tekrar giriş yapın." %}",
+                "Para Birimi": "{% tjs "Para Birimi" %}",
+                "Satır eklenemedi": "{% tjs "Satır eklenemedi" %}",
+                "Satırı sil": "{% tjs "Satırı sil" %}",
+                "Satış": "{% tjs "Satış" %}",
+                "Sayfa {n}": "{% tjs "Sayfa {n}" %}",
+                "Sil": "{% tjs "Sil" %}",
+                "Son hareket: {at}": "{% tjs "Son hareket: {at}" %}",
+                "Sonra": "{% tjs "Sonra" %}",
+                "Sonraki Bakiye": "{% tjs "Sonraki Bakiye" %}",
+                "Stok": "{% tjs "Stok" %}",
+                "Stok artar, borç oluşur": "{% tjs "Stok artar, borç oluşur" %}",
+                "Stok artışı": "{% tjs "Stok artışı" %}",
+                "Stok azalır, alacak oluşur": "{% tjs "Stok azalır, alacak oluşur" %}",
+                "Stok azalışı": "{% tjs "Stok azalışı" %}",
+                "Stok hareketi yok": "{% tjs "Stok hareketi yok" %}",
+                "Sunucuya ulaşılamadı. Tekrar deneyin.": "{% tjs "Sunucuya ulaşılamadı. Tekrar deneyin." %}",
+                "Süzgeçlerle eşleşen işlem bulunamadı.": "{% tjs "Süzgeçlerle eşleşen işlem bulunamadı." %}",
+                "TEDARİKÇİ SEÇİN": "{% tjs "TEDARİKÇİ SEÇİN" %}",
+                "Tahmini Sonrası": "{% tjs "Tahmini Sonrası" %}",
+                "Tahsil Edilecek Tutar": "{% tjs "Tahsil Edilecek Tutar" %}",
+                "Tahsil edilecek cari alacağınız bulunmuyor.": "{% tjs "Tahsil edilecek cari alacağınız bulunmuyor." %}",
+                "Tahsilat Al": "{% tjs "Tahsilat Al" %}",
+                "Tahsilat veya ödeme": "{% tjs "Tahsilat veya ödeme" %}",
+                "Tam ödeme yapıldı": "{% tjs "Tam ödeme yapıldı" %}",
+                "Tamam": "{% tjs "Tamam" %}",
+                "Tamamlanmamış fişiniz var": "{% tjs "Tamamlanmamış fişiniz var" %}",
+                "Tarih": "{% tjs "Tarih" %}",
+                "Tarih / Saat": "{% tjs "Tarih / Saat" %}",
+                "Taslak iptal edilsin mi?": "{% tjs "Taslak iptal edilsin mi?" %}",
+                "Taslaktaki satırlar silinir.": "{% tjs "Taslaktaki satırlar silinir." %}",
+                "Taslağı İptal Et": "{% tjs "Taslağı İptal Et" %}",
+                "Taslağı İptal Et ve Yeni Fiş Aç": "{% tjs "Taslağı İptal Et ve Yeni Fiş Aç" %}",
+                "Tedarikçi": "{% tjs "Tedarikçi" %}",
+                "Tedarikçi bulunamadı.": "{% tjs "Tedarikçi bulunamadı." %}",
+                "Tedarikçi seçildiğinde bakiye gösterilir": "{% tjs "Tedarikçi seçildiğinde bakiye gösterilir" %}",
+                "Tedarikçi seçilmedi": "{% tjs "Tedarikçi seçilmedi" %}",
+                "Tedarikçi seçin": "{% tjs "Tedarikçi seçin" %}",
+                "Tedarikçi seçin veya arayın": "{% tjs "Tedarikçi seçin veya arayın" %}",
+                "Tedarikçiden HAS alacağı doğdu": "{% tjs "Tedarikçiden HAS alacağı doğdu" %}",
+                "Tedarikçiden mal (ürün/bilezik) aldık": "{% tjs "Tedarikçiden mal (ürün/bilezik) aldık" %}",
+                "Tedarikçiye HAS borcu doğdu": "{% tjs "Tedarikçiye HAS borcu doğdu" %}",
+                "Tedarikçiye mal (ürün/bilezik) verdik": "{% tjs "Tedarikçiye mal (ürün/bilezik) verdik" %}",
+                "Tedarikçiye İade": "{% tjs "Tedarikçiye İade" %}",
+                "Telefon": "{% tjs "Telefon" %}",
+                "Toplam": "{% tjs "Toplam" %}",
+                "Toplam Aldığımız": "{% tjs "Toplam Aldığımız" %}",
+                "Toplam Alınan": "{% tjs "Toplam Alınan" %}",
+                "Toplam Gram": "{% tjs "Toplam Gram" %}",
+                "Toplam HAS": "{% tjs "Toplam HAS" %}",
+                "Toplam Verdiğimiz": "{% tjs "Toplam Verdiğimiz" %}",
+                "Toplam Verilen": "{% tjs "Toplam Verilen" %}",
+                "Toplam {n} işlem": "{% tjs "Toplam {n} işlem" %}",
+                "Toptan · Taslak Fiş": "{% tjs "Toptan · Taslak Fiş" %}",
+                "Tutar": "{% tjs "Tutar" %}",
+                "Tutar mevcut bakiyeyi aşıyor.": "{% tjs "Tutar mevcut bakiyeyi aşıyor." %}",
+                "Tutar yazılırsa birim fiyat hesaplanır.": "{% tjs "Tutar yazılırsa birim fiyat hesaplanır." %}",
+                "Tüm tarihler": "{% tjs "Tüm tarihler" %}",
+                "Tümü": "{% tjs "Tümü" %}",
+                "VERDİĞİMİZ": "{% tjs "VERDİĞİMİZ" %}",
+                "Vazgeç": "{% tjs "Vazgeç" %}",
+                "Verdik": "{% tjs "Verdik" %}",
+                "Virman Girişi": "{% tjs "Virman Girişi" %}",
+                "Virman tamamlandı.": "{% tjs "Virman tamamlandı." %}",
+                "Virman Çıkışı": "{% tjs "Virman Çıkışı" %}",
+                "Yazdır": "{% tjs "Yazdır" %}",
+                "Yeni Alacak": "{% tjs "Yeni Alacak" %}",
+                "Yeni Bakiye": "{% tjs "Yeni Bakiye" %}",
+                "Yeni Borç": "{% tjs "Yeni Borç" %}",
+                "Yetkili": "{% tjs "Yetkili" %}",
+                "Ziynet": "{% tjs "Ziynet" %}",
+                "adet": "{% tjs "adet" %}",
+                "alacak": "{% tjs "alacak" %}",
+                "borç": "{% tjs "borç" %}",
+                "canlı kur": "{% tjs "canlı kur" %}",
+                "elle": "{% tjs "elle" %}",
+                "gr": "{% tjs "gr" %}",
+                "kur": "{% tjs "kur" %}",
+                "{a} mal + {b} ödeme hareketi": "{% tjs "{a} mal + {b} ödeme hareketi" %}",
+                "{cur} Kuru": "{% tjs "{cur} Kuru" %}",
+                "{cur} bakiyesi": "{% tjs "{cur} bakiyesi" %}",
+                "{n} aktif para birimi": "{% tjs "{n} aktif para birimi" %}",
+                "{n} işlem": "{% tjs "{n} işlem" %}",
+                "{n} kalem": "{% tjs "{n} kalem" %}",
+                "{n} kalem ürün": "{% tjs "{n} kalem ürün" %}",
+                "{n} para biriminde açık bakiye": "{% tjs "{n} para biriminde açık bakiye" %}",
+                "{n} para biriminde bakiye mevcut — çevirmek için seçin.": "{% tjs "{n} para biriminde bakiye mevcut — çevirmek için seçin." %}",
+                "{n} ödeme kalemi eklendi · cariye yansıyacak tutar yok.": "{% tjs "{n} ödeme kalemi eklendi · cariye yansıyacak tutar yok." %}",
+                "{n} ödeme kalemi eklendi · kalan tutar cariye yansıyacak.": "{% tjs "{n} ödeme kalemi eklendi · kalan tutar cariye yansıyacak." %}",
+                "Çevrilecek açık bakiye yok.": "{% tjs "Çevrilecek açık bakiye yok." %}",
+                "Çevrilen": "{% tjs "Çevrilen" %}",
+                "Ödeme Yap": "{% tjs "Ödeme Yap" %}",
+                "Ödeme eklenmedi": "{% tjs "Ödeme eklenmedi" %}",
+                "Ödeme gerekmiyor": "{% tjs "Ödeme gerekmiyor" %}",
+                "Ödenebilir borç": "{% tjs "Ödenebilir borç" %}",
+                "Ödenecek Tutar": "{% tjs "Ödenecek Tutar" %}",
+                "Ödenecek cari borcunuz bulunmuyor.": "{% tjs "Ödenecek cari borcunuz bulunmuyor." %}",
+                "Önce": "{% tjs "Önce" %}",
+                "Önce fişi tamamlayın": "{% tjs "Önce fişi tamamlayın" %}",
+                "Önce ürün seçin": "{% tjs "Önce ürün seçin" %}",
+                "Önceki Bakiye": "{% tjs "Önceki Bakiye" %}",
+                "Ürün": "{% tjs "Ürün" %}",
+                "Ürün / Açıklama": "{% tjs "Ürün / Açıklama" %}",
+                "Ürün / Bilezik": "{% tjs "Ürün / Bilezik" %}",
+                "Ürün Kalemleri": "{% tjs "Ürün Kalemleri" %}",
+                "Ürün adını yazın.": "{% tjs "Ürün adını yazın." %}",
+                "Ürün veya bilezik girişi": "{% tjs "Ürün veya bilezik girişi" %}",
+                "İade, alıştaki has ve fiyat oranıyla yazılır.": "{% tjs "İade, alıştaki has ve fiyat oranıyla yazılır." %}",
+                "İptal": "{% tjs "İptal" %}",
+                "İptal Edildi": "{% tjs "İptal Edildi" %}",
+                "İptal Sebebi": "{% tjs "İptal Sebebi" %}",
+                "İptal edildi — aktif bakiyeye dahil değildir.": "{% tjs "İptal edildi — aktif bakiyeye dahil değildir." %}",
+                "İşlem": "{% tjs "İşlem" %}",
+                "İşlem Etkisi": "{% tjs "İşlem Etkisi" %}",
+                "İşlem Sonrası": "{% tjs "İşlem Sonrası" %}",
+                "İşlem Tutarı": "{% tjs "İşlem Tutarı" %}",
+                "İşlem Türü": "{% tjs "İşlem Türü" %}",
+                "İşlem Öncesi": "{% tjs "İşlem Öncesi" %}",
+                "İşlemi Yapan": "{% tjs "İşlemi Yapan" %}",
+                "İşçilik": "{% tjs "İşçilik" %}",
+                "İşçilik HAS": "{% tjs "İşçilik HAS" %}",
+                "— Hedef toptancı seçin —": "{% tjs "— Hedef toptancı seçin —" %}",
+                "— Kasa seçin —": "{% tjs "— Kasa seçin —" %}",
+                "— Kaynak toptancı seçin —": "{% tjs "— Kaynak toptancı seçin —" %}",
+                "— Önce kasa seçin —": "{% tjs "— Önce kasa seçin —" %}",
+                "— Önce kaynak seçin —": "{% tjs "— Önce kaynak seçin —" %}"
             }
         };
     </script>
-    <script src="{% static 'management/js/custom/wholesale.js' %}?v=20261230d"></script>
+    <script src="{% static 'management/js/custom/wholesale.js' %}?v=20261230h"></script>
 {% endblock footer %}

@@ -11,6 +11,7 @@ from django.core.exceptions import ValidationError
 from django.db import transaction
 from django.db.models import Q, Sum
 from django.utils import timezone
+from django.utils.dateparse import parse_date
 from django.utils.formats import number_format
 from django.utils.translation import gettext as _
 
@@ -243,6 +244,15 @@ def line_effect(p):
             return code, p.amount or ZERO
         return code, Decimal(p.gram if p.product.is_gram_bullion else p.piece)
     return code, p.price_hs or ZERO
+
+
+def labor_of(p):
+    """Gramlı satırın has toplamı içindeki işçilik payı (metal hası dışında kalan)."""
+    if p.bank_account_id or not p.gram or not p.product or not p.product.is_gram_bullion:
+        return ZERO
+    mileage = dec(p.process_mileage or 0)
+    labor = (p.price_hs or ZERO) - p.gram * mileage / 1000
+    return quant(labor, 'HS') if mileage and labor >= Q3 else ZERO
 
 
 def effects(rows):
@@ -583,6 +593,8 @@ def _post(receipt, supplier, user):
         p.supplier, p.is_status, p.date = supplier, 'COMPLETED', timezone.now()
         p.save()
 
+    if any(labor_of(p) for p in rows):
+        receipt.meta['labor'] = True
     purchases = [p for p in rows if p.product and p.transaction_type == 'PURCHASE']
     if purchases:
         from apps.process.invoice_process import create_expense_voucher_from_processes
@@ -595,10 +607,26 @@ def _post(receipt, supplier, user):
 
 def _finish(receipt, supplier, before, table):
     receipt.supplier, receipt.status, receipt.created_at = supplier, Status.COMPLETED, timezone.now()
-    receipt.meta = {**receipt.meta, 'balances': _snapshot(before, nets(supplier)),
+    after = nets(supplier)
+    receipt.meta = {**receipt.meta, 'balances': _snapshot(before, after),
+                    # Fişin değiştirmediği açık bakiyeler: ayrıntıda "değişmedi" diye gösterilir.
+                    'others': {c: _text(v) for c, v in after.items() if v and before.get(c, ZERO) == v},
                     'rates': {c: _text(r['buy']) for c, r in table.items()}}
     receipt.save()
     return receipt
+
+
+def set_slip_date(receipt, value):
+    """Fişin belge tarihi. Kasa, stok ve cari kaydı tamamlandığı anın tarihiyle kalır."""
+    day = parse_date(str(value or '')) if value else None
+    if value and day is None:
+        raise ValidationError(_('Tarih geçersiz.'))
+    if day and day > timezone.localdate():
+        raise ValidationError(_('Fiş tarihi ileri bir gün olamaz.'))
+    if day and day != timezone.localdate():
+        receipt.meta['slip_date'] = day.isoformat()
+    else:
+        receipt.meta.pop('slip_date', None)
 
 
 def _ledger(supplier, receipt, currency, amount, *, out, product=None, piece=0, gram=ZERO, source=None, note=''):
@@ -629,7 +657,7 @@ def _post_stock(p, user, table):
     paid = p.amount / quantity if incoming and p.ledger_currency and quantity else None
     before = _stock_of(p) if paid and not p.gram else None
     update_product_stock(
-        p.product, 'ENTRY' if incoming else 'EXIT', p.piece, p.gram, False, user, 'Toptan işlem', p.process_no,
+        p.product, 'ENTRY' if incoming else 'EXIT', p.piece, _stock_gram(p), False, user, 'Toptan işlem', p.process_no,
         unit_cost_hs=(p.price_hs or ZERO) / quantity if quantity else ZERO, process_id=p.pk,
         unit_cost_eur=paid)
     if before and before.stock_pieces > 0:
@@ -641,6 +669,15 @@ def _post_stock(p, user, table):
     if p.product.barcode and not p.product.is_scrap:
         p.product.is_completed = not incoming
         p.product.save(update_fields=['is_completed'])
+
+
+def _stock_gram(p):
+    """Perakende satış/iade barkodlu parçayı gramsız işler; böyle parçada stoktaki gram kadar düşülür."""
+    if is_out(p) and p.product.barcode and p.piece and not p.product.is_gram_bullion and not p.product.is_scrap:
+        snap = _stock_of(p)
+        if snap and snap.stock_pieces >= p.piece:
+            return min(p.gram, snap.stock_gram)
+    return p.gram
 
 
 def _stock_of(p):
@@ -748,7 +785,8 @@ def virman(*, user, source, target, data):
 
 @transaction.atomic
 def adjust(*, user, supplier, data):
-    """Cari düzeltme: bakiyeyi hedef değere getiren tek satır yazar. Eksi hedef borcumuzdur."""
+    """Cari düzeltme: bakiyeyi hedefe getirir (`mode='target'`), sıfırlar (`'zero'`) ya da tutar kadar
+    borç/alacak ekler (`'effect'`). Tek cari satırı yazılır; kasa ve stok değişmez."""
     supplier, = lock_suppliers(supplier)
     done = _once(user.store, data.get('key'))
     if done:
@@ -757,14 +795,39 @@ def adjust(*, user, supplier, data):
     if len(note) < 3:
         raise ValidationError(_('Düzeltme nedenini yazın.'))
     currency, before = check_axis(user.store, data.get('currency')), nets(supplier)
-    goal = quant(dec(data.get('target'), _('Hedef bakiye')), currency)
-    goal = -goal if data.get('side') == 'PAYABLE' else goal
-    difference = goal - before.get(currency, ZERO)
+    mode, sign = data.get('mode') or 'target', -1 if data.get('side') == 'PAYABLE' else 1
+    if mode == 'effect':
+        difference = sign * quant(dec(data.get('amount'), _('Tutar'), positive=True), currency)
+    else:
+        goal = ZERO if mode == 'zero' else sign * quant(dec(data.get('target'), _('Hedef bakiye')), currency)
+        difference = goal - before.get(currency, ZERO)
     if not difference:
         raise ValidationError(_('Bakiye zaten bu değerde.'))
     receipt = new_receipt(store=user.store, user=user, supplier=supplier, kind=Kind.ADJUST, note=note,
                           request_key=data.get('key'))
     _ledger(supplier, receipt, currency, abs(difference), out=difference > 0)
+    return _finish(receipt, supplier, before, rates(user.store))
+
+
+@transaction.atomic
+def opening(*, user, supplier, data):
+    """Açılış carisi: para birimi başına bir kez girilir; iptal edilirse yeniden girilebilir."""
+    supplier, = lock_suppliers(supplier)
+    done = _once(user.store, data.get('key'))
+    if done:
+        return done
+    currency, before = check_axis(user.store, data.get('currency')), nets(supplier)
+    amount = quant(dec(data.get('amount'), _('Tutar'), positive=True), currency)
+    if amount <= 0:
+        raise ValidationError(_('Tutar sıfırdan büyük olmalı.'))
+    openings = WholesaleReceipt.objects.filter(store=user.store, kind=Kind.OPENING).values('process_no')
+    if SupplierLedger.objects.filter(supplier=supplier, currency=currency, is_active=True).filter(
+            Q(process_no__startswith='OB-') | Q(process_no__in=openings)).exists():
+        raise ValidationError(_('%(cur)s için açılış carisi zaten girilmiş; bakiyeyi değiştirmek için cari '
+                                'düzeltme kullanın.') % {'cur': currency})
+    receipt = new_receipt(store=user.store, user=user, supplier=supplier, kind=Kind.OPENING,
+                          note=data.get('note'), request_key=data.get('key'))
+    _ledger(supplier, receipt, currency, amount, out=data.get('side') != 'PAYABLE')
     return _finish(receipt, supplier, before, rates(user.store))
 
 
@@ -781,9 +844,28 @@ def bind_line(line_id, *, user, data):
         if line.bound_currency == 'HS':
             raise ValidationError(_('Ödeme para birimi seçin.'))
         line.bound_rate = dec(data.get('rate'), _('Kur'), positive=True)
-        line.bound_amount = quant(line.price_hs * line.bound_rate, line.bound_currency)
+        # Hasın yalnız bir bölümü de bağlanabilir.
+        part = dec(data.get('hs'), _('Bağlanan HAS')) or line.price_hs
+        if part > line.price_hs:
+            raise ValidationError(_('Bağlanan HAS, satırın hasını aşamaz.'))
+        line.bound_amount = quant(part * line.bound_rate, line.bound_currency)
     line.save(update_fields=['bound_currency', 'bound_rate', 'bound_amount'])
     return line
+
+
+@transaction.atomic
+def bind_receipt(receipt_id, *, user, data):
+    """Fişteki has değeri olan bütün satırlar aynı kurla bağlanır ya da çözülür."""
+    receipt = WholesaleReceipt.objects.filter(pk=receipt_id, store=user.store).first()
+    if receipt is None:
+        raise ValidationError(_('Fiş bulunamadı.'))
+    lines = [p for p in receipt_rows(receipt).filter(product__isnull=False, price_hs__gt=0, is_deleted=False)
+             .exclude(is_status='CANCELED') if line_effect(p)[0] == 'HS']
+    if not lines:
+        raise ValidationError(_('Has değeri olan satır bulunamadı.'))
+    for p in lines:
+        bind_line(p.pk, user=user, data={**data, 'hs': None})
+    return receipt
 
 
 # ── İptal ──────────────────────────────────────────────────────────────────

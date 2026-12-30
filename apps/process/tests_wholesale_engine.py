@@ -81,6 +81,19 @@ class EngineTests(WholesaleTestCase):
         with self.assertRaises(ValidationError):
             self._cancel(receipt)
 
+    def test_barcoded_piece_without_stock_gram(self):
+        """Perakende iadesi parçayı 0 gramla geri koyar; parça yine de tedarikçiye verilebilir."""
+        ring = Products.objects.create(name='Ring', store=self.store_a, category=self.gram.category, currency='HS',
+                                       gram=D('13'), product_mileage=D('585'), barcode='R1', is_gram_bullion=False)
+        goods = {'product_id': ring.pk, 'direction': 'OUT', 'piece': 1, 'unit_hs': '7.605'}
+        StockSnapshot.objects.create(product=ring, store=self.store_a, stock_gram=0, stock_pieces=1)
+        receipt = self._draft()
+        eng.add_goods(receipt.pk, user=self.user, data=goods)
+        eng.complete(receipt.pk, user=self.user)
+        self.assertEqual((self._stock(ring), self._nets()['HS'] > 0), ((D('0'), 0), True))
+        self._cancel(receipt)
+        self.assertEqual((self._stock(ring), self._nets()), ((D('0'), 1), {}))
+
     def test_sale_seals_profit(self):
         self._buy()
         receipt = self._draft()
@@ -221,6 +234,58 @@ class EngineTests(WholesaleTestCase):
             'currency': 'HS', 'target': '10', 'side': 'RECEIVABLE', 'note': 'Sayım'})
         self.assertEqual(self._nets(), {'HS': D('10')})
         self._fails(eng.adjust, user=self.user, supplier=self.sup, data={'currency': 'HS', 'target': '5'})
+        eng.adjust(user=self.user, supplier=self.sup, data={
+            'currency': 'HS', 'mode': 'effect', 'amount': '4', 'side': 'PAYABLE', 'note': 'Fark'})
+        self.assertEqual(self._nets(), {'HS': D('6')})
+        zero = eng.adjust(user=self.user, supplier=self.sup, data={'currency': 'HS', 'mode': 'zero', 'note': 'Kapat'})
+        self.assertEqual(self._nets(), {})
+        self._cancel(zero)
+        self.assertEqual(self._nets(), {'HS': D('6')})
+
+    def test_opening_once_per_currency(self):
+        data = {'currency': 'HS', 'amount': '12', 'side': 'PAYABLE'}
+        receipt = eng.opening(user=self.user, supplier=self.sup, data=data)
+        self.assertEqual((receipt.kind, self._nets()), ('OPENING', {'HS': D('-12')}))
+        self._fails(eng.opening, user=self.user, supplier=self.sup, data=data)
+        self._fails(eng.opening, user=self.user, supplier=self.sup, data={**data, 'currency': 'EUR', 'amount': '0'})
+        eng.opening(user=self.user, supplier=self.sup, data={**data, 'currency': 'EUR', 'side': 'RECEIVABLE'})
+        eng.opening(user=self.user, supplier=self.other, data=data)
+        self._cancel(receipt)
+        self.assertEqual(self._nets(), {'EUR': D('12')})
+        eng.opening(user=self.user, supplier=self.sup, data=data)
+        self.assertEqual(self._nets(), {'HS': D('-12'), 'EUR': D('12')})
+
+    def test_slip_date_is_only_the_document_date(self):
+        receipt = self._draft()
+        for bad in ('2999-01-01', '31.12.2020'):
+            with self.assertRaises(ValidationError):
+                eng.set_slip_date(receipt, bad)
+        eng.set_slip_date(receipt, '2020-02-03')
+        receipt.save()
+        eng.add_goods(receipt.pk, user=self.user, data={'product_id': self.gram.pk, 'direction': 'IN', 'gram': '5'})
+        done = eng.complete(receipt.pk, user=self.user)
+        self.assertEqual((done.meta['slip_date'], done.created_at.date() == eng.timezone.now().date()), ('2020-02-03', True))
+        self.assertEqual(Process.objects.get(process_no=done.process_no).date.date(), done.created_at.date())
+
+    def test_labor_and_binding(self):
+        receipt = self._draft()
+        line = eng.add_goods(receipt.pk, user=self.user, data={
+            'product_id': self.gram.pk, 'direction': 'IN', 'gram': '100', 'mileage': '750', 'labor_hs': '2'})
+        self.assertEqual(eng.labor_of(line), D('2'))
+        for bad in ({'hs': '78'}, {'currency': 'HS'}):
+            with self.assertRaises(ValidationError):
+                eng.bind_line(line.pk, user=self.user, data={'currency': 'EUR', 'rate': '100', **bad})
+        self.assertEqual(eng.bind_line(line.pk, user=self.user, data={
+            'currency': 'EUR', 'rate': '100', 'hs': '10'}).bound_amount, D('1000'))
+        self.assertTrue(eng.complete(receipt.pk, user=self.user).meta['labor'])
+        eng.bind_receipt(receipt.pk, user=self.user, data={'currency': 'EUR', 'rate': '100'})
+        line.refresh_from_db()
+        self.assertEqual(line.bound_amount, D('7700'))
+        eng.bind_receipt(receipt.pk, user=self.user, data={'clear': True})
+        line.refresh_from_db()
+        self.assertIsNone(line.bound_currency)
+        with self.assertRaises(ValidationError):
+            eng.bind_receipt(receipt.pk, user=self.admin, data={'clear': True})
 
     def test_draft_rules(self):
         receipt = self._draft()

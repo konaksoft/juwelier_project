@@ -10,7 +10,7 @@ from django.contrib.auth.decorators import login_required
 from django.core import signing
 from django.core.exceptions import ValidationError
 from django.db import transaction
-from django.db.models import Q
+from django.db.models import Exists, OuterRef, Q
 from django.http import Http404, HttpResponse, JsonResponse, QueryDict
 from django.shortcuts import get_object_or_404, render
 from django.urls import reverse
@@ -85,7 +85,7 @@ def _suppliers(store):
         sign = 1 if row['transaction_type'] == 'EXIT' else -1
         totals[row['supplier_id']][(row['currency'] or 'HS').upper()] += sign * row['total']
     return [{'id': str(s.pk), 'name': s.company_name, 'phone': s.phone or '',
-             'person': ' '.join(filter(None, (s.person_name, s.person_surname))), 'nets': _nums(totals[s.pk])}
+             'active': s.is_active, 'person': ' '.join(filter(None, (s.person_name, s.person_surname))), 'nets': _nums(totals[s.pk])}
             for s in Suppliers.objects.filter(store=store, is_deleted=False).order_by('company_name')]
 
 
@@ -101,11 +101,17 @@ def _drafts(store):
             .select_related('supplier', 'target_supplier', 'employee')[:50]]
 
 
+def _granted(user, operation):
+    """Yetki tablosundaki kod görünüm adından türer (SUPPLIERS_SUPPLIER_...); eski uçlar kısa adı sorar."""
+    return any(user_has_permission(user, f'{prefix}_{operation}') for prefix in ('SUPPLIERS_SUPPLIER', 'SUPPLIERS'))
+
+
 def _rights(user):
     """Eski uçlarla aynı kurallar: iptal yöneticiye, sepetsiz ödeme/tahsilat kasa yetkisine bağlıdır."""
     return {'cancel': has_menu(user, MENU_OPERATIONS) and (user.is_staff or has_menu(user, MENU_STORE)),
             'settle': has_menu(user, MENU_CASH),
-            'adjust': user_has_permission(user, 'SUPPLIERS_ADJUSTMENT_CREATE')}
+            'adjust': _granted(user, 'ADJUSTMENT_CREATE'),
+            'opening': _granted(user, 'OPENING_BALANCE_CREATE')}
 
 
 def _allow(request, right):
@@ -129,6 +135,20 @@ def ws_state(request):
     return JsonResponse({'result': True, **_state(request)})
 
 
+def _in_group(rows, group, store):
+    """Ürün listesindeki kategori düğmeleri."""
+    from apps.bracelets.models import Bracelets
+    coded = ~Q(barcode='') & Q(barcode__isnull=False)
+    bracelet = Q(pk__in=Bracelets.objects.filter(store=store, is_deleted=False).values('product_id')) | Q(
+        category__name__iexact='Bilezik')
+    groups = {
+        'BRACELET': bracelet & ~coded, 'COIN': Q(category__name__iexact='Ziynet') & ~coded,
+        'SCRAP': Q(is_scrap=True), 'BARCODED': coded & Q(is_scrap=False),
+        'PLAIN': ~coded & Q(is_scrap=False) & ~bracelet & ~Q(category__name__iexact='Ziynet'),
+    }
+    return rows.filter(groups[group]) if group in groups else rows
+
+
 @_screen
 @require_GET
 def ws_products(request):
@@ -142,6 +162,12 @@ def ws_products(request):
     elif query:
         for word in query.split()[:5]:
             rows = rows.filter(Q(name__icontains=word) | Q(barcode__icontains=word) | Q(category__name__icontains=word))
+    if not exact.exists():
+        rows = _in_group(rows, request.GET.get('group'), store)
+        if request.GET.get('stock') == '1':
+            from apps.stock_management.models import StockSnapshot
+            rows = rows.filter(pk__in=StockSnapshot.objects.filter(store=store).filter(
+                Q(stock_gram__gt=0) | Q(stock_pieces__gt=0)).values('product_id'))
     if request.GET.get('direction') == 'OUT':
         # Satılmış barkodlu ürün yeniden verilemez.
         rows = rows.exclude(Q(barcode__isnull=False) & ~Q(barcode='') & Q(is_completed=True))
@@ -157,10 +183,16 @@ def ws_products(request):
         data.append({
             'id': str(p.pk), 'name': p.name or '-', 'barcode': p.barcode or '',
             'category': p.category.name if p.category else '',
-            'mode': 'PRICED' if priced else 'GRAM' if by_gram else 'PIECE',
+            'scrap': p.is_scrap, 'mode': 'PRICED' if priced else 'GRAM' if by_gram else 'PIECE',
             'mileage': _num(p.product_mileage), 'gram': _num(p.gram), 'unit_hs': _num(round(unit_hs, 3)),
             'stock_gram': _num(snap.stock_gram if snap else 0), 'stock_piece': snap.stock_pieces if snap else 0})
     return JsonResponse({'result': True, 'data': data, 'exact': bool(query) and len(data) == 1 and data[0]['barcode'] == query})
+
+
+def _slip_date(r):
+    """Elle girilmiş belge tarihi (gg.aa.yyyy) ya da ''."""
+    value = r.meta.get('slip_date')
+    return datetime.strptime(value, '%Y-%m-%d').strftime('%d.%m.%Y') if value else ''
 
 
 def _brief(r):
@@ -168,7 +200,8 @@ def _brief(r):
     return {'id': str(r.pk), 'no': r.process_no, 'kind': r.kind, 'kind_label': str(r.get_kind_display()),
             'status': r.status, 'status_label': str(r.get_status_display()),
             'supplier_id': str(r.supplier_id or ''), 'supplier': r.supplier.company_name if r.supplier else '',
-            'target': target, 'note': r.note, 'at': timezone.localtime(r.created_at).strftime('%d.%m.%Y %H:%M'),
+            'target_id': str(r.target_supplier_id or ''), 'target': target, 'note': r.note,
+            'slip_date': _slip_date(r), 'at': timezone.localtime(r.created_at).strftime('%d.%m.%Y %H:%M'),
             'employee': (r.employee.get_full_name() or r.employee.username) if r.employee else ''}
 
 
@@ -184,6 +217,31 @@ def _day(value, *, end=False):
     return timezone.make_aware(datetime.combine(day, time.min))
 
 
+CARI_KINDS = (Kind.PAYMENT, Kind.COLLECTION, Kind.CONVERT, Kind.VIRMAN, Kind.ADJUST, Kind.OPENING, Kind.OTHER)
+
+
+def _of_group(rows, group, store):
+    """Listenin üstündeki tür düğmeleri. Hem alış hem satış içeren fiş iki düğmede de görünür."""
+    def having(**extra):
+        return Exists(Process.objects.filter(store=store, process_no=OuterRef('process_no'),
+                                             process_type='WHOLESALE', product__isnull=False, **extra))
+    if group == 'alis':
+        return rows.filter(having(transaction_type='PURCHASE'))
+    if group == 'satis':
+        return rows.filter(having(transaction_type='SALE'))
+    if group == 'karisik':
+        return rows.filter(having(transaction_type='PURCHASE'), having(transaction_type='SALE'))
+    if group == 'iade':
+        return rows.filter(having(transaction_type='SUPPLIER_RETURN'))
+    if group == 'cari':
+        return rows.filter(Q(kind__in=CARI_KINDS) | Q(kind=Kind.GOODS)).filter(~having())
+    if group == 'bagla':
+        return rows.filter(kind=Kind.BINDING)
+    if group == 'wm':
+        return rows.filter(Q(meta__labor=True) | Q(having(iscilik_milyem__gt=0)))
+    return rows
+
+
 def _filtered(request):
     get, store = request.GET, request.user.store
     rows = WholesaleReceipt.objects.filter(store=store).select_related('supplier', 'target_supplier', 'employee')
@@ -193,6 +251,7 @@ def _filtered(request):
     kinds = [k for k in (get.get('kind') or '').split(',') if k in Kind.values]
     if kinds:
         rows = rows.filter(kind__in=kinds)
+    rows = _of_group(rows, get.get('group'), store)
     status = get.get('status')
     rows = rows.filter(status=status) if status in Status.values else rows.exclude(status=Status.DRAFT)
     start, end = _day(get.get('from')), _day(get.get('to'), end=True)
@@ -242,6 +301,36 @@ def _summary(store, receipts, supplier):
     return {k: _nums(v) for k, v in boxes.items()}
 
 
+def _group(receipt, lines):
+    """Fişin listedeki türü: alis, satis, iade, karisik, bagla ya da cari."""
+    goods = {line['type'] for line in lines if not line['cash']}
+    names = {'PURCHASE': 'alis', 'SALE': 'satis', 'SUPPLIER_RETURN': 'iade'}
+    if len(goods) > 1:
+        return 'karisik'
+    if goods:
+        return names.get(goods.pop(), 'cari')
+    return 'bagla' if receipt.kind == Kind.BINDING else 'cari'
+
+
+def _rows(store, receipts, supplier):
+    """Liste satırları: fiş, içindeki hareketler, cari etkisi, önceki ve sonraki bakiye."""
+    numbers = [r.process_no for r in receipts]
+    lines = defaultdict(list)
+    for p in (Process.objects.filter(store=store, process_no__in=numbers, process_type='WHOLESALE')
+              .exclude(is_status='IN_PROGRESS').select_related('product', 'bank_account').order_by('date', 'id')):
+        lines[p.process_no].append(_line(p))
+    effects = _effects(store, receipts, supplier)
+    data = []
+    for r in receipts:
+        own = lines[r.process_no]
+        live = own if r.status == Status.CANCELED else [x for x in own if not x['canceled']]
+        mirrored = supplier and r.target_supplier_id == supplier.pk
+        data.append({**_brief(r), 'effect': _nums(effects[r.process_no]), 'lines': live, 'group': _group(r, live),
+                     'exchange': r.meta.get('exchange'), 'others': {} if mirrored else r.meta.get('others') or {},
+                     'balances': r.meta.get('target_balances' if mirrored else 'balances') or {}})
+    return data
+
+
 def _reads(view):
     """Okuma ucunda kural hatası 400 JSON döner."""
     def wrapped(request, *args, **kwargs):
@@ -260,10 +349,11 @@ def ws_receipts(request):
     page = max(int(request.GET.get('page') or 1) if (request.GET.get('page') or '1').isdigit() else 1, 1)
     chunk = list(rows[(page - 1) * PAGE:page * PAGE + 1])
     more, chunk = len(chunk) > PAGE, chunk[:PAGE]
-    effects = _effects(request.user.store, chunk, supplier)
+    first = page == 1
     return JsonResponse({
-        'result': True, 'more': more, 'data': [{**_brief(r), 'effect': _nums(effects[r.process_no])} for r in chunk],
-        'summary': _summary(request.user.store, rows, supplier) if page == 1 else None})
+        'result': True, 'more': more, 'data': _rows(request.user.store, chunk, supplier),
+        'total': rows.count() if first else None, 'can_cancel': _rights(request.user)['cancel'],
+        'summary': _summary(request.user.store, rows, supplier) if first else None})
 
 
 @_screen
@@ -313,8 +403,10 @@ def _line(p):
         'id': str(p.pk), 'cash': cash, 'out': out, 'label': label, 'type': p.transaction_type,
         'name': p.bank_account.name if cash else p.product.name if p.product else '-',
         'barcode': (p.product.barcode or '') if p.product else '',
+        'unit': 'g' if p.product and (not p.piece or p.product.is_gram_bullion) else 'pcs',
         'piece': p.piece, 'gram': _num(p.gram), 'mileage': _num(p.process_mileage or 0),
-        'labor_mileage': _num(p.iscilik_milyem), 'hs': _num(p.price_hs),
+        'labor_mileage': _num(p.iscilik_milyem), 'labor_hs': _num(engine.labor_of(p)),
+        'scrap': bool(p.product and p.product.is_scrap), 'hs': _num(p.price_hs),
         'cash_currency': (p.payment_currency or p.bank_account.currency) if cash else '',
         'cash_amount': _num(p.amount) if cash else '', 'rate': _num(p.settlement_rate or 0),
         'effect_unit': unit, 'effect': _num(amount if out else -amount), 'note': p.item_note or '',
@@ -326,7 +418,9 @@ def _line(p):
 def _detail(receipt):
     draft = receipt.status == Status.DRAFT
     rows = engine.draft_rows(receipt) if draft else engine.receipt_rows(receipt).filter(supplier__isnull=False)
-    data = {**_brief(receipt), 'lines': [_line(p) for p in rows], 'meta': receipt.meta,
+    lines = [_line(p) for p in rows]
+    data = {**_brief(receipt), 'lines': lines, 'meta': receipt.meta, 'group': _group(receipt, lines),
+            'phone': (receipt.supplier.phone or '') if receipt.supplier else '',
             'cancel_reason': receipt.cancel_reason,
             'canceled_at': timezone.localtime(receipt.canceled_at).strftime('%d.%m.%Y %H:%M') if receipt.canceled_at else ''}
     if draft:
@@ -377,11 +471,10 @@ def ws_returnable(request):
                            | Q(product__barcode=query))
     data = []
     for p in rows[:200]:
-        left = engine.returnable(p)
-        by_gram = not p.piece or p.product.is_gram_bullion
-        quantity = left['gram'] if by_gram else left['piece']
+        left, line = engine.returnable(p), _line(p)
+        quantity = left['gram' if line['unit'] == 'g' else 'piece']
         if quantity > 0:
-            data.append({**_line(p), 'left': _num(quantity), 'unit': 'g' if by_gram else 'pcs', 'no': p.process_no,
+            data.append({**line, 'left': _num(quantity), 'no': p.process_no,
                          'at': timezone.localtime(p.date).strftime('%d.%m.%Y')})
     return JsonResponse({'result': True, 'data': data})
 
@@ -390,8 +483,12 @@ def ws_returnable(request):
 
 def _open(request, data):
     supplier = _supplier(request, data['supplier_id']) if data.get('supplier_id') else None
-    return engine.new_receipt(store=request.user.store, user=request.user, supplier=supplier, kind=Kind.GOODS,
-                              note=data.get('note'))
+    receipt = engine.new_receipt(store=request.user.store, user=request.user, supplier=supplier, kind=Kind.GOODS,
+                                 note=data.get('note'))
+    if data.get('date'):
+        engine.set_slip_date(receipt, data['date'])
+        receipt.save(update_fields=['meta'])
+    return receipt
 
 
 def _set_receipt(request, data):
@@ -404,7 +501,9 @@ def _set_receipt(request, data):
         receipt.supplier = supplier
     if 'note' in data:
         receipt.note = str(data['note'] or '')[:255]
-    receipt.save(update_fields=['supplier', 'note'])
+    if 'date' in data:
+        engine.set_slip_date(receipt, data['date'])
+    receipt.save(update_fields=['supplier', 'note', 'meta'])
     return receipt
 
 
@@ -425,6 +524,10 @@ def _add_pool(request, data):
         return _num(engine.dec(data.get(key))).replace('.', ',')
 
     scrap = data.get('pool') != 'BRACELET'
+    if scrap and data.get('entry_mode') == 'PIECE':
+        # Hurda havuzu toplam gramla tutulur: adet başı gram, adetle çarpılır.
+        piece = engine.dec(data.get('piece'), _('Adet'), positive=True)
+        data = {**data, 'gram': str(engine.dec(data.get('gram'), _('Gram')) * piece)}
     fields = {'wholesale_process_no': receipt.process_no, 'gram': local('gram'), 'product_mileage': local('mileage'),
               'iscilik_milyem': local('labor_mileage'), 'piece': str(data.get('piece') or 1),
               'entry_mode': 'PIECE' if data.get('entry_mode') == 'PIECE' else 'GRAM',
@@ -437,6 +540,16 @@ def _add_pool(request, data):
     if not body.get('result'):
         raise ValidationError(body.get('error_msg') or _('Satır eklenemedi.'))
     engine.price_line(body['line_id'], user=request.user, data=data)
+    return receipt
+
+
+def _add_pools(request, data):
+    """Hazırlanan kalemlerin tamamı fişe birlikte girer; biri hatalıysa hiçbiri girmez."""
+    items = data.get('items')
+    if not isinstance(items, list) or not 0 < len(items) <= 100 or not all(isinstance(i, dict) for i in items):
+        raise ValidationError(_('Listeye en az bir kalem ekleyin.'))
+    for item in items:
+        receipt = _add_pool(request, {**item, 'receipt_id': data.get('receipt_id')})
     return receipt
 
 
@@ -455,7 +568,14 @@ def _adjust(request, data):
     return engine.adjust(user=request.user, supplier=_supplier(request, data.get('supplier_id')), data=data)
 
 
+def _opening(request, data):
+    _allow(request, 'opening')
+    return engine.opening(user=request.user, supplier=_supplier(request, data.get('supplier_id')), data=data)
+
+
 def _bind(request, data):
+    if data.get('receipt_id'):
+        return engine.bind_receipt(_uuid(data['receipt_id']), user=request.user, data=data)
     line = engine.bind_line(_uuid(data.get('line_id')), user=request.user, data=data)
     return get_object_or_404(WholesaleReceipt, store=request.user.store, process_no=line.process_no)
 
@@ -467,6 +587,7 @@ ACTIONS = {
     'return': _add(engine.add_return),
     'cash': _add(engine.add_cash),
     'pool': _add_pool,
+    'pools': _add_pools,
     'remove': lambda request, data: engine.remove_line(_uuid(data.get('line_id')), user=request.user),
     'complete': lambda request, data: engine.complete(_uuid(data.get('receipt_id')), user=request.user),
     'discard': lambda request, data: engine.cancel_draft(_uuid(data.get('receipt_id')), user=request.user),
@@ -477,11 +598,12 @@ ACTIONS = {
         user=request.user, source=_supplier(request, data.get('supplier_id')),
         target=_supplier(request, data.get('target_id')), data=data),
     'adjust': _adjust,
+    'opening': _opening,
     'bind': _bind,
     'cancel': _cancel,
 }
 # Bakiyeleri değiştiren işlemlerin yanıtı güncel ekran durumunu da taşır.
-REFRESH = {'complete', 'discard', 'settle', 'exchange', 'virman', 'adjust', 'cancel', 'open', 'set'}
+REFRESH = {'complete', 'discard', 'settle', 'exchange', 'virman', 'adjust', 'opening', 'cancel', 'open', 'set'}
 
 
 @_screen
