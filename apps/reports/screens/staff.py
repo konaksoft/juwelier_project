@@ -94,7 +94,7 @@ def download(ctx, title, result, output, store_name=None, filters=''):
                 table.rows = table.rows[:PDF_ROWS]
                 table.note = _('İlk %(shown)s satır gösteriliyor, toplam %(count)s satır. Tamamı Excel dosyasındadır.') % {
                     'shown': PDF_ROWS, 'count': count}
-        write_pdf(title, subtitle, present(result, ctx.symbol), stream, author=person(ctx.user), filters=filters)
+        write_pdf(title, subtitle, present(result, ctx.symbol, PDF_ROWS), stream, author=person(ctx.user), filters=filters)
         kind, place = 'application/pdf', 'inline'
     response = HttpResponse(stream.getvalue(), content_type=kind)
     response['Content-Disposition'] = f'{place}; filename="{filename}"'
