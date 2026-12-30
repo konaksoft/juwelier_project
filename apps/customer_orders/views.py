@@ -32,6 +32,7 @@ from apps.helpers.numbers import parse_decimal_locale
 from apps.process.models import Process
 from apps.process.views import whatsapp_phone
 from apps.products.models import Products
+from apps.products.store_products import effective_has_prices, with_store_settings
 from apps.roles.decorators import (
     MENU_CUSTOMERS, MENU_RETAIL, MENU_STORE, MENU_WHOLESALE, has_menu, menu_required,
 )
@@ -39,6 +40,7 @@ from apps.settings.currency import get_store_primary_currency
 from apps.settings.language import store_language
 from apps.stock_management.models import StockSnapshot
 from apps.stores.access import scope_products
+from apps.stores.services import compute_store_has_tl
 from apps.suppliers.models import Suppliers
 
 SYMBOLS = {'EUR': '€', 'USD': '$', 'GBP': '£', 'TRY': '₺'}
@@ -355,15 +357,26 @@ def order_list(request):
                          'counts': counts, 'receivable': money})
 
 
+def _sale_price(product, snapshot, has_sale):
+    """Önerilen satış fiyatı: euro fiyatı yoksa (sikke, külçe) has fiyatından."""
+    if product.sale_price_eur:
+        return product.sale_price_eur
+    _buy, sale_hs = effective_has_prices(
+        product.buy_price_hs, product.sale_price_hs, snapshot and snapshot.use_custom_pricing,
+        snapshot and snapshot.custom_buy_price_hs, snapshot and snapshot.custom_sale_price_hs)
+    return (sale_hs * has_sale).quantize(Decimal('0.01'))
+
+
 @staff_view
 @require_GET
 def product_search(request):
     store = request.user.store
-    qs = _orderable(request.user).exclude(is_completed=True)
+    qs = with_store_settings(_orderable(request.user), store).filter(store_hidden=False).exclude(is_completed=True)
     for word in (request.GET.get('q') or '').split():
         qs = qs.filter(Q(name__icontains=word) | Q(barcode__istartswith=word))
-    products = list(qs.select_related('category').order_by('display_order', 'name')[:30])
+    products = list(qs.select_related('category').order_by('store_order', 'name')[:30])
     stock = {row.product_id: row for row in StockSnapshot.objects.filter(store=store, product__in=products)}
+    has_sale = Decimal(compute_store_has_tl(store)[1] or 0)
     rows = []
     for product in products:
         snapshot = stock.get(product.pk)
@@ -373,7 +386,7 @@ def product_search(request):
             'id': str(product.pk), 'text': product.name or '', 'barcode': product.barcode or '',
             'unit': 'GRAM' if by_gram else 'PIECE', 'gram': _number(product.gram or Decimal('0')),
             'fineness': _number(product.product_mileage) if 0 < (product.product_mileage or 0) <= 1000 else None,
-            'price': str(product.sale_price_eur or '0'), 'stock': _number(max(available, Decimal('0'))),
+            'vat': not product.is_vat_exempt, 'price': str(_sale_price(product, snapshot, has_sale)), 'stock': _number(max(available, Decimal('0'))),
         })
     return JsonResponse({'results': rows})
 

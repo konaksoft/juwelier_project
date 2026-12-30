@@ -63,6 +63,16 @@ class InvoiceTests(TwoStoreTestCase):
     def xml(self, invoice, path):
         return [n.text for n in etree.fromstring(invoice.xml.encode()).iterfind(f'.//{path}', NS)]
 
+    def test_exempt_coin_is_suggested_as_investment_gold(self):
+        row = self.sale(amount='500', vat='0')
+        product = row.product
+        for exempt, mileage, vat, expected in (
+                (True, '916.6', '0', 'INVESTMENT_GOLD'), (False, '916.6', '0', 'STANDARD'),
+                (True, '585', '0', 'STANDARD'), (True, '916.6', '80', 'STANDARD')):
+            with self.subTest(exempt=exempt, mileage=mileage, vat=vat):
+                product.is_vat_exempt, product.product_mileage, row.vat_amount = exempt, D(mileage), D(vat)
+                self.assertEqual(services.suggest_treatment(row, False), expected)
+
     def test_sale_becomes_invoice_with_the_charged_amount(self):
         row = self.sale()
         Payment.objects.create(process_no='P1', payment_type='CREDIT_CARD', amount=D('1190'))

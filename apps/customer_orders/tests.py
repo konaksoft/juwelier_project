@@ -21,7 +21,7 @@ from apps.customer_orders.models import (
 from apps.customers.models import CustomerLedger, Customers
 from apps.gold_purchases.models import GoldPurchases
 from apps.process.models import Process
-from apps.products.models import Products
+from apps.products.models import Products, StoreProductSetting
 from apps.roles.models import Permission, RoleDetail, Roles
 from apps.stock_management.models import StockLedger, StockSnapshot
 from apps.stock_management.services.stock_service import StockService
@@ -40,6 +40,7 @@ class OrderTestCase(TwoStoreTestCase):
                 ('apps.customer_orders.views.get_current_fx_rate', D('0.80')),
                 ('apps.customers.services.collection.get_current_fx_rate', D('0.80')),
                 ('apps.customer_orders.procurement.compute_store_has_tl', (D('98.00'), D('100.00'))),
+                ('apps.customer_orders.views.compute_store_has_tl', (D('98.00'), D('100.00'))),
                 ('apps.customer_orders.services.compute_store_has_tl', (D('98.00'), D('100.00')))):
             patcher = patch(target, return_value=value)
             patcher.start()
@@ -58,8 +59,10 @@ class OrderTestCase(TwoStoreTestCase):
         return BankAccount.objects.create(store=store or self.store_a, name=f'Kasa {currency}', currency=currency,
                                           account_type='CASH')
 
-    def make_product(self, name='Cumhuriyet', pieces=0, gram=D('0'), cost=D('50'), store=None, **fields):
+    def make_product(self, name='Cumhuriyet', pieces=0, gram=D('0'), cost=D('50'), store=None, gram_weight=None, **fields):
         store = store or self.store_a
+        if gram_weight:  # adetle satılan sikke
+            fields.update(gram=gram_weight, is_vat_exempt=True)
         product = Products.objects.create(**{'name': name, 'store': store, 'is_gram_bullion': gram > 0, **fields})
         if pieces or gram:
             StockService.record_entry(product=product, store=store, quantity_gram=gram, quantity_pieces=pieces,
@@ -96,6 +99,18 @@ class OrderTestCase(TwoStoreTestCase):
     def amounts(self, order, total, collected, remaining, status):
         self.assertEqual((order.total, order.collected, order.remaining, order.status),
                          (D(total), D(collected), D(remaining), status))
+
+
+class CoinTests(OrderTestCase):
+    def test_coin_cost_is_per_piece_and_vat_free(self):
+        coin = self.make_product('Çeyrek', pieces=2, cost=D('175'), gram_weight=D('1.75'))
+        order = self.order(self.line(product=str(coin.pk), quantity='1', unit_price='200'), deposit=(self.eur, '200'))
+        self.deliver(order, {'item': order.items.get()})
+        process = Process.objects.get(transaction_type='SALE')
+        self.assertEqual((process.cost_amount_eur, process.gross_profit, process.net_profit),
+                         (D('175.00'), D('25.00'), D('25.00')))
+        row = self.client.get(reverse('customer_orders:products'), {'q': 'Çeyrek'}).json()['results'][0]
+        self.assertFalse(row['vat'])
 
 
 class CreateTests(OrderTestCase):
@@ -427,8 +442,15 @@ class PageTests(OrderTestCase):
         self.make_product(name='Ata Başkası', store=self.store_b)
         self.make_product(name='Ata Dolar', is_currency=True)
         rows = self.client.get(reverse('customer_orders:products'), {'q': 'ata'}).json()['results']
-        self.assertEqual([(r['text'], r['unit'], r['stock'], r['price']) for r in rows],
-                         [('Ata Lira', 'PIECE', '2', '500.00')])
+        found = {r['text']: (r['unit'], r['stock'], r['price']) for r in rows}
+        self.assertEqual(found['Ata Lira'], ('PIECE', '2', '500.00'))
+        self.assertFalse({'Ata Başkası', 'Ata Dolar'} & set(found))
+        # Hazır sikkenin euro fiyatı has fiyatından gelir; mağazada gizlenen sikke listelenmez
+        shared = Products.objects.get(name='Yeni Ata', store__isnull=True)
+        self.assertEqual(D(found['Yeni Ata'][2]), (shared.sale_price_hs * 100).quantize(D('0.01')))
+        StoreProductSetting.objects.create(store=self.store_a, product=shared, is_hidden=True)
+        rows = self.client.get(reverse('customer_orders:products'), {'q': 'yeni ata'}).json()['results']
+        self.assertNotIn('Yeni Ata', [r['text'] for r in rows])
 
 
 class AccessTests(OrderTestCase):

@@ -26,7 +26,7 @@ from apps.process.views import generate_process_no
 from apps.products.models import Products
 from apps.settings.currency import get_store_primary_currency
 from apps.stock_management.models import StockLedger, StockSnapshot
-from apps.stock_management.services.stock_service import InsufficientStockError, StockService
+from apps.stock_management.services.stock_service import InsufficientStockError, StockService, wac_per_unit
 from apps.stores.models import Stores
 from apps.stores.services import compute_store_has_tl
 
@@ -696,9 +696,10 @@ def _deliver_line(order, line, process_no, audit, rates):
     if product:
         _take_from_stock(item, product, process, audit, rate_buy)
         snapshot = StockSnapshot.objects.filter(product=product, store=order.store).first()
-        cost = (snapshot.weighted_avg_cost_eur if snapshot else ZERO) or product.buy_price_eur or ZERO
+        # Sikke ve külçede stok maliyeti gram başınadır, satış adetle yapılır
+        cost = wac_per_unit(product, snapshot.weighted_avg_cost_eur if snapshot else ZERO) or product.buy_price_eur or ZERO
         _calculate_and_save_profit(process=process, operation_type='SALE', purchase_amount=cost, sale_amount=unit_net,
-                                   qty=line.quantity)
+                                   qty=line.quantity, vat_exempt=product.is_vat_exempt)
     CustomerOrderDelivery.objects.create(
         item=item, quantity=line.quantity, amount=amount, vat_amount=vat, amount_base=base, is_final=is_final,
         price_adjusted=is_final and by_gram and (line.adjust_price or line.settle_has), process=process,

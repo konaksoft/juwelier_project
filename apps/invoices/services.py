@@ -69,8 +69,11 @@ def suggest_treatment(process, small_business):
     if small_business:
         return TaxTreatment.SMALL_BUSINESS
     product = process.product
-    if not process.vat_amount and product and product.is_gram_bullion and not product.is_scrap \
-            and product.material_type == 'GOLD' and (product.product_mileage or 0) >= 995:
+    if process.vat_amount or not product or product.is_scrap or product.material_type != 'GOLD':
+        return TaxTreatment.STANDARD
+    # §25c: külçe en az 995, sikke en az 900 milyem; sikkede ürün kartındaki KDV muafiyeti belirler
+    minimum = 995 if product.is_gram_bullion else 900
+    if (product.is_gram_bullion or product.is_vat_exempt) and (product.product_mileage or 0) >= minimum:
         return TaxTreatment.INVESTMENT_GOLD
     return TaxTreatment.STANDARD
 

@@ -144,3 +144,11 @@ def can_manage_demos(user) -> bool:
         return can_manage_demo_stores(user)
     except Exception:
         return False
+
+
+@register.simple_tag(takes_context=True)
+def kp_sidebar(context):
+    """Kullanıcının sol menüsü (apps/roles/sidebar_menu.py)."""
+    from apps.roles.sidebar_menu import build_sidebar
+    request = context.get('request')
+    return build_sidebar(request) if request is not None else ()
