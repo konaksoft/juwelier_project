@@ -63,6 +63,7 @@ INSTALLED_APPS = [
     'apps.orders', 'apps.crm.proposals', 'apps.crm.devices', 'apps.backups', 'apps.live_board',
     'apps.supports', 'apps.chambers',
     'apps.banking',
+    'apps.invoices',
     'apps.stock_management.apps.StockManagementConfig',
     # FAZ 45 — Çoklu Şube Transfer Altyapısı (DORMANT, sadece şema)
     'apps.store_transfers.apps.StoreTransfersConfig',

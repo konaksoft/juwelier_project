@@ -50,7 +50,8 @@ urlpatterns = [
     path('leads/', include('apps.crm.leads.urls'), name='leads'),
     path('proposals/', include('apps.crm.proposals.urls'), name='proposals'),
     path('devices/', include('apps.crm.devices.urls'), name='devices'),
-    # invoices, pavo, masak URL'leri kaldırıldı — bu app'ler Juwelier Plus'ta yok
+    path('invoices/', include('apps.invoices.urls'), name='invoices'),
+    # pavo, masak URL'leri kaldırıldı — bu app'ler Juwelier Plus'ta yok
     path('orders/', include('apps.orders.urls'), name='orders'),
     path('backups/', include('apps.backups.urls'), name='backups'),
     path('testimonials/', include('apps.testimonials.urls'), name='testimonials'),

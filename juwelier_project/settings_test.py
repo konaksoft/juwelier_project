@@ -81,6 +81,7 @@ INSTALLED_APPS = [
     "apps.supports",
     "apps.chambers",
     "apps.banking",
+    "apps.invoices",
     "apps.stock_management.apps.StockManagementConfig",
     "apps.store_transfers.apps.StoreTransfersConfig",
 ]
@@ -180,6 +181,8 @@ FIRST_DAY_OF_WEEK = 1
 
 CELERY_TIMEZONE = 'Europe/Berlin'
 CELERY_ENABLE_UTC = True
+
+VAT_RATE = Decimal("0.19")
 
 STATIC_URL = "/static/"
 STATICFILES_DIRS = (str(BASE_DIR / "static"),)

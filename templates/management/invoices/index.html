@@ -1,0 +1,46 @@
+{% extends 'management/base.html' %}
+{% load i18n %}
+{% block body %}
+<div class="app-main flex-column flex-row-fluid p-5" id="kt_app_main">
+    {% trans "Faturalar" as heading %}{% include 'management/invoices/_head.html' %}
+    {% if settings_missing %}
+        <div class="alert alert-warning">{% trans "Fatura kesmeden önce firma bilgilerinizi kaydedin." %}
+            <a href="{% url 'invoices:settings' %}" class="fw-bold">{% trans "Fatura Ayarları" %}</a></div>
+    {% endif %}
+    <div class="card"><div class="card-body">
+        <form method="get" class="d-flex flex-wrap gap-2 mb-4">
+            <input type="search" name="q" value="{{ q }}" class="form-control w-auto flex-grow-1" aria-label="{% trans "Ara" %}" placeholder="{% trans "Fatura no, alıcı ya da işlem no" %}">
+            <select name="status" class="form-select w-auto" aria-label="{% trans "Durum" %}">
+                <option value="">{% trans "Tüm durumlar" %}</option>
+                {% for value, label in statuses %}<option value="{{ value }}" {% if value == status %}selected{% endif %}>{{ label }}</option>{% endfor %}
+            </select>
+            <button class="btn btn-light-primary">{% trans "Ara" %}</button>
+        </form>
+        <div class="table-responsive"><table class="table table-row-bordered align-middle">
+            <thead><tr class="fw-bold text-gray-700">
+                <th>{% trans "Fatura No" %}</th><th>{% trans "Tarih" %}</th><th>{% trans "Alıcı" %}</th>
+                <th>{% trans "İşlem No" %}</th><th class="text-end">{% trans "Tutar" %}</th>
+                <th class="text-end">{% trans "Açık tutar" %}</th><th>{% trans "Durum" %}</th></tr></thead>
+            <tbody>
+            {% for invoice in page %}
+                <tr>
+                    <td><a href="{% url 'invoices:detail' invoice.pk %}" class="fw-bold">{% if invoice.number %}{{ invoice.number }}{% else %}{% trans "Taslak" %}{% endif %}</a>
+                        {% if invoice.original %}<div class="text-muted fs-7">{% trans "İptal edilen:" %} {{ invoice.original.number }}</div>{% endif %}</td>
+                    <td>{% if invoice.issue_date %}{{ invoice.issue_date|date:"d.m.Y" }}{% else %}{{ invoice.created_at|date:"d.m.Y" }}{% endif %}</td>
+                    <td>{{ invoice.buyer_name|default:"-" }}</td><td>{{ invoice.process_no|default:"-" }}</td>
+                    <td class="text-end text-nowrap">{{ invoice.total }} €</td>
+                    <td class="text-end text-nowrap">{% if invoice.status == 'ISSUED' and invoice.kind == 'INVOICE' %}{{ invoice.open_amount }} €{% else %}-{% endif %}</td>
+                    <td><span class="badge badge-light-{% if invoice.status == 'ISSUED' %}success{% elif invoice.status == 'DRAFT' %}warning{% else %}danger{% endif %}">{{ invoice.get_status_display }}</span></td>
+                </tr>
+            {% empty %}<tr><td colspan="7" class="text-center text-muted py-8">{% trans "Henüz fatura yok." %}</td></tr>{% endfor %}
+            </tbody></table></div>
+        {% if page.paginator.num_pages > 1 %}
+            <div class="d-flex justify-content-between align-items-center">
+                {% if page.has_previous %}<a class="btn btn-sm btn-light" href="?q={{ q|urlencode }}&status={{ status }}&page={{ page.previous_page_number }}">{% trans "Önceki" %}</a>{% else %}<span></span>{% endif %}
+                <span>{{ page.number }} / {{ page.paginator.num_pages }}</span>
+                {% if page.has_next %}<a class="btn btn-sm btn-light" href="?q={{ q|urlencode }}&status={{ status }}&page={{ page.next_page_number }}">{% trans "Sonraki" %}</a>{% else %}<span></span>{% endif %}
+            </div>
+        {% endif %}
+    </div></div>
+</div>
+{% endblock body %}
