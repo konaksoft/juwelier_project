@@ -149,7 +149,7 @@ class Process(models.Model):
         max_digits=15, decimal_places=2, null=True, blank=True, verbose_name=_lazy("Alış Kârı"))
     # Satış: toplam kârın alışta zaten tanınmış payı
     recognized_profit_eur = models.DecimalField(max_digits=15, decimal_places=2, null=True, blank=True)
-    profit_source = models.CharField(max_length=10, blank=True, default='')
+    profit_source = models.CharField(max_length=10, blank=True, default='', db_default='')
     # --- KAR ALANLARI GÜNCELLEMESİ BİTİŞ ---
 
     process_mileage = models.CharField(max_length=50, default=0)
