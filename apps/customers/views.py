@@ -1359,24 +1359,24 @@ def _get_process_ledger_balance(customer, process_no):
 
     agg = base_qs.aggregate(
         debt_hs=Coalesce(
-            Sum('amount_hs', filter=Q(transaction_type__in=CustomerLedger.DEBT_INCREASING_TYPES)),
+            Sum('amount_hs', filter=Q(transaction_type__in=Customers.DEBT_INCREASING_TYPES)),
             Decimal('0'),
         ),
         credit_hs=Coalesce(
-            Sum('amount_hs', filter=Q(transaction_type__in=CustomerLedger.DEBT_DECREASING_TYPES)),
+            Sum('amount_hs', filter=Q(transaction_type__in=Customers.DEBT_DECREASING_TYPES)),
             Decimal('0'),
         ),
         rev_debt_hs=Coalesce(
             Sum('amount_hs', filter=Q(
                 transaction_type='REVERSAL',
-                reversal_target_type__in=CustomerLedger.DEBT_INCREASING_TYPES,
+                reversal_target_type__in=Customers.DEBT_INCREASING_TYPES,
             )),
             Decimal('0'),
         ),
         rev_credit_hs=Coalesce(
             Sum('amount_hs', filter=Q(
                 transaction_type='REVERSAL',
-                reversal_target_type__in=CustomerLedger.DEBT_DECREASING_TYPES,
+                reversal_target_type__in=Customers.DEBT_DECREASING_TYPES,
             )),
             Decimal('0'),
         ),
@@ -1385,19 +1385,19 @@ def _get_process_ledger_balance(customer, process_no):
             Decimal('0'),
         ),
         debt_eur=Coalesce(
-            Sum('amount_eur', filter=Q(transaction_type__in=CustomerLedger.DEBT_INCREASING_TYPES)),
+            Sum('amount_eur', filter=Q(transaction_type__in=Customers.DEBT_INCREASING_TYPES)),
             Decimal('0'),
             output_field=_tl_field,
         ),
         credit_eur=Coalesce(
-            Sum('amount_eur', filter=Q(transaction_type__in=CustomerLedger.DEBT_DECREASING_TYPES)),
+            Sum('amount_eur', filter=Q(transaction_type__in=Customers.DEBT_DECREASING_TYPES)),
             Decimal('0'),
             output_field=_tl_field,
         ),
         rev_debt_eur=Coalesce(
             Sum('amount_eur', filter=Q(
                 transaction_type='REVERSAL',
-                reversal_target_type__in=CustomerLedger.DEBT_INCREASING_TYPES,
+                reversal_target_type__in=Customers.DEBT_INCREASING_TYPES,
             )),
             Decimal('0'),
             output_field=_tl_field,
@@ -1405,7 +1405,7 @@ def _get_process_ledger_balance(customer, process_no):
         rev_credit_eur=Coalesce(
             Sum('amount_eur', filter=Q(
                 transaction_type='REVERSAL',
-                reversal_target_type__in=CustomerLedger.DEBT_DECREASING_TYPES,
+                reversal_target_type__in=Customers.DEBT_DECREASING_TYPES,
             )),
             Decimal('0'),
             output_field=_tl_field,
