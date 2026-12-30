@@ -268,6 +268,28 @@ def _resolve_destination_product(source_product: Products, destination_store: St
     return new_product
 
 
+def _move_barcoded_piece(product: Products, transfer: StoreTransfer) -> bool:
+    """Barkodlu parça kopyalanmaz: ürün kartı ve tezgâh kaydı hedef şubeye taşınır (Türkiye sürümüyle aynı).
+
+    False: barkodsuz ürün ya da kaynakta adedi kalan saat/pırlanta kartı; bunlar hedefteki kartla eşleşir.
+    """
+    from apps.gold_purchases.models import GoldPurchases
+    from apps.process.profit_engine import is_metal, is_unique
+    if not is_unique(product):
+        return False
+    target = transfer.destination_store
+    if Products.objects.filter(store=target, barcode=product.barcode, is_deleted=False).exclude(pk=product.pk).exists():
+        if not is_metal(product):
+            return False
+        raise TransferError(f"Hedef şubede {product.barcode} barkodlu başka bir ürün var.")
+    if StockSnapshot.objects.filter(product=product, store=transfer.source_store, stock_pieces__gt=0).exists():
+        return False
+    Products.objects.filter(pk=product.pk).update(store=target)
+    product.store = target
+    GoldPurchases.objects.filter(product=product, is_deleted=False).update(store=target)
+    return True
+
+
 def _refresh_transfer_totals(transfer: StoreTransfer) -> None:
     """StoreTransfer cache alanlarını TransferItem'lardan yeniden hesaplar.
 
@@ -677,7 +699,10 @@ class StoreTransferService:
                 f"mevcut {snap.stock_pieces}, gereken {qty_pieces}."
             )
 
-        from apps.process.profit_engine import by_gram, pending_share
+        from apps.process.profit_engine import by_gram, is_unique, pending_share, unit_weight
+        if is_unique(item.product) and not qty_gram:
+            # Barkodlu parça ekrandan yalnız adetle gelir; gramı da çıkmalı, kabul ve ret aynı gramı yazar.
+            qty_gram = item.quantity_gram = min(unit_weight(item.product) * qty_pieces, snap.stock_gram)
         in_gram = by_gram(item.product)
         item.purchase_profit_eur = pending_share(
             transfer.source_store, item.product, qty_gram if in_gram else Decimal(qty_pieces),
@@ -700,7 +725,7 @@ class StoreTransferService:
             ),
         )
         item.source_stock_ledger = ledger_out
-        item.save(update_fields=['source_stock_ledger', 'purchase_profit_eur', 'updated_on'])
+        item.save(update_fields=['source_stock_ledger', 'purchase_profit_eur', 'quantity_gram', 'updated_on'])
 
     # ----------------------------------------------------------------
     # ACCEPT (IN_TRANSIT → ACCEPTED)
@@ -846,7 +871,10 @@ class StoreTransferService:
             )
 
         # Hedef şubedeki ayna ürünü çöz (gerekirse oluşturur)
-        dest_product = _resolve_destination_product(item.product, transfer.destination_store)
+        if _move_barcoded_piece(item.product, transfer):
+            dest_product = item.product
+        else:
+            dest_product = _resolve_destination_product(item.product, transfer.destination_store)
 
         qty_gram = item.quantity_gram or Decimal('0')
         qty_pieces = item.quantity_pieces or 0

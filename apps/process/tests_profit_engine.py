@@ -21,7 +21,7 @@ from apps.products.models import Products
 from apps.stock_management.models import StockLedger, StockSnapshot
 from apps.stock_management.services.stock_service import StockService
 from apps.store_transfers.models import StoreTransfer, StoreTransferItem
-from apps.store_transfers.services import StoreTransferService
+from apps.store_transfers.services import StoreTransferService, TransferError
 from apps.stores.testing import TwoStoreTestCase
 from apps.suppliers.models import Suppliers
 
@@ -261,6 +261,53 @@ class OtherChannelTests(ProfitTestCase):
                                  (weight, product.is_gram_bullion, product.is_vat_exempt))
                 stock = StockSnapshot.objects.get(product=copy, store=self.store_b)
                 self.assertEqual((stock.stock_pieces, stock.stock_gram), (pieces, gram or D(4)))
+
+    def _send(self, product, no, pieces=1):
+        transfer = StoreTransfer.objects.create(
+            transfer_no=no, source_store=self.store_a, destination_store=self.store_b)
+        snap = self.stock(product)
+        item = StoreTransferItem.objects.create(
+            transfer=transfer, item_type='STOCK', product=product, quantity_pieces=pieces,
+            unit_cost_hs=snap.weighted_avg_cost_hs, unit_cost_eur=snap.weighted_avg_cost_eur)
+        StoreTransferService._dispatch_stock_item(item, transfer, self.user)
+        return item, transfer
+
+    def test_barcoded_piece_moves_and_can_be_sold_there(self):
+        item, transfer = self._send(self.ring, 'B1')
+        StoreTransferService._reject_stock_item(item, transfer, self.user, reason='x')
+        self.assertEqual((self.stock(self.ring).stock_pieces, self.stock(self.ring).stock_gram), (1, 10))
+        item, transfer = self._send(self.ring, 'B2')
+        StoreTransferService._accept_stock_item(item, transfer, self.user)
+        piece = Products.objects.get(barcode='R1', is_deleted=False)
+        self.assertEqual((piece.pk, piece.store), (self.ring.pk, self.store_b))
+        self.assertEqual(GoldPurchases.objects.get(product=piece).store, self.store_b)
+        there = StockSnapshot.objects.get(product=piece, store=self.store_b)
+        self.assertEqual((there.stock_pieces, there.stock_gram), (1, 10))
+        self.assertEqual((self.stock(piece).stock_pieces, self.stock(piece).stock_gram), (0, 0))
+        type(self.user).objects.filter(pk=self.user.pk).update(store=self.store_b)
+        self.customer.store.add(self.store_b)
+        self.cash = BankAccount.objects.create(store=self.store_b, name='B', account_type='CASH', currency='EUR')
+        sale = self.deal(piece, 'SALE', '700', has='7')
+        self.assertEqual((sale.store, sale.cost_amount_eur, sale.gross_profit), (self.store_b, D(600), D(100)))
+
+    def test_barcoded_piece_is_refused_when_the_barcode_exists_there(self):
+        Products.objects.create(name='Other', store=self.store_b, category=self.gold, barcode='R1', gram=3)
+        item, transfer = self._send(self.ring, 'B3')
+        with self.assertRaises(TransferError):
+            StoreTransferService._accept_stock_item(item, transfer, self.user)
+        self.ring.refresh_from_db()
+        self.assertEqual(self.ring.store, self.store_a)
+
+    def test_partly_sent_watch_card_stays(self):
+        watch = Products.objects.create(name='Uhr', store=self.store_a, category=self.gold, barcode='W1',
+                                        material_type='WATCH', is_gram_bullion=False)
+        StockService.record_entry(product=watch, store=self.store_a, quantity_pieces=2, reason='PURCHASE',
+                                  ref_type='test', ref_id='W', unit_cost_eur=D(100))
+        item, transfer = self._send(watch, 'W1')
+        with self.assertRaises(TransferError):
+            StoreTransferService._accept_stock_item(item, transfer, self.user)
+        watch.refresh_from_db()
+        self.assertEqual(watch.store, self.store_a)
 
     def test_repair_command_only_writes_with_fix(self):
         sale = self.deal(self.ring, 'SALE', '700', has='7')
