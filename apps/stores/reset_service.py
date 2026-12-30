@@ -245,6 +245,12 @@ def count_bucket_b(store):
         pass
 
     try:
+        from apps.customer_orders.models import CustomerOrder
+        counts['CustomerOrder'] = _safe_count(CustomerOrder.objects.filter(store=store))
+    except Exception:
+        pass
+
+    try:
         from apps.repairs.models import Repairs
         counts['Repairs'] = _safe_count(Repairs.objects.filter(store=store))
     except Exception:
@@ -538,6 +544,12 @@ def delete_bucket_b(store):
         from apps.inventories.models import Inventories, InventoryMovement
         InventoryMovement.objects.filter(store=store).delete()
         Inventories.objects.filter(store=store).delete()
+    except Exception:
+        pass
+
+    try:
+        from apps.customer_orders.models import CustomerOrder
+        CustomerOrder.objects.filter(store=store).delete()
     except Exception:
         pass
 

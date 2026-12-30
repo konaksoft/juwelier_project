@@ -1,0 +1,63 @@
+{% load i18n kp_i18n %}{% get_current_language as KP_LC %}<!doctype html>
+<html lang="{{ KP_LC }}">
+<head>
+    <meta charset="utf-8">
+    <title>{% trans "Sipariş Fişi" %} {{ order.order_no }}</title>
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <style>
+        :root { --w: {% if paper == '58' %}48{% else %}72{% endif %}mm; }
+        @page { size: {{ paper }}mm auto; margin: 0; }
+        html, body { margin: 0; padding: 0; background: #fff; }
+        body { font-family: var(--kp-receipt-font-family); }
+        .ticket { width: var(--w); margin: 0 auto; padding: 2mm; box-sizing: border-box; word-break: break-word; }
+        .center { text-align: center; }
+        .kline { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 0 6px; page-break-inside: avoid; }
+        .kline .v { flex: 1 1 auto; text-align: right; }
+        .item { margin-bottom: 6px; page-break-inside: avoid; }
+        .sig { height: 30px; border-bottom: 1px solid #000; margin: 6px 0 4px; }
+        .no-print { margin-top: 12px; text-align: center; }
+        .no-print button { border: 2px solid #111; background: #fff; padding: 8px 12px; border-radius: 8px; font-weight: 700; cursor: pointer; }
+        @media print { .no-print { display: none; } }
+    </style>
+    {% include 'management/_partials/receipt_typography.html' %}
+</head>
+<body>
+<div class="ticket kp-receipt is-uniform{% if paper == '58' %} is-58mm{% endif %}" id="kpTicketRoot">
+    <div class="center">
+        <div class="brand">{{ store_meta.company_title|default:store_meta.branch_title }}</div>
+        {% if store_meta.company_title and store_meta.branch_title %}<div class="tiny muted">{{ store_meta.branch_title }}</div>{% endif %}
+        <div class="tiny muted">{% trans "Sipariş Fişi" %}</div>
+    </div>
+    <hr/>
+    <div class="kline"><div class="k">{% trans "Sipariş No" %}</div><div class="v">{{ order.order_no }}</div></div>
+    <div class="kline"><div class="k">{% trans "Tarih" %}</div><div class="v">{{ created_at }}</div></div>
+    <div class="kline"><div class="k">{% trans "Müşteri" %}</div><div class="v">{{ order.customer }}</div></div>
+    {% if order.customer.phone %}<div class="kline"><div class="k">{% trans "Telefon" %}</div><div class="v">{{ order.customer.phone }}</div></div>{% endif %}
+    {% if order.estimated_delivery %}<div class="kline"><div class="k">{% trans "Tahmini Teslim Tarihi" %}</div><div class="v">{{ order.estimated_delivery|date:"d.m.Y" }}</div></div>{% endif %}
+    <div class="kline"><div class="k">{% trans "Durum" %}</div><div class="v">{{ order.get_status_display }}</div></div>
+    <hr/>
+    {% for item in items %}{% if item.status != 'CANCELED' or order.status == 'CANCELED' %}
+        <div class="item">
+            <div>{{ item.name }}{% if item.karat %} · {{ item.karat }} {% trans "ayar" %}{% endif %}</div>
+            {% if item.description %}<div class="tiny">{{ item.description }}</div>{% endif %}
+            <div class="kline"><div class="k">{{ item.quantity_text }} {{ item.get_unit_display }} × {{ item.unit_price|floatformat:"2g" }}</div><div class="v">{% if order.status == 'CANCELED' %}{{ item.ordered_total|floatformat:"2g" }}{% else %}{{ item.total|floatformat:"2g" }}{% endif %} {{ symbol }}</div></div>
+        </div>
+    {% endif %}{% endfor %}
+    <hr/>
+    {% if vat_total %}<div class="kline"><div class="k">{% trans "KDV (dahil)" %}</div><div class="v">{{ vat_total|floatformat:"2g" }} {{ symbol }}</div></div>{% endif %}
+    <div class="kline"><div class="k">{% trans "Toplam" %}</div><div class="v">{{ order.total|floatformat:"2g" }} {{ symbol }}</div></div>
+    <div class="kline"><div class="k">{% trans "Tahsil Edilen" %}</div><div class="v">{{ order.collected|floatformat:"2g" }} {{ symbol }}</div></div>
+    {% if order.transferred %}<div class="kline"><div class="k">{% trans "Cariye Aktarılan" %}</div><div class="v">{{ order.transferred|floatformat:"2g" }} {{ symbol }}</div></div>{% endif %}
+    <div class="kline"><div class="k">{% trans "Kalan" %}</div><div class="v">{{ order.remaining|floatformat:"2g" }} {{ symbol }}</div></div>
+    <hr/>
+    <div class="tiny muted">{% trans "Bu belge sipariş kaydıdır, fatura yerine geçmez." %}</div>
+    <div class="kline" style="margin-top:10px">
+        <div style="width:48%"><div class="sig"></div><div class="tiny center">{% trans "Müşteri İmza" %}</div></div>
+        <div style="width:48%"><div class="sig"></div><div class="tiny center">{% trans "Mağaza Yetkilisi" %}</div></div>
+    </div>
+    {% if store_meta.address or store_meta.phone %}<hr/><div class="tiny muted">{{ store_meta.address|default:"" }}{% if store_meta.phone %} • {% trans "Tel:" %} {{ store_meta.phone }}{% endif %}</div>{% endif %}
+    <div class="no-print"><button type="button" onclick="window.print()">{% trans "Tarayıcıdan Yazdır" %}</button></div>
+</div>
+{% if auto_print %}<script>window.addEventListener('load', function () { window.print(); });</script>{% endif %}
+</body>
+</html>

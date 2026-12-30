@@ -44,6 +44,10 @@ from apps.helpers.media_access import with_random_suffix
 from apps.stock_management.models import StockSnapshot, StockLedger
 # Invoice, Pavo modelleri kaldırıldı — invoices ve pavo app Juwelier Plus'ta yok
 from apps.process.models import Process, Payment, ProcessGroup
+from apps.customer_orders.models import (
+    CustomerOrder, CustomerOrderDelivery, CustomerOrderEvent, CustomerOrderItem, CustomerOrderPayment,
+    CustomerOrderProcurement,
+)
 from apps.repairs.models import Repairs
 from apps.suppliers.models import Suppliers, SupplierLedger
 from apps.workshops.models import Workshops
@@ -119,6 +123,19 @@ def _ordered_self_ref(qs, parent_field='parent'):
         return parents + children
     except Exception:
         return list(qs)
+
+
+def _drop_missing_links(rows, saved):
+    """Yedeğe girmeyen (silinmiş) kayda giden isteğe bağlı bağlantıyı boşaltır; yoksa geri yükleme hata verir."""
+    known = {(obj._meta.model, obj.pk) for obj in (*saved, *rows)}
+    for row in rows:
+        for field in row._meta.concrete_fields:
+            value = getattr(row, field.attname)
+            if not field.is_relation or not field.null or value is None or (field.related_model, value) in known:
+                continue
+            # Mağazasız ortak ürün ve yönetici hesabı geri yüklemede silinmez; bağlantısı kalır
+            if getattr(getattr(row, field.name), 'store_id', '') is not None:
+                setattr(row, field.attname, None)
 
 
 def _delete_self_ref_safely(model_cls, **filter_kwargs):
@@ -230,6 +247,7 @@ class BackupService:
         '07_finance',
         '08_ledgers',
         '09_repairs',
+        '10_customer_orders',
         '11_counts',
     ]
 
@@ -388,6 +406,24 @@ class BackupService:
         sections['09_repairs'].extend(list(_filter_active(
             Repairs.objects.filter(store__in=self.store_ids)
         )))
+
+        # ----- 10: müşteri siparişleri (ürün, işlem, kasa ve cari satırlarından sonra) -----
+        orders = CustomerOrder.objects.filter(store__in=self.store_ids)
+        order_payments = CustomerOrderPayment.objects.filter(order__in=orders)
+        # Siparişi olan silinmiş müşteri de yedeğe girer; sipariş müşterisiz geri yüklenemez
+        sections['03_stakeholders'].extend(list(
+            Customers.objects.filter(customer_orders__in=orders).exclude(
+                pk__in=[c.pk for c in customers]).distinct()))
+        order_rows = [
+            *orders, *CustomerOrderItem.objects.filter(order__in=orders),
+            *CustomerOrderDelivery.objects.filter(item__order__in=orders),
+            *CustomerOrderProcurement.objects.filter(item__order__in=orders),
+            # Karşı satır (parent) aslından sonra yüklenmeli
+            *order_payments.filter(parent__isnull=True), *order_payments.filter(parent__isnull=False),
+            *CustomerOrderEvent.objects.filter(order__in=orders),
+        ]
+        _drop_missing_links(order_rows, [obj for rows in sections.values() for obj in rows])
+        sections['10_customer_orders'].extend(order_rows)
 
         # ----- 10: pavo kaldırıldı — pavo app Juwelier Plus'ta yok -----
 
@@ -895,6 +931,9 @@ class BackupService:
         except Exception:
             pass  # Uygulama bu modeli kullanmıyor olabilir
 
+        # ── Müşteri siparişleri (kasa, cari ve satış kayıtlarına bağlı) ───────
+        CustomerOrder.objects.filter(store__in=stores_qs).delete()
+
         # ── Adım 1: CashboxLedger — çok eksenli tam temizlik ─────────────────
         # Store filtresi tek başına YETMİYOR: REVERSAL/child kayıtları farklı
         # store'a veya NULL store'a kayıtlı olabilir ve PROTECT self-ref nedeniyle
@@ -996,6 +1035,8 @@ class BackupService:
             Products, Bracelets, GoldPurchases, StockSnapshot, StockLedger, ProcessGroup, Process, Payment,
             BankTransaction, CustomerLedger, SupplierLedger, CashboxLedger, IncomeExpenseLedger,
             CustomerCustodyLedger, Repairs,
+            CustomerOrder, CustomerOrderItem, CustomerOrderDelivery, CustomerOrderPayment, CustomerOrderEvent,
+            CustomerOrderProcurement,
         ]
         if DIAMOND_WATCH_AVAILABLE:
             models += [DiamondDetail, DiamondStone, WatchDetail]

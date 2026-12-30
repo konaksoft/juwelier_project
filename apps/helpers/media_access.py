@@ -19,7 +19,7 @@ from apps.stores.access import can_view_all_stores, scope_to_store
 
 PRIVATE_FOLDERS = (
     'customers/identity/', 'contract_signatures/', 'signed_contracts/', 'companybackups/',
-    'reports/', 'supports/', 'requests/', 'crm/', 'tmp/',
+    'reports/', 'supports/', 'requests/', 'crm/', 'tmp/', 'customer_orders/',
 )
 INLINE_EXTENSIONS = ('.pdf', '.png', '.jpg', '.jpeg', '.webp', '.gif')
 REPORT_OWNER_SECONDS = 24 * 60 * 60
@@ -40,6 +40,7 @@ def is_report_owner(task_id, user):
 
 
 def _may_open(path, user):
+    from apps.customer_orders.models import CustomerOrderItem
     from apps.customers.models import Customers
     from apps.dashboard.models import GeneratedReports
     from apps.definitions.contracts.models import ContractProcess
@@ -51,6 +52,8 @@ def _may_open(path, user):
     if folder.startswith('customers/identity/'):
         customers = Customers.objects.filter(Q(identification_front_image=path) | Q(identification_back_image=path))
         return scope_to_store(customers, user).exists()
+    if folder.startswith('customer_orders/'):
+        return CustomerOrderItem.objects.filter(image=path, order__store_id=user.store_id).exists()
     if folder.startswith('contract_signatures/'):
         company_id = getattr(user.store, 'company_id', None)
         return company_id is not None and ContractProcess.objects.filter(
