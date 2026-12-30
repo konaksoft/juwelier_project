@@ -37,6 +37,7 @@ INSTALLED_APPS = [
     "django.contrib.messages",
     "django.contrib.staticfiles",
     "apps.dashboard",
+    "apps.reports",
     "apps.accounts",
     "apps.customers",
     "apps.roles",

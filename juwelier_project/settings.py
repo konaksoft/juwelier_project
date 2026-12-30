@@ -49,7 +49,7 @@ AUTH_USER_MODEL = "accounts.Users"
 INSTALLED_APPS = [
     'django.contrib.admin', 'django.contrib.auth', 'django.contrib.contenttypes',
     'django.contrib.sessions', 'django.contrib.messages', 'django.contrib.staticfiles',
-    'apps.dashboard', 'apps.accounts', 'apps.customers', 'apps.roles', 'apps.activity_logs',
+    'apps.dashboard', 'apps.reports', 'apps.accounts', 'apps.customers', 'apps.roles', 'apps.activity_logs',
     'apps.suppliers', 'apps.products', 'apps.gold_purchases', 'apps.scraps',
     'apps.inventories', 'apps.definitions.categories', 'apps.transactions_board',
     'apps.definitions.locations',

@@ -1,6 +1,6 @@
 {% extends 'management/base.html' %}
 {% load i18n kp_i18n %}
-{% load static %}
+{% load static role_tags %}
 
 {% block header %}
     <style>
@@ -480,7 +480,8 @@
                 <button class="kp-tab-btn active" onclick="switchTab('assets')">{% trans "Mağaza Varlıkları ve Stok" %}</button>
                 <button class="kp-tab-btn" onclick="switchTab('operations')">{% trans "Satışlar ve İşlemler" %}</button>
                 <button class="kp-tab-btn" onclick="switchTab('charts')">{% trans "Grafikler" %}</button>
-                <button class="kp-tab-btn" onclick="switchTab('all-reports')">{% trans "Rapor Merkezi" %}</button>
+                <button class="kp-tab-btn" onclick="switchTab('all-reports')">{% trans "Hazır PDF Raporları" %}</button>
+                <a class="kp-tab-btn text-decoration-none" href="{% url 'reports:center' %}">{% trans "Rapor Merkezi" %}</a>
             </div>
 
             <!-- ════════════════════════════════════════════════════════════════ -->
@@ -1308,6 +1309,23 @@
                             </div>
                         </div>
                     </div>
+
+                    {% if request.user|menu_allowed:'ABC1017D' or request.user|menu_allowed:'ABC1706D' %}
+                    <a class="pixel-card text-decoration-none" href="{% url 'reports:center' %}#bank_balance" data-variant="gold" style="min-height: 100px;">
+                        <canvas class="pixel-canvas"></canvas>
+                        <div class="pixel-card-content">
+                            <div class="chart-header">
+                                <div class="chart-title-wrap">
+                                    <div class="chart-icon"><i class="bi bi-bank"></i></div>
+                                    <div>
+                                        <div class="chart-title">{% trans "Banka Bakiye Raporu" %}</div>
+                                        <div class="chart-subtitle">{% trans "Kasa, banka ve POS bakiyeleri" %}</div>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    </a>
+                    {% endif %}
 
                     <div class="pixel-card rapor-card" data-type="stock" data-variant="gold" style="min-height: 100px;">
                         <canvas class="pixel-canvas"></canvas>
