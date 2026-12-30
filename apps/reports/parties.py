@@ -2,9 +2,11 @@
 
 Bakiye kuralı Customers.balance_hs / balance_eur ile aynıdır, ama yalnız bu mağazanın kayıtlarını toplar.
 """
+from django.db.models import Sum
 from django.utils.translation import gettext as _
 from django.utils.translation import gettext_lazy as _lazy
 
+from apps.customer_orders.models import CustomerOrder, CustomerOrderDelivery
 from apps.customers.models import CustomerLedger, Customers
 from apps.roles.decorators import MENU_CUSTOMERS, MENU_SUPPLIERS
 from apps.suppliers.models import SupplierLedger
@@ -232,6 +234,20 @@ def supplier_cost(ctx):
         notes=[_('Milyem, işçilik dahil has maliyetinin grama oranıdır.')])
 
 
+def order_balances(store):
+    """Alınan para ile teslim edilen ürünün farkı. Artı: müşteriye ürün (ya da iade) borcu."""
+    handed = dict(CustomerOrderDelivery.objects.filter(
+        item__order__store=store, is_reversed=False).values_list('item__order').annotate(total=Sum('amount')))
+    rows = []
+    for order in CustomerOrder.objects.filter(store=store).select_related('customer'):
+        paid = order.collected + order.transferred
+        delivered = handed.get(order.pk, ZERO)
+        if paid != delivered:
+            rows.append({'order': order, 'paid': paid, 'delivered': delivered, 'balance': paid - delivered,
+                         'code': order.currency})
+    return rows
+
+
 @report('assets', _lazy('Genel Varlık Raporu'), 'assets', dated=False, permission=PROFIT, menus=CASH_MENUS,
         description=_lazy('Kasa, stok, alacak ve borçların toplamı'))
 def assets(ctx):
@@ -264,6 +280,11 @@ def assets(ctx):
         name = _('Tedarikçilere borç') if line['balance'] > 0 else _('Tedarikçilerden alacak')
         add(_('Tedarikçiler'), f'{name} ({line["code"]})', -line['balance'], line['code'],
             ctx.in_primary(-line['balance'], line['code']))
+    for sign, name in ((-1, _('Teslim edilen siparişlerden alacak')), (1, _('Ödenmiş, teslim edilmemiş sipariş'))):
+        open_orders = [row for row in order_balances(ctx.store) if row['balance'] * sign > 0]
+        for code in sorted({row['code'] for row in open_orders}):
+            amount = -sum(row['balance'] for row in open_orders if row['code'] == code)
+            add(_('Siparişler'), name, amount, code, ctx.in_primary(amount, code))
     groups = {}
     for row in rows:
         groups[row['group']] = groups.get(row['group'], ZERO) + dec(row['value'])

@@ -19,7 +19,7 @@ from apps.process.models import Payment, Process
 from apps.stock_management.models import StockLedger
 
 from ..access import has_package_permission
-from ..cash import native_amount, payments
+from ..cash import book_moves, native_amount, payments
 from ..engine import ZERO, Card, Column, Report, Table, dec, format_number
 from ..pages import page_required, pick_store, stores_of
 from ..profit import PROFIT, customer_name, net_amount, person, product_name, sale_figures, supplier_name, total
@@ -102,8 +102,11 @@ class Activity:
 
     @cached_property
     def moves(self):
-        rows = []
-        for payment, lines, user in self.attribute(self.ctx.in_period(payments(self.ctx)).order_by('-date')):
+        rows, found = [], self.attribute(self.ctx.in_period(payments(self.ctx)).order_by('-date'))
+        if not self.channel:
+            found += [(move, [], move.performed_by) for move in book_moves(self.ctx) if not self.employee or self.employee == (
+                str(move.performed_by.pk) if move.performed_by else UNKNOWN)]
+        for payment, lines, user in found:
             account = payment.bank_account
             code = payment_code(payment, self.ctx.currency)
             bucket = BUCKETS.get(payment.payment_type) or ACCOUNT_BUCKETS.get(account.account_type if account else '', 'cash')
@@ -236,7 +239,7 @@ class Activity:
             elif payment.payment_type in ('EXPENSE', 'ADJUSTMENT', 'COMMISSION'):
                 kind = str(payment.get_payment_type_display())
             else:
-                kind = _('Verilen ödeme') if payment.is_output else _('Alınan ödeme')
+                kind = getattr(payment, 'label', '') or (_('Verilen ödeme') if payment.is_output else _('Alınan ödeme'))
             unit = symbol if move['code'] == self.ctx.currency else move['code']
             rows.append({
                 'at': payment.date, 'flow': 'EVENT', 'kind': kind, 'barcode': '', 'tags': [],

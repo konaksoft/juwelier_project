@@ -22,7 +22,7 @@ from apps.store_transfers.models import StoreTransfer
 from . import cash
 from .engine import ZERO, Context, PeriodError, day_start, dec, format_number, parse_period, ratio
 from .operations import custody_lines
-from .parties import customer_balances, supplier_balances, unit_totals
+from .parties import customer_balances, order_balances, supplier_balances, unit_totals
 from .profit import SCRAP, category_name, goods, group_sales, net_amount, person, sale_figures
 from .profit import sale_row, supplier_name, total
 from .stock import PIECE_MATERIALS, movements, stock_rows
@@ -184,6 +184,10 @@ def collections(ctxs):
             foreign = row['bank_account__currency'] not in (None, '', ctx.currency)
             key = 'FOREIGN' if foreign else row['payment_type']
             sums[key] = sums.get(key, ZERO) + dec(row['money'])
+        for move in cash.book_moves(ctx):
+            if move.is_order and not move.is_output and not move.is_undone:
+                key = move.payment_type if move.bank_account.currency == ctx.currency else 'FOREIGN'
+                sums[key] = sums.get(key, ZERO) + move.amount
     names = dict(Payment.PAYMENT_TYPE_CHOICES, FOREIGN=_('Döviz'))
     colors = {'CASH': '#16a34a', 'CREDIT_CARD': '#2563eb', 'TRANSFER': '#7c3aed', 'FOREIGN': '#b8860b'}
     whole = sum(sums.values(), ZERO)
@@ -892,6 +896,11 @@ def finance(ctx):
         party(_('Müşteriler'), amount, now.currency, amount)
     for line in unit_totals(supplier_balances(ctx.store)):
         party(_('Tedarikçiler'), -line['balance'], line['code'], now.in_primary(-line['balance'], line['code']))
+    open_orders = order_balances(ctx.store)
+    for sign in (-1, 1):
+        for code in sorted({row['code'] for row in open_orders if row['balance'] * sign > 0}):
+            amount = -sum(row['balance'] for row in open_orders if row['code'] == code and row['balance'] * sign > 0)
+            party(_('Siparişler'), amount, code, now.in_primary(amount, code))
     claims, debts = (sum((line['value'] or ZERO for line in lines), ZERO) for lines in (receivable, payable))
     if claims:
         classes[_('Alacaklar')] = claims

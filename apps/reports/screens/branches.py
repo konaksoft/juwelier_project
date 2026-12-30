@@ -15,7 +15,7 @@ from django.views.decorators.http import require_GET
 
 from apps.store_transfers.models import StoreTransfer
 
-from ..cash import native_amount, payments
+from ..cash import book_moves, native_amount, payments
 from ..engine import ZERO, Card, Column, Context, Report, Table, dec
 from ..pages import page_required, stores_of
 from ..parties import customer_balances
@@ -47,6 +47,9 @@ def branch_row(ctx):
             bank_account__account_type='CASH', bank_account__currency=ctx.currency).select_related('bank_account'):
         if not is_transfer(payment):
             row['cash_out' if payment.is_output else 'cash_in'] += native_amount(payment, ctx.currency, ctx.currency)
+    for move in book_moves(ctx):
+        if move.is_order and move.bank_account.account_type == 'CASH' and move.bank_account.currency == ctx.currency:
+            row['cash_out' if move.is_output else 'cash_in'] += move.amount
     row['cash_net'] = row['cash_in'] - row['cash_out']
     for item in stock_rows(store, product__material_type='GOLD'):
         row['gram'] += item['gram']
