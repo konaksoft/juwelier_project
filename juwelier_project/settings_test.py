@@ -14,6 +14,7 @@ Kural: Bu dosyaya hiçbir zaman gerçek kimlik bilgisi ekleme.
 from __future__ import annotations
 
 from datetime import timedelta
+from decimal import Decimal
 from pathlib import Path
 
 BASE_DIR = Path(__file__).resolve().parent.parent
@@ -59,6 +60,7 @@ INSTALLED_APPS = [
     "apps.crm.packages",
     "apps.process",
     "apps.repairs",
+    "apps.customer_orders",
     "apps.workshops",
     "apps.counts",
     "apps.custody",
@@ -131,6 +133,8 @@ SESSION_EXPIRE_AT_BROWSER_CLOSE = False
 SESSION_SAVE_EVERY_REQUEST = True
 LOGIN_URL = "/login/"
 LOGIN_REDIRECT_URL = "/"
+
+VAT_RATE = Decimal("0.19")
 
 # ─── Veritabanı — SQLite :memory: (dış sunucu bağlantısı yok) ────────────────
 DATABASES = {

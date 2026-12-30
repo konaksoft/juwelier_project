@@ -3271,7 +3271,10 @@
                 </div>
 
                 <div class="retail-card rtx-basket">
-                    <h5 class="retail-h5"><i class="fa-solid fa-basket-shopping"></i> {% trans "Sepet" %}</h5>
+                    <div class="d-flex justify-content-between align-items-center gap-2">
+                        <h5 class="retail-h5"><i class="fa-solid fa-basket-shopping"></i> {% trans "Sepet" %}</h5>
+                        <button type="button" class="btn btn-sm btn-warning" id="btnBasketToOrder"><i class="fa-solid fa-clipboard-list"></i> {% trans "Siparişe Çevir" %}</button>
+                    </div>
                     <div class="rtx-basket-body">
                         <div class="rtx-basket-part rtx-basket-part--in">
                             <div class="rtx-basket-label"><i class="fa-solid fa-arrow-down"></i> {% trans "Giriş" context "sepet" %}</div>
@@ -4753,6 +4756,17 @@
                         Swal.fire('{% tjs "Hata" %}', '{% tjs "İşlem başarısız" %}', 'error');
                     }
                 });
+            });
+
+            // Sepetteki satışları müşteri siparişi formuna taşır; sepet, sipariş kaydedilince boşalır
+            $('#btnBasketToOrder').on('click', function () {
+                if (!$('#process_no').val()) {
+                    Swal.fire('{% tjs "Uyarı" %}', '{% tjs "Sepette ürün yok." %}', 'warning');
+                    return;
+                }
+                const query = new URLSearchParams({basket: '1'});
+                if ($('#customer_id').val()) query.set('customer', $('#customer_id').val());
+                window.location.href = "{% url 'customer_orders:index' %}?" + query;
             });
 
             $('#btnCustomerDetail').off('click').on('click', function () {

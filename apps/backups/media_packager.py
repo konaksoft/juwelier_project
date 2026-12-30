@@ -82,6 +82,7 @@ class MediaPackager:
             list[tuple[str, Path]] — [(rel, abs), ...]
         """
         from apps.products.models import Products
+        from apps.customer_orders.models import CustomerOrderItem
         from apps.customers.models import Customers
 
         files = []
@@ -120,6 +121,9 @@ class MediaPackager:
         ):
             _add(cust.identification_front_image)
             _add(cust.identification_back_image)
+
+        for item in CustomerOrderItem.objects.filter(order__store__in=self.stores_qs).only('image'):
+            _add(item.image)
 
         return files
 

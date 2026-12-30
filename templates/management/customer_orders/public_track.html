@@ -1,0 +1,46 @@
+{% load i18n kp_i18n %}{% get_current_language as KP_LC %}<!doctype html>
+<html lang="{{ KP_LC }}">
+<head>
+    <meta charset="utf-8">
+    <title>{% trans "Sipariş Takibi" %} · {{ order.order_no }}</title>
+    <meta name="viewport" content="width=device-width,initial-scale=1">
+    <meta name="robots" content="noindex,nofollow">
+    <style>
+        :root { --ink: #1a253a; --muted: #5b6b82; --line: #e2e6ee; --ok: #15803d; }
+        * { box-sizing: border-box; }
+        body { margin: 0; background: #f3f5f9; color: var(--ink); font: 16px/1.5 system-ui, -apple-system, "Segoe UI", Roboto, Arial, sans-serif; }
+        main { max-width: 560px; margin: 0 auto; padding: 24px 16px 40px; }
+        section { background: #fff; border: 1px solid var(--line); border-radius: 14px; padding: 20px; margin-bottom: 14px; }
+        h1 { font-size: 1.3rem; margin: 0; } h2 { font-size: 1rem; margin: 0 0 10px; }
+        p { margin: 4px 0; } .muted { color: var(--muted); font-size: .92rem; }
+        ol, ul { list-style: none; margin: 0; padding: 0; }
+        ol li { display: flex; gap: 12px; align-items: center; padding: 8px 0; color: var(--muted); }
+        ol li::before { content: ""; flex: 0 0 14px; height: 14px; border-radius: 50%; border: 2px solid #b6c0cf; }
+        ol li.done { color: var(--ink); } ol li.done::before { background: var(--ok); border-color: var(--ok); }
+        ol li.current { font-weight: 700; }
+        ul li { display: flex; justify-content: space-between; gap: 12px; padding: 10px 0; border-top: 1px solid var(--line); overflow-wrap: anywhere; }
+        ul li:first-child { border-top: 0; } ul li span:last-child { text-align: right; }
+        .canceled { color: #b91c1c; font-weight: 700; }
+    </style>
+</head>
+<body><main>
+    <section>
+        <h1>{{ store_meta.company_title|default:store_meta.branch_title }}</h1>
+        <p>{{ greeting }}</p>
+        <p class="muted">{% trans "Sipariş No" %}: <b>{{ order.order_no }}</b> · {{ created_at|date:"d.m.Y" }}</p>
+        {% if order.estimated_delivery and not canceled and order.status != 'DELIVERED' %}<p class="muted">{% trans "Tahmini Teslim Tarihi" %}: <b>{{ order.estimated_delivery|date:"d.m.Y" }}</b></p>{% endif %}
+    </section>
+    <section>
+        <h2>{% trans "Durum" %}</h2>
+        {% if canceled %}<p class="canceled">{{ order.get_status_display }}</p>{% else %}
+            <ol>{% for step in steps %}<li class="{% if step.done %}done{% endif %}{% if step.current %} current{% endif %}">{{ step.label }}</li>{% endfor %}</ol>
+            {% if order.status == 'PARTIALLY_DELIVERED' %}<p class="muted">{{ order.get_status_display }}</p>{% endif %}
+        {% endif %}
+    </section>
+    <section>
+        <h2>{% trans "Ürünler" %}</h2>
+        <ul>{% for item in items %}<li><span>{{ item.name }}</span><span class="muted">{{ item.quantity_text }} {{ item.get_unit_display }}</span></li>{% endfor %}</ul>
+    </section>
+    {% if store_meta.address or store_meta.phone %}<p class="muted">{{ store_meta.address|default:"" }}{% if store_meta.phone %} · {% trans "Tel:" %} {{ store_meta.phone }}{% endif %}</p>{% endif %}
+</main></body>
+</html>
