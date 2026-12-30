@@ -1,3 +1,1032 @@
 {% extends 'management/base.html' %}
 {% load i18n kp_i18n %}
-{% block body %}{% endblock body %}
+
+{% block header %}
+<style>
+  .kp-pos-page { --pos-gap: 1rem; }
+  .kp-pos-page .pos-card { background: var(--bs-body-bg, #fff); border: 1px solid rgba(0,0,0,.08); border-radius: .5rem; padding: 1rem 1.15rem; }
+  .kp-pos-page .row > [class^="col"] > .pos-card, .kp-pos-page .row > [class*=" col"] > .pos-card { height: 100%; }
+  .kp-pos-page .pos-kpi-label { font-size: .78rem; letter-spacing: .04em; text-transform: uppercase; color: var(--bs-secondary-color, #6c757d); margin-bottom: .3rem; }
+  .kp-pos-page .pos-kpi-value { font-size: 1.45rem; font-weight: 600; font-variant-numeric: tabular-nums; }
+  .kp-pos-page .pos-kpi-note { font-size: .74rem; color: var(--bs-secondary-color, #6c757d); }
+  .kp-pos-page .pos-section-title { font-size: 1.02rem; font-weight: 600; margin: 0 0 .65rem; display: flex; align-items: center; gap: .5rem; }
+  .kp-pos-page table.pos-table { width: 100%; font-size: .875rem; }
+  .kp-pos-page table.pos-table th { font-size: .72rem; text-transform: uppercase; letter-spacing: .03em; color: var(--bs-secondary-color, #6c757d); font-weight: 600; border-bottom: 1px solid rgba(0,0,0,.08); padding: .4rem .5rem; white-space: nowrap; }
+  .kp-pos-page table.pos-table td { padding: .45rem .5rem; border-bottom: 1px solid rgba(0,0,0,.05); font-variant-numeric: tabular-nums; }
+  .kp-pos-page .pos-num { text-align: right; }
+  .kp-pos-page .pos-unknown { color: var(--bs-secondary-color, #6c757d); }
+  .kp-pos-page .pos-warn { font-size: .78rem; border-left: 3px solid #ffc107; padding: .4rem .7rem; background: rgba(255,193,7,.08); border-radius: 3px; margin-top: .5rem; }
+  @media (max-width: 768px) {
+    .kp-pos-page .pos-kpi-value { font-size: 1.15rem; }
+  }
+  .kp-pos-page { --pg-gold: #b8860b; --pg-ink: #1e293b; --pg-muted: #64748b; --pg-line: rgba(0,0,0,.08); --pg-line-soft: rgba(0,0,0,.05); --pg-up: #16a34a; --pg-down: #dc2626; --pg-surface: #fff; --pg-tint: #faf3df; --pg-blue: #2563eb; --pg-purple: #7c3aed; --pg-orange: #ea580c; --pg-teal: #0d9488; }
+  .kp-pos-page .pg-kpi-strip { display: grid; gap: .6rem; grid-template-columns: repeat(auto-fit, minmax(11.5rem, 1fr)); margin-bottom: .85rem; }
+  .kp-pos-page .pg-kpi { background: var(--pg-surface); border: 1px solid var(--pg-line); border-top: 3px solid var(--kpi-accent, var(--pg-gold)); border-radius: .5rem; padding: .7rem .85rem .75rem; display: flex; flex-direction: column; gap: .18rem; }
+  .kp-pos-page .pg-kpi-head { display: flex; align-items: center; gap: .4rem; font-size: .68rem; letter-spacing: .07em; text-transform: uppercase; color: var(--pg-muted); font-weight: 600; }
+  .kp-pos-page .pg-kpi-head i { width: 1.5rem; height: 1.5rem; border-radius: .3rem; background: var(--pg-tint); color: var(--kpi-accent, var(--pg-gold)); display: inline-flex; align-items: center; justify-content: center; font-size: .7rem; flex: 0 0 auto; }
+  .kp-pos-page .pg-kpi-main { font-size: 1.32rem; font-weight: 700; line-height: 1.15; color: var(--kpi-accent, var(--pg-ink)); font-variant-numeric: tabular-nums; }
+  .kp-pos-page .pg-kpi-sub { font-size: .92rem; font-weight: 600; color: var(--pg-ink); font-variant-numeric: tabular-nums; }
+  .kp-pos-page .pg-delta { display: flex; justify-content: space-between; align-items: baseline; gap: .4rem; font-size: .68rem; color: var(--pg-muted); border-top: 1px solid var(--pg-line-soft); padding-top: .3rem; margin-top: .3rem; }
+  .kp-pos-page .pg-delta b { font-variant-numeric: tabular-nums; font-weight: 700; }
+  .kp-pos-page .pg-up { color: var(--pg-up); }
+  .kp-pos-page .pg-down { color: var(--pg-down); }
+  .kp-pos-page .pg-card { background: var(--pg-surface); border: 1px solid var(--pg-line); border-radius: .5rem; padding: .85rem 1rem .9rem; height: 100%; display: flex; flex-direction: column; }
+  .kp-pos-page .pg-card-title { font-size: .78rem; font-weight: 700; letter-spacing: .05em; text-transform: uppercase; color: var(--pg-ink); display: flex; align-items: center; gap: .4rem; margin-bottom: .6rem; }
+  .kp-pos-page .pg-card-title small { text-transform: none; letter-spacing: 0; font-weight: 500; color: var(--pg-muted); font-size: .72rem; }
+  .kp-pos-page .pg-donut-wrap { position: relative; height: 168px; }
+  .kp-pos-page .pg-donut-center { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; pointer-events: none; }
+  .kp-pos-page .pg-donut-center .v { font-size: 1.02rem; font-weight: 700; color: var(--pg-ink); font-variant-numeric: tabular-nums; line-height: 1.1; }
+  .kp-pos-page .pg-donut-center .l { font-size: .66rem; color: var(--pg-muted); text-transform: uppercase; letter-spacing: .06em; }
+  .kp-pos-page .pg-legend { display: flex; flex-direction: column; gap: .3rem; }
+  .kp-pos-page .pg-legend-row { display: grid; grid-template-columns: .7rem 1fr auto auto; gap: .45rem; align-items: center; font-size: .76rem; }
+  .kp-pos-page .pg-legend-row .sw { width: .55rem; height: .55rem; border-radius: 2px; }
+  .kp-pos-page .pg-legend-row .amt, .kp-pos-page .pg-legend-row .pct { font-variant-numeric: tabular-nums; color: var(--pg-muted); }
+  .kp-pos-page .pg-legend-row .amt { color: var(--pg-ink); font-weight: 600; }
+  .kp-pos-page .pg-alert { display: flex; align-items: center; gap: .7rem; flex-wrap: wrap; border: 1px solid var(--pg-line); border-left: 4px solid var(--pg-down); background: rgba(220,38,38,.04); border-radius: .5rem; padding: .7rem .95rem; font-size: .82rem; }
+  .kp-pos-page .pg-alert.info { border-left-color: var(--pg-blue); background: rgba(37,99,235,.04); }
+  .kp-pos-page .pg-alert .k { font-weight: 700; color: var(--pg-ink); }
+  .kp-pos-page .pg-alert .m { color: var(--pg-muted); }
+  .kp-pos-page .pg-unit { display: inline-flex; border: 1px solid var(--pg-line); border-radius: .35rem; overflow: hidden; }
+  .kp-pos-page .pg-unit button { border: 0; background: transparent; font-size: .74rem; font-weight: 600; padding: .22rem .7rem; color: var(--pg-muted); cursor: pointer; }
+  .kp-pos-page .pg-unit button.on { background: var(--pg-gold); color: #fff; }
+  .kp-pos-page .pg-tabs { display: flex; gap: .15rem; flex-wrap: wrap; }
+  .kp-pos-page .pg-tabs button { border: 1px solid transparent; background: transparent; font-size: .76rem; font-weight: 600; color: var(--pg-muted); padding: .25rem .7rem; border-radius: .35rem; cursor: pointer; }
+  .kp-pos-page .pg-tabs button.on { background: var(--pg-tint); color: var(--pg-gold); border-color: rgba(184,134,11,.25); }
+  .kp-pos-page .pg-list { display: flex; flex-direction: column; gap: .3rem; }
+  .kp-pos-page .pg-list-row { display: grid; grid-template-columns: 1fr auto; gap: .5rem; align-items: center; font-size: .8rem; padding: .28rem 0; border-bottom: 1px solid var(--pg-line-soft); }
+  .kp-pos-page .pg-list-row:last-child { border-bottom: 0; }
+  .kp-pos-page .pg-list-row .n { color: var(--pg-ink); }
+  .kp-pos-page .pg-list-row .v { font-variant-numeric: tabular-nums; font-weight: 600; }
+  .kp-pos-page .pg-dot { width: .45rem; height: .45rem; border-radius: 50%; background: var(--pg-down); display: inline-block; margin-right: .4rem; }
+  .kp-pos-page .pg-click { cursor: pointer; transition: border-color .12s, box-shadow .12s; }
+  .kp-pos-page .pg-click:hover { border-color: rgba(184,134,11,.45); box-shadow: 0 2px 10px rgba(184,134,11,.10); }
+  .kp-pos-page .pg-click:focus-visible { outline: 2px solid var(--pg-gold); outline-offset: 2px; }
+  .kp-pos-page .pg-header { background: var(--pg-surface); border: 1px solid var(--pg-line); border-radius: .85rem; margin-bottom: 1.1rem; box-shadow: 0 1px 2px rgba(15,23,42,.04), 0 6px 18px rgba(15,23,42,.05); overflow: hidden; }
+  .kp-pos-page .pg-head-top { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .75rem 1rem; padding: 1rem 1.25rem .85rem; }
+  .kp-pos-page .pg-head-title { display: flex; align-items: center; gap: .8rem; min-width: 0; }
+  .kp-pos-page .pg-head-icon { width: 2.6rem; height: 2.6rem; border-radius: .7rem; flex: 0 0 auto; background: var(--pg-tint); color: var(--pg-gold); display: inline-flex; align-items: center; justify-content: center; font-size: 1.1rem; }
+  .kp-pos-page .pg-head-h1 { font-size: 1.2rem; font-weight: 700; color: var(--pg-ink); margin: 0; line-height: 1.25; }
+  .kp-pos-page .pg-head-sub { font-size: .8rem; color: var(--pg-muted); }
+  .kp-pos-page .pg-head-meta { display: flex; align-items: center; gap: .45rem; flex-wrap: wrap; }
+  .kp-pos-page .pg-meta-chip { font-size: .74rem; color: var(--pg-muted); background: #f8fafc; border: 1px solid var(--pg-line); border-radius: 999px; padding: .22rem .7rem; white-space: nowrap; }
+  .kp-pos-page .pg-meta-chip:empty { display: none; }
+  .kp-pos-page .pg-refresh { font-weight: 600; flex: 0 0 auto; width: auto; }
+  @media (max-width: 575.98px) {
+    .kp-pos-page .pg-head-meta { width: 100%; }
+    .kp-pos-page .pg-head-meta .pg-refresh { margin-left: auto; }
+  }
+  .kp-pos-page .pg-filterbar { display: flex; flex-wrap: wrap; align-items: center; gap: .6rem 1.4rem; background: #fbfbfd; border-top: 1px solid var(--pg-line-soft); border-bottom: 1px solid var(--pg-line-soft); padding: .7rem 1.25rem; }
+  .kp-pos-page .pg-filterbar .pg-tabs { gap: .3rem; }
+  .kp-pos-page .pg-filterbar .pg-tabs button { border: 1px solid var(--pg-line); background: var(--pg-surface); border-radius: 999px; padding: .28rem .8rem; color: #475569; }
+  .kp-pos-page .pg-filterbar .pg-tabs button:hover { border-color: rgba(184,134,11,.45); color: var(--pg-ink); }
+  .kp-pos-page .pg-filterbar .pg-tabs button.on { background: var(--pg-gold); border-color: var(--pg-gold); color: #fff; }
+  .kp-pos-page .pg-filterbar .pg-tabs button i { margin-right: .25rem; }
+  .kp-pos-page .pg-filterbar .pg-tabs button:focus-visible, .kp-pos-page .pg-unit button:focus-visible { outline: 2px solid var(--pg-gold); outline-offset: 2px; }
+  .kp-pos-page .pg-fb-group { display: flex; align-items: center; gap: .45rem; flex-wrap: wrap; }
+  .kp-pos-page .pg-fb-label { font-size: .68rem; letter-spacing: .06em; text-transform: uppercase; color: var(--pg-muted); font-weight: 600; white-space: nowrap; }
+  .kp-pos-page .pg-fb-label i { margin-right: .2rem; }
+  .kp-pos-page .pg-maintabs { display: flex; gap: .3rem; flex-wrap: wrap; border-bottom: 2px solid var(--pg-line); margin: .9rem 0 1rem; }
+  .kp-pos-page .pg-header .pg-maintabs { margin: 0; padding: .35rem 1rem 0; border-bottom: 0; gap: .15rem; }
+  .kp-pos-page .pg-header .pg-maintabs button { border-radius: .5rem .5rem 0 0; margin-bottom: 0; padding: .65rem 1.1rem; border-bottom-width: 3px; }
+  .kp-pos-page .pg-header .pg-maintabs button.on { background: transparent; }
+  .kp-pos-page .pg-header .pg-maintabs button:hover { background: #fbfbfd; }
+  .kp-pos-page .pg-maintabs button { position: relative; border: 0; background: transparent; font-size: .84rem; font-weight: 700; color: var(--pg-muted); padding: .55rem 1.05rem; cursor: pointer; border-radius: .4rem .4rem 0 0; display: inline-flex; align-items: center; gap: .45rem; margin-bottom: -2px; border-bottom: 2px solid transparent; transition: color .12s, border-color .12s, background .12s; }
+  .kp-pos-page .pg-maintabs button:hover { color: var(--pg-ink); background: var(--pg-tint); }
+  .kp-pos-page .pg-maintabs button.on { color: var(--pg-gold); border-bottom-color: var(--pg-gold); background: var(--pg-tint); }
+  .kp-pos-page .pg-maintabs button:focus-visible { outline: 2px solid var(--pg-gold); outline-offset: 2px; }
+  .kp-pos-page .pg-tab-badge { background: var(--pg-down); color: #fff; font-size: .62rem; font-weight: 700; border-radius: 999px; padding: .05rem .38rem; line-height: 1.4; min-width: 1.15rem; text-align: center; }
+  .kp-pos-page .pg-sec { font-size: .8rem; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; color: var(--pg-ink); display: flex; align-items: center; gap: .45rem; margin: 1.35rem 0 .7rem; padding-bottom: .35rem; border-bottom: 1px solid var(--pg-line); }
+  .kp-pos-page .pg-sec:first-child { margin-top: .2rem; }
+  .kp-pos-page .pg-sec i { color: var(--pg-gold); }
+  .kp-pos-page .pg-sec small { margin-left: auto; text-transform: none; letter-spacing: 0; font-weight: 500; color: var(--pg-muted); font-size: .72rem; }
+  .kp-pos-page .pg-block { --blk: var(--pg-gold); background: #f5f7fb; border: 1px solid var(--pg-line); border-top: 3px solid var(--blk); border-radius: .85rem; margin: 0 0 1.5rem; box-shadow: 0 1px 2px rgba(15,23,42,.03); }
+  .kp-pos-page .pg-block[data-block="B"] { --blk: var(--pg-blue); }
+  .kp-pos-page .pg-block[data-block="C"] { --blk: var(--pg-purple); }
+  .kp-pos-page .pg-block[data-block="D"] { --blk: var(--pg-teal); }
+  .kp-pos-page .pg-block[data-block="E"] { --blk: var(--pg-orange); }
+  .kp-pos-page .pg-block[data-block="F"] { --blk: var(--pg-gold); }
+  .kp-pos-page .pg-block > .pg-sec { margin: 0; padding: .8rem 1.15rem; background: var(--pg-surface); border-bottom: 1px solid var(--pg-line); border-radius: .7rem .7rem 0 0; font-size: .95rem; letter-spacing: 0; text-transform: none; gap: .6rem; flex-wrap: wrap; }
+  .kp-pos-page .pg-sec-ic { width: 2rem; height: 2rem; border-radius: .55rem; flex: 0 0 auto; display: inline-flex; align-items: center; justify-content: center; background: var(--pg-tint); background: color-mix(in srgb, var(--blk) 12%, #fff); }
+  .kp-pos-page .pg-block > .pg-sec .pg-sec-ic i { color: var(--blk); font-size: .9rem; }
+  .kp-pos-page .pg-sec-letter { width: 1.45rem; height: 1.45rem; border-radius: 50%; flex: 0 0 auto; display: inline-flex; align-items: center; justify-content: center; background: var(--blk); color: #fff; font-size: .72rem; font-weight: 800; }
+  .kp-pos-page .pg-block > .pg-sec small { background: #f8fafc; border: 1px solid var(--pg-line); border-radius: 999px; padding: .15rem .65rem; }
+  .kp-pos-page .pg-block > .pg-sec small:empty { display: none; }
+  .kp-pos-page .pg-block-body { padding: 1.1rem 1.15rem .35rem; }
+  .kp-pos-page .pg-block > .pg-alert { margin: .75rem 1.15rem 0; }
+  .kp-pos-page .pg-block-body .pg-sec-sub { font-size: .74rem; margin: 1.4rem 0 .8rem; padding: 0 0 .4rem; border-bottom: 1px dashed rgba(0,0,0,.12); color: #475569; }
+  .kp-pos-page .pg-block-body .pg-sec-sub i { color: var(--blk); }
+  .kp-pos-page .pg-scroll { overflow-x: auto; }
+  .kp-pos-page table.pg-dense { font-size: .8rem; }
+  .kp-pos-page table.pg-dense th { padding: .35rem .45rem; font-size: .66rem; }
+  .kp-pos-page table.pg-dense td { padding: .34rem .45rem; }
+  .kp-pos-page table.pos-table tbody tr:hover { background: rgba(184,134,11,.045); }
+  .kp-pos-page table.pos-table tfoot td { font-weight: 700; border-top: 2px solid var(--pg-line); background: rgba(0,0,0,.015); }
+  .kp-pos-page .pg-avatar { width: 1.4rem; height: 1.4rem; border-radius: 50%; object-fit: cover; margin-right: .4rem; vertical-align: middle; background: var(--pg-tint); }
+  .kp-pos-page .pg-ini { width: 1.4rem; height: 1.4rem; border-radius: 50%; margin-right: .4rem; display: inline-flex; align-items: center; justify-content: center; background: var(--pg-tint); color: var(--pg-gold); font-size: .6rem; font-weight: 700; vertical-align: middle; }
+  .kp-pos-page .pg-lv { font-size: .64rem; font-weight: 700; padding: .1rem .42rem; border-radius: 999px; white-space: nowrap; letter-spacing: .02em; }
+  .kp-pos-page .pg-lv-high { background: rgba(220,38,38,.12); color: #b91c1c; }
+  .kp-pos-page .pg-lv-mid { background: rgba(234,88,12,.12); color: #c2410c; }
+  .kp-pos-page .pg-lv-low { background: rgba(100,116,139,.12); color: #475569; }
+  .kp-pos-page .pg-lv-ok { background: rgba(22,163,74,.12); color: #15803d; }
+  .kp-pos-page .pg-sugg { display: grid; grid-template-columns: 1fr auto; gap: .2rem .5rem; padding: .45rem 0; border-bottom: 1px solid var(--pg-line-soft); }
+  .kp-pos-page .pg-sugg:last-child { border-bottom: 0; }
+  .kp-pos-page .pg-sugg .t { font-size: .8rem; font-weight: 600; color: var(--pg-ink); }
+  .kp-pos-page .pg-sugg .v { font-size: .78rem; font-weight: 700; font-variant-numeric: tabular-nums; white-space: nowrap; }
+  .kp-pos-page .pg-sugg .r { grid-column: 1 / -1; font-size: .71rem; color: var(--pg-muted); line-height: 1.35; }
+  .kp-pos-page .pg-empty { font-size: .78rem; color: var(--pg-muted); padding: .7rem 0; text-align: center; }
+  .kp-pos-page .pg-pane[aria-busy="true"] { opacity: .55; }
+  @media (max-width: 991.98px) {
+    .kp-pos-page .pg-sec { font-size: .74rem; }
+    .kp-pos-page .pg-filterbar { gap: .4rem .7rem; padding: .45rem .6rem; }
+    .kp-pos-page .pg-fb-group.ms-auto { margin-left: 0 !important; }
+  }
+  @media (max-width: 767.98px) {
+    .kp-pos-page .pg-maintabs { gap: .1rem; }
+    .kp-pos-page .pg-maintabs button { padding: .45rem .6rem; font-size: .75rem; }
+    .kp-pos-page .pg-maintabs button i { display: none; }
+    .kp-pos-page .pg-kpi-strip { grid-template-columns: repeat(auto-fit, minmax(9.5rem, 1fr)); }
+    .kp-pos-page .pg-scroll { -webkit-overflow-scrolling: touch; }
+    .kp-pos-page table.pg-dense { font-size: .74rem; }
+    .kp-pos-page .pg-sec small { margin-left: 0; width: 100%; }
+    .kp-pos-page .pg-sec { flex-wrap: wrap; }
+    .kp-pos-page .pg-block > .pg-sec small { width: auto; }
+    .kp-pos-page .pg-block > .pg-sec { padding: .7rem .85rem; font-size: .88rem; }
+    .kp-pos-page .pg-block-body { padding: .85rem .7rem .2rem; }
+    .kp-pos-page .pg-block > .pg-alert { margin: .6rem .7rem 0; }
+  }
+  @media (max-width: 768px) {
+    .kp-pos-page .pg-kpi-main { font-size: 1.1rem; }
+    .kp-pos-page .pg-donut-wrap { height: 150px; }
+  }
+  .kp-pos-page table.pos-table tr.pg-karat-row td { background: var(--pg-tint); color: var(--pg-gold); font-weight: 700; font-size: .76rem; letter-spacing: .02em; border-top: 1px solid rgba(184,134,11,.18); }
+  .kp-pos-page table.pos-table td.num, .kp-pos-page table.pos-table th.num { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
+  .kp-pos-page .pg-ps-kpis { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: .6rem; margin-bottom: .9rem; }
+  @media (max-width: 767.98px) {
+    .kp-pos-page .pg-ps-kpis { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  }
+  .kp-pos-page .pg-ps-toolbar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .5rem .8rem; margin-bottom: .7rem; }
+  .kp-pos-page .pg-ps-count { font-size: .7rem; font-weight: 600; color: var(--pg-muted); background: #f1f5f9; border-radius: 999px; padding: .08rem .55rem; margin-left: .2rem; }
+  .kp-pos-page .pg-ps-count:empty { display: none; }
+  .kp-pos-page .pg-ps-toolbar .pg-unit button i { margin-right: .25rem; opacity: .85; }
+  .kp-pos-page table.pg-ps-table { table-layout: fixed; }
+  .kp-pos-page table.pg-ps-table td { vertical-align: middle; }
+  .kp-pos-page table.pg-ps-table tbody td:first-child { font-weight: 600; color: var(--pg-ink); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .kp-pos-page table.pg-ps-table td.pg-ps-indent { padding-left: 1.5rem; font-weight: 500; }
+  .kp-pos-page table.pg-ps-table tr.pg-ps-group { cursor: pointer; }
+  .kp-pos-page table.pg-ps-table tr.pg-ps-group:hover td { background: #fbf8ef; }
+  .kp-pos-page table.pg-ps-table tr.pg-ps-group:focus-visible { outline: 2px solid var(--pg-gold); outline-offset: -2px; }
+  .kp-pos-page .pg-ps-caret { font-size: .62rem; color: var(--pg-muted); width: .9rem; margin-right: .3rem; transition: transform .15s; }
+  .kp-pos-page tr.pg-ps-group.open .pg-ps-caret { transform: rotate(90deg); color: var(--pg-gold); }
+  .kp-pos-page .pg-ps-tag.pg-ps-bc { color: #92400e; background: rgba(184,134,11,.10); }
+  .kp-pos-page table.pg-ps-table tr.pg-ps-member td { background: #fcfcfd; font-size: .76rem; color: #475569; }
+  .kp-pos-page table.pg-ps-table tr.pg-ps-member td.pg-ps-mem { padding-left: 2.2rem; font-weight: 500; }
+  .kp-pos-page .pg-ps-tag.pg-ps-code { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; letter-spacing: .02em; color: #334155; background: #e2e8f0; user-select: all; }
+  @media (prefers-reduced-motion: reduce) {
+    .kp-pos-page .pg-ps-caret { transition: none; }
+  }
+  .kp-pos-page .pg-ps-tag { display: inline-block; font-size: .64rem; font-weight: 600; color: #64748b; background: #f1f5f9; border-radius: 999px; padding: .05rem .5rem; margin-left: .45rem; vertical-align: middle; }
+  .kp-pos-page .pg-ps-pc { display: inline-block; min-width: 1.9rem; text-align: center; font-weight: 700; color: #1d4ed8; background: rgba(37,99,235,.08); border-radius: .35rem; padding: .05rem .4rem; }
+  .kp-pos-page table.pg-ps-table td.pg-ps-tl { font-weight: 600; color: var(--pg-ink); }
+  .kp-pos-page .pg-ps-dim { color: #cbd5e1; }
+  .kp-pos-page table.pg-ps-table tfoot td { background: #0f172a; color: #fff; border-top: 0; font-size: .8rem; }
+  .kp-pos-page table.pg-ps-table tfoot td:first-child { border-radius: .4rem 0 0 .4rem; }
+  .kp-pos-page table.pg-ps-table tfoot td:last-child { border-radius: 0 .4rem .4rem 0; }
+  .kp-pos-page .pg-ps-notes { list-style: none; margin: .7rem 0 0; padding: 0; display: flex; flex-wrap: wrap; gap: .35rem .5rem; }
+  .kp-pos-page .pg-ps-notes li { font-size: .7rem; color: #475569; background: #f8fafc; border: 1px solid var(--pg-line); border-radius: 999px; padding: .15rem .6rem; }
+  .kp-pos-page .pg-ps-notes li i { color: var(--pg-muted); margin-right: .3rem; }
+  @media (min-width: 992px) { .kp-pos-page #pgKpis { grid-template-columns: repeat(auto-fit, minmax(9rem, 1fr)); } }
+  .kp-pos-page .pg-delta b { white-space: nowrap; }
+  .kp-pos-page .c-gold { color: var(--pg-gold); }
+  .kp-pos-page .c-down { color: var(--pg-down); }
+  .kp-pos-page .c-up { color: var(--pg-up); }
+  .kp-pos-page .c-blue { color: var(--pg-blue); }
+  .kp-pos-page .c-orange { color: var(--pg-orange); }
+  .kp-pos-page .c-muted { color: var(--pg-muted); }
+  .kp-pos-page small { color: var(--pg-muted); }
+  .kp-pos-page .pg-kpi-main { overflow-wrap: anywhere; }
+  .kp-pos-page .pg-list-row .v { text-align: right; }
+  .kp-pos-page .pg-lead {
+    width: 44px; height: 44px; flex: 0 0 auto; object-fit: cover; border-radius: .35rem; font-weight: 700;
+    display: inline-flex; align-items: center; justify-content: center; background: var(--pg-tint); color: var(--pg-gold);
+  }
+  .kp-pos-page .pg-cols { display: grid; grid-template-columns: repeat(auto-fit, minmax(16rem, 1fr)); gap: 0 2rem; }
+  @media (max-width: 767.98px) {
+    .kp-pos-page table.pg-ps-table { min-width: 34rem; }
+    .kp-pos-page { padding-left: .5rem; padding-right: .5rem; }
+  }
+</style>
+{% endblock header %}
+
+{% block body %}
+<div class="kp-pos-page container-fluid py-3" id="patronPage" data-url="{% url 'reports:patron_data' 'SECTION' %}"
+     data-store="{{ store.pk }}" data-locale="{% kp_js_locale %}">
+
+  <div class="pg-header">
+    <div class="pg-head-top">
+      <div class="pg-head-title">
+        <span class="pg-head-icon" aria-hidden="true"><i class="fa-solid fa-crown"></i></span>
+        <div>
+          <h1 class="pg-head-h1">{% trans "Patron Yönetim Kokpiti" %}</h1>
+          <div class="pg-head-sub" id="pgSubtitle">{% trans "Veriler yükleniyor…" %}</div>
+        </div>
+      </div>
+      <div class="pg-head-meta">
+        <span class="pg-meta-chip">{% now "d.m.Y" %}</span>
+        <button type="button" class="btn btn-sm btn-light-primary pg-refresh" id="pgRefresh">
+          <i class="fa-solid fa-rotate"></i> {% trans "Yenile" %}
+        </button>
+      </div>
+    </div>
+
+    <div class="pg-filterbar">
+      {% if stores|length > 1 %}
+      <div class="pg-fb-group">
+        <span class="pg-fb-label"><i class="fa-solid fa-store"></i> {% trans "Şube" %}</span>
+        <div class="pg-tabs" id="pgStores" role="group" aria-label="{% trans 'Şube seçimi' %}">
+          {% if can_sum %}<button type="button" data-store="all"><i class="fa-solid fa-layer-group"></i> {% trans "Tüm Şubeler" %}</button>{% endif %}
+          {% for item in stores %}
+          <button type="button" data-store="{{ item.pk }}"{% if item.pk == store.pk %} class="on"{% endif %}>{{ item.title }}</button>
+          {% endfor %}
+        </div>
+      </div>
+      {% endif %}
+      <div class="pg-fb-group">
+        <span class="pg-fb-label"><i class="fa-solid fa-calendar-days"></i> {% trans "Dönem" %}</span>
+        <div class="pg-tabs" id="pgPeriods" role="group" aria-label="{% trans 'Dönem seçimi' %}">
+          <button type="button" data-period="today" class="on">{% trans "Bugün" %}</button>
+          <button type="button" data-period="yesterday">{% trans "Dün" %}</button>
+          <button type="button" data-period="week">{% trans "Bu Hafta" %}</button>
+          <button type="button" data-period="month">{% trans "Bu Ay" %}</button>
+          <button type="button" data-period="year">{% trans "Bu Yıl" %}</button>
+          <button type="button" data-period="custom">{% trans "Özel Aralık" %}</button>
+        </div>
+      </div>
+      <form class="pg-fb-group d-none" id="pgRange">
+        <input type="date" class="form-control form-control-sm" id="pgStart" style="width:auto" required aria-label="{% trans 'Başlangıç' %}">
+        <span>–</span>
+        <input type="date" class="form-control form-control-sm" id="pgEnd" style="width:auto" required aria-label="{% trans 'Bitiş' %}">
+        <button type="submit" class="btn btn-sm btn-outline-secondary">{% trans "Uygula" %}</button>
+      </form>
+      <div class="pg-fb-group ms-auto">
+        <span class="pg-fb-label">{% trans "Gösterim Birimi" %}</span>
+        <div class="pg-unit" id="pgUnit" role="group" aria-label="{% trans 'Gösterim birimi' %}">
+          <button type="button" data-unit="money" class="on">{{ symbol }}</button>
+          <button type="button" data-unit="has">{% trans "Has (g)" %}</button>
+        </div>
+      </div>
+    </div>
+
+    <div class="pg-maintabs" id="pgMainTabs" role="tablist" aria-label="{% trans 'Kokpit bölümleri' %}">
+      <button type="button" data-tab="perf" class="on" role="tab" aria-selected="true"><i class="fa-solid fa-chart-line"></i> {% trans "Performans" %}</button>
+      <button type="button" data-tab="stock" role="tab" aria-selected="false"><i class="fa-solid fa-boxes-stacked"></i> {% trans "Stok ve Operasyon" %}
+        <span class="pg-tab-badge d-none" id="pgAlertBadge"></span></button>
+      <button type="button" data-tab="finance" role="tab" aria-selected="false"><i class="fa-solid fa-users-between-lines"></i> {% trans "Müşteri ve Finans" %}</button>
+    </div>
+  </div>
+
+  <div id="pgError" class="alert alert-warning d-none" role="alert"></div>
+
+  <!-- 1. sekme: Performans -->
+  <section class="pg-pane" id="pgPanePerf" role="tabpanel" aria-label="{% trans 'Performans' %}">
+    <div class="pg-block" data-block="A">
+      <h2 class="pg-sec"><span class="pg-sec-ic"><i class="fa-solid fa-gauge-high"></i></span><span class="pg-sec-letter">A</span>{% trans "Patron Özeti" %} <small data-period-label></small></h2>
+      <div class="pg-block-body">
+        <div class="pg-kpi-strip" id="pgKpis"><div class="pg-empty">{% trans "Yükleniyor…" %}</div></div>
+        <div class="row g-3 mb-3 align-items-start">
+          <div class="col-12 col-md-6 col-lg-4"><div class="pg-card">
+            <div class="pg-card-title"><i class="fa-solid fa-chart-pie c-gold"></i>{% trans "Tahsilat Dağılımı" %} <small data-period-label></small></div>
+            <div class="pg-donut-wrap"><canvas id="pgPayChart" role="img" aria-label="{% trans 'Tahsilat dağılımı grafiği' %}"></canvas>
+              <div class="pg-donut-center"><span class="v" id="pgPayTotal"></span><span class="l">{% trans "Toplam" %}</span></div></div>
+            <div class="pg-legend mt-2" id="pgPayLegend"></div>
+          </div></div>
+          <div class="col-12 col-md-6 col-lg-4"><div class="pg-card">
+            <div class="pg-card-title"><i class="fa-solid fa-chart-pie c-gold"></i>{% trans "Satışın Kategori Dağılımı" %} <small data-period-label></small></div>
+            <div class="pg-donut-wrap"><canvas id="pgCatChart" role="img" aria-label="{% trans 'Kategori dağılımı grafiği' %}"></canvas>
+              <div class="pg-donut-center"><span class="v" id="pgCatTotal"></span><span class="l">{% trans "Toplam" %}</span></div></div>
+            <div class="pg-legend mt-2" id="pgCatLegend"></div>
+          </div></div>
+          <div class="col-12 col-lg-4">
+            <div class="pg-card mb-3 h-auto"><div class="pg-card-title"><i class="fa-solid fa-trophy c-gold"></i>{% trans "En Çok Satan Ürün" %}</div><div id="pgTopProduct"></div></div>
+            <div class="pg-card mb-3 h-auto"><div class="pg-card-title"><i class="fa-solid fa-user-tie c-gold"></i>{% trans "En Çok Satan Personel" %}</div><div id="pgTopStaff"></div></div>
+            <div class="pg-card h-auto"><div class="pg-card-title"><i class="fa-solid fa-triangle-exclamation c-down"></i>{% trans "Kontrol Edilecekler" %}</div><div class="pg-list" id="pgControl"></div></div>
+          </div>
+        </div>
+        <div class="row g-3 mb-4" id="pgStrips"></div>
+
+        <h2 class="pg-sec pg-sec-sub"><i class="fa-solid fa-coins"></i>{% trans "Kârlılık Zinciri" %}</h2>
+        <div class="pg-kpi-strip" id="pgChain"></div>
+        <div class="row g-3 mb-3">
+          <div class="col-12 col-lg-8"><div class="pg-card">
+            <div class="pg-card-title"><i class="fa-solid fa-chart-area c-gold"></i>{% trans "Kâr Trendi" %} <small>{% trans "dönemin son 7 günü" %}</small></div>
+            <div style="height:210px"><canvas id="pgTrendChart" role="img" aria-label="{% trans 'Kâr trendi grafiği' %}"></canvas></div>
+          </div></div>
+          <div class="col-12 col-lg-4"><div class="pg-card">
+            <div class="pg-card-title"><i class="fa-solid fa-calendar-day c-gold"></i>{% trans "Ortalama Günlük Kâr" %}</div><div id="pgDaily"></div>
+          </div></div>
+        </div>
+        <div class="row g-3 mb-3">
+          <div class="col-12 col-lg-4"><div class="pg-card"><div class="pg-card-title"><i class="fa-solid fa-ranking-star c-gold"></i>{% trans "En Çok Kâr Bırakan" %}</div>
+            <div class="pg-scroll"><table class="pos-table" id="pgBest"></table></div></div></div>
+          <div class="col-12 col-lg-4"><div class="pg-card"><div class="pg-card-title"><i class="fa-solid fa-arrow-down-short-wide c-gold"></i>{% trans "En Az Kâr Bırakan" %}</div>
+            <div class="pg-scroll"><table class="pos-table" id="pgLeast"></table></div></div></div>
+          <div class="col-12 col-lg-4"><div class="pg-card"><div class="pg-card-title"><i class="fa-solid fa-user-group c-gold"></i>{% trans "Personel Kârı" %}</div>
+            <div class="pg-scroll"><table class="pos-table" id="pgStaffProfit"></table></div></div></div>
+        </div>
+      </div>
+    </div>
+
+    <div class="pg-block" data-block="B">
+      <h2 class="pg-sec"><span class="pg-sec-ic"><i class="fa-solid fa-user-tie"></i></span><span class="pg-sec-letter">B</span>{% trans "Personel Performansı" %} <small data-period-label></small></h2>
+      <div class="pg-block-body">
+        <div class="pg-kpi-strip" id="pgStaffKpis"></div>
+        <div class="pg-card mb-3 h-auto"><div class="pg-card-title"><i class="fa-solid fa-table-list c-gold"></i>{% trans "Personel Tablosu" %}</div>
+          <div class="pg-scroll"><table class="pos-table pg-dense" id="pgStaff"></table></div></div>
+      </div>
+    </div>
+
+    {% if stores|length > 1 %}
+    <div class="pg-block" data-block="C">
+      <h2 class="pg-sec"><span class="pg-sec-ic"><i class="fa-solid fa-code-compare"></i></span><span class="pg-sec-letter">C</span>{% trans "Şube Karşılaştırma ve Trend" %} <small data-period-label></small></h2>
+      <div class="pg-block-body">
+        <div class="pg-card mb-3 h-auto"><div class="pg-card-title"><i class="fa-solid fa-store c-gold"></i>{% trans "Şube Karşılaştırması" %}</div>
+          <div class="pg-scroll"><table class="pos-table pg-dense" id="pgBranches"></table></div></div>
+        <div class="row g-3 mb-3 align-items-start">
+          <div class="col-12 col-lg-8"><div class="pg-card"><div class="pg-card-title"><i class="fa-solid fa-chart-area c-gold"></i>{% trans "Satış Trendi" %} <small>{% trans "dönemin son 14 günü" %}</small></div>
+            <div style="height:230px"><canvas id="pgBranchTrend" role="img" aria-label="{% trans 'Şube satış trendi' %}"></canvas></div></div></div>
+          <div class="col-12 col-lg-4"><div class="pg-card h-auto"><div class="pg-card-title"><i class="fa-solid fa-lightbulb c-gold"></i>{% trans "Performans Özeti" %}</div><div class="pg-list" id="pgInsights"></div></div></div>
+        </div>
+        <div class="pg-card mb-4 h-auto"><div class="pg-card-title"><i class="fa-solid fa-chart-column c-gold"></i>{% trans "Günlük Satış Karşılaştırması" %}</div>
+          <div style="height:200px"><canvas id="pgBranchBars" role="img" aria-label="{% trans 'Şubeler arası günlük satış' %}"></canvas></div></div>
+      </div>
+    </div>
+    {% endif %}
+
+    <div class="pg-block" data-block="D">
+      <h2 class="pg-sec"><span class="pg-sec-ic"><i class="fa-solid fa-flag-checkered"></i></span><span class="pg-sec-letter">{% if stores|length > 1 %}D{% else %}C{% endif %}</span>{% trans "Gün Sonu ve Dönem Özeti" %} <small data-period-label></small></h2>
+      <div class="pg-block-body">
+        <div class="row g-3 mb-4 align-items-start">
+          <div class="col-12 col-md-6 col-xl-3"><div class="pg-card h-auto"><div class="pg-card-title"><i class="fa-solid fa-receipt c-gold"></i>{% trans "Satış Özeti" %}</div><div class="pg-list" id="pgEodSales"></div></div></div>
+          <div class="col-12 col-md-6 col-xl-3"><div class="pg-card h-auto"><div class="pg-card-title"><i class="fa-solid fa-chart-pie c-gold"></i>{% trans "Tahsilat Dağılımı" %}</div><div class="pg-list" id="pgEodPay"></div></div></div>
+          <div class="col-12 col-md-6 col-xl-3"><div class="pg-card h-auto"><div class="pg-card-title"><i class="fa-solid fa-award c-gold"></i>{% trans "Öne Çıkanlar" %}</div><div class="pg-list" id="pgEodTop"></div></div></div>
+          <div class="col-12 col-md-6 col-xl-3"><div class="pg-card h-auto"><div class="pg-card-title"><i class="fa-solid fa-scale-balanced c-gold"></i>{% trans "Kasa ve Stok Farkı" %}</div><div class="pg-list" id="pgEodDiff"></div></div></div>
+        </div>
+      </div>
+    </div>
+
+    <div class="pg-block" data-block="E" data-breakdown="sold">
+      <h2 class="pg-sec"><span class="pg-sec-ic"><i class="fa-solid fa-ring"></i></span><span class="pg-sec-letter">{% if stores|length > 1 %}E{% else %}D{% endif %}</span>{% trans "Ürün ve Ayar Bazında Satış" %} <small data-period-label></small></h2>
+      <div class="pg-block-body"></div>
+    </div>
+    <div class="pg-block" data-block="F" data-breakdown="bought">
+      <h2 class="pg-sec"><span class="pg-sec-ic"><i class="fa-solid fa-basket-shopping"></i></span><span class="pg-sec-letter">{% if stores|length > 1 %}F{% else %}E{% endif %}</span>{% trans "Ürün ve Ayar Bazında Alış" %} <small data-period-label></small></h2>
+      <div class="pg-block-body"></div>
+    </div>
+  </section>
+
+  <!-- 2. sekme: Stok ve Operasyon -->
+  <section class="pg-pane d-none" id="pgPaneStock" role="tabpanel" aria-label="{% trans 'Stok ve Operasyon' %}">
+    <div data-branch-picker></div>
+    <div class="pg-block" data-block="A">
+      <h2 class="pg-sec"><span class="pg-sec-ic"><i class="fa-solid fa-boxes-stacked"></i></span><span class="pg-sec-letter">A</span>{% trans "Stok ve Ürün Analizi" %} <small id="pgStockDate"></small></h2>
+      <div class="pg-block-body">
+        <div class="pg-kpi-strip" id="pgStockKpis"><div class="pg-empty">{% trans "Yükleniyor…" %}</div></div>
+        <div class="row g-3 mb-3 align-items-start">
+          <div class="col-12 col-lg-5"><div class="pg-card h-auto"><div class="pg-card-title"><i class="fa-solid fa-layer-group c-gold"></i>{% trans "Satılmayan Ürünler (Bekleme Süresi)" %}</div>
+            <div class="pg-scroll"><table class="pos-table" id="pgAging"></table></div>
+            <div class="pos-warn">{% trans "Bekleme süresi son satıştan bugüne geçen gündür. Hiç satılmamış üründe ilk stok girişi esas alınır." %}</div></div></div>
+          <div class="col-12 col-lg-7"><div class="pg-card h-auto"><div class="pg-card-title"><i class="fa-solid fa-gauge c-gold"></i>{% trans "Stok Devir Hızı (Kategori Bazlı)" %}</div>
+            <div class="pg-scroll"><table class="pos-table pg-dense" id="pgTurnover"></table></div></div></div>
+        </div>
+        <div class="pg-card mb-4 h-auto"><div class="pg-card-title"><i class="fa-solid fa-hourglass-end c-down"></i>{% trans "En Uzun Bekleyen Ürünler" %}</div>
+          <div class="pg-scroll"><table class="pos-table" id="pgStale"></table></div></div>
+      </div>
+    </div>
+
+    <div class="pg-block" data-block="B">
+      <h2 class="pg-sec"><span class="pg-sec-ic"><i class="fa-solid fa-cart-plus"></i></span><span class="pg-sec-letter">B</span>{% trans "Akıllı Satın Alma: Ne Almalıyım?" %}</h2>
+      <div class="pg-block-body">
+        <div class="pg-kpi-strip" id="pgBuyKpis"></div>
+        <div class="row g-3 mb-3 align-items-start">
+          <div class="col-12 col-xl-4"><div class="pg-card h-auto"><div class="pg-card-title"><i class="fa-solid fa-clock c-up"></i>{% trans "Hızlı Tükenen Ürünler" %}</div><div class="pg-list" id="pgBuyFast"></div></div></div>
+          <div class="col-12 col-xl-4"><div class="pg-card h-auto"><div class="pg-card-title"><i class="fa-solid fa-cart-shopping c-gold"></i>{% trans "Tekrar Alınması Önerilenler" %}</div><div class="pg-list" id="pgBuyReorder"></div></div></div>
+          <div class="col-12 col-xl-4"><div class="pg-card h-auto"><div class="pg-card-title"><i class="fa-solid fa-circle-xmark c-down"></i>{% trans "Fazla Stok: Alma Önerilmez" %}</div><div class="pg-list" id="pgBuyOver"></div></div></div>
+        </div>
+        <div class="pg-card mb-4 h-auto d-none" id="pgSupplierCard"><div class="pg-card-title"><i class="fa-solid fa-truck-field c-gold"></i>{% trans "Tedarikçi Performansı" %} <small id="pgSupplierNote"></small></div>
+          <div class="pg-scroll"><table class="pos-table" id="pgSuppliers"></table></div></div>
+      </div>
+    </div>
+
+    <div class="pg-block" data-block="C">
+      <h2 class="pg-sec"><span class="pg-sec-ic"><i class="fa-solid fa-triangle-exclamation"></i></span><span class="pg-sec-letter">C</span>{% trans "Kritik Uyarılar ve Risk Merkezi" %} <small data-period-label></small></h2>
+      <div class="pg-block-body">
+        <div class="pg-kpi-strip" id="pgRiskKpis"></div>
+        <div class="row g-3 mb-4 align-items-start">
+          <div class="col-12 col-xl-8"><div class="pg-card h-auto"><div class="pg-card-title"><i class="fa-solid fa-list-check c-down"></i>{% trans "Kritik Uyarılar Listesi" %}</div>
+            <div class="pg-scroll"><table class="pos-table pg-dense" id="pgAlerts"></table></div></div></div>
+          <div class="col-12 col-xl-4">
+            <div class="pg-card mb-3 h-auto"><div class="pg-card-title"><i class="fa-solid fa-bolt c-gold"></i>{% trans "Hızlı Bakış" %}</div><div class="pg-list" id="pgQuick"></div></div>
+            <div class="pg-card h-auto"><div class="pg-card-title"><i class="fa-solid fa-sliders c-muted"></i>{% trans "Uyarı Eşikleri" %}</div><div class="pg-list" id="pgLimits"></div></div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- 3. sekme: Müşteri ve Finans -->
+  <section class="pg-pane d-none" id="pgPaneFinance" role="tabpanel" aria-label="{% trans 'Müşteri ve Finans' %}">
+    <div data-branch-picker></div>
+    <div class="pg-block" data-block="A">
+      <h2 class="pg-sec"><span class="pg-sec-ic"><i class="fa-solid fa-user-group"></i></span><span class="pg-sec-letter">A</span>{% trans "Müşteri ve Satış Fırsatları" %} <small id="pgCustDate"></small></h2>
+      <div class="pg-block-body">
+        <div class="pg-kpi-strip" id="pgCustKpis"><div class="pg-empty">{% trans "Yükleniyor…" %}</div></div>
+        <div class="row g-3 mb-3 align-items-start">
+          <div class="col-12 col-xl-5"><div class="pg-card h-auto"><div class="pg-card-title"><i class="fa-solid fa-calendar-xmark c-down"></i>{% trans "Uzun Süredir Gelmeyen Müşteriler" %}</div>
+            <div class="pg-scroll"><table class="pos-table" id="pgDormant"></table></div></div></div>
+          <div class="col-12 col-md-6 col-xl-3"><div class="pg-card"><div class="pg-card-title"><i class="fa-solid fa-chart-pie c-gold"></i>{% trans "Müşteri Grupları" %}</div>
+            <div class="pg-donut-wrap"><canvas id="pgCustChart" role="img" aria-label="{% trans 'Müşteri grupları' %}"></canvas>
+              <div class="pg-donut-center"><span class="v" id="pgCustTotal"></span><span class="l">{% trans "Toplam" %}</span></div></div>
+            <div class="pg-legend mt-2" id="pgCustLegend"></div></div></div>
+          <div class="col-12 col-md-6 col-xl-4"><div class="pg-card h-auto"><div class="pg-card-title"><i class="fa-solid fa-star c-gold"></i>{% trans "Önerilen Satış Fırsatları" %}</div><div class="pg-list" id="pgChances"></div></div></div>
+        </div>
+        <div class="pg-card mb-4 h-auto"><div class="pg-card-title"><i class="fa-solid fa-sliders c-muted"></i>{% trans "Grup Eşikleri" %}</div><div class="pg-list pg-cols" id="pgCustLimits"></div>
+          <div class="pos-warn">{% trans "Yüksek ve orta değerli sınırı, mağazanın kendi müşterilerinin son 12 aylık alışverişinden hesaplanır. Bir fiş bir alışveriş sayılır." %}</div></div>
+      </div>
+    </div>
+
+    <div class="pg-block" data-block="B">
+      <h2 class="pg-sec"><span class="pg-sec-ic"><i class="fa-solid fa-building-columns"></i></span><span class="pg-sec-letter">B</span>{% trans "Finans, Kasa ve Varlık Özeti" %} <small id="pgFinDate"></small></h2>
+      <div class="pg-block-body">
+        <div class="pg-kpi-strip" id="pgFinKpis"></div>
+        <div class="row g-3 mb-3 align-items-start">
+          <div class="col-12 col-lg-5"><div class="pg-card h-auto"><div class="pg-card-title"><i class="fa-solid fa-vault c-gold"></i>{% trans "Nakit ve Banka Kırılımı" %}</div>
+            <div class="pg-scroll"><table class="pos-table" id="pgChannels"></table></div></div></div>
+          <div class="col-12 col-md-6 col-lg-4"><div class="pg-card"><div class="pg-card-title"><i class="fa-solid fa-chart-pie c-gold"></i>{% trans "Varlık Dağılımı" %}</div>
+            <div class="pg-donut-wrap"><canvas id="pgFinChart" role="img" aria-label="{% trans 'Varlık dağılımı' %}"></canvas>
+              <div class="pg-donut-center"><span class="v" id="pgFinTotal"></span><span class="l">{% trans "Toplam Varlık" %}</span></div></div>
+            <div class="pg-legend mt-2" id="pgFinLegend"></div></div></div>
+          <div class="col-12 col-md-6 col-lg-3"><div class="pg-card h-auto"><div class="pg-card-title"><i class="fa-solid fa-hourglass-half c-orange"></i>{% trans "Banka Teyidi Bekleyen" %}</div>
+            <div class="pg-list" id="pgPending"></div>
+            <div class="pos-warn">{% trans "Banka hareketiyle henüz eşleştirilmemiş ödemelerdir. Tutar hesap bakiyesinde zaten vardır, varlığa ikinci kez eklenmez." %}</div></div></div>
+        </div>
+        <div id="pgFinNotes"></div>
+
+        <h2 class="pg-sec pg-sec-sub"><i class="fa-solid fa-chart-simple"></i>{% trans "Ekonomik Pozisyon Ayrıntısı" %}</h2>
+        <div class="row g-3 mb-3" id="pgPosition"></div>
+        <div class="pos-card mb-3"><div class="pos-section-title"><i class="fa-solid fa-vault"></i> {% trans "Kasa ve Döviz" %}</div>
+          <div class="pg-scroll"><table class="pos-table" id="pgMoney"></table></div></div>
+        <div class="pos-card mb-3"><div class="pos-section-title"><i class="fa-solid fa-coins"></i> {% trans "Stok Pozisyonu" %}</div>
+          <div class="pg-scroll"><table class="pos-table" id="pgShelf"></table></div>
+          <div class="pos-warn">{% trans "Altın güncel has alış fiyatıyla, diğer ürünler maliyetiyle değerlenir. Müşteri emanetleri dahil değildir." %}</div></div>
+        <div class="row g-3 mb-3">
+          <div class="col-12 col-lg-6"><div class="pos-card"><div class="pos-section-title"><i class="fa-solid fa-hand-holding-dollar"></i> {% trans "Alacağımız" %}</div>
+            <div class="pg-scroll"><table class="pos-table" id="pgReceivable"></table></div></div></div>
+          <div class="col-12 col-lg-6"><div class="pos-card"><div class="pos-section-title"><i class="fa-solid fa-file-invoice-dollar"></i> {% trans "Borcumuz" %}</div>
+            <div class="pg-scroll"><table class="pos-table" id="pgPayable"></table></div></div></div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <div class="modal fade" id="pgDetail" tabindex="-1" aria-labelledby="pgDetailTitle" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered"><div class="modal-content">
+      <div class="modal-header py-3"><h3 class="modal-title fs-5" id="pgDetailTitle"></h3>
+        <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="{% trans 'Kapat' %}"></button></div>
+      <div class="modal-body"><table class="pos-table" id="pgDetailBody"></table></div>
+    </div></div>
+  </div>
+</div>
+
+<script>
+(function () {
+  'use strict';
+  var page = document.getElementById('patronPage');
+  if (!page) return;
+  var DASH = '—', LOCALE = page.dataset.locale;
+  var COLORS = ['#16a34a', '#2563eb', '#7c3aed', '#b8860b', '#0d9488', '#ea580c', '#64748b', '#dc2626'];
+  var state = {store: page.dataset.store, period: 'today', start: '', end: '', unit: 'money', tab: 'perf', branch: '', byKarat: {}};
+  var symbol = '{{ symbol|escapejs }}', cache = {}, version = 0, charts = {}, details = {};
+  var TABS = {
+    perf: {pane: 'pgPanePerf', sections: ['performance'{% if stores|length > 1 %}, 'branches'{% endif %}]},
+    stock: {pane: 'pgPaneStock', sections: ['stock']},
+    finance: {pane: 'pgPaneFinance', sections: ['parties']}
+  };
+  var DRAW = {performance: drawPerformance, branches: drawBranches, stock: drawStock, parties: drawParties};
+
+  /* ---- biçim ---- */
+  function $(id) { return document.getElementById(id); }
+  function html(id, text) { var el = $(id); if (el) el.innerHTML = text; }
+  function text(id, value) { var el = $(id); if (el) el.textContent = value; }
+  function esc(value) {
+    return String(value === null || value === undefined ? '' : value).replace(/&/g, '&amp;').replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&#39;');
+  }
+  function none(value) { return value === null || value === undefined; }
+  function nf(value, places) {
+    if (none(value)) return DASH;
+    var out = Number(value).toLocaleString(LOCALE, {minimumFractionDigits: places, maximumFractionDigits: places});
+    return /^-[0.,]+$/.test(out) ? out.slice(1) : out;
+  }
+  function num(value) { return nf(value, 0); }
+  function money(value) { return none(value) ? DASH : nf(value, 2) + ' ' + symbol; }
+  function gram(value) { return none(value) ? DASH : nf(value, 2) + ' g'; }
+  function has(value) { return none(value) ? DASH : nf(value, 2) + ' {% tjs "g has" %}'; }
+  function pct(value) { return none(value) ? DASH : nf(value, 1) + ' %'; }
+  function fill(template, values) { return template.replace(/%\((\w+)\)s/g, function (_all, key) { return values[key]; }); }
+  function inHas() { return state.unit === 'has'; }
+  function pick(row, key) { return inHas() ? row[key + '_hs'] : row[key]; }
+  function shown(value) { return inHas() ? has(value) : money(value); }
+  function main(row, key) { return shown(pick(row, key)); }
+  function other(row, key) { return inHas() ? money(row[key]) : has(row[key + '_hs']); }
+  function amount(value, unit) { return unit === 'piece' ? num(value) + ' {% tjs "adet" %}' : gram(value); }
+  function delta(value) {
+    if (none(value)) return DASH;
+    var tone = value > 0 ? 'pg-up' : value < 0 ? 'pg-down' : '';
+    return '<span class="' + tone + '">' + (value > 0 ? '▲ ' : value < 0 ? '▼ ' : '') + pct(Math.abs(value)) + '</span>';
+  }
+  function signed(value, unit) {
+    if (none(value)) return DASH;
+    return '<span class="' + (value > 0 ? 'pg-up' : value < 0 ? 'pg-down' : '') + '">' + (value > 0 ? '+' : '') + unit(value) + '</span>';
+  }
+
+  /* ---- parçalar (metin olarak gelen her değer çağıran tarafta esc ile temizlenir) ---- */
+  function kpi(color, icon, title, value, sub, lines, detail) {
+    return '<div class="pg-kpi' + (detail ? ' pg-click" tabindex="0" role="button" data-detail="' + detail : '') + '" style="--kpi-accent:' + color + '">' +
+      '<div class="pg-kpi-head"><i class="fa-solid ' + icon + '"></i>' + title + '</div>' +
+      '<div class="pg-kpi-main">' + value + '</div>' + (sub ? '<div class="pg-kpi-sub">' + sub + '</div>' : '') +
+      (lines || []).map(function (line) { return '<div class="pg-delta"><span>' + line[0] + '</span><b>' + line[1] + '</b></div>'; }).join('') + '</div>';
+  }
+  function compareLines(compare) {
+    var lines = [['{% tjs "Önceki döneme göre" %}', delta(compare.previous)]];
+    if ('year' in compare) lines.push(['{% tjs "Geçen yıl aynı dönem" %}', delta(compare.year)]);
+    return lines;
+  }
+  /* columns: [başlık, hücre(satır), sayı mı?] */
+  function table(id, columns, rows, foot) {
+    var head = '<thead><tr>' + columns.map(function (c) { return '<th' + (c[2] ? ' class="pos-num"' : '') + '>' + c[0] + '</th>'; }).join('') + '</tr></thead>';
+    function line(row) { return '<tr>' + columns.map(function (c) { return '<td' + (c[2] ? ' class="pos-num"' : '') + '>' + c[1](row) + '</td>'; }).join('') + '</tr>'; }
+    html(id, head + '<tbody>' + (rows.length ? rows.map(line).join('') : '<tr><td colspan="' + columns.length + '" class="pos-unknown">{% tjs "Kayıt yok." %}</td></tr>') +
+      '</tbody>' + (foot ? '<tfoot>' + line(foot) + '</tfoot>' : ''));
+  }
+  function row(label, value) { return '<div class="pg-list-row"><span class="n">' + label + '</span><span class="v">' + value + '</span></div>'; }
+  function list(id, rows) { html(id, rows.join('') || '<div class="pg-empty">{% tjs "Kayıt yok." %}</div>'); }
+  function badge(level) {
+    var names = {high: ['pg-lv-high', '{% tjs "Yüksek" %}'], mid: ['pg-lv-mid', '{% tjs "Orta" %}'], low: ['pg-lv-low', '{% tjs "Düşük" %}']};
+    return names[level] ? '<span class="pg-lv ' + names[level][0] + '">' + names[level][1] + '</span>' : '';
+  }
+  function face(person) {
+    return person.avatar ? '<img class="pg-avatar" src="' + esc(person.avatar) + '" alt="" data-letter="' + esc((person.name || '?').charAt(0).toUpperCase()) + '">'
+      : '<span class="pg-ini">' + esc((person.name || '?').charAt(0).toUpperCase()) + '</span>';
+  }
+  function note(icon, content, tone) {
+    return '<div class="pg-alert ' + (tone || 'info') + ' mb-3"><i class="fa-solid ' + icon + ' ' + (tone === 'bad' ? 'c-down' : 'c-blue') + '"></i><span class="m">' + content + '</span></div>';
+  }
+
+  /* ---- grafik ---- */
+  function chart(id, config) {
+    if (charts[id]) { charts[id].destroy(); delete charts[id]; }
+    var canvas = $(id);
+    if (canvas && config && typeof Chart !== 'undefined') charts[id] = new Chart(canvas.getContext('2d'), config);
+  }
+  function donut(id, legend, items, format) {
+    html(legend, items.map(function (item) {
+      return '<div class="pg-legend-row"><span class="sw" style="background:' + item.color + '"></span><span>' + esc(item.label) + '</span><span class="amt">' +
+        format(item.value) + '</span><span class="pct">' + pct(item.pct) + '</span></div>';
+    }).join('') || '<div class="pg-empty">{% tjs "Kayıt yok." %}</div>');
+    var visible = items.filter(function (item) { return item.value > 0; });
+    chart(id, visible.length && {
+      type: 'doughnut',
+      data: {labels: visible.map(function (i) { return i.label; }),
+             datasets: [{data: visible.map(function (i) { return i.value; }), backgroundColor: visible.map(function (i) { return i.color; }), borderWidth: 0, hoverOffset: 4}]},
+      options: {responsive: true, maintainAspectRatio: false, cutout: '68%', plugins: {legend: {display: false},
+        tooltip: {callbacks: {label: function (c) { return c.label + ': ' + format(c.raw); }}}}}
+    });
+  }
+  function axes(format) {
+    return {x: {grid: {display: false}, ticks: {font: {size: 10}, maxRotation: 0}},
+            y: {beginAtZero: true, grace: '12%', grid: {color: 'rgba(0,0,0,.05)'}, ticks: {font: {size: 10}, callback: function (v) { return format(v); }}}};
+  }
+  function tip(format) { return {callbacks: {label: function (c) { return c.dataset.label + ': ' + format(c.raw); }}}; }
+  var pointLabels = {id: 'pointLabels', afterDatasetsDraw: function (item) {
+    var ctx = item.ctx;
+    ctx.save();
+    ctx.font = '600 10px Inter, sans-serif'; ctx.fillStyle = '#1e293b'; ctx.textAlign = 'center';
+    item.getDatasetMeta(0).data.forEach(function (point, i) {
+      var value = item.data.datasets[0].data[i];
+      if (value) ctx.fillText(nf(value, inHas() ? 2 : 0), point.x, point.y - 8);
+    });
+    ctx.restore();
+  }};
+
+  /* ---- 1. sekme ---- */
+  function drawPerformance(d) {
+    var t = d.totals, c = d.compare, unit = inHas() ? '_hs' : '';
+    html('pgKpis',
+      kpi('#2563eb', 'fa-cash-register', '{% tjs "Dönem Satışı" %}', main(t, 'sales'), other(t, 'sales'), compareLines(c['sales' + unit]), 'sales') +
+      kpi('#16a34a', 'fa-arrow-trend-up', '{% tjs "Dönem Kârı" %}', main(t, 'profit'), other(t, 'profit'), compareLines(c['profit' + unit]), 'profit') +
+      kpi('#7c3aed', 'fa-receipt', '{% tjs "Satış Adedi" %}', num(t.count) + ' {% tjs "fiş" %}', num(t.lines) + ' {% tjs "ürün satırı" %}', compareLines({previous: c.count.previous}), 'count') +
+      kpi('#b8860b', 'fa-basket-shopping', '{% tjs "Ortalama Sepet" %}', main(t, 'basket'), other(t, 'basket'), compareLines(c['basket' + unit]), 'basket') +
+      kpi('#0d9488', 'fa-users', '{% tjs "Müşteri / İşlem" %}', num(t.customers) + ' {% tjs "müşteri" %}', num(d.documents) + ' {% tjs "işlem" %}', compareLines({previous: c.customers.previous}), 'customers') +
+      kpi('#ea580c', 'fa-fire', '{% tjs "Alınan Hurda" %}', has(d.scrap.hs), money(d.scrap.money), [['{% tjs "Brüt gram" %}', gram(d.scrap.gram)]], 'scrap') +
+      kpi('#64748b', 'fa-boxes-stacked', '{% tjs "Stok Değeri" %}', money(d.stock.cost), '{% tjs "Güncel" %}: ' + money(d.stock.market), [['{% tjs "Maliyeti bilinmeyen" %}', num(d.stock.unknown) + ' {% tjs "ürün" %}']], 'stock'));
+    text('pgPayTotal', money(d.payments.total));
+    donut('pgPayChart', 'pgPayLegend', d.payments.items, money);
+    var categories = inHas() ? d.categories.has : d.categories.money;
+    text('pgCatTotal', shown(categories.total));
+    donut('pgCatChart', 'pgCatLegend', categories.items, shown);
+
+    function leader(id, item, last) {
+      if (!item) { html(id, '<span class="pos-unknown">{% tjs "Kayıt yok." %}</span>'); return; }
+      var image = item.image || item.avatar;
+      html(id, '<div class="d-flex align-items-center gap-2">' + (image ? '<img class="pg-lead" src="' + esc(image) + '" alt="" data-letter="' + esc((item.name || '?').charAt(0).toUpperCase()) + '">' : '<span class="pg-lead">' + esc((item.name || '?').charAt(0).toUpperCase()) + '</span>') +
+        '<div style="min-width:0"><b>' + esc(item.name) + '</b><div>' + main(item, 'sales') + ' · ' + other(item, 'sales') + '</div><small>' + last + '</small></div></div>');
+    }
+    var product = d.products.top[0], seller = d.staff.filter(function (s) { return s.count; })[0];
+    leader('pgTopProduct', product, product ? (product.piece ? num(product.piece) + ' {% tjs "adet" %}' : num(product.lines) + ' {% tjs "satır" %}') : '');
+    leader('pgTopStaff', seller, seller ? num(seller.count) + ' {% tjs "fiş" %}' : '');
+    list('pgControl', [
+      row('{% tjs "Maliyet altı satış" %}', '<span class="' + (d.control.loss_count ? 'pg-down' : 'pg-up') + '">' + num(d.control.loss_count) + (d.control.loss_count ? ' · ' + money(d.control.loss) : '') + '</span>'),
+      row('{% tjs "İade" %}', num(d.control.return_count) + (d.control.return_count ? ' · ' + money(d.control['return']) : '')),
+      row('{% tjs "İptal edilen satır" %}', num(d.control.cancel))]);
+    var half = '<div class="col-12 col-lg-6">';
+    html('pgStrips', half + '<div class="pg-alert pg-click" data-detail="stale" tabindex="0" role="button"><i class="fa-solid fa-hourglass-end c-down"></i><span class="k">' + num(d.stale.count) +
+      ' {% tjs "ürün" %}</span><span class="m">{% tjs "365 günden uzun süredir satılmıyor" %}</span><span class="ms-auto k">' + (inHas() ? has(d.stale.hs) : money(d.stale.cost)) + '</span></div></div>' +
+      half + '<div class="pg-alert info"><i class="fa-solid fa-circle-info c-blue"></i>' + (t.unknown_cost ? '<span class="k">' + num(t.unknown_cost) +
+      ' {% tjs "satış" %}</span><span class="m">{% tjs "maliyeti kayıtlı olmadığı için kâra dahil değil" %}</span>' : '<span class="m">{% tjs "Dönemdeki bütün satışların maliyeti kayıtlı." %}</span>') + '</div></div>');
+
+    var x = d.expense;
+    html('pgChain',
+      kpi('#2563eb', 'fa-cart-shopping', '{% tjs "Satış (KDV hariç)" %}', main(t, 'sales'), other(t, 'sales')) +
+      kpi('#64748b', 'fa-weight-hanging', '{% tjs "Maliyet" %}', main(t, 'cost'), other(t, 'cost')) +
+      kpi('#16a34a', 'fa-chart-line', '{% tjs "Brüt Kâr" %}', main(t, 'profit'), other(t, 'profit'), [['{% tjs "Kâr Oranı" %}', pct(t.margin)]]) +
+      kpi('#ea580c', 'fa-file-invoice-dollar', '{% tjs "Giderler" %}', inHas() ? has(x.hs) : money(x.total), inHas() ? money(x.total) : has(x.hs), [['{% tjs "Gider Oranı" %}', pct(x.ratio)]], 'expense') +
+      kpi('#b8860b', 'fa-gem', '{% tjs "Net Kâr" %}', money(x.net), '<small>{% tjs "Brüt kâr eksi giderler" %}</small>', [['{% tjs "Net Kâr Oranı" %}', pct(x.net_margin)]]));
+    chart('pgTrendChart', {type: 'line', plugins: [pointLabels], data: {labels: d.trend.map(function (r) { return r.date; }), datasets: [{
+      label: '{% tjs "Kâr" %}', data: d.trend.map(function (r) { return pick(r, 'profit'); }), borderColor: '#16a34a', backgroundColor: 'rgba(22,163,74,.12)',
+      borderWidth: 2, fill: true, tension: .32, pointRadius: 3, pointBackgroundColor: '#16a34a'}]},
+      options: {responsive: true, maintainAspectRatio: false, layout: {padding: {top: 12, right: 20}}, plugins: {legend: {display: false}, tooltip: tip(shown)}, scales: axes(function (v) { return nf(v, inHas() ? 1 : 0); })}});
+    var profitChange = c['profit' + unit];
+    html('pgDaily', '<div class="pg-kpi-main" style="font-size:1.5rem">' + main(d.daily, 'profit') + '</div><div class="pg-kpi-sub">' + other(d.daily, 'profit') + '</div>' +
+      compareLines(profitChange).concat([['{% tjs "Dönem toplam kârı" %}', main(t, 'profit')], ['{% tjs "Dönemin gün sayısı" %}', num(d.days)]])
+        .map(function (line) { return '<div class="pg-delta"><span>' + line[0] + '</span><b>' + line[1] + '</b></div>'; }).join(''));
+    var profitColumns = [['{% tjs "Ürün" %}', function (r) { return esc(r.name); }], ['{% tjs "Kâr (has)" %}', function (r) { return nf(r.profit_hs, 2); }, 1],
+      ['{% tjs "Kâr" %} (' + esc(symbol) + ')', function (r) { return signed(r.profit, function (v) { return nf(v, 2); }); }, 1]];
+    table('pgBest', profitColumns, d.products.best);
+    table('pgLeast', profitColumns, d.products.least);
+    table('pgStaffProfit', [['{% tjs "Personel" %}', function (r) { return esc(r.name); }], ['{% tjs "Satış" %}', function (r) { return main(r, 'sales'); }, 1],
+      ['{% tjs "Kâr" %}', function (r) { return main(r, 'profit'); }, 1]], d.staff.filter(function (s) { return s.count; }).slice(0, 5));
+
+    var s = d.staff_total;
+    html('pgStaffKpis',
+      kpi('#2563eb', 'fa-users', '{% tjs "Personel" %}', num(s.people), num(d.documents) + ' {% tjs "işlem" %}') +
+      kpi('#16a34a', 'fa-cash-register', '{% tjs "Toplam Satış" %}', main(t, 'sales'), other(t, 'sales')) +
+      kpi('#b8860b', 'fa-arrow-trend-up', '{% tjs "Brüt Kâr" %}', main(t, 'profit'), other(t, 'profit')) +
+      kpi('#7c3aed', 'fa-basket-shopping', '{% tjs "Alış Tutarı" %}', main(s, 'purchase'), num(s.purchase_count) + ' {% tjs "alış" %}') +
+      kpi('#dc2626', 'fa-ban', '{% tjs "İptal" %}', num(s.cancel), '{% tjs "Dönemde iptal edilen satır" %}') +
+      kpi('#0d9488', 'fa-rotate-left', '{% tjs "İade" %}', money(s['return']), num(s.return_count) + ' {% tjs "iade" %}'));
+    table('pgStaff', [
+      ['{% tjs "Personel" %}', function (r) { return face(r) + esc(r.name); }], ['{% tjs "Satış (has)" %}', function (r) { return nf(r.sales_hs, 2); }, 1],
+      ['{% tjs "Satış" %} (' + esc(symbol) + ')', function (r) { return nf(r.sales, 2); }, 1], ['{% tjs "Kâr (has)" %}', function (r) { return nf(r.profit_hs, 2); }, 1],
+      ['{% tjs "Kâr" %} (' + esc(symbol) + ')', function (r) { return nf(r.profit, 2); }, 1], ['{% tjs "Satış Adedi" %}', function (r) { return num(r.count); }, 1],
+      ['{% tjs "Ort. Sepet" %} (' + esc(symbol) + ')', function (r) { return nf(r.basket, 2); }, 1], ['{% tjs "Alınan Hurda (g)" %}', function (r) { return r.scrap ? nf(r.scrap, 2) : DASH; }, 1],
+      ['{% tjs "Alış" %} (' + esc(symbol) + ')', function (r) { return r.purchase_count ? nf(r.purchase, 2) : DASH; }, 1],
+      ['{% tjs "İade" %}', function (r) { return r.return_count ? num(r.return_count) + ' · ' + nf(r['return'], 2) : DASH; }, 1],
+      ['{% tjs "İptal" %}', function (r) { return r.cancel ? '<span class="pg-lv pg-lv-high">' + num(r.cancel) + '</span>' : DASH; }, 1]], d.staff);
+
+    list('pgEodSales', [row('{% tjs "Toplam Satış" %}', money(t.sales)), row('{% tjs "Toplam Satış (has)" %}', has(t.sales_hs)), row('{% tjs "Brüt Kâr" %}', money(t.profit)),
+      row('{% tjs "Brüt Kâr (has)" %}', has(t.profit_hs)), row('{% tjs "Satış Adedi" %}', num(t.count)), row('{% tjs "Ortalama Sepet" %}', money(t.basket))]);
+    list('pgEodPay', d.payments.items.map(function (i) { return row('<span class="pg-dot" style="background:' + i.color + '"></span>' + esc(i.label), money(i.value) + ' <small>' + pct(i.pct) + '</small>'); }));
+    var earner = d.staff.filter(function (p) { return p.count; }).sort(function (a, b) { return pick(b, 'profit') - pick(a, 'profit'); })[0], top = categories.items[0];
+    list('pgEodTop', [row('{% tjs "En Yüksek Satış Yapan" %}', seller ? esc(seller.name) + ' · ' + main(seller, 'sales') : DASH), row('{% tjs "En Yüksek Kâr Bırakan" %}', earner ? esc(earner.name) + ' · ' + main(earner, 'profit') : DASH),
+      row('{% tjs "En Çok Satılan Ürün" %}', product ? esc(product.name) + ' · ' + main(product, 'sales') : DASH), row('{% tjs "En Çok Satılan Kategori" %}', top ? esc(top.label) + ' · ' + shown(top.value) : DASH)]);
+    var close = d.close, rows = [];
+    close.counts.forEach(function (n) {
+      function own(v) { return nf(v, 2) + ' ' + esc(n.code); }
+      rows.push(row('{% tjs "Sistem Bakiyesi" %}', own(n.system)), row('{% tjs "Sayılan" %}', own(n.counted)),
+        row('{% tjs "Kasa Farkı" %}', '<span class="' + (n.difference ? 'pg-down' : 'pg-up') + '">' + own(n.difference) + '</span>'), row('{% tjs "Farklı Kapanış" %}', num(n.off) + ' / ' + num(n.closes)));
+    });
+    if (!rows.length) rows.push('<div class="pg-empty">{% tjs "Bu dönemde kasa sayımı yapılmamış." %}</div>');
+    rows.push(row('{% tjs "Stok düzeltmesi (adet)" %}', num(close.pieces)), row('{% tjs "Stok düzeltmesi (gram)" %}', gram(close.gram)),
+      row('{% tjs "Gönderilen Transfer" %}', num(close.sent)), row('{% tjs "Kabul Bekleyen" %}', num(close.waiting)));
+    list('pgEodDiff', rows);
+    drawBreakdown('sold', d.sold);
+    drawBreakdown('bought', d.bought);
+
+    var known = [['{% tjs "Satış" %}', money(t.sales)], ['{% tjs "Satış (has)" %}', has(t.sales_hs)]];
+    details = {
+      sales: known.concat([['{% tjs "Satış Adedi" %}', num(t.count)], ['{% tjs "Ürün satırı" %}', num(t.lines)], ['{% tjs "Maliyet" %}', money(t.cost)], ['{% tjs "Maliyet (has)" %}', has(t.cost_hs)]]),
+      profit: [['{% tjs "Brüt Kâr" %}', money(t.profit)], ['{% tjs "Brüt Kâr (has)" %}', has(t.profit_hs)], ['{% tjs "Kâr Oranı" %}', pct(t.margin)], ['{% tjs "Maliyeti kayıtlı olmayan satış" %}', num(t.unknown_cost)]],
+      count: [['{% tjs "Satış Adedi" %}', num(t.count)], ['{% tjs "Ürün satırı" %}', num(t.lines)], ['{% tjs "Bütün işlemler (alış ve iade dahil)" %}', num(d.documents)]],
+      basket: [['{% tjs "Ortalama Sepet" %}', money(t.basket)], ['{% tjs "Ortalama Sepet (has)" %}', has(t.basket_hs)], ['{% tjs "Satış Adedi" %}', num(t.count)]],
+      customers: [['{% tjs "Müşteri" %}', num(t.customers)], ['{% tjs "Bütün işlemler (alış ve iade dahil)" %}', num(d.documents)], ['{% tjs "Not" %}', '{% tjs "Müşteri seçilmeden yapılan satışlar müşteri sayısına girmez." %}']],
+      scrap: [['{% tjs "Brüt gram" %}', gram(d.scrap.gram)], ['{% tjs "Has karşılığı" %}', has(d.scrap.hs)], ['{% tjs "Ödenen" %}', money(d.scrap.money)], ['{% tjs "Fiş" %}', num(d.scrap.count)]],
+      stock: [['{% tjs "Maliyet Değeri" %}', money(d.stock.cost)], ['{% tjs "Güncel Değer" %}', money(d.stock.market)], ['{% tjs "Altın has karşılığı" %}', has(d.stock.has)], ['{% tjs "Maliyeti bilinmeyen" %}', num(d.stock.unknown)],
+              ['{% tjs "Not" %}', '{% tjs "Altın güncel has alış fiyatıyla, diğer ürünler maliyetiyle değerlenir." %}']],
+      stale: [['{% tjs "Ürün" %}', num(d.stale.count)], ['{% tjs "Bağlı sermaye" %}', money(d.stale.cost)], ['{% tjs "Bağlı sermaye (has)" %}', has(d.stale.hs)]],
+      expense: x.groups.map(function (g) { return [esc(g.name), money(g.value)]; })
+    };
+  }
+
+  function drawBreakdown(key, d) {
+    var block = page.querySelector('[data-breakdown="' + key + '"]'), sale = key === 'sold';
+    if (!block) return;
+    var byKarat = !!state.byKarat[key], sum = d.total, sequence = 0;
+    function karat(value) { return value ? value + ' {% tjs "Ayar" %}' : '{% tjs "Ayarsız" %}'; }
+    function some(value, places) { return value ? nf(value, places) : '<span class="pg-ps-dim">' + DASH + '</span>'; }
+    function cells(r) {
+      return '<td class="num">' + (r.piece ? '<span class="pg-ps-pc">' + num(r.piece) + '</span>' : '<span class="pg-ps-dim">' + DASH + '</span>') + '</td><td class="num">' + some(r.gram, 2) +
+        '</td><td class="num">' + some(r.hs, 2) + '</td><td class="num pg-ps-tl">' + some(r.money, 2) + '</td>';
+    }
+    function lines(r) {
+      var pad = byKarat ? 'pg-ps-indent' : '', tag = !byKarat && r.karat ? '<span class="pg-ps-tag">' + karat(r.karat) + '</span>' : '';
+      if (!r.members.length) return '<tr><td class="' + pad + '" title="' + esc(r.label) + '">' + esc(r.label) + tag + '</td>' + cells(r) + '</tr>';
+      var group = key + (++sequence);
+      return '<tr class="pg-ps-group" data-group="' + group + '" tabindex="0" role="button" aria-expanded="false"><td class="' + pad + '"><i class="fa-solid fa-chevron-right pg-ps-caret"></i>' + esc(r.label) +
+        '<span class="pg-ps-tag pg-ps-bc"><i class="fa-solid fa-barcode"></i> ' + num(r.member_count) + '</span>' + tag + '</td>' + cells(r) + '</tr>' +
+        r.members.map(function (m) { return '<tr class="pg-ps-member d-none" data-of="' + group + '"><td class="pg-ps-mem">' + esc(m.label) + '<span class="pg-ps-tag pg-ps-code">' + esc(m.code) + '</span></td>' + cells(m) + '</tr>'; }).join('');
+    }
+    var body = byKarat ? d.karats.map(function (k) {
+      var own = d.products.filter(function (p) { return p.karat === k.karat; });
+      return '<tr class="pg-karat-row"><td>' + karat(k.karat) + '</td>' + cells(k) + '</tr>' + own.map(lines).join('');
+    }).join('') : d.products.map(lines).join('');
+    block.querySelector('.pg-block-body').innerHTML = '<div class="pg-ps-kpis">' +
+      kpi('#64748b', 'fa-receipt', sale ? '{% tjs "Satış Satırı" %}' : '{% tjs "Alış Satırı" %}', num(d.lines)) + kpi('#2563eb', 'fa-cubes', '{% tjs "Toplam Adet" %}', num(sum.piece)) +
+      kpi('#0d9488', 'fa-scale-balanced', '{% tjs "Toplam Gram" %}', gram(sum.gram)) + kpi('#b8860b', 'fa-coins', '{% tjs "Toplam Has" %}', has(sum.hs)) + '</div>' +
+      '<div class="pg-card mb-4 h-auto"><div class="pg-ps-toolbar"><div class="pg-card-title mb-0"><i class="fa-solid fa-list" style="color:var(--blk)"></i>' + (sale ? '{% tjs "Satılan Ürünler" %}' : '{% tjs "Alınan Ürünler" %}') +
+      ' <small class="pg-ps-count">' + num(d.products.length) + ' {% tjs "kalem" %}</small></div><div class="pg-unit" role="group" aria-label="{% tjs "Görünüm" %}">' +
+      [['', 'fa-gem', '{% tjs "Ürün bazında" %}'], ['1', 'fa-layer-group', '{% tjs "Ayara göre" %}']].map(function (m) {
+        var on = !!m[0] === byKarat;
+        return '<button type="button" data-karat="' + m[0] + '" aria-pressed="' + on + '"' + (on ? ' class="on"' : '') + '><i class="fa-solid ' + m[1] + '"></i> ' + m[2] + '</button>';
+      }).join('') + '</div></div><div class="pg-scroll"><table class="pos-table pg-dense pg-ps-table"><colgroup><col style="width:40%"><col style="width:12%"><col style="width:14%"><col style="width:14%"><col style="width:20%"></colgroup>' +
+      '<thead><tr><th>{% tjs "Ürün" %}</th><th class="num">{% tjs "Adet" %}</th><th class="num">{% tjs "Gram" %} (g)</th><th class="num">{% tjs "Has (g)" %}</th><th class="num">{% tjs "Tutar" %} (' + esc(symbol) + ')</th></tr></thead><tbody>' +
+      (body || '<tr><td colspan="5" class="pos-unknown">{% tjs "Kayıt yok." %}</td></tr>') + '</tbody>' + (d.lines ? '<tfoot><tr><td>{% tjs "Genel Toplam" %}</td><td class="num">' + num(sum.piece) + '</td><td class="num">' + nf(sum.gram, 2) +
+      '</td><td class="num">' + nf(sum.hs, 2) + '</td><td class="num">' + nf(sum.money, 2) + '</td></tr></tfoot>' : '') + '</table></div><ul class="pg-ps-notes">' +
+      (sale ? ['{% tjs "İptal edilen satışlar dahil değil" %}', '{% tjs "Tutarlar KDV hariç" %}', '{% tjs "Döviz satışları dahil değil" %}'] : ['{% tjs "Müşteriden ve toptancıdan alışlar, hurda dahil" %}', '{% tjs "İptaller ve döviz alışları dahil değil" %}'])
+        .map(function (n) { return '<li>' + n + '</li>'; }).join('') + '</ul></div>';
+  }
+
+  function drawBranches(d) {
+    var same = d.total, unit = same ? ' (' + esc(symbol) + ')' : '';
+    function own(r, key) { return nf(r[key], 2) + (same || none(r[key]) ? '' : ' ' + esc(r.symbol)); }
+    table('pgBranches', [
+      ['{% tjs "Şube" %}', function (r) { return '<b>' + (r.title ? esc(r.title) : '{% tjs "Toplam" %}') + '</b>'; }],
+      ['{% tjs "Satış (has)" %}', function (r) { return nf(r.sales_hs, 2) + (none(r.change_hs) ? '' : ' <small>' + delta(r.change_hs) + '</small>'); }, 1],
+      ['{% tjs "Satış" %}' + unit, function (r) { return own(r, 'sales') + (none(r.change) ? '' : ' <small>' + delta(r.change) + '</small>'); }, 1],
+      ['{% tjs "Kâr (has)" %}', function (r) { return nf(r.profit_hs, 2); }, 1], ['{% tjs "Kâr" %}' + unit, function (r) { return own(r, 'profit'); }, 1],
+      ['{% tjs "Satış Adedi" %}', function (r) { return num(r.count); }, 1], ['{% tjs "Ort. Sepet" %}' + unit, function (r) { return own(r, 'basket'); }, 1],
+      ['{% tjs "Stok Maliyeti" %}' + unit, function (r) { return own(r, 'stock'); }, 1], ['{% tjs "Stok Süresi (gün)" %}', function (r) { return num(r.stock_days); }, 1],
+      ['{% tjs "Alınan Hurda (g)" %}', function (r) { return nf(r.scrap, 2); }, 1], ['{% tjs "İade / İptal" %}', function (r) { return num(r.return_count) + ' / ' + num(r.cancel); }, 1]], d.branches, d.total);
+    list('pgInsights', d.insights.map(function (i) {
+      return '<div class="pg-sugg"><div class="t"><i class="fa-solid ' + (i.level === 'warn' ? 'fa-triangle-exclamation c-orange' : 'fa-circle-check c-up') + ' me-1"></i>' + esc(i.text) + '</div></div>';
+    }));
+    // Para birimleri farklıysa tek eksende yalnız has karşılaştırılabilir.
+    var key = same ? null : 'sales_hs', format = same ? shown : has;
+    function sets(from, extra) {
+      return d.series.map(function (s, i) {
+        var color = COLORS[i % COLORS.length];
+        return Object.assign({label: s.title, data: s.days.slice(from).map(function (r) { return key ? r[key] : pick(r, 'sales'); }), borderColor: color}, extra(color));
+      });
+    }
+    function options() {
+      return {responsive: true, maintainAspectRatio: false, plugins: {legend: {position: 'bottom', labels: {boxWidth: 10, font: {size: 10}}}, tooltip: tip(format)}, scales: axes(function (v) { return nf(v, 0); })};
+    }
+    var labels = d.series.length ? d.series[0].days.map(function (r) { return r.date; }) : [];
+    chart('pgBranchTrend', {type: 'line', data: {labels: labels, datasets: sets(0, function (color) { return {backgroundColor: color + '22', borderWidth: 2, tension: .32, pointRadius: 2, fill: true}; })}, options: options()});
+    chart('pgBranchBars', {type: 'bar', data: {labels: labels.slice(-7), datasets: sets(-7, function (color) { return {backgroundColor: color, borderWidth: 0}; })}, options: options()});
+  }
+
+  /* ---- 2. sekme ---- */
+  var KINDS = {
+    cash: ['fa-scale-unbalanced', '#ea580c', '{% tjs "Kasa Farkı" %}'], count: ['fa-clipboard-check', '#b8860b', '{% tjs "Stok Düzeltmesi" %}'],
+    stale: ['fa-hourglass-end', '#7c3aed', '{% tjs "Satılmayan Stok" %}'], scrap: ['fa-recycle', '#0d9488', '{% tjs "Hurda Birikimi" %}'],
+    transfer: ['fa-truck-fast', '#2563eb', '{% tjs "Bekleyen Transfer" %}'], cancel: ['fa-ban', '#dc2626', '{% tjs "İptal Oranı" %}'],
+    'return': ['fa-rotate-left', '#ea580c', '{% tjs "İade Oranı" %}'], loss: ['fa-arrow-trend-down', '#dc2626', '{% tjs "Maliyet Altı Satış" %}'],
+    pending: ['fa-hourglass-half', '#64748b', '{% tjs "Bekleyen Tahsilat" %}']
+  };
+  function days(value) { return none(value) ? '<span class="pg-lv pg-lv-low">{% tjs "satış yok" %}</span>' : '<b>' + num(value) + '</b> {% tjs "gün" %}'; }
+  function tied(r) { return inHas() && r.hs ? has(r.hs) : r.cost ? money(r.cost) : r.hs ? has(r.hs) : DASH; }
+
+  function drawStock(d) {
+    var old = d.aging.buckets[d.aging.buckets.length - 1], limits = d.limits, buy = d.buy;
+    text('pgStockDate', '{% tjs "Tarih" %}: ' + d.as_of);
+    html('pgStockKpis',
+      kpi('#2563eb', 'fa-sack-dollar', '{% tjs "Stok Maliyet Değeri" %}', money(d.cost), has(d.has), [['{% tjs "Maliyeti bilinmeyen" %}', num(d.unknown) + ' {% tjs "ürün" %}']]) +
+      kpi('#16a34a', 'fa-tags', '{% tjs "Güncel Değer" %}', money(d.market), '{% tjs "Altın bugünkü has alış fiyatıyla" %}') +
+      kpi('#b8860b', 'fa-hourglass-half', '{% tjs "Ort. Stok Devir Süresi" %}', none(d.days) ? DASH : num(d.days) + ' {% tjs "gün" %}',
+        d.measured ? fill('{% tjs "%(part)s / %(all)s kategori ölçülebildi" %}', {part: d.measured, all: d.turnover.length}) : '{% tjs "Son 30 günde satış yok" %}') +
+      kpi('#dc2626', 'fa-hourglass-end', '{% tjs "365+ Gün Satılmayan" %}', num(old.count) + ' {% tjs "ürün" %}', old.count ? tied(old) : '') +
+      kpi('#64748b', 'fa-circle-question', '{% tjs "Hareketi Olmayan" %}', num(d.aging.unknown) + ' {% tjs "ürün" %}', '{% tjs "Hiç stok hareketi yok" %}'));
+    table('pgAging', [
+      ['{% tjs "Bekleme" %}', function (r) { return (none(r.until) || r.days ? num(r.days) + '+' : '0–' + r.until) + ' {% tjs "gün" %}'; }], ['{% tjs "Ürün" %}', function (r) { return num(r.count); }, 1],
+      ['{% tjs "Bağlı Sermaye (has)" %}', function (r) { return r.hs ? nf(r.hs, 2) : DASH; }, 1], ['{% tjs "Bağlı Sermaye" %} (' + esc(symbol) + ')', function (r) { return r.cost ? nf(r.cost, 2) : DASH; }, 1]], d.aging.buckets);
+    table('pgTurnover', [
+      ['{% tjs "Kategori" %}', function (r) { return esc(r.name); }], ['{% tjs "Ürün" %}', function (r) { return num(r.kinds); }, 1], ['{% tjs "Stok" %}', function (r) { return amount(r.stock, r.unit); }, 1],
+      ['{% tjs "Ort. Satış (gün)" %}', function (r) { return nf(r.speed, 2); }, 1], ['{% tjs "Stok Süresi" %}', function (r) { return days(r.days); }, 1], ['{% tjs "Bağlı Sermaye" %}', tied, 1]], d.turnover);
+    table('pgStale', [
+      ['{% tjs "Ürün" %}', function (r) { return esc(r.name) + (r.code ? '<span class="pg-ps-tag pg-ps-code">' + esc(r.code) + '</span>' : ''); }], ['{% tjs "Kategori" %}', function (r) { return esc(r.category); }],
+      ['{% tjs "Bekleme" %}', function (r) { return days(r.idle); }, 1], ['{% tjs "Son Hareket" %}', function (r) { return r.seen === 'sale' ? '{% tjs "Son satış" %}' : '{% tjs "Stok girişi" %}'; }],
+      ['{% tjs "Stok" %}', function (r) { return amount(r.stock, r.unit); }, 1], ['{% tjs "Bağlı Sermaye" %}', tied, 1]], d.aging.items);
+
+    function goods(value) { return num(value) + ' {% tjs "ürün" %}'; }
+    html('pgBuyKpis',
+      kpi('#16a34a', 'fa-clock', '{% tjs "Hızlı Tükenen" %}', goods(buy.fast.count), fill('{% tjs "En çok %(days)s günlük stok" %}', {days: limits.fast})) +
+      kpi('#b8860b', 'fa-cart-shopping', '{% tjs "Tekrar Alınması Önerilen" %}', goods(buy.reorder.count), fill('{% tjs "En çok %(days)s günlük stok" %}', {days: limits.reorder})) +
+      kpi('#dc2626', 'fa-circle-xmark', '{% tjs "Fazla Stok" %}', goods(buy.over.count), fill('{% tjs "En az %(days)s günlük stok ya da hiç satış yok" %}', {days: limits.over})));
+    [['pgBuyFast', buy.fast], ['pgBuyReorder', buy.reorder], ['pgBuyOver', buy.over]].forEach(function (pair) {
+      list(pair[0], pair[1].items.map(function (i) {
+        return '<div class="pg-sugg"><div class="t">' + esc(i.name) + ' ' + badge(i.level) + '</div><div class="v">' + days(i.left) + '</div><div class="r">' + esc(i.reason) + '</div>' +
+          (i.need ? '<div class="r"><i class="fa-solid fa-cart-plus c-gold"></i> ' + fill('{% tjs "Önerilen alım: %(need)s (%(days)s günlük ihtiyaç)" %}', {need: '<b>' + esc(i.need) + '</b>', days: limits.reorder}) + '</div>' : '') + '</div>';
+      }));
+    });
+    var card = $('pgSupplierCard');
+    if (card) card.classList.toggle('d-none', !d.suppliers.length);
+    text('pgSupplierNote', fill('{% tjs "son %(days)s gün" %}', {days: limits.supplier}));
+    table('pgSuppliers', [
+      ['{% tjs "Tedarikçi" %}', function (r) { return esc(r.name); }], ['{% tjs "Giren Ürün" %}', function (r) { return num(r.count); }, 1], ['{% tjs "Satılan" %}', function (r) { return num(r.sold); }, 1],
+      ['{% tjs "Satışa Dönüş" %}', function (r) { return pct(r.pct); }, 1], ['{% tjs "Ort. Satış Süresi" %}', function (r) { return none(r.days) ? DASH : nf(r.days, 1) + ' {% tjs "gün" %}'; }, 1],
+      ['{% tjs "İade" %}', function (r) { return pct(r.return_pct); }, 1]], d.suppliers);
+
+    var risk = d.risk, q = risk.quick, l = risk.limits, keys = Object.keys(risk.counts), mark = $('pgAlertBadge');
+    if (mark) { mark.textContent = risk.alerts.length; mark.classList.toggle('d-none', !risk.alerts.length); mark.style.background = risk.high ? 'var(--pg-down)' : 'var(--pg-muted)'; }
+    html('pgRiskKpis', keys.length ? keys.map(function (k) { return kpi(KINDS[k][1], KINDS[k][0], KINDS[k][2], num(risk.counts[k]), '{% tjs "uyarı" %}'); }).join('')
+      : kpi('#16a34a', 'fa-circle-check', '{% tjs "Durum" %}', '{% tjs "Temiz" %}', '{% tjs "Bu dönemde uyarı yok" %}'));
+    table('pgAlerts', [
+      ['{% tjs "Tarih" %}', function (a) { return esc(a.date) || DASH; }], ['{% tjs "Kategori" %}', function (a) { return '<i class="fa-solid ' + KINDS[a.kind][0] + ' me-1" style="color:' + KINDS[a.kind][1] + '"></i>' + KINDS[a.kind][2]; }],
+      ['{% tjs "Açıklama" %}', function (a) { return '<b>' + esc(a.title) + '</b><br><small>' + esc(a.detail) + '</small>'; }], ['{% tjs "İlgili" %}', function (a) { return esc(a.who) || DASH; }],
+      ['{% tjs "Seviye" %}', function (a) { return badge(a.level); }, 1], ['{% tjs "Tutar / Değer" %}', function (a) { return esc(a.value) || DASH; }, 1]], risk.alerts);
+    list('pgQuick', [row('{% tjs "Maliyet altı satış" %}', num(q.losses) + (q.losses ? ' · ' + money(q.loss) : '')), row('{% tjs "İptal / iade" %}', num(q.cancel) + ' / ' + num(q.returns)),
+      row('{% tjs "İptal oranı" %}', pct(q.cancel_pct)), row('{% tjs "İade oranı" %}', pct(q.return_pct)), row('{% tjs "Eldeki hurda" %}', gram(q.scrap)),
+      row('{% tjs "Hurda birikimi" %}', none(q.scrap_days) ? (q.scrap ? '{% tjs "çıkış yok" %}' : DASH) : num(q.scrap_days) + ' {% tjs "gün" %}'), row('{% tjs "Banka teyidi bekleyen" %}', money(q.pending))]);
+    function limit(value) { return num(value) + ' {% tjs "gün" %}'; }
+    list('pgLimits', [row('{% tjs "Satılmayan stok" %}', limit(l.stale)), row('{% tjs "Hurda birikimi" %}', limit(l.scrap)), row('{% tjs "İptal ve iade oranı" %}', pct(l.ratio)),
+      row('{% tjs "Bekleyen transfer" %}', limit(l.transfer)), row('{% tjs "Bekleyen tahsilat" %}', limit(l.pending))]);
+  }
+
+  /* ---- 3. sekme ---- */
+  function drawParties(d) {
+    var c = d.customers, limits = c.limits, f = d.finance;
+    text('pgCustDate', '{% tjs "Tarih" %}: ' + c.as_of);
+    text('pgFinDate', '{% tjs "Tarih" %}: ' + c.as_of);
+    html('pgCustKpis',
+      kpi('#2563eb', 'fa-users', '{% tjs "Toplam Müşteri" %}', num(c.total), fill('{% tjs "%(count)s son 12 ayda aktif" %}', {count: num(c.active)})) +
+      kpi('#16a34a', 'fa-gem', '{% tjs "Yüksek Değerli" %}', num(c.high), none(limits.high) ? '' : '≥ ' + money(limits.high)) +
+      kpi('#7c3aed', 'fa-calendar-xmark', '{% tjs "Uzun Süredir Gelmeyen" %}', num(c.dormant_count), fill('{% tjs "%(days)s gün ve üzeri" %}', {days: limits.dormant})) +
+      kpi('#b8860b', 'fa-star', '{% tjs "Tekrar Satış Fırsatı" %}', num(c.chance_count), '{% tjs "Gerekçeli öneri" %}'));
+    table('pgDormant', [
+      ['{% tjs "Müşteri" %}', function (r) { return esc(r.name) + (r.phone ? '<br><small>' + esc(r.phone) + '</small>' : ''); }], ['{% tjs "Son Alışveriş" %}', function (r) { return esc(r.last) + '<br><small>' + num(r.idle) + ' {% tjs "gün" %}</small>'; }, 1],
+      ['{% tjs "Son 12 Ay" %}', function (r) { return main(r, '') ; }, 1], ['{% tjs "Potansiyel" %}', function (r) { return badge(r.level); }, 1]], c.dormant.map(function (r) { r[''] = r.money; r._hs = r.hs; return r; }));
+    text('pgCustTotal', num(c.total));
+    donut('pgCustChart', 'pgCustLegend', c.segments, num);
+    list('pgChances', c.chances.map(function (r) { return '<div class="pg-sugg"><div class="t">' + esc(r.name) + '</div><div class="v">' + badge(r.level) + '</div><div class="r">' + esc(r.reason) + '</div></div>'; }));
+    list('pgCustLimits', [row('{% tjs "Değerlendirme süresi" %}', num(limits.window) + ' {% tjs "gün" %}'), row('{% tjs "Gelmeyen müşteri" %}', num(limits.dormant) + ' {% tjs "gün" %}'),
+      row('{% tjs "Düzenli müşteri" %}', '≥ ' + num(limits.regular) + ' {% tjs "alışveriş" %}'), row('{% tjs "Yüksek değerli" %}', none(limits.high) ? DASH : '≥ ' + money(limits.high)),
+      row('{% tjs "Orta değerli" %}', none(limits.middle) ? DASH : '≥ ' + money(limits.middle))]);
+
+    var whole = !f.unvalued.length;
+    html('pgFinKpis',
+      kpi('#16a34a', 'fa-scale-balanced', '{% tjs "Net Varlık" %}', main(f, 'net'), '≈ ' + other(f, 'net'), [['{% tjs "Hesaplanan kalemler" %}', whole ? '{% tjs "Tamamı" %}' : '{% tjs "Eksik kalem var" %}']]) +
+      kpi('#2563eb', 'fa-arrow-trend-up', '{% tjs "Toplam Varlık" %}', main(f, 'assets'), '≈ ' + other(f, 'assets')) +
+      kpi('#dc2626', 'fa-arrow-trend-down', '{% tjs "Toplam Borç" %}', main(f, 'liabilities'), '≈ ' + other(f, 'liabilities')) +
+      kpi('#b8860b', 'fa-coins', '{% tjs "Has Alış Fiyatı" %}', money(f.rate), '{% tjs "1 g has altın" %}'));
+    table('pgChannels', [
+      ['{% tjs "Hesap Türü" %}', function (r) { return esc(r.label); }], ['{% tjs "Hesap" %}', function (r) { return num(r.accounts); }, 1], ['{% tjs "Bakiye" %}', function (r) { return money(r.own); }, 1],
+      ['{% tjs "Diğer Para Birimleri" %}', function (r) { return r.others.map(function (o) { return esc(o.code) + ' ' + nf(o.amount, 2); }).join(' · ') || DASH; }, 1]], f.channels);
+    text('pgFinTotal', main(f, 'assets'));
+    donut('pgFinChart', 'pgFinLegend', f.classes.map(function (k) { return {label: k.label, color: k.color, pct: k.pct, value: inHas() ? k.hs : k.value}; }), shown);
+    list('pgPending', f.pending.items.map(function (i) { return row(esc(i.label), money(i.value) + ' <small>(' + num(i.count) + ')</small>'); }));
+    html('pgFinNotes', (whole ? '' : note('fa-triangle-exclamation', '{% tjs "Fiyatı bilinmediği için toplama katılmayanlar" %}: ' + esc(f.unvalued.join(', ')), 'bad')) +
+      (f.held ? note('fa-circle-info', '{% tjs "Müşteri emaneti" %}: <b>' + has(f.held) + '</b>. {% tjs "Emanet mağazanın malı değildir, varlığa dahil edilmez." %}') : ''));
+    var p = f.position;
+    html('pgPosition', [['{% tjs "Maliyet Değeri" %}', money(p.cost), '{% tjs "Stoğun bilinen maliyeti" %}'], ['{% tjs "Güncel Değer" %}', money(p.market), '{% tjs "Altın bugünkü has alış fiyatıyla" %}'],
+      ['{% tjs "Dönem Gerçekleşmiş Kâr" %}', money(p.profit), '{% tjs "Tamamlanmış satışlardan" %}'], ['{% tjs "Değerleme Farkı" %}', signed(p.difference, money), '{% tjs "Yalnız altın stok. Gerçekleşmemiştir, kâra dahil değildir." %}']].map(function (k) {
+      return '<div class="col-12 col-sm-6 col-xl-3"><div class="pos-card"><div class="pos-kpi-label">' + k[0] + '</div><div class="pos-kpi-value">' + k[1] + '</div><div class="pos-kpi-note">' + k[2] + '</div></div></div>';
+    }).join(''));
+    table('pgMoney', [['{% tjs "Para Birimi" %}', function (r) { return esc(r.code); }], ['{% tjs "Miktar" %}', function (r) { return nf(r.amount, 2); }, 1], ['{% tjs "Güncel Kur" %}', function (r) { return nf(r.rate, 4); }, 1],
+      ['{% tjs "Değer" %}', function (r) { return money(r.value); }, 1]], f.money);
+    table('pgShelf', [
+      ['{% tjs "Sınıf" %}', function (r) { return esc(r.name); }], ['{% tjs "Miktar" %}', function (r) { return amount(r.amount, r.unit); }, 1], ['{% tjs "Has (g)" %}', function (r) { return r.hs ? nf(r.hs, 2) : DASH; }, 1],
+      ['{% tjs "Maliyet" %}', function (r) { return r.cost ? money(r.cost) : DASH; }, 1], ['{% tjs "Güncel Değer" %}', function (r) { return money(r.market); }, 1], ['{% tjs "Değerleme Farkı" %}', function (r) { return signed(r.difference, money); }, 1],
+      ['{% tjs "Veri" %}', function (r) { return r.unknown ? '<span class="pg-lv pg-lv-mid">' + fill('{% tjs "%(count)s üründe maliyet yok" %}', {count: num(r.unknown)}) + '</span>' : '<span class="pg-lv pg-lv-ok">{% tjs "Tam" %}</span>'; }]], f.stock);
+    var party = [['{% tjs "Hesap" %}', function (r) { return esc(r.name); }], ['{% tjs "Tutar" %}', function (r) { return r.code === 'HS' ? has(r.amount) : nf(r.amount, 2) + ' ' + esc(r.code); }, 1], ['{% tjs "Değer" %}', function (r) { return money(r.value); }, 1]];
+    table('pgReceivable', party, f.receivable);
+    table('pgPayable', party, f.payable);
+  }
+
+  /* ---- yükleme: sekme açılmadan verisi istenmez ---- */
+  function fail(message) { var box = $('pgError'); if (box) { box.textContent = message; box.classList.toggle('d-none', !message); } }
+  function draw(section) {
+    var answer = cache[section];
+    if (!answer) return;
+    symbol = answer.symbol;
+    page.querySelectorAll('[data-period-label]').forEach(function (el) { el.textContent = answer.period; });
+    if (answer.by_store) {
+      var chosen = answer.by_store.filter(function (s) { return s.id === state.branch; })[0] || answer.by_store[0];
+      var box = $(TABS[state.tab].pane).querySelector('[data-branch-picker]');
+      if (box) box.innerHTML = answer.by_store.length < 2 ? '' : '<div class="pg-alert info mb-3"><i class="fa-solid fa-circle-info c-blue"></i><span class="m">{% tjs "Bu bölüm şube şube gösterilir." %}</span><span class="pg-tabs">' +
+        answer.by_store.map(function (s) { return '<button type="button" data-branch="' + esc(s.id) + '"' + (s === chosen ? ' class="on"' : '') + '>' + esc(s.title) + '</button>'; }).join('') + '</span></div>';
+      symbol = chosen.symbol;
+      DRAW[section](chosen.data);
+    } else DRAW[section](answer.data);
+  }
+  function load(section) {
+    if (cache[section]) { draw(section); return; }
+    var asked = version, tab = state.tab, pane = $(TABS[tab].pane), query = new URLSearchParams({period: state.period, store: state.store});
+    if (state.period === 'custom') { query.set('start', state.start); query.set('end', state.end); }
+    if (pane) pane.setAttribute('aria-busy', 'true');
+    fetch(page.dataset.url.replace('SECTION', section) + '?' + query, {credentials: 'same-origin', headers: {'X-Requested-With': 'XMLHttpRequest'}})
+      .then(function (response) {
+        return response.json().catch(function () { return {}; }).then(function (body) {
+          if (!response.ok || !body.result) throw new Error(body.msg || '{% tjs "Veriler alınamadı. Lütfen tekrar deneyin." %}');
+          return body;
+        });
+      })
+      .then(function (body) {
+        if (asked !== version) return;
+        cache[section] = body;
+        text('pgSubtitle', body.period);
+        if (TABS[state.tab].sections.indexOf(section) >= 0) draw(section);
+      })
+      .catch(function (error) { if (asked === version) fail(error.message); })
+      .then(function () {
+var done = TABS[tab].sections.every(function (name) { return cache[name]; });
+        if (asked === version && pane && (done || !$('pgError').classList.contains('d-none'))) pane.removeAttribute('aria-busy');
+      });
+  }
+  function openTab(tab) {
+    state.tab = TABS[tab] ? tab : 'perf';
+    fail('');
+    Object.keys(TABS).forEach(function (t) { $(TABS[t].pane).classList.toggle('d-none', t !== state.tab); });
+    $('pgMainTabs').querySelectorAll('button').forEach(function (b) {
+      var on = b.dataset.tab === state.tab;
+      b.classList.toggle('on', on);
+      b.setAttribute('aria-selected', on);
+    });
+    try { localStorage.setItem('kp_patron_tab', state.tab); } catch (e) { /* tercih saklanamazsa sayfa yine çalışır */ }
+    TABS[state.tab].sections.forEach(load);
+  }
+  function reload() {
+    version += 1; cache = {}; fail('');
+    text('pgSubtitle', '{% tjs "Veriler yükleniyor…" %}');
+    var mark = $('pgAlertBadge');
+    if (mark) mark.classList.add('d-none');
+    Object.keys(TABS).forEach(function (t) { $(TABS[t].pane).removeAttribute('aria-busy'); });
+    TABS[state.tab].sections.forEach(load);
+  }
+  function choose(button) { button.parentNode.querySelectorAll('button').forEach(function (b) { b.classList.toggle('on', b === button); }); }
+  function showDetail(card) {
+    var rows = details[card.dataset.detail] || [], head = card.querySelector('.pg-kpi-head'), box = $('pgDetail');
+    text('pgDetailTitle', head ? head.textContent : '{% tjs "Satılmayan Ürünler" %}');
+    html('pgDetailBody', '<tbody>' + (rows.map(function (r) { return '<tr><td>' + r[0] + '</td><td class="pos-num"><b>' + r[1] + '</b></td></tr>'; }).join('') || '<tr><td class="pos-unknown">{% tjs "Kayıt yok." %}</td></tr>') + '</tbody>');
+    if (box && window.bootstrap) bootstrap.Modal.getOrCreateInstance(box).show();
+  }
+  function toggleGroup(line) {
+    var open = line.getAttribute('aria-expanded') !== 'true';
+    line.setAttribute('aria-expanded', open);
+    line.classList.toggle('open', open);
+    line.parentNode.querySelectorAll('[data-of="' + line.dataset.group + '"]').forEach(function (r) { r.classList.toggle('d-none', !open); });
+  }
+  page.addEventListener('click', function (event) {
+    var b = event.target.closest('button');
+    if (!b) {
+      var card = event.target.closest('[data-detail]'), line = event.target.closest('[data-group]');
+      if (card) showDetail(card); else if (line) toggleGroup(line);
+    } else if (b.id === 'pgRefresh') reload();
+    else if (b.dataset.tab) openTab(b.dataset.tab);
+    else if (b.dataset.store) { choose(b); state.store = b.dataset.store; reload(); }
+    else if (b.dataset.branch) { state.branch = b.dataset.branch; TABS[state.tab].sections.forEach(draw); }
+    else if (b.dataset.unit) { choose(b); state.unit = b.dataset.unit; TABS[state.tab].sections.forEach(draw); }
+    else if ('karat' in b.dataset) {
+      var key = b.closest('[data-breakdown]').dataset.breakdown;
+      state.byKarat[key] = !!b.dataset.karat;
+      if (cache.performance) drawBreakdown(key, cache.performance.data[key]);
+    } else if (b.dataset.period) {
+      $('pgRange').classList.toggle('d-none', b.dataset.period !== 'custom');
+      if (b.dataset.period !== 'custom') { choose(b); state.period = b.dataset.period; reload(); }
+    }
+  });
+  // Resmi silinmiş ürün ya da personelde kırık resim yerine baş harfi görünür.
+  page.addEventListener('error', function (event) {
+    var image = event.target;
+    if (image.tagName !== 'IMG') return;
+    var letter = document.createElement('span');
+    letter.className = image.className === 'pg-avatar' ? 'pg-ini' : image.className;
+    letter.textContent = image.dataset.letter || '?';
+    image.replaceWith(letter);
+  }, true);
+  page.addEventListener('keydown', function (event) {
+    if (event.key !== 'Enter' && event.key !== ' ') return;
+    var target = event.target;
+    if (target.matches('[data-detail]')) { event.preventDefault(); showDetail(target); }
+    else if (target.matches('[data-group]')) { event.preventDefault(); toggleGroup(target); }
+  });
+  $('pgRange').addEventListener('submit', function (event) {
+    event.preventDefault();
+    state.start = $('pgStart').value; state.end = $('pgEnd').value; state.period = 'custom';
+    choose($('pgPeriods').querySelector('[data-period="custom"]'));
+    reload();
+  });
+  var saved = 'perf';
+  try { saved = localStorage.getItem('kp_patron_tab') || 'perf'; } catch (e) { /* yoksa ilk sekme */ }
+  openTab(saved);
+})();
+</script>
+{% endblock body %}

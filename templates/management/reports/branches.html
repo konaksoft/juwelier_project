@@ -1,3 +1,468 @@
 {% extends 'management/base.html' %}
 {% load i18n kp_i18n %}
-{% block body %}{% endblock body %}
+
+{% block header %}
+<style>
+/* Şube Dashboard — yalnız görünüm (2026-11-03). Tüm kurallar .kpd-page altında;
+   id / data-kpi* / metinler ve JS akışı değişmedi. */
+.kpd-page .kpd-card {
+  background: var(--bs-body-bg, #fff); border: 1px solid var(--bs-border-color, #E6EAF1);
+  border-radius: 14px; box-shadow: 0 1px 2px rgba(16, 24, 40, .04);
+}
+.kpd-page .kpd-head {
+  display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 16px;
+  padding: 18px 22px;
+}
+.kpd-page .kpd-head h4 { font-weight: 700; }
+.kpd-page .kpd-head-icon {
+  width: 44px; height: 44px; flex: 0 0 44px; border-radius: 12px;
+  display: inline-flex; align-items: center; justify-content: center;
+  background: rgba(var(--bs-primary-rgb), .1); color: var(--bs-primary); font-size: 18px;
+}
+.kpd-page .kpd-head-icon i, .kpd-page .kpd-kpi-icon i { color: inherit; font-size: inherit; }
+.kpd-page .kpd-controls {
+  display: flex; align-items: center; flex-wrap: wrap; gap: 8px;
+  padding: 6px; border-radius: 12px; background: var(--bs-gray-100, #F5F7FA);
+}
+.kpd-page .kpd-controls .form-select,
+.kpd-page .kpd-controls .form-control,
+.kpd-page .kpd-controls .btn { height: 34px; border-radius: 9px; }
+.kpd-page .kpd-controls .form-select,
+.kpd-page .kpd-controls .form-control {
+  background-color: var(--bs-body-bg, #fff); border-color: var(--bs-border-color, #E6EAF1);
+  font-weight: 600; font-size: 13px;
+}
+.kpd-page .kpd-controls .form-select { min-width: 140px; }
+/* Switch: Metronic'in negatif margin'li form-switch düzeni yerine satır içi hap. */
+.kpd-page .kpd-controls .kpd-switch {
+  display: inline-flex; align-items: center; gap: 8px; height: 34px;
+  padding: 0 12px; margin: 0; min-height: 0; border-radius: 9px;
+  background: var(--bs-body-bg, #fff); border: 1px solid var(--bs-border-color, #E6EAF1);
+  cursor: pointer;
+}
+.kpd-page .kpd-controls .kpd-switch .form-check-input {
+  float: none; margin: 0; width: 34px; height: 19px; cursor: pointer; flex: 0 0 auto;
+  background-color: var(--bs-gray-200, #EEF0F5);
+}
+.kpd-page .kpd-controls .kpd-switch .form-check-input:checked {
+  background-color: var(--bs-primary); border-color: var(--bs-primary);
+}
+.kpd-page .kpd-controls .kpd-switch .form-check-label {
+  white-space: nowrap; font-size: 13px; font-weight: 500; cursor: pointer;
+  color: var(--bs-gray-700, #5E6278);
+}
+.kpd-page .kpd-controls .kpd-switch:has(.form-check-input:checked) {
+  border-color: rgba(var(--bs-primary-rgb), .35); background: rgba(var(--bs-primary-rgb), .06);
+}
+.kpd-page .kpd-controls .kpd-switch:has(.form-check-input:checked) .form-check-label { color: var(--bs-primary); }
+.kpd-page .kpd-controls .btn { display: inline-flex; align-items: center; padding: 0 14px; font-weight: 600; }
+.kpd-page .kpd-tabs {
+  display: flex; flex-wrap: wrap; gap: 6px; padding: 6px;
+  background: var(--bs-body-bg, #fff); border: 1px solid var(--bs-border-color, #E6EAF1);
+  border-radius: 12px; width: fit-content; max-width: 100%;
+}
+.kpd-page .kpd-tabs .nav-link {
+  border-radius: 9px; padding: 7px 14px; font-weight: 600; font-size: 13px;
+  color: var(--bs-gray-700, #5E6278); white-space: nowrap;
+}
+.kpd-page .kpd-tabs .nav-link i { color: var(--bs-gray-500, #A1A5B7); }
+.kpd-page .kpd-tabs .nav-link:hover { background: var(--bs-gray-100, #F5F7FA); }
+.kpd-page .kpd-tabs .nav-link.active { background: var(--bs-primary); color: #fff; }
+.kpd-page .kpd-tabs .nav-link.active i { color: #fff; }
+.kpd-page .kpd-kpi { display: flex; align-items: flex-start; gap: 14px; height: 100%; padding: 16px 18px; }
+.kpd-page .kpd-kpi-icon {
+  width: 40px; height: 40px; flex: 0 0 40px; border-radius: 10px;
+  display: inline-flex; align-items: center; justify-content: center; font-size: 16px;
+}
+.kpd-page .kpd-tone-primary { background: rgba(var(--bs-primary-rgb), .1); color: var(--bs-primary); }
+.kpd-page .kpd-tone-success { background: rgba(var(--bs-success-rgb), .12); color: var(--bs-success); }
+.kpd-page .kpd-tone-warning { background: rgba(var(--bs-warning-rgb), .16); color: var(--bs-warning); }
+.kpd-page .kpd-tone-info    { background: rgba(var(--bs-info-rgb), .12); color: var(--bs-info); }
+.kpd-page .kpd-tone-gold    { background: rgba(212, 160, 23, .14); color: #B7860B; }
+.kpd-page .kpd-tone-gray    { background: var(--bs-gray-100, #F1F3F7); color: var(--bs-gray-600, #7E8299); }
+.kpd-page .kpd-kpi-label { font-size: 12px; color: var(--bs-gray-600, #7E8299); margin-bottom: 2px; }
+.kpd-page .kpd-kpi-value { font-size: 22px; font-weight: 700; line-height: 1.25; font-variant-numeric: tabular-nums; }
+.kpd-page .kpd-kpi-value.kpd-sm { font-size: 19px; }
+.kpd-page .kpd-kpi-sub { font-size: 12px; color: var(--bs-gray-600, #7E8299); margin-top: 2px; }
+.kpd-page .kpd-kpi-sub span { font-variant-numeric: tabular-nums; }
+.kpd-page .kpd-chip {
+  font-size: 10.5px; font-weight: 600; padding: 2px 7px; border-radius: 6px; margin-left: 4px;
+  background: var(--bs-gray-100, #F1F3F7); color: var(--bs-gray-600, #7E8299);
+}
+.kpd-page .kpd-toolbar {
+  display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 10px;
+  padding: 14px 22px; border-bottom: 1px solid var(--bs-border-color, #E6EAF1);
+}
+.kpd-page .kpd-toolbar-title { font-weight: 600; color: var(--bs-gray-800, #3F4254); }
+.kpd-page .kpd-toolbar-title i { color: var(--bs-gray-500, #A1A5B7); }
+.kpd-page .kpd-period-pill {
+  font-size: 12px; font-weight: 600; padding: 4px 10px; border-radius: 20px;
+  background: rgba(var(--bs-primary-rgb), .08); color: var(--bs-primary);
+}
+.kpd-page #branchCompareTable thead th {
+  font-size: 11.5px; font-weight: 600; text-transform: uppercase; letter-spacing: .03em;
+  color: var(--bs-gray-600, #7E8299); white-space: nowrap; background: var(--bs-gray-100, #F5F7FA);
+  border-bottom: 0; padding-top: 12px; padding-bottom: 12px;
+}
+.kpd-page #branchCompareTable thead th:first-child { padding-left: 22px; }
+.kpd-page #branchCompareTable tbody td:first-child { padding-left: 22px; }
+.kpd-page #branchCompareTable thead th:last-child,
+.kpd-page #branchCompareTable tbody td:last-child { padding-right: 22px; }
+.kpd-page #branchCompareTable tbody td {
+  border-bottom: 1px dashed var(--bs-border-color, #EFF2F7); white-space: nowrap;
+  font-variant-numeric: tabular-nums; padding-top: 12px; padding-bottom: 12px;
+}
+.kpd-page #branchCompareTable tbody tr:last-child td { border-bottom: 0; }
+.kpd-page #branchCompareTable tbody a { color: var(--bs-gray-900, #181C32); font-weight: 600; }
+.kpd-page #branchCompareTable tbody a:hover { color: var(--bs-primary); }
+.kpd-page #branchCompareTable code {
+  background: rgba(var(--bs-primary-rgb), .08); color: var(--bs-primary);
+  padding: 2px 8px; border-radius: 6px; font-weight: 600; white-space: nowrap;
+}
+.kpd-page #branchCompareTable tr.kpd-main-row td { background: rgba(var(--bs-primary-rgb), .035); }
+.kpd-page #branchCompareTable .badge { font-weight: 600; }
+.kpd-page .dataTables_wrapper .row:first-child,
+.kpd-page .dataTables_wrapper .row:last-child { padding: 10px 22px; margin: 0; }
+.kpd-page #branchCompareTable tfoot td {
+  border-top: 2px solid var(--bs-border-color, #E6EAF1); background: var(--bs-gray-100, #F5F7FA);
+  font-weight: 700; white-space: nowrap; font-variant-numeric: tabular-nums; padding-top: 12px; padding-bottom: 12px;
+}
+.kpd-page #branchCompareTable tfoot td:first-child { padding-left: 22px; }
+.kpd-page #branchCompareTable .kpd-two { font-size: 12px; line-height: 1.5; }
+.kpd-page .kpd-cari { font-size: 13px; margin-top: 2px; }
+.kpd-page .kpd-cari table { width: 100%; }
+.kpd-page .kpd-cari th { font-size: 11.5px; font-weight: 500; color: var(--bs-gray-600, #7E8299); }
+.kpd-page .kpd-cari th:not(:first-child), .kpd-page .kpd-cari td:not(:first-child) {
+  text-align: right; padding-left: 14px; font-variant-numeric: tabular-nums; white-space: nowrap;
+}
+.kpd-page .kpd-cari td { padding-top: 2px; font-weight: 600; }
+.kpd-page .kpd-cari td:first-child { font-weight: 500; color: var(--bs-gray-700, #5E6278); }
+.kpd-page .kpd-chart { position: relative; height: 280px; }
+/* Telefon: her şube bir kart; tablo yana taşmaz. */
+@media (max-width: 767.98px) {
+  .kpd-page #branchCompareTable, .kpd-page #branchCompareTable tbody,
+  .kpd-page #branchCompareTable tfoot, .kpd-page #branchCompareTable tr { display: block; width: 100% !important; }
+  .kpd-page #branchCompareTable thead { display: none; }
+  .kpd-page #branchCompareTable tr { padding: 10px 16px; border-bottom: 1px solid var(--bs-border-color, #E6EAF1); }
+  .kpd-page #branchCompareTable tbody td, .kpd-page #branchCompareTable tfoot td {
+    display: flex; justify-content: space-between; align-items: center; gap: 12px; white-space: normal;
+    padding: 5px 0 !important; border: 0; background: transparent; text-align: right !important; font-size: 13px;
+  }
+  .kpd-page #branchCompareTable td[data-label]::before {
+    content: attr(data-label); color: var(--bs-gray-600, #7E8299); font-weight: 500; text-align: left;
+  }
+  .kpd-page #branchCompareTable td:first-child { font-size: 14px; }
+  .kpd-page #branchCompareTable tfoot tr { background: var(--bs-gray-100, #F5F7FA); }
+  .kpd-page .kpd-chart { height: 220px; }
+}
+.kpd-page .kpd-trend-toggle { color: var(--bs-gray-800, #3F4254); }
+.kpd-page .kpd-trend-toggle .fa-chevron-down { transition: transform .2s; color: var(--bs-gray-500, #A1A5B7); }
+.kpd-page .kpd-trend-toggle[aria-expanded="true"] .fa-chevron-down { transform: rotate(180deg); }
+.kpd-page .kpd-meta {
+  display: flex; align-items: center; justify-content: center; flex-wrap: wrap; gap: 6px;
+  font-size: 12px; color: var(--bs-gray-600, #7E8299);
+}
+.kpd-page .kpd-meta #cacheMeta {
+  padding: 2px 8px; border-radius: 6px; background: var(--bs-gray-100, #F1F3F7);
+}
+@media (max-width: 575.98px) {
+  .kpd-page .kpd-head { padding: 16px; }
+  .kpd-page .kpd-toolbar { padding: 12px 16px; }
+  .kpd-page .kpd-kpi-value { font-size: 19px; }
+}
+/* Almanya eki */
+.kpd-page .kpd-controls a.btn { background: var(--bs-body-bg, #fff); border: 1px solid var(--bs-border-color, #E6EAF1); color: var(--bs-gray-700, #5E6278); }
+@media (max-width: 575.98px) {
+  .kpd-page { padding: 12px !important; }
+  .kpd-page .kpd-controls { width: 100%; }
+  .kpd-page .kpd-controls .form-select { flex: 1 1 100%; }
+  .kpd-page .kpd-controls .btn { flex: 1; justify-content: center; }
+  .kpd-page .kpd-tabs { flex-wrap: nowrap; overflow-x: auto; }
+  .kpd-page #customRange { flex-wrap: wrap; width: 100%; }
+}
+</style>
+{% endblock header %}
+
+{% block body %}
+<div class="container-fluid p-4 kpd-page">
+  <div class="kpd-card kpd-head mb-3">
+    <div class="d-flex align-items-center gap-3">
+      <span class="kpd-head-icon"><i class="fa-solid fa-chart-line"></i></span>
+      <div>
+        <h4 class="mb-1">{% trans "Şube Özeti" %}</h4>
+        <div class="text-muted small">{% if home %}{% trans "Mağazanız:" %} <strong>{{ home.title }}</strong><span class="mx-1">·</span>{% endif %}<span class="periodLabel"></span></div>
+      </div>
+    </div>
+    <div class="kpd-controls">
+      <select id="filterPeriod" class="form-select form-select-sm" style="width:auto" aria-label="{% trans 'Dönem' %}">
+        <option value="today">{% trans "Bugün" %}</option>
+        <option value="yesterday">{% trans "Dün" %}</option>
+        <option value="7">{% trans "Son 7 gün" %}</option>
+        <option value="30" selected>{% trans "Son 30 gün" %}</option>
+        <option value="90">{% trans "Son 90 gün" %}</option>
+        <option value="month">{% trans "Bu Ay" %}</option>
+        <option value="prevmonth">{% trans "Önceki Ay" %}</option>
+        <option value="custom">{% trans "Özel Tarih…" %}</option>
+      </select>
+      <div id="customRange" class="d-none align-items-center gap-1">
+        <input type="date" id="dateFrom" class="form-control form-control-sm" style="width:auto" aria-label="{% trans 'Başlangıç tarihi' %}">
+        <span class="text-muted">–</span>
+        <input type="date" id="dateTo" class="form-control form-control-sm" style="width:auto" aria-label="{% trans 'Bitiş tarihi' %}">
+        <button type="button" class="btn btn-sm btn-primary" id="applyCustom">{% trans "Uygula" %}</button>
+      </div>
+      <button type="button" class="btn btn-sm btn-light-primary" id="btnRefresh"><i class="fa-solid fa-rotate me-1"></i>{% trans "Yenile" %}</button>
+      <a class="btn btn-sm" data-export="{% url 'reports:branches_export' 'xlsx' %}" href="{% url 'reports:branches_export' 'xlsx' %}"><i class="fa-solid fa-file-excel me-1"></i>Excel</a>
+      <a class="btn btn-sm" data-export="{% url 'reports:branches_export' 'pdf' %}" href="{% url 'reports:branches_export' 'pdf' %}" target="_blank" rel="noopener"><i class="fa-solid fa-file-pdf me-1"></i>PDF</a>
+    </div>
+  </div>
+
+  <div id="dataLoading" class="alert alert-info small d-none"><i class="fa-solid fa-spinner fa-spin me-1"></i>{% trans "Şube verisi yükleniyor…" %}</div>
+  <div id="dataError" class="alert alert-danger small d-none"></div>
+  <div id="currencyNote" class="alert alert-warning small text-gray-800 d-none">{% trans "Mağazaların ana para birimi farklı olduğu için tutarlar toplanmadı. Tutarları görmek için bir mağaza seçin." %}</div>
+
+  <ul class="nav nav-pills kpd-tabs mb-3" id="branchViewTabs"></ul>
+
+  <div class="row g-3 mb-3">
+    <div class="col-12 col-sm-6 col-xl-3"><div class="kpd-card kpd-kpi">
+      <span class="kpd-kpi-icon kpd-tone-gray"><i class="fa-solid fa-store"></i></span>
+      <div class="min-w-0"><div class="kpd-kpi-label">{% trans "Toplam Şube" %}</div>
+        <div class="kpd-kpi-value" data-net="branches">—</div>
+        <div class="kpd-kpi-sub"><span class="text-success fw-semibold" data-net="active_branches">—</span> {% trans "aktif" %} · <span class="text-warning fw-semibold" data-net="passive_branches">—</span> {% trans "pasif" %}</div></div>
+    </div></div>
+    <div class="col-12 col-sm-6 col-xl-3"><div class="kpd-card kpd-kpi">
+      <span class="kpd-kpi-icon kpd-tone-primary"><i class="fa-solid fa-cart-shopping"></i></span>
+      <div class="min-w-0"><div class="kpd-kpi-label">{% trans "Dönemsel Satış (KDV hariç)" %}</div>
+        <div class="kpd-kpi-value" data-money="sale">—</div>
+        <div class="kpd-kpi-sub"><span data-int="sale_count">—</span> {% trans "ürün satırı" %} · {% trans "Alış" %} <span data-money="purchase">—</span></div></div>
+    </div></div>
+    <div class="col-12 col-sm-6 col-xl-3"><div class="kpd-card kpd-kpi">
+      <span class="kpd-kpi-icon kpd-tone-success"><i class="fa-solid fa-chart-line"></i></span>
+      <div class="min-w-0"><div class="kpd-kpi-label">{% trans "Kâr (Dönemsel)" %}</div>
+        <div class="kpd-kpi-value" data-money="profit" data-signed>—</div>
+        <div class="kpd-kpi-sub" id="profitSub"></div></div>
+    </div></div>
+    <div class="col-12 col-sm-6 col-xl-3"><div class="kpd-card kpd-kpi">
+      <span class="kpd-kpi-icon kpd-tone-warning"><i class="fa-solid fa-right-left"></i></span>
+      <div class="min-w-0"><div class="kpd-kpi-label">{% trans "Bekleyen Transfer" %}</div>
+        <div class="kpd-kpi-value" data-int="inbound">—</div>
+        <div class="kpd-kpi-sub">{% trans "gelen" %} · <span data-int="outbound">—</span> {% trans "giden" %}</div></div>
+    </div></div>
+  </div>
+
+  <div class="row g-3 mb-3">
+    <div class="col-12 col-md-4"><div class="kpd-card kpd-kpi">
+      <span class="kpd-kpi-icon kpd-tone-gold"><i class="fa-solid fa-coins"></i></span>
+      <div class="min-w-0"><div class="kpd-kpi-label">{% trans "Altın Stok (Gram)" %}</div>
+        <div class="kpd-kpi-value kpd-sm" data-gram="gram">—</div>
+        <div class="kpd-kpi-sub">{% trans "Saf altın:" %} <span class="fw-semibold" data-gram="has">—</span> has</div></div>
+    </div></div>
+    <div class="col-12 col-md-4"><div class="kpd-card kpd-kpi">
+      <span class="kpd-kpi-icon kpd-tone-info"><i class="fa-solid fa-money-bill-transfer"></i></span>
+      <div class="min-w-0"><div class="kpd-kpi-label">{% trans "Nakit Kasa Akışı" %}</div>
+        <div class="kpd-kpi-value kpd-sm" data-money="cash_net" data-signed>—</div>
+        <div class="kpd-kpi-sub"><i class="fa-solid fa-arrow-down text-success me-1"></i>{% trans "Giriş" %} <span data-money="cash_in">—</span><span class="mx-1">·</span><i class="fa-solid fa-arrow-up text-danger me-1"></i>{% trans "Çıkış" %} <span data-money="cash_out">—</span></div>
+        <div class="kpd-kpi-sub">{% trans "Yalnız ana para birimindeki nakit kasalar; aktarma, banka ve POS dahil değil" %}</div></div>
+    </div></div>
+    <div class="col-12 col-md-4"><div class="kpd-card kpd-kpi">
+      <span class="kpd-kpi-icon kpd-tone-gray"><i class="fa-solid fa-address-book"></i></span>
+      <div class="min-w-0 flex-grow-1"><div class="kpd-kpi-label">{% trans "Müşteri Hesapları" %}</div><div id="cariLines" class="kpd-cari">—</div></div>
+    </div></div>
+  </div>
+
+  <div class="kpd-card mb-3 overflow-hidden">
+    <div class="kpd-toolbar">
+      <div class="kpd-toolbar-title"><i class="fa-solid fa-table-list me-2"></i>{% trans "Şube Karşılaştırma" %}</div>
+      <span class="kpd-period-pill"><i class="fa-solid fa-calendar me-1"></i><span class="periodLabel"></span></span>
+    </div>
+    <div class="table-responsive">
+      <table id="branchCompareTable" class="table table-hover align-middle mb-0 w-100">
+        <thead><tr>
+          <th>{% trans "Şube" %}</th><th class="text-end">{% trans "Stok (g)" %}</th><th class="text-end">{% trans "Stok (Has)" %}</th>
+          <th class="text-end">{% trans "Satış" %}</th><th class="text-end">{% trans "Alış" %}</th><th class="text-end">{% trans "Kâr" %}</th>
+          <th class="text-end">{% trans "Nakit Akışı" %}</th><th class="text-end">{% trans "Müşteri Hesapları" %}</th>
+          <th class="text-center">{% trans "Bekleyen" %}</th><th class="text-center">{% trans "Durum" %}</th>
+        </tr></thead>
+        <tbody></tbody>
+        <tfoot id="branchCompareFoot"></tfoot>
+      </table>
+    </div>
+  </div>
+
+  <div class="kpd-card mb-3">
+    <div class="px-4 py-3">
+      <button class="btn btn-link p-0 text-decoration-none w-100 text-start d-flex align-items-center gap-2 kpd-trend-toggle" type="button" data-bs-toggle="collapse" data-bs-target="#trendCollapse" aria-expanded="false">
+        <span class="kpd-kpi-icon kpd-tone-primary" style="width:32px;height:32px;flex-basis:32px;font-size:13px"><i class="fa-solid fa-chart-area"></i></span>
+        <strong>{% trans "Günlük Satış Grafiği" %}</strong><span class="text-muted small" id="trendScope"></span>
+        <i class="fa-solid fa-chevron-down ms-auto"></i>
+      </button>
+    </div>
+    <div class="collapse" id="trendCollapse">
+      <div class="px-4 pb-4 pt-1 border-top">
+        <div id="trendNote" class="text-muted small d-none mt-3"></div>
+        <div class="kpd-chart mt-3"><canvas id="trendChart"></canvas></div>
+      </div>
+    </div>
+  </div>
+
+  <div class="kpd-meta mt-3 mb-1">
+    <i class="fa-solid fa-circle-info"></i>
+    <span>{% trans "Stok ve müşteri hesapları bugünkü durumdur, seçilen döneme bağlı değildir." %}</span><span>·</span>
+    <span>{% trans "Son hesaplama:" %} <span id="cacheMeta" class="font-monospace">—</span></span>
+  </div>
+</div>
+{% endblock body %}
+
+{% block footer %}
+<script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+<script>
+(function () {
+  if (!document.getElementById('branchCompareTable')) return;
+  const URL_DATA = "{% url 'reports:branches_data' %}", URL_TREND = "{% url 'reports:branches_trend' %}";
+  const LOCALE = '{% kp_js_locale %}', ALL = '_totals';
+  const $id = id => document.getElementById(id);
+  const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  const fmt = (v, d) => v === null || v === undefined || !isFinite(Number(v)) ? '—' : Number(v).toLocaleString(LOCALE, { minimumFractionDigits: d, maximumFractionDigits: d });
+  const money = (v, symbol) => v === null || v === undefined ? '—' : fmt(v, 2) + ' ' + symbol;
+  // Satış var ama hiçbirinin maliyeti bilinmiyorsa kâr 0 değil, bilinmiyordur.
+  const profitOf = row => row.unknown_cost && !row.known ? null : row.profit;
+  let view = ALL, last = null, trend = null, chart = null, seq = 0, trendSeq = 0;
+
+  const current = () => (last && last.branches.find(b => b.id === view)) || (last && last.totals);
+
+  function setKPIs() {
+    const row = { ...current() };
+    row.profit = profitOf(row);
+    document.querySelectorAll('[data-net]').forEach(el => { el.textContent = fmt(last.totals[el.dataset.net], 0); });
+    document.querySelectorAll('[data-int]').forEach(el => { el.textContent = fmt(row[el.dataset.int], 0); });
+    document.querySelectorAll('[data-gram]').forEach(el => { el.textContent = fmt(row[el.dataset.gram], 3); });
+    document.querySelectorAll('[data-money]').forEach(el => {
+      el.textContent = money(row[el.dataset.money], row.symbol);
+      if (el.hasAttribute('data-signed')) el.classList.toggle('text-danger', Number(row[el.dataset.money] || 0) < 0);
+    });
+    $id('profitSub').textContent = row.unknown_cost
+      ? fmt(row.unknown_cost, 0) + ' {% tjs "satışın maliyeti kayıtlı değil, kâra girmedi" %}' : '{% tjs "KDV hariç, Kâr Raporu ile aynı" %}';
+    const lines = [['Has', row.receivable_hs, row.debt_hs, 3], [row.symbol, row.receivable, row.debt, 2]].filter(l => Number(l[1]) || Number(l[2]));
+    $id('cariLines').innerHTML = lines.length
+      ? '<table><thead><tr><th></th><th>{% tjs "Alacağımız" %}</th><th>{% tjs "Borcumuz" %}</th></tr></thead><tbody>' + lines.map(l =>
+        `<tr><td>${esc(l[0])}</td><td>${fmt(l[1], l[3])}</td><td class="${Number(l[2]) ? 'text-danger' : ''}">${fmt(l[2], l[3])}</td></tr>`).join('') + '</tbody></table>'
+      : `<span class="text-muted">${row.receivable === null ? '{% tjs "Mağaza seçin" %}' : '{% tjs "Açık bakiye yok" %}'}</span>`;
+  }
+
+  function numCell(label, value, text) {
+    return `<td class="text-end ${Number(value || 0) < 0 ? 'text-danger' : ''}" data-label="${label}" data-order="${Number(value || 0)}">${text}</td>`;
+  }
+  function cells(row) {
+    const cash = (label, value) => numCell(label, value, esc(money(value, row.symbol)));
+    const balance = [[row.receivable, row.debt, 2, row.symbol], [row.receivable_hs, row.debt_hs, 3, 'has']].filter(l => Number(l[0]) || Number(l[1]))
+      .map(l => `{% tjs "Alacak" %} ${fmt(l[0], l[2])} ${esc(l[3])}<br><span class="text-danger">{% tjs "Borç" %} ${fmt(l[1], l[2])} ${esc(l[3])}</span>`).join('<br>');
+    return numCell('{% tjs "Stok (g)" %}', row.gram, fmt(row.gram, 3)) + numCell('{% tjs "Stok (Has)" %}', row.has, fmt(row.has, 3))
+      + cash('{% tjs "Satış" %}', row.sale) + cash('{% tjs "Alış" %}', row.purchase) + cash('{% tjs "Kâr" %}', profitOf(row)) + cash('{% tjs "Nakit Akışı" %}', row.cash_net)
+      + `<td class="text-end" data-label="{% tjs "Müşteri Hesapları" %}" data-order="${Number(row.receivable || 0) - Number(row.debt || 0)}">${balance ? `<div class="kpd-two">${balance}</div>` : '<span class="text-muted">—</span>'}</td>`
+      + `<td class="text-center" data-label="{% tjs "Bekleyen transfer" %}" data-order="${row.inbound + row.outbound}"><span>
+        <span class="badge badge-light-warning" title="{% tjs "Gelen" %}"><i class="fa-solid fa-arrow-down me-1"></i>${fmt(row.inbound, 0)}</span>
+        <span class="badge badge-light" title="{% tjs "Giden" %}"><i class="fa-solid fa-arrow-up me-1"></i>${fmt(row.outbound, 0)}</span></span></td>`;
+  }
+  let dt = null;
+  function renderTable() {
+    if (dt) { dt.destroy(); dt = null; }
+    document.querySelector('#branchCompareTable tbody').innerHTML = last.branches.map(b => `<tr class="${b.active ? '' : 'opacity-50'}">
+      <td><span><span class="fw-bold">${esc(b.title)}</span>${b.code ? ` <code>${esc(b.code)}</code>` : ''}</span></td>${cells(b)}
+      <td class="text-center" data-label="{% tjs "Durum" %}"><span class="badge ${b.active ? 'badge-light-success' : 'badge-light-warning'}">${b.active ? '{% tjs "Aktif" %}' : '{% tjs "Pasif" %}'}</span></td></tr>`).join('');
+    $id('branchCompareFoot').innerHTML = `<tr><td>{% tjs "Toplam" %}</td>${cells(last.totals)}<td></td></tr>`;
+    if (window.jQuery && jQuery.fn.DataTable) {
+      dt = jQuery('#branchCompareTable').DataTable({
+        order: [[3, 'desc']], paging: false, info: false, autoWidth: false, searching: last.branches.length > 5,
+        language: { search: '{% tjs "Ara:" %}', zeroRecords: '{% tjs "Eşleşen şube yok" %}' }
+      });
+    }
+  }
+  function render() {
+    if (view !== ALL && !last.branches.some(b => b.id === view)) view = ALL;
+    $id('branchViewTabs').innerHTML = [{ id: ALL, title: '{% tjs "Firma Geneli" %}', icon: 'fa-building' }].concat(last.branches).map(b =>
+      `<li class="nav-item"><button type="button" class="nav-link ${b.id === view ? 'active' : ''}" data-view-id="${esc(b.id)}"><i class="fa-solid ${b.icon || 'fa-shop'} me-1"></i>${esc(b.title)}</button></li>`).join('');
+    $id('currencyNote').classList.toggle('d-none', last.totals.same_currency || view !== ALL);
+    setKPIs();
+    renderTrend();
+  }
+
+  function query() {
+    const p = new URLSearchParams(), v = $id('filterPeriod').value;
+    if (v === 'custom') { p.set('start', $id('dateFrom').value); p.set('end', $id('dateTo').value); } else p.set('period', v);
+    return p.toString();
+  }
+  async function getJSON(url) {
+    const r = await fetch(url, { headers: { 'X-Requested-With': 'XMLHttpRequest' } });
+    const d = await r.json().catch(() => ({}));
+    if (!r.ok || !d.result) throw new Error(d.msg || '{% tjs "Şube verisi yüklenemedi." %}');
+    return d;
+  }
+  function showError(text) { $id('dataError').textContent = text || ''; $id('dataError').classList.toggle('d-none', !text); }
+
+  function load() {
+    const mine = ++seq;
+    showError('');
+    $id('dataLoading').classList.remove('d-none');
+    document.querySelectorAll('[data-export]').forEach(a => { a.href = a.dataset.export + '?' + query(); });
+    getJSON(URL_DATA + '?' + query()).then(d => {
+      if (mine !== seq) return;
+      last = d;
+      document.querySelectorAll('.periodLabel').forEach(el => { el.textContent = d.period; });
+      $id('cacheMeta').textContent = d.at;
+      renderTable();
+      render();
+    }).catch(err => { if (mine === seq) showError(err.message); }).finally(() => { if (mine === seq) $id('dataLoading').classList.add('d-none'); });
+    trend = null;
+    trendSeq += 1;
+    if ($id('trendCollapse').classList.contains('show')) loadTrend();
+  }
+
+  function note(text) { $id('trendNote').textContent = text || ''; $id('trendNote').classList.toggle('d-none', !text); }
+  function loadTrend() {
+    if (trend) { renderTrend(); return; }
+    const mine = ++trendSeq;
+    note('{% tjs "Grafik yükleniyor…" %}');
+    getJSON(URL_TREND + '?' + query()).then(d => { if (mine === trendSeq) { trend = d; renderTrend(); } })
+      .catch(err => { if (mine === trendSeq) note(err.message); });
+  }
+  function renderTrend() {
+    const row = current();
+    $id('trendScope').textContent = row && row.title ? row.title : '{% tjs "Firma Geneli" %}';
+    if (!trend || !row) return;
+    if (chart) { chart.destroy(); chart = null; }
+    const series = view === ALL ? Object.values(trend.stores).filter(s => s.length) : [trend.stores[view] || []].filter(s => s.length);
+    const mixed = view === ALL && !last.totals.same_currency, box = $id('trendChart').parentElement;
+    box.classList.toggle('d-none', mixed || !series.length);
+    note(mixed ? '{% tjs "Mağazaların para birimi farklı; grafik için bir mağaza seçin." %}' : series.length ? '' : '{% tjs "Bu dönemde satış işlemi yok." %}');
+    if (mixed || !series.length) return;
+    if (typeof Chart === 'undefined') { note('{% tjs "Grafik aracı yüklenemedi; internet bağlantınızı kontrol edin." %}'); return; }
+    chart = new Chart($id('trendChart').getContext('2d'), {
+      type: 'bar',
+      data: { labels: trend.labels, datasets: [{ data: trend.labels.map((_, i) => series.reduce((sum, s) => sum + Number(s[i]), 0)), backgroundColor: 'rgba(13,110,253,.75)', borderRadius: 4, maxBarThickness: 28 }] },
+      options: {
+        responsive: true, maintainAspectRatio: false,
+        plugins: { legend: { display: false }, tooltip: { callbacks: { label: c => money(c.parsed.y, row.symbol) } } },
+        scales: { x: { grid: { display: false }, ticks: { autoSkip: true, maxRotation: 0 } }, y: { ticks: { callback: v => Number(v).toLocaleString(LOCALE) } } }
+      }
+    });
+  }
+
+  $id('branchViewTabs').addEventListener('click', ev => {
+    const btn = ev.target.closest('[data-view-id]');
+    if (btn && last) { view = btn.dataset.viewId; render(); }
+  });
+  $id('filterPeriod').addEventListener('change', function () {
+    const custom = this.value === 'custom';
+    $id('customRange').classList.toggle('d-none', !custom);
+    $id('customRange').classList.toggle('d-flex', custom);
+    if (!custom) load();
+  });
+  $id('applyCustom').addEventListener('click', () => {
+    if (!$id('dateFrom').value || !$id('dateTo').value) { showError('{% tjs "Lütfen başlangıç ve bitiş tarihini seçin." %}'); return; }
+    load();
+  });
+  $id('btnRefresh').addEventListener('click', load);
+  $id('trendCollapse').addEventListener('shown.bs.collapse', loadTrend);
+  load();
+})();
+</script>
+{% endblock footer %}

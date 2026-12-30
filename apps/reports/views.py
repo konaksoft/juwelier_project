@@ -5,6 +5,7 @@ from django.core.exceptions import ValidationError
 from django.db.models import Q
 from django.http import Http404, HttpResponse, JsonResponse
 from django.shortcuts import render
+from django.urls import reverse
 from django.utils import timezone
 from django.utils.text import slugify
 from django.utils.translation import gettext as _
@@ -12,12 +13,15 @@ from django.views.decorators.http import require_GET
 
 from apps.customers.models import Customers
 from apps.dashboard import views as _dashboard_fonts  # noqa: F401  (PDF yazı tipini kaydeder)
+from apps.roles.decorators import has_menu
 from apps.suppliers.models import Suppliers
 
 from .access import can_open, open_reports
 from .engine import Context, PeriodError, parse_period, present, write_excel, write_pdf
-from .profit import customer_name, supplier_name
-from .registry import CATEGORIES, REGISTRY
+from .overview import allowed, overview
+from .pages import PAGES, can_open_page, page_required, pick_store, stores_of
+from .profit import customer_name, person, supplier_name
+from .registry import CATEGORIES, REGISTRY, Group, Link
 
 XLSX = 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'
 PDF_ROWS = 3000
@@ -27,16 +31,53 @@ def error(message, status=400):
     return JsonResponse({'result': False, 'msg': str(message)}, status=status)
 
 
-@login_required(login_url='login')
+def resolve(user, item):
+    """Kategori listesindeki bir satır; kullanıcıya kapalıysa None."""
+    if isinstance(item, Group):
+        items = [row for row in (resolve(user, part) for part in item.items) if row]
+        if len(items) < 2:
+            return items[0] if items else None
+        return {'kind': 'group', 'title': item.title, 'items': items, 'count': len(items),
+                'search': ' '.join([str(item.title)] + [row['search'] for row in items])}
+    if isinstance(item, Link):
+        return {'kind': 'link', 'title': item.title, 'icon': item.icon, 'url': reverse(item.url_name), 'count': 1,
+                'search': str(item.title)} if has_menu(user, *item.menus) else None
+    if item.startswith('page:'):
+        page = PAGES[item[5:]]
+        return {'kind': 'page', 'title': page.title, 'icon': page.icon, 'url': reverse(page.url_name), 'count': 1,
+                'search': str(page.title)} if can_open_page(user, page) else None
+    spec = REGISTRY[item]
+    return {'kind': 'report', 'title': spec.title, 'icon': 'fa-file-lines', 'spec': spec, 'count': 1,
+            'search': f'{spec.title} {spec.description}'} if can_open(user, spec) else None
+
+
+@page_required('center')
 @require_GET
 def center(request):
-    reports = open_reports(request.user)
-    groups = [{'key': key, 'title': title, 'icon': icon, 'reports': [spec for spec in reports if spec.category == key]}
-              for key, title, icon in CATEGORIES]
-    start, end = parse_period({})
+    user = request.user
+    categories = []
+    for category in CATEGORIES:
+        rows = [row for row in (resolve(user, item) for item in category.rows) if row]
+        if rows:
+            categories.append({'info': category, 'rows': rows})
+    stores = stores_of(user)
     return render(request, 'management/reports/center.html', {
-        'groups': [group for group in groups if group['reports']], 'start': start, 'end': end,
-        'today': timezone.localdate(), 'no_store': request.user.store is None})
+        'categories': categories, 'today': timezone.localdate(), 'stores': stores, 'store': pick_store(request),
+        'can': allowed(user), 'open_assets': can_open_page(user, PAGES['assets'])})
+
+
+@page_required('center')
+@require_GET
+def summary(request):
+    """Mağaza özeti kartları ve dönem şeridi."""
+    store = pick_store(request)
+    if store is None:
+        return error(_('Kullanıcıya bağlı mağaza bulunamadı.'))
+    try:
+        start, end = parse_period(request.GET)
+    except PeriodError as problem:
+        return error(problem)
+    return JsonResponse(overview(store, request.user, start, end))
 
 
 def parties(store, picker):
@@ -53,9 +94,10 @@ def party_list(request, picker):
         raise Http404
     if not any(spec.picker == picker for spec in open_reports(request.user)):
         return error(_('Bu rapor için yetkiniz yok.'), 403)
-    if request.user.store is None:
+    store = pick_store(request)
+    if store is None:
         return JsonResponse({'items': []})
-    queryset, words = parties(request.user.store, picker), (request.GET.get('q') or '').split()
+    queryset, words = parties(store, picker), (request.GET.get('q') or '').split()
     fields = (('company_name', 'person_name', 'person_surname', 'phone') if picker == 'supplier'
               else ('first_name', 'last_name', 'phone', 'customer_number'))
     for word in words[:5]:
@@ -77,7 +119,7 @@ def run(request, key, output):
         raise Http404
     if not can_open(request.user, spec):
         return error(_('Bu rapor için yetkiniz yok.'), 403)
-    store = request.user.store
+    store = pick_store(request)
     if store is None:
         return error(_('Kullanıcıya bağlı mağaza bulunamadı.'))
     try:
@@ -92,7 +134,8 @@ def run(request, key, output):
             pass
         if party is None:
             return error(_('Lütfen bir müşteri seçin.') if spec.picker == 'customer' else _('Lütfen bir tedarikçi seçin.'))
-    context = Context(store, request.user, start, end, party)
+    chosen = {name[2:]: value for name, value in request.GET.items() if name.startswith('f_') and value}
+    context = Context(store, request.user, start, end, party, chosen)
     result = spec.build(context)
 
     title = str(spec.title)
@@ -105,7 +148,8 @@ def run(request, key, output):
 
     if output == 'xlsx':
         stream = io.BytesIO()
-        write_excel(title, f'{data["store"]} · {period}', result, context.symbol, stream)
+        write_excel(title, ' · '.join(filter(None, (f'{data["store"]} · {period}', context.filter_text))), result,
+                    context.symbol, stream)
         response = HttpResponse(stream.getvalue(), content_type=XLSX)
         response['Content-Disposition'] = f'attachment; filename="{filename}"'
         return response
@@ -118,9 +162,12 @@ def run(request, key, output):
                 table.note = _('İlk %(shown)s satır gösteriliyor, toplam %(count)s satır. Tamamı Excel dosyasındadır.') % {
                     'shown': PDF_ROWS, 'count': count}
         stream = io.BytesIO()
-        write_pdf(title, f'{data["store"]} · {period}', present(result, context.symbol), stream)
+        write_pdf(title, f'{data["store"]} · {period}', present(result, context.symbol, PDF_ROWS), stream,
+                  author=person(request.user), filters=context.filter_text)
         response = HttpResponse(stream.getvalue(), content_type='application/pdf')
         response['Content-Disposition'] = f'inline; filename="{filename}"'
         return response
     data.update(present(result, context.symbol))
+    data.update(start=start, end=end, filters=context.filters, filtered=sum(1 for f in context.filters if f['value']),
+                wide=any(len(table['columns']) > 11 for table in data['tables']))
     return render(request, 'management/reports/result.html', data)

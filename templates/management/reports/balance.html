@@ -1,3 +1,375 @@
 {% extends 'management/base.html' %}
 {% load i18n kp_i18n %}
-{% block body %}{% endblock body %}
+
+{% block header %}
+<style>
+  .kp-cb-page .cb-card {
+    background: var(--bs-body-bg, #fff); border: 1px solid var(--bs-border-color, #E6EAF1);
+    border-radius: 14px; box-shadow: 0 1px 2px rgba(16, 24, 40, .04);
+  }
+  .kp-cb-page .cb-head {
+    display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 16px;
+    padding: 18px 22px;
+  }
+  .kp-cb-page .cb-head h4 { font-weight: 700; }
+  .kp-cb-page .cb-head-icon {
+    width: 44px; height: 44px; flex: 0 0 44px; border-radius: 12px;
+    display: inline-flex; align-items: center; justify-content: center;
+    background: rgba(var(--bs-primary-rgb), .1); color: var(--bs-primary); font-size: 18px;
+  }
+  .kp-cb-page .cb-head-icon i, .kp-cb-page .cb-kpi-icon i { color: inherit; font-size: inherit; }
+  .kp-cb-page .cb-controls {
+    display: flex; align-items: center; flex-wrap: wrap; gap: 8px;
+    padding: 6px; border-radius: 12px; background: var(--bs-gray-100, #F5F7FA);
+  }
+  .kp-cb-page .cb-controls .form-select,
+  .kp-cb-page .cb-controls .form-control,
+  .kp-cb-page .cb-controls .btn { height: 34px; border-radius: 9px; font-size: 13px; }
+  .kp-cb-page .cb-controls .form-select,
+  .kp-cb-page .cb-controls .form-control {
+    background-color: var(--bs-body-bg, #fff); border-color: var(--bs-border-color, #E6EAF1); font-weight: 600;
+  }
+  .kp-cb-page .cb-controls .btn { display: inline-flex; align-items: center; gap: 6px; padding: 0 14px; font-weight: 600; }
+  .kp-cb-page .cb-seg { display: inline-flex; padding: 3px; border-radius: 10px; background: var(--bs-body-bg, #fff); border: 1px solid var(--bs-border-color, #E6EAF1); }
+  .kp-cb-page .cb-seg .cb-scope-btn {
+    height: 26px; border: 0; border-radius: 7px; padding: 0 12px; background: transparent;
+    font-size: 13px; font-weight: 600; color: var(--bs-gray-700, #5E6278);
+  }
+  .kp-cb-page .cb-seg .cb-scope-btn.active { background: var(--bs-primary); color: #fff; }
+
+  .kp-cb-page .cb-alert {
+    display: flex; gap: 10px; align-items: flex-start; font-size: 13px; line-height: 1.45;
+    border: 1px solid rgba(255, 193, 7, .45); background: rgba(255, 193, 7, .09);
+    border-radius: 12px; padding: 10px 14px;
+  }
+  .kp-cb-page .cb-alert i { color: #B7791F; margin-top: 2px; }
+  .kp-cb-page .cb-alert.is-error { border-color: rgba(220, 53, 69, .4); background: rgba(220, 53, 69, .07); }
+  .kp-cb-page .cb-alert.is-error i { color: #dc3545; }
+
+  .kp-cb-page .cb-kpi { padding: 16px 18px; height: 100%; display: flex; gap: 14px; align-items: flex-start; }
+  .kp-cb-page .cb-kpi-icon {
+    width: 40px; height: 40px; flex: 0 0 40px; border-radius: 11px; font-size: 16px;
+    display: inline-flex; align-items: center; justify-content: center;
+  }
+  .kp-cb-page .cb-kpi-icon.is-net { background: rgba(var(--bs-primary-rgb), .1); color: var(--bs-primary); }
+  .kp-cb-page .cb-kpi-icon.is-asset { background: rgba(25, 135, 84, .1); color: #198754; }
+  .kp-cb-page .cb-kpi-icon.is-liab { background: rgba(220, 53, 69, .1); color: #dc3545; }
+  .kp-cb-page .cb-kpi-label { font-size: 12.5px; font-weight: 600; color: var(--bs-gray-600, #7E8299); margin-bottom: 2px; }
+  .kp-cb-page .cb-kpi-value { font-size: 24px; font-weight: 700; line-height: 1.2; font-variant-numeric: tabular-nums; }
+  .kp-cb-page .cb-kpi-value small { font-size: 13px; font-weight: 600; color: var(--bs-gray-600, #7E8299); }
+  .kp-cb-page .cb-kpi-sub { font-size: 12.5px; color: var(--bs-gray-600, #7E8299); margin-top: 3px; font-variant-numeric: tabular-nums; }
+  .kp-cb-page .cb-kpi.is-net .cb-kpi-value { font-size: 28px; }
+
+  .kp-cb-page .cb-sec-head {
+    display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 8px;
+    padding: 14px 18px 10px; border-bottom: 1px solid var(--bs-border-color, #E6EAF1);
+  }
+  .kp-cb-page .cb-sec-title { font-size: 15px; font-weight: 700; margin: 0; display: flex; align-items: center; gap: 8px; }
+  .kp-cb-page .cb-sec-title .cb-dot { width: 9px; height: 9px; border-radius: 50%; display: inline-block; }
+  .kp-cb-page .cb-sec-total { font-size: 15px; font-weight: 700; font-variant-numeric: tabular-nums; }
+  .kp-cb-page .cb-sec-total small { font-weight: 600; color: var(--bs-gray-600, #7E8299); font-size: 12px; }
+  .kp-cb-page .cb-sec-note { font-size: 12.5px; color: var(--bs-gray-600, #7E8299); }
+
+  .kp-cb-page .cb-scroll { overflow-x: auto; }
+  .kp-cb-page table.cb-table { width: 100%; font-size: 13.5px; border-collapse: collapse; }
+  .kp-cb-page table.cb-table th {
+    font-size: 11.5px; font-weight: 600; color: var(--bs-gray-600, #7E8299);
+    padding: 8px 12px; white-space: nowrap; border-bottom: 1px solid var(--bs-border-color, #E6EAF1);
+  }
+  .kp-cb-page table.cb-table td {
+    padding: 8px 12px; border-bottom: 1px solid var(--bs-gray-100, #F1F1F4);
+    font-variant-numeric: tabular-nums; vertical-align: middle;
+  }
+  .kp-cb-page table.cb-table tr.cb-grp td {
+    background: var(--bs-gray-100, #F5F7FA); font-weight: 700; font-size: 13px;
+    border-bottom: 1px solid var(--bs-border-color, #E6EAF1);
+  }
+  .kp-cb-page table.cb-table tr.cb-line td:first-child { padding-left: 24px; }
+  .kp-cb-page table.cb-table tr.cb-foot td {
+    font-weight: 700; border-top: 2px solid var(--bs-border-color, #E6EAF1); border-bottom: 0;
+  }
+  .kp-cb-page .cb-num { text-align: right; white-space: nowrap; }
+  .kp-cb-page .cb-muted { color: var(--bs-gray-600, #7E8299); }
+  .kp-cb-page .cb-unknown { color: var(--bs-gray-500, #A1A5B7); }
+  .kp-cb-page .cb-neg { color: #dc3545; }
+  .kp-cb-page .cb-badge {
+    display: inline-block; font-size: 11px; font-weight: 600; border-radius: 6px; padding: 1px 7px; margin-left: 6px;
+    background: rgba(255, 193, 7, .16); color: #8a6100; white-space: nowrap;
+  }
+  .kp-cb-page .cb-note { font-size: 12.5px; color: var(--bs-gray-600, #7E8299); line-height: 1.5; }
+  .kp-cb-page .cb-rate-chip {
+    display: inline-flex; gap: 6px; align-items: baseline; font-size: 12.5px; white-space: nowrap;
+    border: 1px solid var(--bs-border-color, #E6EAF1); border-radius: 8px; padding: 4px 9px; margin: 0 6px 6px 0;
+  }
+  .kp-cb-page .cb-rate-chip b { font-weight: 700; }
+  .kp-cb-page .cb-pad { padding: 14px 18px; }
+  .kp-cb-page .cb-exp-dates { display: flex; gap: .35rem; align-items: center; flex-wrap: wrap; }
+  .kp-cb-page .cb-exp-dates input { width: 140px; height: 32px; border-radius: 8px; font-size: 13px; }
+  .kp-cb-page .cb-warn {
+    font-size: 12.5px; border-left: 3px solid #ffc107; background: rgba(255, 193, 7, .08);
+    padding: .5rem .75rem; border-radius: .25rem;
+  }
+  .kp-cb-page .cb-qty-m { display: none; font-size: 11.5px; }
+  .kp-cb-page .cb-loading { opacity: .55; transition: opacity .15s; }
+  @media (min-width: 1700px) { .kp-cb-page .cb-half { flex: 0 0 auto; width: 50%; } }
+  @media (max-width: 767.98px) {
+    .kp-cb-page .cb-head { padding: 14px 16px; }
+    .kp-cb-page .cb-controls { width: 100%; }
+    .kp-cb-page .cb-controls .cb-seg { width: 100%; }
+    .kp-cb-page .cb-controls .cb-seg .cb-scope-btn { flex: 1 1 50%; }
+    .kp-cb-page .cb-controls #cbStoreSelect { flex: 1 1 100%; width: 100% !important; }
+    .kp-cb-page .cb-kpi-value { font-size: 20px; }
+    .kp-cb-page .cb-kpi.is-net .cb-kpi-value { font-size: 23px; }
+    .kp-cb-page table.cb-table { font-size: 12.5px; }
+    .kp-cb-page table.cb-table th, .kp-cb-page table.cb-table td { padding: 7px 8px; }
+    .kp-cb-page table.cb-table tr.cb-line td:first-child { padding-left: 14px; }
+    .kp-cb-page .cb-col-qty { display: none; }
+    .kp-cb-page .cb-qty-m { display: block; }
+    .kp-cb-page .cb-badge { white-space: normal; margin-left: 0; }
+  }
+  @media print {
+    #kt_app_sidebar, #kt_app_header { display: none !important; }
+    .kp-cb-page .cb-controls, .kp-cb-page #cbPrintBtn { display: none !important; }
+    .kp-cb-page .cb-card { box-shadow: none; break-inside: avoid; }
+  }
+</style>
+{% endblock header %}
+
+{% block body %}
+<div class="kp-cb-page container-fluid p-4" id="cbRoot">
+  <div class="cb-card cb-head mb-3">
+    <div class="d-flex align-items-center gap-3">
+      <span class="cb-head-icon"><i class="fa-solid fa-scale-balanced"></i></span>
+      <div>
+        <h4 class="mb-1">{% trans "Genel Bilanço" %}</h4>
+        <div class="text-muted small"><span id="cbSubtitle">{{ shown.title }}</span> · {% trans "varlıklarınız ve borçlarınız, has altın karşılığıyla" %}</div>
+      </div>
+    </div>
+    <div class="cb-controls">
+      {% if stores|length > 1 %}
+      <div class="cb-seg" role="group" aria-label="{% trans 'Kapsam' %}">
+        <button type="button" class="cb-scope-btn active" data-scope="store">{% trans "Bu Şube" %}</button>
+        <button type="button" class="cb-scope-btn" data-scope="all">{% trans "Tüm Şubeler" %}</button>
+      </div>
+      <select class="form-select form-select-sm" id="cbStoreSelect" aria-label="{% trans 'Şube' %}">
+        {% for store in stores %}<option value="{{ store.pk }}"{% if store.pk == shown.pk %} selected{% endif %}>{{ store.title }}</option>{% endfor %}
+      </select>
+      {% endif %}
+      <button type="button" class="btn btn-light btn-sm" id="cbPrintBtn"><i class="fa-solid fa-print"></i>{% trans "Yazdır" %}</button>
+    </div>
+  </div>
+
+  <div id="cbWarnings"></div>
+
+  <div class="row g-3 mb-3">
+    <div class="col-lg-4">
+      <div class="cb-card cb-kpi is-net">
+        <span class="cb-kpi-icon is-net"><i class="fa-solid fa-coins"></i></span>
+        <div class="min-w-0">
+          <div class="cb-kpi-label">{% trans "Net Varlık" %}</div>
+          <div class="cb-kpi-value"><span id="cbNetHas">—</span> <small>{% trans "gr has" %}</small></div>
+          <div class="cb-kpi-sub" id="cbNetValue"></div>
+          <div class="cb-kpi-sub" id="cbNetSub">{% trans "Yükleniyor…" %}</div>
+        </div>
+      </div>
+    </div>
+    <div class="col-sm-6 col-lg-4">
+      <div class="cb-card cb-kpi">
+        <span class="cb-kpi-icon is-asset"><i class="fa-solid fa-arrow-trend-up"></i></span>
+        <div class="min-w-0">
+          <div class="cb-kpi-label">{% trans "Varlıklar" %}</div>
+          <div class="cb-kpi-value"><span id="cbAssetsHas">—</span> <small>{% trans "gr has" %}</small></div>
+          <div class="cb-kpi-sub" id="cbAssetsValue"></div>
+          <div class="cb-kpi-sub" id="cbAssetsSub"></div>
+        </div>
+      </div>
+    </div>
+    <div class="col-sm-6 col-lg-4">
+      <div class="cb-card cb-kpi">
+        <span class="cb-kpi-icon is-liab"><i class="fa-solid fa-arrow-trend-down"></i></span>
+        <div class="min-w-0">
+          <div class="cb-kpi-label">{% trans "Borçlar ve Yükümlülükler" %}</div>
+          <div class="cb-kpi-value"><span id="cbDebtsHas">—</span> <small>{% trans "gr has" %}</small></div>
+          <div class="cb-kpi-sub" id="cbDebtsValue"></div>
+          <div class="cb-kpi-sub" id="cbDebtsSub"></div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="row g-3 mb-3">
+    <div class="col-12 cb-half">
+      <div class="cb-card h-100">
+        <div class="cb-sec-head">
+          <h5 class="cb-sec-title"><span class="cb-dot" style="background:#198754"></span>{% trans "Varlıklar" %}</h5>
+          <div class="cb-sec-total" id="cbAssetsHead"></div>
+        </div>
+        <div class="cb-scroll">
+          <table class="cb-table">
+            <thead><tr><th>{% trans "Kalem" %}</th><th class="cb-num cb-col-qty">{% trans "Miktar" %}</th><th class="cb-num">{% trans "Has (gr)" %}</th><th class="cb-num">{% trans "Karşılığı" %}</th></tr></thead>
+            <tbody id="cbAssetsBody"></tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+    <div class="col-12 cb-half">
+      <div class="cb-card h-100">
+        <div class="cb-sec-head">
+          <h5 class="cb-sec-title"><span class="cb-dot" style="background:#dc3545"></span>{% trans "Borçlar ve Yükümlülükler" %}</h5>
+          <div class="cb-sec-total" id="cbDebtsHead"></div>
+        </div>
+        <div class="cb-scroll">
+          <table class="cb-table">
+            <thead><tr><th>{% trans "Kalem" %}</th><th class="cb-num cb-col-qty">{% trans "Miktar" %}</th><th class="cb-num">{% trans "Has (gr)" %}</th><th class="cb-num">{% trans "Karşılığı" %}</th></tr></thead>
+            <tbody id="cbDebtsBody"></tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="row g-3 mb-3" id="cbStoresRow" hidden>
+    <div class="col-12">
+      <div class="cb-card">
+        <div class="cb-sec-head">
+          <h5 class="cb-sec-title"><i class="fa-solid fa-shop cb-muted"></i>{% trans "Şubeler" %}</h5>
+          <div class="cb-sec-note">{% trans "Her şube kendi kuruyla hesaplanır." %}</div>
+        </div>
+        <div class="cb-scroll">
+          <table class="cb-table">
+            <thead><tr><th>{% trans "Şube" %}</th><th class="cb-num">{% trans "Varlık (gr has)" %}</th><th class="cb-num">{% trans "Borç (gr has)" %}</th><th class="cb-num">{% trans "Net (gr has)" %}</th><th class="cb-num">{% trans "Net karşılığı" %}</th><th class="cb-num">{% trans "Has alış kuru" %}</th><th class="cb-num">{% trans "Değeri bilinmeyen" %}</th></tr></thead>
+            <tbody id="cbStoresBody"></tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="row g-3 mb-3">
+    <div class="col-lg-6">
+      <div class="cb-card h-100">
+        <div class="cb-sec-head"><h5 class="cb-sec-title"><i class="fa-solid fa-chart-line cb-muted"></i>{% trans "Hesapta kullanılan kurlar" %}</h5></div>
+        <div class="cb-pad">
+          <div id="cbRates"></div>
+          <div class="cb-note mt-2">{% trans "Bütün kalemler alış kuruyla hesaplanır. Pırlanta, saat ve gümüş alış maliyetiyle yazılır." %}</div>
+        </div>
+      </div>
+    </div>
+    <div class="col-lg-6">
+      <div class="cb-card h-100">
+        <div class="cb-sec-head">
+          <h5 class="cb-sec-title"><i class="fa-solid fa-receipt cb-muted"></i>{% trans "İşletme giderleri" %}</h5>
+          <div class="cb-exp-dates">
+            <input type="date" class="form-control form-control-sm" id="cbExpFrom" aria-label="{% trans 'Gider dönemi başlangıç' %}">
+            <span class="text-muted">–</span>
+            <input type="date" class="form-control form-control-sm" id="cbExpTo" aria-label="{% trans 'Gider dönemi bitiş' %}">
+          </div>
+        </div>
+        <div class="cb-pad">
+          <div class="cb-kpi-value" id="cbExpenseAmount">—</div>
+          <div class="cb-kpi-sub mb-2" id="cbExpenseSub"></div>
+          <div class="cb-scroll">
+            <table class="cb-table">
+              <thead><tr><th>{% trans "Kategori" %}</th><th class="cb-num">{% trans "Has (gr)" %}</th><th class="cb-num">{% trans "Tutar" %}</th></tr></thead>
+              <tbody id="cbExpenseBody"></tbody>
+            </table>
+          </div>
+          <div class="cb-warn mt-2" id="cbExpenseNote"></div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock body %}
+
+{% block footer %}
+<script>
+(function () {
+  'use strict';
+  const root = document.getElementById('cbRoot');
+  if (!root) return;
+  const byId = id => document.getElementById(id);
+  const esc = value => String(value ?? '').replace(/[&<>"']/g, c => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'}[c]));
+  const number = cell => `<span class="${cell.text === '—' ? 'cb-unknown' : cell.neg ? 'cb-neg' : ''}">${esc(cell.text)}</span>`;
+  const badge = text => text ? `<span class="cb-badge">${esc(text)}</span>` : '';
+  const missing = count => count ? "{% tjs '%s kalemin değeri bilinmiyor' %}".replace('%s', count) : '';
+  let scope = 'store', turn = 0;
+
+  function warn(text, isError) {
+    byId('cbWarnings').innerHTML = text ? `<div class="cb-alert mb-3${isError ? ' is-error' : ''}"><i class="fa-solid ${isError ? 'fa-circle-exclamation' : 'fa-triangle-exclamation'}"></i><div>${esc(text)}</div></div>` : '';
+  }
+
+  function renderSide(name, groups, total) {
+    byId(`cb${name}Has`).innerHTML = number(total.has);
+    byId(`cb${name}Value`).textContent = total.value.text === '—' ? '' : '≈ ' + total.value.text;
+    byId(`cb${name}Sub`).textContent = missing(total.missing);
+    byId(`cb${name}Head`).innerHTML = groups.length ? `${number(total.has)} <small>{% tjs "gr has" %}</small>` : '';
+    byId(`cb${name}Body`).innerHTML = groups.map(group =>
+      `<tr class="cb-grp"><td>${esc(group.title)}</td><td class="cb-col-qty"></td><td class="cb-num">${number(group.has)}</td><td class="cb-num">${number(group.value)}</td></tr>`
+      + group.rows.map(row => `<tr class="cb-line"><td>${esc(row.label)} ${badge(row.missing)}<div class="cb-qty-m cb-muted">${esc(row.quantity)}</div></td><td class="cb-num cb-col-qty">${esc(row.quantity)}</td><td class="cb-num">${number(row.has)}</td><td class="cb-num">${number(row.value)}</td></tr>`).join('')).join('')
+      + (groups.length ? `<tr class="cb-foot"><td>{% tjs "Toplam" %}</td><td class="cb-col-qty"></td><td class="cb-num">${number(total.has)}</td><td class="cb-num">${number(total.value)}</td></tr>`
+        : `<tr><td colspan="4" class="cb-muted">{% tjs "Kalem yok." %}</td></tr>`);
+  }
+
+  function renderExpenses(spent) {
+    byId('cbExpFrom').value = spent.from;
+    byId('cbExpTo').value = spent.to;
+    byId('cbExpenseAmount').innerHTML = number(spent.amount);
+    byId('cbExpenseSub').textContent = `${spent.has.text === '—' ? '' : '≈ ' + spent.has.text + " {% tjs 'gr has' %} · "}${"{% tjs '%s kayıt' %}".replace('%s', spent.count)}`;
+    const line = (row, icon) => `<tr><td>${icon}${esc(row.name)}</td><td class="cb-num">${number(row.has)}</td><td class="cb-num">${number(row.amount)}</td></tr>`;
+    byId('cbExpenseBody').innerHTML = spent.rows.map(row => line(row, '')).join('')
+      + spent.stores.map(row => line(row, '<i class="fa-solid fa-shop me-2 cb-muted"></i>')).join('')
+      || `<tr><td colspan="3" class="cb-muted">{% tjs "Bu dönemde gider yok." %}</td></tr>`;
+    byId('cbExpenseNote').innerHTML = [...spent.notes, "{% tjs 'Bilgi amaçlıdır: gider ödendiğinde kasadan düşmüştür, net varlıktan tekrar düşülmez.' %}"].map(esc).join('<br>');
+  }
+
+  function render(data) {
+    byId('cbSubtitle').textContent = data.title + (data.count > 1 ? ` (${data.count})` : '');
+    byId('cbNetHas').innerHTML = number(data.net.has);
+    byId('cbNetValue').textContent = data.net.value.text === '—' ? '' : '≈ ' + data.net.value.text;
+    byId('cbNetSub').textContent = data.net.missing ? "{% tjs 'Bazı kalemlerin değeri bilinmiyor; rakam onlar hariçtir.' %}" : "{% tjs 'Bütün kalemler hesaplandı.' %}";
+    renderSide('Assets', data.asset_groups, data.assets);
+    renderSide('Debts', data.debt_groups, data.debts);
+    byId('cbStoresRow').hidden = !data.stores.length;
+    byId('cbStoresBody').innerHTML = data.stores.map(row => `<tr><td><i class="fa-solid fa-shop me-2 cb-muted"></i>${esc(row.title)}</td>`
+      + [row.assets, row.debts, row.net, row.value, row.rate].map(cell => `<td class="cb-num">${number(cell)}</td>`).join('')
+      + `<td class="cb-num">${row.missing || '—'}</td></tr>`).join('');
+    byId('cbRates').innerHTML = data.rates.map(store => (data.rates.length > 1 ? `<div class="fw-semibold small mb-1">${esc(store.title)}</div>` : '')
+      + store.rates.map(rate => `<span class="cb-rate-chip"><span class="cb-muted">${esc(rate.label)}</span>{% tjs "alış" %} <b>${esc(rate.buy)}</b> · {% tjs "satış" %} <b>${esc(rate.sale)}</b></span>`).join('')).join('');
+    renderExpenses(data.expenses);
+    warn(data.net.missing ? "{% tjs '%s kalemin değeri bilinmiyor ve toplamlara eklenmedi (0 sayılmadı). Genellikle alış maliyeti girilmemiş ürünlerdir; tablolarda sarı etiketle gösterilir.' %}".replace('%s', data.net.missing) : '');
+  }
+
+  async function load() {
+    const mine = ++turn, query = new URLSearchParams({scope});
+    const from = byId('cbExpFrom').value, to = byId('cbExpTo').value;
+    const store = byId('cbStoreSelect')?.value || '{{ shown.pk|default:"" }}';
+    if (store) query.set('store', store);
+    if (from && to) { query.set('exp_from', from); query.set('exp_to', to); }
+    root.classList.add('cb-loading');
+    try {
+      const response = await fetch(`{% url 'reports:balance_data' %}?${query}`, {headers: {'X-Requested-With': 'XMLHttpRequest'}, credentials: 'same-origin'});
+      const data = await response.json().catch(() => ({}));
+      if (mine !== turn) return;
+      if (response.ok) render(data);
+      else warn(data.msg || "{% tjs 'Bilanço okunamadı. Sayfayı yenileyip tekrar deneyin.' %}", true);
+    } catch (problem) {
+      if (mine === turn) warn("{% tjs 'Bilanço okunamadı. İnternet bağlantınızı kontrol edip tekrar deneyin.' %}", true);
+    }
+    if (mine === turn) root.classList.remove('cb-loading');
+  }
+
+  root.querySelectorAll('.cb-scope-btn').forEach(button => button.addEventListener('click', () => {
+    scope = button.dataset.scope;
+    root.querySelectorAll('.cb-scope-btn').forEach(other => other.classList.toggle('active', other === button));
+    byId('cbStoreSelect').hidden = scope === 'all';
+    load();
+  }));
+  byId('cbStoreSelect')?.addEventListener('change', load);
+  byId('cbExpFrom').addEventListener('change', load);
+  byId('cbExpTo').addEventListener('change', load);
+  byId('cbPrintBtn').addEventListener('click', () => window.print());
+  load();
+})();
+</script>
+{% endblock footer %}
