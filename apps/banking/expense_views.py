@@ -52,6 +52,7 @@ from apps.banking.models import (
     IncomeExpenseLedger,
 )
 from apps.banking.services import FX_SENTINEL_MAP
+from apps.settings.currency import get_store_primary_currency
 from apps.process.models import Payment
 
 log = logging.getLogger(__name__)
@@ -263,7 +264,7 @@ def expense_bulk_save(request):
                 'msg': _('Satır %(idx)s: kasa bulunamadı veya aktif değil.') % {'idx': idx},
                 'row': idx,
             }, status=400)
-        if account.currency == 'FX' and (not currency or currency == 'TRY'):
+        if account.currency == 'FX' and (not currency or currency == get_store_primary_currency(store)):
             return JsonResponse({
                 'result': False,
                 'msg': _('Satır %(idx)s: döviz kasası için para birimi belirtilmeli.') % {'idx': idx},
@@ -320,7 +321,7 @@ def expense_bulk_save(request):
 
         # Payment ek alanları (FX kasaları için)
         _pay_extra = {}
-        if acct_currency == 'FX' and exp_currency and exp_currency != 'TRY':
+        if acct_currency == 'FX' and exp_currency and exp_currency != get_store_primary_currency(store):
             _pay_extra['currency_amount'] = amount
             _pay_extra['exchange_rate'] = FX_SENTINEL_MAP.get(
                 exp_currency, Decimal('0.09')

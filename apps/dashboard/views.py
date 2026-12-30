@@ -20,6 +20,7 @@ from apps.settings.currency import get_store_primary_currency
 from apps.definitions.categories.models import Categories
 # --- FAZ 4: StockSnapshot ve StockLedger entegrasyonu ---
 from apps.stock_management.models import StockSnapshot, StockLedger
+from apps.stock_management.services.stock_service import piece_weight, wac_per_unit
 from apps.stock_management.services.price_service import PriceService
 from apps.accounts.models import Users
 from django.db.models.functions import TruncDate
@@ -1368,7 +1369,7 @@ def generate_profit_report(request):
 
             satis_has_toplam = Decimal(str(p.price_hs or 0))
 
-            birim_maliyet_has = inv_map.get(p.product_id, Decimal('0.000'))
+            birim_maliyet_has = wac_per_unit(p.product, inv_map.get(p.product_id))
 
             # Fallback: weighted yoksa ürün kartından al
             # FAZ 44 — 1.05 EŞİK KURALI:
@@ -1378,7 +1379,7 @@ def generate_profit_report(request):
             if birim_maliyet_has <= Decimal('0') and p.product:
                 raw_buy = Decimal(str(p.product.buy_price_hs or 0))
                 prod_gram = Decimal(str(getattr(p.product, 'gram', 0) or 0))
-                if raw_buy > Decimal('1.05') and prod_gram > Decimal('0'):
+                if raw_buy > Decimal('1.05') and prod_gram > Decimal('0') and not piece_weight(p.product):
                     birim_maliyet_has = (raw_buy / prod_gram).quantize(
                         Decimal('0.0001'), rounding=ROUND_HALF_UP
                     )

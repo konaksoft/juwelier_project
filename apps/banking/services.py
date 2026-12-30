@@ -1828,15 +1828,12 @@ class ReconciliationService:
 
 # Ürün adı → Döviz kodu eşlemesi (USDTRY → USD).
 # fast_views._CURRENCY_PRODUCT_MAP'in tersi; tekrar etmemek için merkezi tek nokta.
+# Almanya mağazalarında ad ana parayla biter: USDEUR, TRYEUR. Eski ...TRY adları da tanınır.
+FX_CURRENCY_CODES = ('USD', 'EUR', 'GBP', 'TRY', 'CHF', 'CAD', 'AUD', 'JPY', 'SAR', 'QAR', 'AED',
+                     'DKK', 'SEK', 'NOK', 'PLN', 'CZK')
 CURRENCY_FROM_PRODUCT_NAME = {
-    'USDTRY': 'USD',
-    'EURTRY': 'EUR',
-    'GBPTRY': 'GBP',
-    'CADTRY': 'CAD',
-    'QARTRY': 'QAR',
-    'SARTRY': 'SAR',
-    'CHFTRY': 'CHF',
-    'AUDTRY': 'AUD',
+    f'{code}{base}': code
+    for base in ('TRY', 'EUR') for code in FX_CURRENCY_CODES if code != base
 }
 
 
@@ -1848,7 +1845,7 @@ CURRENCY_FROM_PRODUCT_NAME = {
 # Yeni bir döviz eklenecekse YALNIZCA bu blokta güncelleme yapılır.
 
 # Kod → Ürün adı (örn. 'USD' → 'USDTRY'): kur okuma için kullanılır.
-PRODUCT_NAME_FROM_CURRENCY = {code: name for name, code in CURRENCY_FROM_PRODUCT_NAME.items()}
+PRODUCT_NAME_FROM_CURRENCY = {code: f'{code}EUR' for code in FX_CURRENCY_CODES if code != 'EUR'}
 
 # Geçerli döviz kodları kümesi (TRY dahil). reference whitelist için kullanılır.
 SUPPORTED_FX_CURRENCIES = frozenset(set(CURRENCY_FROM_PRODUCT_NAME.values()) | {'TRY'})
@@ -1865,6 +1862,13 @@ FX_SENTINEL_MAP = {
     'JPY': Decimal('0.07'),
     'QAR': Decimal('0.08'),
     'SAR': Decimal('0.09'),
+    'TRY': Decimal('0.10'),
+    'AED': Decimal('0.11'),
+    'DKK': Decimal('0.12'),
+    'SEK': Decimal('0.13'),
+    'NOK': Decimal('0.14'),
+    'PLN': Decimal('0.15'),
+    'CZK': Decimal('0.16'),
 }
 
 # Ters harita: kayıtlı sentinel kur → döviz kodu (okuma yolu).
@@ -1884,6 +1888,8 @@ def get_currency_code_from_product(product) -> Optional[str]:
     if not product or not getattr(product, 'is_currency', False):
         return None
     name_key = (getattr(product, 'name', '') or '').upper().strip()
+    if name_key in FX_CURRENCY_CODES:
+        return name_key
     if name_key in CURRENCY_FROM_PRODUCT_NAME:
         return CURRENCY_FROM_PRODUCT_NAME[name_key]
     # Fallback: prefix yakala (USDTRY-Custom gibi varyasyonlar için)

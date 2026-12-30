@@ -41,7 +41,7 @@ from apps.custody.models import CustomerCustodyLedger
 from apps.customers.models import Customers, CustomerLedger
 from apps.gold_purchases.models import GoldPurchases, ProductCategory, BarcodeTemplate
 from apps.helpers.media_access import with_random_suffix
-from apps.stock_management.models import StockSnapshot, StockLedger
+from apps.stock_management.models import CostAdjustment, StockSnapshot, StockLedger
 # Invoice, Pavo modelleri kaldırıldı — invoices ve pavo app Juwelier Plus'ta yok
 from apps.process.models import Process, Payment, ProcessGroup
 from apps.repairs.models import Repairs
@@ -56,7 +56,7 @@ from apps.banking.models import (
     BankAccount, BankTransaction, CashboxLedger, IncomeExpenseLedger,
 )
 from apps.settings.models import StoreConfiguration, StoreLabelSettings
-from apps.products.models import Products
+from apps.products.models import Products, StoreProductSetting
 
 # Pırlanta / Saat detayları (opsiyonel)
 try:
@@ -346,6 +346,10 @@ class BackupService:
         )))
         sections['05_stock'].extend(list(StockSnapshot.objects.filter(store__in=self.store_ids)))
         sections['05_stock'].extend(list(StockLedger.objects.filter(store__in=self.store_ids)))
+        sections['05_stock'].extend(list(StoreProductSetting.objects.filter(store__in=self.store_ids)))
+        # Ters kayıt düzelttiği satırdan sonra yüklenir
+        sections['05_stock'].extend(list(
+            CostAdjustment.objects.filter(store__in=self.store_ids).order_by('created_on')))
 
         # ----- 06: process -----
         sections['06_process'].extend(list(
@@ -708,6 +712,10 @@ class BackupService:
                     for _obj in combined_objects
                     if (_obj.get('model') or '').lower() == 'products.products'
                 }
+                # Ortak ürünler (hazır sikke, külçe, döviz) yedeğe girmez ama silinmez de;
+                # onlara bağlı stok, maliyet ve işlem satırları korunur.
+                _backup_product_pks |= {str(pk) for pk in Products.objects.filter(
+                    store__isnull=True).values_list('pk', flat=True)}
 
                 from django.apps import apps as _django_apps
                 from django.db.models import ForeignKey as _DjFK
@@ -951,6 +959,8 @@ class BackupService:
             InventoryCountSession.objects.filter(store__in=stores_qs).delete()
 
         # ── Adım 9: Stok ──────────────────────────────────────────────────────
+        CostAdjustment.objects.filter(store__in=stores_qs).delete()
+        StoreProductSetting.objects.filter(store__in=stores_qs).delete()
         StockLedger.objects.filter(store__in=stores_qs).delete()
         StockSnapshot.objects.filter(store__in=stores_qs).delete()
 
@@ -993,7 +1003,8 @@ class BackupService:
         models = [
             Company, Stores, Roles, RoleDetail, BankAccount, StoreConfiguration, StoreLabelSettings, StorePriceCache,
             Users, ContactConsent, OtpCode, ProductCategory, Suppliers, BarcodeTemplate, Customers, Workshops,
-            Products, Bracelets, GoldPurchases, StockSnapshot, StockLedger, ProcessGroup, Process, Payment,
+            Products, Bracelets, GoldPurchases, StockSnapshot, StockLedger, StoreProductSetting, CostAdjustment,
+            ProcessGroup, Process, Payment,
             BankTransaction, CustomerLedger, SupplierLedger, CashboxLedger, IncomeExpenseLedger,
             CustomerCustodyLedger, Repairs,
         ]

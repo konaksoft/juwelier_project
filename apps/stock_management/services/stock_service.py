@@ -300,6 +300,26 @@ def _validate_material_type_quantities(
 # ANA SERVIS SINIFI
 # ============================================================================
 
+def piece_weight(product) -> Decimal:
+    """Adetle satilan altinin (ceyrek, ata, kulce, sikke) 1 adet agirligi; digerlerinde 0.
+
+    Bu urunlerde satis ekrani yalniz adet gonderir. Snapshot ise gram ve GRAM BASINA maliyet
+    tutar (raporlar stock_gram x weighted_avg_cost_hs toplar); cevirme burada yapilir.
+    """
+    if ((getattr(product, 'barcode', '') or '').strip()
+            or getattr(product, 'is_gram_bullion', True)
+            or getattr(product, 'is_currency', False)
+            or getattr(product, 'is_scrap', False)
+            or (getattr(product, 'material_type', '') or 'GOLD') not in ('GOLD', 'SILVER')):
+        return Decimal('0')
+    return max(Decimal(str(getattr(product, 'gram', 0) or 0)), Decimal('0'))
+
+
+def wac_per_unit(product, wac) -> Decimal:
+    """Snapshot maliyetini satis birimine cevirir: adetle satilanda adet basina, digerlerinde oldugu gibi."""
+    return Decimal(str(wac or 0)) * (piece_weight(product) or Decimal('1'))
+
+
 class StockService:
     """
     Stok giris ve cikis islemleri icin merkezi servis katmani.
@@ -400,6 +420,13 @@ class StockService:
         # SILVER -> log notu (HG birimden yorumlanir).
         # GOLD -> mevcut akis (ekstra kontrol yok).
         _validate_material_type_quantities(product, quantity_gram, quantity_pieces)
+
+        # Yalniz adet gelen adetli altinda birim maliyet ADET basinadir; grama cevrilir.
+        _weight = piece_weight(product)
+        if _weight and quantity_gram == 0:
+            quantity_gram = _q4(quantity_pieces * _weight)
+            unit_cost_hs = _q4(unit_cost_hs / _weight)
+            unit_cost_eur = _q2(unit_cost_eur / _weight)
 
         # ADIM 1: StockSnapshot'i kilitli oku veya olustur
         snapshot, created = StockSnapshot.objects.select_for_update().get_or_create(
@@ -621,6 +648,17 @@ class StockService:
                     unit=' adet'
                 )
 
+        # Adetli altinda gram, adetle birlikte duser (girisle ayni cevirme).
+        _weight = piece_weight(product)
+        if _weight and quantity_gram == 0:
+            quantity_gram = min(
+                snapshot.custody_gram if _is_custody_exit else snapshot.stock_gram,
+                _q4(quantity_pieces * _weight))
+            if unit_cost_hs is not None:
+                unit_cost_hs = Decimal(str(unit_cost_hs)) / _weight
+            if unit_cost_eur is not None:
+                unit_cost_eur = Decimal(str(unit_cost_eur)) / _weight
+
         # Maliyet: Belirtilmemisse WAC kullan (cikis isleminde standart yontem)
         if unit_cost_hs is None:
             unit_cost_hs = snapshot.weighted_avg_cost_hs
@@ -749,6 +787,12 @@ class StockService:
             StockLedger: Olusturulan ledger kaydi veya None (fark yoksa)
         """
         actual_gram = _q4(Decimal(str(actual_gram)))
+        # Adetli altinda sayilan adettir; gram ondan turetilir, birim maliyet adet basinadir.
+        _weight = piece_weight(product)
+        if _weight:
+            actual_gram = _q4(actual_pieces * _weight)
+            unit_cost_hs = None if unit_cost_hs is None else Decimal(str(unit_cost_hs)) / _weight
+            unit_cost_eur = None if unit_cost_eur is None else Decimal(str(unit_cost_eur)) / _weight
 
         snapshot, created = StockSnapshot.objects.select_for_update().get_or_create(
             product=product,

@@ -16,7 +16,8 @@ from apps.backups.smart_export import SmartExportService
 from apps.backups.smart_restore import SmartRestoreService
 from apps.customers.models import Customers
 from apps.gold_purchases.models import GoldPurchases
-from apps.products.models import Products
+from apps.products.models import Products, StoreProductSetting
+from apps.stock_management.models import CostAdjustment, StockSnapshot
 from apps.stores.testing import TwoStoreTestCase
 from apps.suppliers.models import Suppliers
 
@@ -72,6 +73,20 @@ class BackupTests(TwoStoreTestCase):
         self.assertTrue(Products.objects.filter(pk=product.pk, store=self.store_a).exists())
         self.assertTrue(Customers.objects.filter(pk=customer.pk, store=self.store_a).exists())
         self.assertTrue(Users.objects.get(pk=self.user.pk).check_password('pw12345'))
+
+    def test_shared_product_stock_and_settings_survive_restore(self):
+        coin = Products.objects.create(name='Ortak sikke', gram=2, is_gram_bullion=False)
+        StockSnapshot.objects.create(store=self.store_a, product=coin, stock_pieces=3, stock_gram=6)
+        StoreProductSetting.objects.create(store=self.store_a, product=coin, is_hidden=True)
+        first = CostAdjustment.objects.create(store=self.store_a, product=coin, quantity=3, old_unit_cost=1,
+                                              new_unit_cost=2, reason='OPENING')
+        CostAdjustment.objects.create(store=self.store_a, product=coin, quantity=3, old_unit_cost=2,
+                                      new_unit_cost=1, reason='OPENING', reversal_of=first)
+        ok, message = self.full()
+        self.assertTrue(ok, message)
+        self.assertEqual(StockSnapshot.objects.get(store=self.store_a, product=coin).stock_pieces, 3)
+        self.assertTrue(StoreProductSetting.objects.get(store=self.store_a, product=coin).is_hidden)
+        self.assertEqual(CostAdjustment.objects.filter(store=self.store_a, product=coin).count(), 2)
 
     def test_backup_cannot_give_rights(self):
         def change(section, rows):
@@ -181,4 +196,5 @@ class BackupTests(TwoStoreTestCase):
             'export_type': 'gold_purchases_smart',
             'items': [{'product': {'name': 'USDEUR', 'barcode': 'K1', 'gram': '1', 'is_currency': True}}]}, self.user)
         self.assertTrue(report['success'], report)
-        self.assertFalse(Products.objects.get(name='USDEUR').is_currency)
+        # Hazır listedeki ortak USDEUR'dan ayrı, mağazanın kendi ürünü olarak gelir
+        self.assertFalse(Products.objects.get(name='USDEUR', store=self.store_a).is_currency)

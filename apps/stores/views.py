@@ -23,7 +23,7 @@ from apps.activity_logs.views import write_log
 from apps.counts.models import *  # Customers vb. için
 from apps.definitions.contracts.models import *
 # --- FAZ 4: StockSnapshot ve StockLedger entegrasyonu ---
-from apps.stock_management.models import StockSnapshot, StockLedger
+from apps.stock_management.models import CostAdjustment, StockSnapshot, StockLedger
 from apps.orders.models import *
 from apps.process.models import Process
 from apps.products.models import Products
@@ -1083,6 +1083,7 @@ def hard_data_delete(request):
                 Products.objects.filter(store=store).values_list('id', flat=True)
             )
 
+            CostAdjustment.objects.filter(store=store).delete()
             StockLedger.objects.filter(store=store).delete()
             StockSnapshot.objects.filter(store=store).delete()
 
@@ -1268,6 +1269,7 @@ def store_hard_delete(request):
             store = get_object_or_404(Stores, id=store_id)
 
             # Önce bağlı hareketleri temizle (Database integrity hatası almamak için)
+            CostAdjustment.objects.filter(store=store).delete()
             StockLedger.objects.filter(store=store).delete()
             # Diğer modellerde on_delete=CASCADE varsa store.delete() hepsini siler.
             # Ancak garanti olması için yukarıdaki gibi kritik tabloları temizleyebilirsiniz.

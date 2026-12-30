@@ -145,6 +145,9 @@ class Products(models.Model):
     is_protected = models.BooleanField(default=False, null=True, blank=True)
     is_completed = models.BooleanField(default=False, null=True, blank=True)
 
+    # Anlagegold (§ 25c UStG) ve para birimi satışına KDV eklenmez.
+    is_vat_exempt = models.BooleanField(default=False, verbose_name=_lazy("KDV'den Muaf"))
+
     # --- FAZ 16: Para Birimi Ürün Bayrağı ---
     # TRY, USDTRY, EURTRY gibi para birimi ürünleri gerçek fiziksel ürün değildir.
     # Bu ürünler Stok Yönetimi listesinden gizlenir ve update_product_stock()
@@ -1058,3 +1061,21 @@ class WatchDetail(models.Model):
         parts = [p for p in [self.brand, self.model_name, self.reference_no] if p]
         label = ' '.join(parts) if parts else 'Saat'
         return f"{self.product} | {label}"
+
+
+class StoreProductSetting(models.Model):
+    """Ortak ya da mağazaya ait bir ürünün o mağazadaki ayarları: elle girilen kur, gizleme, sıra."""
+    store = models.ForeignKey(Stores, on_delete=models.CASCADE, related_name='product_settings')
+    product = models.ForeignKey(Products, on_delete=models.CASCADE, related_name='store_settings')
+    manual_buy_rate = models.DecimalField(max_digits=14, decimal_places=6, null=True, blank=True)
+    manual_sale_rate = models.DecimalField(max_digits=14, decimal_places=6, null=True, blank=True)
+    is_hidden = models.BooleanField(default=False)
+    display_order = models.IntegerField(null=True, blank=True)
+    updated_by = models.ForeignKey(Users, on_delete=models.SET_NULL, null=True, blank=True, related_name='+')
+    updated_on = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        db_table = 'StoreProductSetting'
+        constraints = [
+            models.UniqueConstraint(fields=['store', 'product'], name='uniq_store_product_setting'),
+        ]
