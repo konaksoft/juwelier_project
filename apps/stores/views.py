@@ -1049,6 +1049,8 @@ def hard_data_delete(request):
                 CashboxLedger.objects.filter(id__in=cb_root_ids).delete()
 
             # ── 2. IncomeExpenseLedger — child-first ────────────────────────
+            from apps.reports.models import StaffBonusPayment
+            StaffBonusPayment.objects.filter(store=store).delete()
             #     Self-ref parent PROTECT + CustomerLedger'a PROTECT FK var.
             iel_ids = set(
                 IncomeExpenseLedger.objects.filter(store=store).values_list('id', flat=True)

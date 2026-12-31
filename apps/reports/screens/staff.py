@@ -14,12 +14,13 @@ from django.urls import path
 from django.utils import timezone
 from django.utils.text import slugify
 from django.utils.translation import gettext as _
-from django.views.decorators.http import require_GET
+from django.views.decorators.http import require_GET, require_POST
 
 from apps.accounts.models import Users
 from apps.banking.bank_views import _extract_fx_code_from_reference
 from apps.process.models import Process
 
+from .. import bonus
 from ..cash import payments
 from ..engine import (
     ZERO, Card, Column, Context, PeriodError, Report, Table, dec, parse_period, present, ratio,
@@ -285,20 +286,20 @@ def sale_details(ctx, filters, with_cancelled):
 
 
 def performance_report(ctx, filters):
-    data = performance(ctx, filters)
+    data = bonus.add_bonus(ctx, performance(ctx, filters))
     total = data['summary']
     rows = [{**line, 'cash': line['payment']['CASH'], 'card': line['payment']['CREDIT_CARD'],
              'transfer': line['payment']['TRANSFER']} for line in data['employees']]
     sales = sale_details(ctx, filters, False)
     totals = {key: total[key] for key in (
         'lines', 'sale_count', 'sale', 'sold_hs', 'pieces', 'gram', 'cost', 'profit', 'profit_hs', 'margin', 'purchase',
-        'returns', 'cancel_count')}
+        'returns', 'cancel_count', 'bonus')}
     columns = [
         Column('name', _('Personel')), Column('lines', _('Ürün Satırı'), 'int'), Column('sale_count', _('Satış Satırı'), 'int'),
         Column('sale', _('Satış (KDV hariç)'), 'money'), Column('sold_hs', _('Satış HAS'), 'has'),
         Column('pieces', _('Adet'), 'int'), Column('gram', _('Gram'), 'gram'), Column('cost', _('Maliyet'), 'money'),
         Column('profit', _('Kâr'), 'money'), Column('profit_hs', _('Kâr (HAS)'), 'has'),
-        Column('margin', _('Kâr Oranı'), 'pct')]
+        Column('margin', _('Kâr Oranı'), 'pct'), Column('rate', _('Prim Oranı'), 'pct'), Column('bonus', _('Prim'), 'money')]
     if not filters.by_product:
         columns += [Column('cash', _('Nakit'), 'money'), Column('card', _('Kart'), 'money'),
                     Column('transfer', _('Havale'), 'money')]
@@ -330,9 +331,10 @@ def index(request):
 @require_GET
 @with_context
 def data(request, ctx):
-    result = performance(ctx, Filters(request.GET))
+    result = bonus.add_bonus(ctx, performance(ctx, Filters(request.GET)))
     return JsonResponse({'result': True, 'period': period_text(ctx.start, ctx.end), 'symbol': ctx.symbol,
-                         'people': employee_options(ctx.store), **result})
+                         'people': employee_options(ctx.store), 'can_edit': bonus.can_edit(request.user, ctx.store),
+                         'can_pay': bonus.can_pay(request.user, ctx.store), **result})
 
 
 @page_required('staff')
@@ -358,9 +360,74 @@ def export(request, ctx, output):
     return download(ctx, _('Personel Performansı'), performance_report(ctx, filters), output, filters=filters.text(names))
 
 
+# ── Personel primi ──
+
+def bonus_action(allowed):
+    """Prim yazma uçlarının ortak kapısı: yetki, mağaza, dönem ve kullanıcıya gösterilen ret."""
+    def decorate(view):
+        @page_required('staff')
+        @require_POST
+        @with_context
+        def wrapped(request, ctx):
+            if not allowed(request.user, ctx.store):
+                return JsonResponse({'result': False, 'msg': _('Bu işlem için yetkiniz yok.')}, status=403)
+            try:
+                message = view(request, ctx)
+            except bonus.BonusError as problem:
+                return JsonResponse({'result': False, 'msg': str(problem), 'confirm': problem.confirm}, status=400)
+            return JsonResponse({'result': True, 'msg': message})
+        return wrapped
+    return decorate
+
+
+@bonus_action(bonus.can_edit)
+def bonus_rate(request, ctx):
+    bonus.set_rate(ctx.store, request.POST.get('employee'), request.POST.get('rate'), request.user)
+    return _('Prim oranı kaydedildi.')
+
+
+@bonus_action(bonus.can_pay)
+def bonus_pay(request, ctx):
+    post = request.POST
+    bonus.pay(request, ctx, post.get('employee'), post.get('account'), post.get('amount'), post.get('note'),
+              confirmed=post.get('confirmed') == '1')
+    return _('Prim ödemesi kaydedildi ve kasadan düşüldü.')
+
+
+@bonus_action(bonus.can_pay)
+def bonus_cancel(request, ctx):
+    bonus.cancel(request, ctx.store, request.POST.get('payment'))
+    return _('Prim ödemesi iptal edildi; tutar kasaya geri yazıldı.')
+
+
+@page_required('staff')
+@require_GET
+@with_context
+def bonus_payments(request, ctx):
+    """Ödeme geçmişi; ?employee= verilirse o kişinin dönem hesabı ve ödeme yapılabilecek hesaplar da gelir."""
+    reply = {'result': True, 'symbol': ctx.symbol, 'can_pay': bonus.can_pay(request.user, ctx.store)}
+    employee = None
+    if request.GET.get('employee'):
+        try:
+            employee = bonus.employee_of(ctx.store, request.GET['employee'])
+        except bonus.BonusError as problem:
+            return error(problem)
+        reply['state'] = bonus.period_account(ctx, employee)
+        if reply['can_pay']:
+            reply['accounts'] = [{'id': str(account.pk), 'name': account.name, 'balance': bonus.balance_of(ctx, account)}
+                                 for account in bonus.accounts_of(ctx)]
+    reply['rows'] = [{**row, 'at': f'{timezone.localtime(row["at"]):%d.%m.%Y %H:%M}'}
+                     for row in bonus.history(ctx.store, employee)]
+    return JsonResponse(reply)
+
+
 urlpatterns = [
     path('staff/', index, name='staff'),
     path('staff/data/', data, name='staff_data'),
     path('staff/detail/', detail, name='staff_detail'),
     path('staff/export/<str:output>/', export, name='staff_export'),
+    path('staff/bonus/', bonus_payments, name='staff_bonus'),
+    path('staff/bonus/rate/', bonus_rate, name='staff_bonus_rate'),
+    path('staff/bonus/pay/', bonus_pay, name='staff_bonus_pay'),
+    path('staff/bonus/cancel/', bonus_cancel, name='staff_bonus_cancel'),
 ]

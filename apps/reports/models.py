@@ -33,3 +33,55 @@ class DayEndClosing(models.Model):
         self.history = [*self.history, {
             'closed': closed, 'note': note, 'at': timezone.now().isoformat(timespec='seconds'), 'user_id': str(user.pk),
             'user': f'{user.first_name or ""} {user.last_name or ""}'.strip() or user.username}]
+
+
+class StaffBonusRate(models.Model):
+    """Prim oranı (%). `employee` boşsa mağazanın genel oranıdır, doluysa o kişinin özel oranı."""
+
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    store = models.ForeignKey('stores.Stores', on_delete=models.CASCADE, related_name='staff_bonus_rates',
+                              verbose_name=_('Mağaza'))
+    employee = models.ForeignKey('accounts.Users', on_delete=models.CASCADE, null=True, blank=True,
+                                 related_name='bonus_rates', verbose_name=_('Personel'))
+    rate = models.DecimalField(_('Prim oranı (%)'), max_digits=5, decimal_places=2, default=0)
+    updated_by = models.ForeignKey('accounts.Users', on_delete=models.SET_NULL, null=True, related_name='+')
+    updated_on = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        db_table = 'KP_StaffBonusRates'
+        verbose_name = _('Personel Prim Oranı')
+        verbose_name_plural = _('Personel Prim Oranları')
+        constraints = [
+            models.UniqueConstraint(fields=['store', 'employee'], name='kp_bonus_rate_employee_uniq'),
+            models.UniqueConstraint(fields=['store'], condition=models.Q(employee__isnull=True),
+                                    name='kp_bonus_rate_store_uniq')]
+
+
+class StaffBonusPayment(models.Model):
+    """Ödenmiş prim: dönemin o günkü rakamları ve bağlı gider kaydı.
+
+    Para hareketi gider kaydındadır; iptal durumu oradaki `is_reversed` alanından okunur.
+    """
+
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    store = models.ForeignKey('stores.Stores', on_delete=models.PROTECT, related_name='staff_bonus_payments',
+                              verbose_name=_('Mağaza'))
+    employee = models.ForeignKey('accounts.Users', on_delete=models.PROTECT, related_name='bonus_payments',
+                                 verbose_name=_('Personel'))
+    start = models.DateField(_('Dönem başı'))
+    end = models.DateField(_('Dönem sonu'))
+    profit = models.DecimalField(_('Dönem kârı'), max_digits=15, decimal_places=2)
+    rate = models.DecimalField(_('Prim oranı (%)'), max_digits=5, decimal_places=2)
+    bonus = models.DecimalField(_('Hesaplanan prim'), max_digits=15, decimal_places=2)
+    paid = models.DecimalField(_('Ödenen'), max_digits=15, decimal_places=2)
+    note = models.CharField(_('Not'), max_length=120, blank=True, default='')
+    entry = models.OneToOneField('banking.IncomeExpenseLedger', on_delete=models.PROTECT,
+                                 related_name='staff_bonus_payment', verbose_name=_('Gider kaydı'))
+    created_by = models.ForeignKey('accounts.Users', on_delete=models.SET_NULL, null=True, related_name='+')
+    created_on = models.DateTimeField(_('Ödeme zamanı'), auto_now_add=True)
+
+    class Meta:
+        db_table = 'KP_StaffBonusPayments'
+        verbose_name = _('Personel Prim Ödemesi')
+        verbose_name_plural = _('Personel Prim Ödemeleri')
+        ordering = ['-created_on']

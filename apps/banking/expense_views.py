@@ -914,6 +914,9 @@ def expense_edit(request, income=False):
         transaction.set_rollback(True)
         return JsonResponse({'result': False, 'msg': message}, status=400)
 
+    if hasattr(entry, 'staff_bonus_payment'):
+        return refuse(_('Bu kayıt bir prim ödemesi. Düzeltmek için iptal edip Personel Performansı ekranından yeniden ödeyin.'))
+
     amount = _parse_decimal(request.POST.get('amount'))
     if amount is None or not amount.is_finite() or amount < Decimal('0.01'):
         return refuse(_('Tutar pozitif olmalıdır.'))

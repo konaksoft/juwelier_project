@@ -235,6 +235,28 @@
 .kp-sp-modal td.sp-empty { text-align:center; padding:1.6rem 1rem; color:var(--sp-muted); font-size:.82rem; white-space:normal; }
 .kp-sp-modal td.sp-empty i { display:block; font-size:1.3rem; margin-bottom:.4rem; color:var(--sp-faint); }
 
+/* Prim */
+.kp-sp .sp-bonusbar { display:flex; flex-wrap:wrap; align-items:center; gap:.6rem; padding:.7rem 1rem; border-bottom:1px solid var(--sp-line); background:var(--sp-gold-soft); font-size:.82rem; }
+.kp-sp .sp-bonusbar > i { color:var(--sp-gold); }
+.kp-sp .sp-bonusbar .hint { color:var(--sp-muted); font-size:.76rem; }
+.kp-sp .sp-bonusbar .total { margin-left:auto; font-weight:700; font-variant-numeric:tabular-nums; }
+.kp-sp .sp-rate { width:4.6rem; border:1px solid var(--sp-line); border-radius:8px; padding:.28rem .4rem; font-size:.8rem; text-align:right; background:var(--sp-card); color:var(--sp-ink); }
+.kp-sp .sp-rate.is-custom { border-color:var(--sp-gold); font-weight:700; }
+.kp-sp .sp-paystate { display:block; font-size:.68rem; font-weight:700; margin-top:.15rem; color:var(--sp-muted); }
+.kp-sp .sp-paystate.ok { color:var(--sp-green); }
+.kp-sp .sp-pay-btn { margin-right:.35rem; }
+.kp-sp-modal .p-form { display:grid; grid-template-columns:1fr 1.5fr 1.6fr auto; gap:.6rem; align-items:end; background:var(--sp-card); border:1px solid var(--sp-line); border-radius:12px; padding:.75rem .8rem; margin-bottom:.8rem; }
+.kp-sp-modal .p-form[hidden], .kp-sp-modal .p-msg[hidden] { display:none; }
+.kp-sp-modal .p-form label { display:block; font-size:.72rem; font-weight:700; color:var(--sp-muted); margin-bottom:.25rem; }
+.kp-sp-modal .p-form input, .kp-sp-modal .p-form select { width:100%; border:1px solid var(--sp-line); border-radius:8px; padding:.45rem .55rem; font-size:.84rem; color:var(--sp-ink); background:var(--sp-card); }
+.kp-sp-modal .p-form button, .kp-sp-modal .p-msg button, .kp-sp-modal .p-cancel { border:1px solid var(--sp-line); background:var(--sp-card); color:var(--sp-blue); border-radius:8px; padding:.45rem .9rem; font-size:.8rem; font-weight:700; cursor:pointer; white-space:nowrap; }
+.kp-sp-modal .p-cancel { color:var(--sp-red); padding:.25rem .6rem; font-size:.74rem; }
+.kp-sp-modal button:disabled { opacity:.55; cursor:default; }
+.kp-sp-modal .p-msg { display:flex; align-items:center; gap:.6rem; flex-wrap:wrap; font-size:.82rem; font-weight:600; border-radius:10px; padding:.55rem .75rem; margin-bottom:.8rem; background:var(--sp-gold-soft); color:var(--sp-ink); }
+.kp-sp-modal .p-msg.ok { background:var(--sp-green-soft); color:var(--sp-green); }
+.kp-sp-modal .p-msg.err { background:var(--sp-red-soft); color:var(--sp-red); }
+@media (max-width: 800px) { .kp-sp-modal .p-form { grid-template-columns:minmax(0,1fr); } }
+
 /* Gece modu (2026-12-16): yalnız renk değişkenleri değişir; düzen aynıdır. */
 [data-bs-theme="dark"] .kp-sp, [data-bs-theme="dark"] .kp-sp-modal {
     color-scheme: dark;
@@ -271,7 +293,9 @@
 {% endblock header %}
 
 {% block body %}
-<div class="kp-sp" id="kpSp" data-data-url="{% url 'reports:staff_data' %}" data-detail-url="{% url 'reports:staff_detail' %}">
+<div class="kp-sp" id="kpSp" data-data-url="{% url 'reports:staff_data' %}" data-detail-url="{% url 'reports:staff_detail' %}"
+     data-payments-url="{% url 'reports:staff_bonus' %}" data-rate-url="{% url 'reports:staff_bonus_rate' %}"
+     data-pay-url="{% url 'reports:staff_bonus_pay' %}" data-cancel-url="{% url 'reports:staff_bonus_cancel' %}">
 
     <div class="sp-head">
         <div class="sp-head-icon"><i class="fa-solid fa-user-clock"></i></div>
@@ -349,6 +373,7 @@
                 <button type="button" class="sp-vbtn" data-view="full">{% trans "Tüm sütunlar" %}</button>
             </div>
         </div>
+        <div class="sp-bonusbar" id="spBonusBar"></div>
         <div style="overflow-x:auto;">
             <table class="sp-table" id="spTable">
                 <thead id="spTableHead"></thead>
@@ -364,6 +389,7 @@
             <li>{% trans "Satış tutarı KDV hariçtir. Kâr, satış anında kaydedilen maliyetle hesaplanır; Kâr Raporu ile aynıdır." %}</li>
             <li>{% trans "Maliyeti kayıtlı olmayan satış ciroya girer, kâra girmez." %}</li>
             <li>{% trans "Müşteri iadeleri satıştan ve kârdan düşülmez, ayrıca gösterilir." %}</li>
+            <li>{% trans "Prim, personelin kârı ile prim oranının çarpımıdır. Kâr sıfır ya da zararsa prim 0 olur. Dönemdeki bir satış sonradan iptal edilirse prim de değişir." %}</li>
             <li>{% trans "Satış HAS, satışın has karşılığıdır; bir tahsilat yöntemi değildir." %}</li>
             <li>{% trans "Kategori ya da ürün filtresi açıkken tahsilat gösterilmez, çünkü ödeme fişin tamamına aittir." %}</li>
             <li>{% trans "Bir fişte birden çok personelin satırı varsa o fişin tahsilatı her birine yazılır; alt satırdaki toplam mağazanın gerçek tahsilatıdır." %}</li>
@@ -396,6 +422,35 @@
                     </tr></thead>
                     <tbody id="spModalBody"></tbody>
                     <tfoot id="spModalFoot"></tfoot>
+                </table>
+            </div>
+        </div>
+    </div>
+</div>
+<div class="kp-sp-modal" id="spPayModal" role="dialog" aria-modal="true" aria-labelledby="spPayTitle">
+    <div class="box">
+        <div class="box-head">
+            <span class="m-avatar"><i class="fa-solid fa-coins"></i></span>
+            <div><h3 id="spPayTitle"></h3><div class="m-sub" id="spPaySub"></div></div>
+            <button type="button" class="box-x" id="spPayClose" style="margin-left:auto" aria-label="{% trans 'Kapat' %}"><i class="fa-solid fa-xmark"></i></button>
+        </div>
+        <div class="m-stats" id="spPayStats"></div>
+        <div class="box-body">
+            <div class="p-msg" id="spPayMsg" role="status" hidden></div>
+            <form class="p-form" id="spPayForm" hidden>
+                <div><label for="spPayAmount">{% trans "Ödenen tutar" %} (<span class="sp-sym"></span>)</label><input type="text" id="spPayAmount" inputmode="decimal" autocomplete="off" required></div>
+                <div><label for="spPayAccount">{% trans "Ödemenin çıkacağı kasa" %}</label><select id="spPayAccount" required></select></div>
+                <div><label for="spPayNote">{% trans "Not (isteğe bağlı)" %}</label><input type="text" id="spPayNote" maxlength="120" autocomplete="off"></div>
+                <button type="submit" id="spPaySave">{% trans "Primi öde" %}</button>
+            </form>
+            <div class="m-tablewrap">
+                <table>
+                    <thead><tr>
+                        <th class="l">{% trans "Ödeme zamanı" %}</th><th class="l">{% trans "Personel" %}</th><th class="l">{% trans "Dönem" %}</th>
+                        <th>{% trans "Kâr" %}</th><th>{% trans "Prim Oranı" %}</th><th>{% trans "Hesaplanan prim" %}</th><th>{% trans "Ödenen" %}</th>
+                        <th class="l">{% trans "Kasa" %}</th><th class="l">{% trans "Not" %}</th><th></th>
+                    </tr></thead>
+                    <tbody id="spPayBody"></tbody>
                 </table>
             </div>
         </div>
@@ -449,7 +504,7 @@
         });
     }
     function stateRow(icon, text, extra, cls) {
-        return '<tr><td colspan="' + (view === 'full' ? 18 : 8) + '" class="sp-empty ' + (cls || '') + '"><i class="fa-solid ' + icon + '"></i>' + esc(text) + (extra || '') + '</td></tr>';
+        return '<tr><td colspan="' + (view === 'full' ? 20 : 10) + '" class="sp-empty ' + (cls || '') + '"><i class="fa-solid ' + icon + '"></i>' + esc(text) + (extra || '') + '</td></tr>';
     }
 
     function renderCards(s) {
@@ -503,17 +558,18 @@
 
     function heads() {
         var unit = ' (' + esc(SYM) + ')';
+        var bonusHeads = '<th class="gs">{% tjs "Prim Oranı" %}</th><th title="{% tjs "Kâr × prim oranı" %}">{% tjs "Prim" %}' + unit + '</th>';
         if (view === 'full') {
-            return '<tr class="grp"><th rowspan="2">{% tjs "Personel" %}</th><th colspan="6">{% tjs "Satış" %}</th><th colspan="4">{% tjs "Kâr" %}</th>'
+            return '<tr class="grp"><th rowspan="2">{% tjs "Personel" %}</th><th colspan="6">{% tjs "Satış" %}</th><th colspan="4">{% tjs "Kâr" %}</th><th colspan="2">{% tjs "Prim" %}</th>'
                 + '<th colspan="3">{% tjs "Tahsilat" %}</th><th colspan="3">{% tjs "Alış ve Düzeltmeler" %}</th><th rowspan="2"></th></tr><tr>'
                 + '<th class="gs" title="{% tjs "Aynı fişteki 3 ürün 3 sayılır" %}">{% tjs "Ürün Satırı" %}</th><th>{% tjs "Satış Satırı" %}</th>'
                 + '<th title="{% tjs "KDV hariç" %}">{% tjs "Satış" %}' + unit + '</th><th>{% tjs "Satış HAS" %}</th><th>{% tjs "Adet" %}</th><th>{% tjs "Gram" %}</th>'
-                + '<th class="gs">{% tjs "Maliyet" %}' + unit + '</th><th>{% tjs "Kâr" %}' + unit + '</th><th>{% tjs "Kâr (HAS)" %}</th><th>{% tjs "Kâr Oranı" %}</th>'
+                + '<th class="gs">{% tjs "Maliyet" %}' + unit + '</th><th>{% tjs "Kâr" %}' + unit + '</th><th>{% tjs "Kâr (HAS)" %}</th><th>{% tjs "Kâr Oranı" %}</th>' + bonusHeads
                 + '<th class="gs">{% tjs "Nakit" %}</th><th>{% tjs "Kart" %}</th><th>{% tjs "Havale" %}</th>'
                 + '<th class="gs">{% tjs "Alış" %}' + unit + '</th><th>{% tjs "İade" %}' + unit + '</th><th>{% tjs "İptal" %}</th></tr>';
         }
         return '<tr><th>{% tjs "Personel" %}</th><th>{% tjs "Satış Satırı" %}</th><th title="{% tjs "KDV hariç" %}">{% tjs "Satış" %}' + unit + '</th>'
-            + '<th>{% tjs "Maliyet" %}' + unit + '</th><th>{% tjs "Kâr" %}' + unit + '</th><th>{% tjs "Kâr Oranı" %}</th>'
+            + '<th>{% tjs "Maliyet" %}' + unit + '</th><th>{% tjs "Kâr" %}' + unit + '</th><th>{% tjs "Kâr Oranı" %}</th>' + bonusHeads
             + '<th class="gs">{% tjs "Tahsilat" %}' + unit + '</th><th></th></tr>';
     }
     function initials(name) {
@@ -524,14 +580,15 @@
     function cells(e, share) {
         var td = function (v, cls) { return '<td' + (cls ? ' class="' + cls + '"' : '') + '>' + v + '</td>'; };
         var profit = '<b>' + profitOf(e) + '</b>' + share;
+        var bonus = e.id ? td(rateCell(e), 'gs') + td(bonusCell(e)) : td('', 'gs') + td(fmtMoney(e.bonus));
         if (view === 'full') {
             var cancel = num(e.cancel_count) > 0 ? '<span class="neg" style="font-weight:700">' + fmtInt(e.cancel_count) + '</span>' : '0';
             return td(fmtInt(e.lines), 'gs') + td(fmtInt(e.sale_count)) + td(fmtMoney(e.sale)) + td(fmtHS(e.sold_hs)) + td(fmtInt(e.pieces)) + td(fmtHS(e.gram))
-                + td(fmtMoney(e.cost), 'gs') + td(profit) + td(signed(e.profit_hs, fmtHS(e.profit_hs))) + td(pct(e.margin))
+                + td(fmtMoney(e.cost), 'gs') + td(profit) + td(signed(e.profit_hs, fmtHS(e.profit_hs))) + td(pct(e.margin)) + bonus
                 + td(pay(e.payment.CASH), 'gs') + td(pay(e.payment.CREDIT_CARD)) + td(pay(e.payment.TRANSFER))
                 + td(fmtMoney(e.purchase), 'gs') + td(fmtMoney(e.returns)) + td(cancel);
         }
-        return td(fmtInt(e.sale_count)) + td(fmtMoney(e.sale)) + td(fmtMoney(e.cost)) + td(profit) + td(pct(e.margin)) + td(pay(e.collected), 'gs');
+        return td(fmtInt(e.sale_count)) + td(fmtMoney(e.sale)) + td(fmtMoney(e.cost)) + td(profit) + td(pct(e.margin)) + bonus + td(pay(e.collected), 'gs');
     }
     function renderTable(d) {
         var people = d.employees || [], body = $id('spTableBody'), foot = $id('spTableFoot');
@@ -550,7 +607,8 @@
             var share = view === 'full' ? '' : '<div class="sp-share"><span style="width:' + part + '%"></span></div>';
             return '<tr><td><div class="sp-emp"><span class="sp-avatar' + (e.id === 'unknown' ? ' unk' : '') + '">' + avatar(e) + '</span>'
                 + '<span class="sp-empname">' + esc(e.name) + '</span></div></td>' + cells(e, share)
-                + '<td><button type="button" class="sp-detail-btn" data-emp="' + esc(e.id) + '">{% tjs "Detay" %}</button></td></tr>';
+                + '<td>' + (e.id === 'unknown' || !d.can_pay || byProduct() || state.type ? '' : '<button type="button" class="sp-detail-btn sp-pay-btn" data-pay="' + esc(e.id) + '">{% tjs "Primi öde" %}</button>')
+                + '<button type="button" class="sp-detail-btn" data-emp="' + esc(e.id) + '">{% tjs "Detay" %}</button></td></tr>';
         }).join('');
         foot.innerHTML = '<tr><td>{% tjs "Toplam" %}</td>' + cells(d.summary, '') + '<td></td></tr>';
     }
@@ -594,11 +652,12 @@
             fillSelect('spCategory', '{% tjs "Tüm Kategoriler" %}', asItems(d.options.category), state.category);
             fillSelect('spProduct', '{% tjs "Tüm Ürünler" %}', asItems(d.options.product), state.product);
             renderCards(d.summary);
+            renderBonusBar(d);
             renderTable(d);
         }).catch(function (err) {
             if (mine !== seq) return;
             lastData = null;
-            $id('spKpis').innerHTML = $id('spStats').innerHTML = $id('spTableFoot').innerHTML = '';
+            $id('spKpis').innerHTML = $id('spBonusBar').innerHTML = $id('spStats').innerHTML = $id('spTableFoot').innerHTML = '';
             $id('spTableBody').innerHTML = stateRow('fa-triangle-exclamation', err.message,
                 '<div><button type="button" class="sp-retry" id="spRetry"><i class="fa-solid fa-rotate-right"></i> {% tjs "Tekrar dene" %}</button></div>', 'err');
         });
@@ -644,6 +703,121 @@
         }).catch(function (err) { if (mine === detailSeq) $id('spModalBody').innerHTML = modalState('fa-triangle-exclamation', err.message); });
     }
 
+    // ── Prim ──
+    var CSRF = '{{ csrf_token }}', payFor = null, paySeq = 0;
+    var rateText = function (v) { return num(v).toLocaleString(LOCALE, { maximumFractionDigits: 2 }); };
+    var moneySym = function (v) { return fmtMoney(v) + ' ' + esc(SYM); };
+    function rateCell(e) {
+        if (e.id === 'unknown') return '—';
+        if (!lastData.can_edit) return rateText(e.rate) + ' %';
+        var val = e.custom_rate ? rateText(e.rate) : '';
+        return '<input type="text" inputmode="decimal" class="sp-rate' + (e.custom_rate ? ' is-custom' : '') + '" data-emp="' + esc(e.id) + '" value="' + esc(val) + '" placeholder="' + esc(rateText(lastData.default_rate))
+            + '" title="{% tjs "Boş bırakılırsa mağaza oranı geçerlidir" %}" aria-label="' + esc(e.name) + ' – {% tjs "Prim Oranı" %}">';
+    }
+    function bonusCell(e) {
+        var bonus = num(e.bonus), paid = num(e.bonus_paid), text = '', cls = '';
+        // Süzgeç açıkken prim dönemin tamamı değildir; ödemeyle kıyaslanmaz.
+        if (!byProduct() && !state.type && (bonus > 0 || paid > 0)) {
+            if (paid >= bonus) { text = '{% tjs "Ödendi" %}'; cls = ' ok'; }
+            else text = paid > 0 ? '{% tjs "Kalan" %} ' + fmtMoney(bonus - paid) : '{% tjs "Ödenmedi" %}';
+        }
+        return '<b>' + fmtMoney(bonus) + '</b>' + (text ? '<span class="sp-paystate' + cls + '">' + text + '</span>' : '');
+    }
+    function renderBonusBar(d) {
+        $id('spBonusBar').innerHTML = '<i class="fa-solid fa-coins"></i><label for="spDefaultRate"><b>{% tjs "Mağaza prim oranı (%)" %}</b></label>'
+            + (d.can_edit
+                ? '<input type="text" inputmode="decimal" class="sp-rate" id="spDefaultRate" data-emp="" value="' + esc(rateText(d.default_rate)) + '"><span class="hint">{% tjs "Bir personele farklı oran vermek için tablodaki kutuya yazın. Kutuyu boşaltırsanız mağaza oranı geçerli olur." %}</span>'
+                : '<b>' + rateText(d.default_rate) + '</b>')
+            + '<span class="hint" id="spRateMsg" role="status"></span>'
+            + '<span class="total">{% tjs "Prim" %} ' + moneySym(d.summary.bonus) + (byProduct() || state.type ? '' : ' · {% tjs "Ödenen" %} ' + moneySym(d.summary.bonus_paid)) + '</span>'
+            + '<button type="button" class="sp-detail-btn" id="spPayHistory">{% tjs "Prim ödemeleri" %}</button>';
+    }
+    function post(url, fields) {
+        return fetch(url + '?' + query(), { method: 'POST', body: new URLSearchParams(fields),
+            headers: { 'X-CSRFToken': CSRF, 'X-Requested-With': 'XMLHttpRequest' } }).then(function (r) {
+            return r.json().catch(function () { return {}; }).then(function (d) {
+                if (r.ok && d.result) return d;
+                var problem = new Error(d.msg || '{% tjs "İşlem tamamlanamadı. Biraz sonra tekrar deneyin." %}');
+                problem.confirm = d.confirm;
+                throw problem;
+            });
+        });
+    }
+    root.addEventListener('change', function (ev) {
+        if (!ev.target.classList.contains('sp-rate')) return;
+        post(root.dataset.rateUrl, { employee: ev.target.dataset.emp, rate: ev.target.value }).then(load)
+            .catch(function (err) { var box = $id('spRateMsg'); box.textContent = err.message; box.style.color = 'var(--sp-red)'; });
+    });
+    function payMsg(text, cls, label, action) {
+        var box = $id('spPayMsg');
+        box.hidden = !text;
+        box.className = 'p-msg ' + (cls || '');
+        box.textContent = text || '';
+        if (!label) return;
+        var btn = document.createElement('button');
+        btn.type = 'button'; btn.textContent = label; btn.onclick = function () { btn.disabled = true; action(); };
+        box.appendChild(btn);
+    }
+    function loadPay(first) {
+        var mine = ++paySeq, stat = function (l, v) { return '<div class="m-stat"><div class="l">' + esc(l) + '</div><div class="v">' + v + '</div></div>'; };
+        return getJSON(root.dataset.paymentsUrl + '?' + query(payFor ? { employee: payFor.id } : {})).then(function (d) {
+            if (mine !== paySeq) return;
+            var s = d.state;
+            $id('spPayStats').innerHTML = s ? stat('{% tjs "Dönem kârı" %} · ' + rateText(s.rate) + ' %', moneySym(s.profit)) + stat('{% tjs "Hesaplanan prim" %}', moneySym(s.bonus))
+                + stat('{% tjs "Ödenen" %}', moneySym(s.paid)) + stat('{% tjs "Kalan" %}', moneySym(s.rest)) : '';
+            $id('spPayForm').hidden = !(s && d.accounts);
+            if (s && d.accounts) {
+                var chosen = $id('spPayAccount').value;
+                $id('spPayAmount').value = num(s.rest) > 0 ? num(s.rest).toFixed(2).replace('.', ',') : '';
+                $id('spPayAccount').innerHTML = d.accounts.map(function (a) { return '<option value="' + esc(a.id) + '">' + esc(a.name) + ' (' + moneySym(a.balance) + ')</option>'; }).join('');
+                if (!first && chosen) $id('spPayAccount').value = chosen;
+            }
+            $id('spPayBody').innerHTML = d.rows.length ? d.rows.map(function (r) {
+                return '<tr class="m-row' + (r.cancelled ? ' is-cancelled' : '') + '"><td class="l">' + esc(r.at) + '<span class="m-small">' + esc(r.by) + '</span></td><td class="l">' + esc(r.employee) + '</td><td class="l">' + esc(r.period) + '</td>'
+                    + '<td class="num">' + fmtMoney(r.profit) + '</td><td class="num">' + rateText(r.rate) + ' %</td><td class="num">' + fmtMoney(r.bonus) + '</td><td class="num"><b>' + fmtMoney(r.paid) + '</b></td>'
+                    + '<td class="l">' + esc(r.account) + '</td><td class="l">' + esc(r.note) + '</td><td class="c">'
+                    + (r.cancelled ? '<span class="pt-pill bad">{% tjs "İptal edildi" %}</span>' : d.can_pay ? '<button type="button" class="p-cancel" data-id="' + esc(r.id) + '" data-text="' + esc(r.employee + ' · ' + fmtMoney(r.paid) + ' ' + SYM) + '">{% tjs "İptal et" %}</button>' : '') + '</td></tr>';
+            }).join('') : '<tr><td colspan="10" class="sp-empty">{% tjs "Prim ödemesi yok." %}</td></tr>';
+        }).catch(function (err) { if (mine === paySeq) payMsg(err.message, 'err'); });
+    }
+    function openPay(emp) {
+        payFor = emp;
+        $id('spPayTitle').textContent = emp ? emp.name : '{% tjs "Prim ödemeleri" %}';
+        $id('spPaySub').textContent = emp ? lastData.period : '{% tjs "Mağazanın bütün prim ödemeleri" %}';
+        $id('spPayStats').innerHTML = $id('spPayBody').innerHTML = $id('spPayNote').value = '';
+        $id('spPayForm').hidden = true;
+        payMsg('');
+        $id('spPayModal').classList.add('open');
+        loadPay(true);
+    }
+    function submitPay(confirmed) {
+        var btn = $id('spPaySave');
+        if (btn.disabled) return;
+        btn.disabled = true;
+        post(root.dataset.payUrl, { employee: payFor.id, amount: $id('spPayAmount').value, account: $id('spPayAccount').value,
+            note: $id('spPayNote').value, confirmed: confirmed ? '1' : '' }).then(function (d) {
+            payMsg(d.msg, 'ok');
+            $id('spPayNote').value = '';
+            load();
+            return loadPay();
+        }).catch(function (err) {
+            if (err.confirm) payMsg(err.message, '', '{% tjs "Yine de öde" %}', function () { submitPay(true); });
+            else payMsg(err.message, 'err');
+        }).then(function () { btn.disabled = false; });
+    }
+    on('spPayForm', 'submit', function (ev) { ev.preventDefault(); submitPay(false); });
+    on('spPayBody', 'click', function (ev) {
+        var btn = ev.target.closest('.p-cancel');
+        if (btn) payMsg(btn.dataset.text + ' – {% tjs "Prim ödemesi iptal edilsin mi? Tutar kasaya geri yazılır." %}', '', '{% tjs "İptal et" %}', function () {
+            post(root.dataset.cancelUrl, { payment: btn.dataset.id }).then(function (d) { payMsg(d.msg, 'ok'); load(); return loadPay(); })
+                .catch(function (err) { payMsg(err.message, 'err'); });
+        });
+    });
+    function closePay() { $id('spPayModal').classList.remove('open'); }
+    on('spPayClose', 'click', closePay);
+    on('spPayModal', 'click', function (ev) { if (ev.target === this) closePay(); });
+    on('spBonusBar', 'click', function (ev) { if (ev.target.closest('#spPayHistory')) openPay(null); });
+
     on('spPeriods', 'click', function (ev) {
         var btn = ev.target.closest('.sp-pbtn');
         if (!btn) return;
@@ -679,7 +853,8 @@
     on('spTableBody', 'click', function (ev) {
         if (ev.target.closest('#spRetry')) { load(); return; }
         var btn = ev.target.closest('.sp-detail-btn');
-        if (btn) openDetail(btn.dataset.emp);
+        if (btn && btn.dataset.pay) openPay(lastData.employees.filter(function (e) { return e.id === btn.dataset.pay; })[0]);
+        else if (btn) openDetail(btn.dataset.emp);
     });
     on('spViews', 'click', function (ev) {
         var btn = ev.target.closest('.sp-vbtn');
@@ -692,7 +867,7 @@
     function closeModal() { $id('spModal').classList.remove('open'); }
     on('spModalClose', 'click', closeModal);
     on('spModal', 'click', function (ev) { if (ev.target === this) closeModal(); });
-    document.addEventListener('keydown', function (ev) { if (ev.key === 'Escape') closeModal(); });
+    document.addEventListener('keydown', function (ev) { if (ev.key === 'Escape') { closeModal(); closePay(); } });
     load();
 })();
 </script>

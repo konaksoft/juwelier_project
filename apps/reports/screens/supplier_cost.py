@@ -129,8 +129,8 @@ def notes_for(summary, canceled):
     if canceled:
         notes.append(_('%(count)s iptal edilmiş satır toplamlara katılmadı.') % {'count': canceled})
     if summary['unpriced']:
-        notes.append(_('%(count)s satırın alış günü para karşılığı kayıtlı değil. Bugünkü kurla hesaplamak geçmiş '
-                       'maliyeti yanlış göstereceği için boş bırakıldı.') % {'count': summary['unpriced']})
+        notes.append(_(
+            '%(count)s satırın alış günü para karşılığı kayıtlı değil. Bugünkü kur maliyeti yanlış göstereceği için boş bırakıldı.') % {'count': summary['unpriced']})
     return notes
 
 
