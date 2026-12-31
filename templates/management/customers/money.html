@@ -1,0 +1,57 @@
+{% extends 'management/base.html' %}
+{% load i18n kp_i18n %}
+{% block header %}{% include 'management/counts/_head.html' %}{% endblock header %}
+{% block body %}
+<div class="app-main flex-column flex-row-fluid px-3 px-md-5" id="kt_app_main">
+    <div class="ct-head">
+        <div><h1>{% trans "Para Emaneti ve Döviz Carisi" %}</h1><div class="ct-sub">{% trans "Müşterinin bizde duran parası ve ana para birimi dışındaki borcu ya da alacağı." %}</div></div>
+        <div class="ct-acts"><a class="btn btn-light" href="{% url 'custody:index' %}">{% trans "Ürün emanetleri" %}</a>
+            <button type="button" class="btn btn-primary" id="moneyNew"><i class="fa-solid fa-plus me-1"></i>{% trans "Yeni işlem" %}</button></div>
+    </div>
+    {% if totals %}<div class="ct-card"><div class="table-responsive"><table class="table table-row-dashed align-middle gy-2 mb-0">
+        <thead><tr class="fw-bold text-muted fs-8 text-uppercase"><th>{% trans "Para Birimi" %}</th><th class="ct-num">{% trans "Bizde emanet" %}</th><th class="ct-num">{% trans "Müşteriler borçlu" %}</th><th class="ct-num">{% trans "Müşteriler alacaklı" %}</th></tr></thead>
+        <tbody>{% for t in totals %}<tr><td class="fw-bold">{{ t.currency }}</td><td class="ct-num">{{ t.custody|floatformat:"2g" }}</td><td class="ct-num">{{ t.debt|floatformat:"2g" }}</td><td class="ct-num">{{ t.credit|floatformat:"2g" }}</td></tr>{% endfor %}</tbody>
+    </table></div></div>{% endif %}
+    <div class="ct-card">
+        <form class="d-flex flex-wrap gap-2 mb-4" method="get">
+            <input type="search" class="form-control w-auto flex-grow-1" name="q" value="{{ query }}" maxlength="100" placeholder="{% trans 'Müşteri adı veya telefon ara' %}" aria-label="{% trans 'Müşteri ara' %}">
+            <select class="form-select w-auto" name="only" onchange="this.form.submit()" aria-label="{% trans 'Tür' %}">
+                <option value="">{% trans "Emanet ve cari" %}</option><option value="custody" {% if only == 'custody' %}selected{% endif %}>{% trans "Yalnız emanet" %}</option><option value="account" {% if only == 'account' %}selected{% endif %}>{% trans "Yalnız döviz carisi" %}</option>
+            </select><button class="btn btn-light">{% trans "Ara" %}</button>
+        </form>
+        <div class="table-responsive"><table class="table table-row-dashed align-middle gy-3 mb-0">
+            <thead><tr class="fw-bold text-muted fs-8 text-uppercase"><th>{% trans "Müşteri" %}</th><th>{% trans "Telefon" %}</th><th>{% trans "Para Birimi" %}</th><th class="ct-num">{% trans "Bizde emanet" %}</th><th class="ct-num">{% trans "Döviz carisi" %}</th><th>{% trans "Son Hareket" %}</th><th></th></tr></thead>
+            <tbody>{% for row in rows %}<tr>
+                <td><a class="fw-bold text-gray-800" href="{% url 'customers:detail' row.customer.pk %}">{{ row.customer }}</a></td><td>{{ row.customer.phone|default:"–" }}</td><td>{{ row.currency }}</td>
+                <td class="ct-num">{% if row.custody %}{{ row.custody|floatformat:"2g" }}{% else %}–{% endif %}</td>
+                <td class="ct-num">{% if row.account %}{{ row.account|floatformat:"2g" }}<div class="text-muted fs-8">{% if row.account > 0 %}{% trans "Müşteri borçlu" %}{% else %}{% trans "Müşteri alacaklı" %}{% endif %}</div>{% else %}–{% endif %}</td>
+                <td>{{ row.last|date:"d.m.Y H:i" }}</td><td class="text-end"><button type="button" class="btn btn-sm btn-light-primary" data-money="{{ row.customer.pk }}" data-name="{{ row.customer }}">{% trans "Aç" %}</button></td>
+            </tr>{% empty %}<tr><td colspan="7" class="text-center text-muted py-8">{% trans "Para emaneti ya da döviz bakiyesi yok." %}</td></tr>{% endfor %}</tbody>
+        </table></div>
+    </div>
+</div>
+<div class="modal fade" id="moneyModal" tabindex="-1" aria-hidden="true"><div class="modal-dialog modal-xl modal-dialog-scrollable"><div class="modal-content">
+    <div class="modal-header py-4"><h3 class="modal-title" id="moneyTitle"></h3><button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="{% trans 'Kapat' %}"></button></div>
+    <div class="modal-body">{% include 'management/customers/_money.html' %}</div>
+</div></div></div>
+<div class="modal fade" id="moneyPick" tabindex="-1" aria-hidden="true"><div class="modal-dialog modal-dialog-centered"><div class="modal-content">
+    <div class="modal-header py-4"><h3 class="modal-title">{% trans "Müşteri seçin" %}</h3><button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="{% trans 'Kapat' %}"></button></div>
+    <div class="modal-body"><select id="moneyCustomer" class="form-select" aria-label="{% trans 'Müşteri' %}"></select></div>
+</div></div></div>
+{% endblock body %}
+{% block footer %}
+<script>
+    function openMoney(id, name) { $('#moneyTitle').text(name); kpMoneyOpen(id).then(done => done && $('#moneyModal').modal('show')); }
+    $('[data-money]').on('click', function () { openMoney(this.dataset.money, this.dataset.name); });
+    $('#moneyModal').on('hidden.bs.modal', () => { if (document.getElementById('moneyPanel').dataset.changed) location.reload(); });
+    let people;
+    $('#moneyNew').on('click', async () => {
+        $('#moneyPick').modal('show');
+        if (people) return;
+        people = await (await fetch("{% url 'customers:get-customers' %}")).json();
+        const data = people.map(c => ({id: c.id, text: [`${c.first_name || ''} ${c.last_name || ''}`.trim(), c.phone].filter(Boolean).join(' · ')}));
+        $('#moneyCustomer').select2({dropdownParent: $('#moneyPick'), width: '100%', placeholder: "{% tjs 'Müşteri adı veya telefon ara' %}", data: [{id: '', text: ''}, ...data]}).val(null).trigger('change');
+    });
+    $('#moneyCustomer').on('select2:select', event => { const chosen = event.params.data; $('#moneyPick').modal('hide'); $('#moneyCustomer').val(null).trigger('change'); openMoney(chosen.id, chosen.text); });
+</script>
+{% endblock footer %}

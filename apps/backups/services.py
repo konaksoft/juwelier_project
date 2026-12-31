@@ -38,7 +38,7 @@ from django.utils import timezone
 from apps.helpers.errors import error_text
 from apps.bracelets.models import Bracelets
 from apps.custody.models import CustomerCustodyLedger
-from apps.customers.models import CustomerFollowUp, Customers, CustomerLedger
+from apps.customers.models import CustomerFollowUp, CustomerLedger, CustomerMoney, Customers
 from apps.gold_purchases.models import GoldPurchases, ProductCategory, BarcodeTemplate
 from apps.helpers.media_access import with_random_suffix
 from apps.stock_management.models import CostAdjustment, StockSnapshot, StockLedger
@@ -417,6 +417,8 @@ class BackupService:
 
         cash_ledger_qs = CashboxLedger.objects.filter(store__in=self.store_ids)
         sections['08_ledgers'].extend(_ordered_self_ref(cash_ledger_qs))
+        # Geri alma satırı asıl satırdan sonra gelir
+        sections['08_ledgers'].extend(CustomerMoney.objects.filter(store__in=self.store_ids).order_by('created_on'))
 
         ie_ledger_qs = IncomeExpenseLedger.objects.filter(store__in=self.store_ids)
         sections['08_ledgers'].extend(_ordered_self_ref(ie_ledger_qs))
@@ -972,6 +974,7 @@ class BackupService:
 
         # ── Adım 2: Diğer Append-Only Ledger'lar ─────────────────────────────
         _delete_self_ref_safely(IncomeExpenseLedger, store__in=stores_qs)
+        CustomerMoney.objects.filter(store__in=stores_qs).delete()
         _delete_self_ref_safely(CustomerLedger, store__in=stores_qs)
         _delete_self_ref_safely(SupplierLedger, supplier__store__in=stores_qs)
         CustomerCustodyLedger.objects.filter(store__in=stores_qs).delete()
@@ -1067,7 +1070,7 @@ class BackupService:
             Users, ContactConsent, OtpCode, ProductCategory, Suppliers, BarcodeTemplate, Customers, Workshops,
             Products, ProductImage, Bracelets, GoldPurchases, StockSnapshot, StockLedger, StoreProductSetting, CostAdjustment,
             ProcessGroup, Process, Payment,
-            BankTransaction, CustomerLedger, CustomerFollowUp, SupplierLedger, CashboxLedger, IncomeExpenseLedger,
+            BankTransaction, CustomerLedger, CustomerFollowUp, CustomerMoney, SupplierLedger, CashboxLedger, IncomeExpenseLedger,
             CustomerCustodyLedger, Repairs, WholesaleReceipt,
             CustomerOrder, CustomerOrderItem, CustomerOrderDelivery, CustomerOrderPayment, CustomerOrderEvent,
             CustomerOrderProcurement,

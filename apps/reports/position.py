@@ -16,6 +16,7 @@ from django.utils.translation import gettext_lazy as _lazy
 
 from apps.banking.models import IncomeExpenseLedger
 from apps.customer_orders.models import CustomerOrderProcurement
+from apps.customers import money
 from apps.gold_purchases.models import GoldPurchases
 from apps.products.fx_rates import get_fx_rates_for_store
 from apps.stock_management.models import StockSnapshot
@@ -223,7 +224,20 @@ class StorePosition:
     def suppliers(self):
         return [row for row in supplier_balances(self.store) if row['balance']]
 
+    @cached_property
+    def customer_money(self):
+        """Müşterilerin döviz carisi ve bizde duran emanet paraları. Emanet bilançoya girmez."""
+        return money.balances(self.store)
+
     def party_lines(self):
+        for side, group, sign, name in ((ASSET, 'receivable', 1, _('Müşterilerden döviz alacağı')),
+                                        (DEBT, 'payable', -1, _('Müşterilere döviz borcu'))):
+            totals = {}
+            for row in self.customer_money:
+                if row['account'] * sign > 0:
+                    totals.setdefault(row['currency'], []).append(row['account'] * sign)
+            for code in sorted(totals):
+                yield self.line(side, group, f'customer_money_{code}', name, sum(totals[code]), code, len(totals[code]))
         for side, group, sign, name in ((ASSET, 'receivable', 1, _('Müşterilerden alacak')),
                                         (DEBT, 'payable', -1, _('Müşterilere borç'))):
             rows = [row for row in self.customers if row['money'] * sign > 0]

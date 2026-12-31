@@ -467,7 +467,8 @@ def delete_bucket_a(store):
 
     # 1. Müşteri & Tedarikçi cari defterleri (PROTECT FK kıran katman)
     try:
-        from apps.customers.models import CustomerLedger
+        from apps.customers.models import CustomerLedger, CustomerMoney
+        CustomerMoney.objects.filter(store=store).delete()
         CustomerLedger.objects.filter(store=store).delete()
     except Exception:
         pass

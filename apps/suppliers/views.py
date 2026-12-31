@@ -11,8 +11,9 @@ from django.db.models.aggregates import Max
 from django.db.models.functions import Coalesce
 from django.http import Http404, HttpResponse
 from django.http import JsonResponse
-from django.shortcuts import get_object_or_404
-from django.shortcuts import render
+from django.contrib import messages
+from django.shortcuts import get_object_or_404, redirect, render
+from django.urls import reverse
 from django.views.decorators.http import require_POST
 from django.template.loader import render_to_string
 from django.utils import timezone
@@ -25,7 +26,8 @@ from apps.activity_logs.views import write_log
 from apps.gold_purchases.models import GoldPurchases
 from apps.process import wholesale_engine
 from apps.process.models import Process
-from apps.roles.decorators import role_required
+from apps.process.wholesale_receipt import WholesaleReceipt
+from apps.roles.decorators import MENU_WHOLESALE, has_menu, menu_required, role_required
 from apps.suppliers.models import Suppliers, SupplierLedger
 from apps.suppliers.services import SupplierDeleteService, SupplierDeleteBlocked
 from apps.settings.currency import get_store_primary_currency
@@ -259,6 +261,7 @@ def suppliers_detail(request, record_id):
     ctx = {
         'title': f'{s.company_name} - Detay',
         'record': s,
+        'can_wholesale': has_menu(request.user, MENU_WHOLESALE),
         # Bakiye
         'receivable_hs': bal['receivable'],
         'payable_hs': bal['payable'],
@@ -554,6 +557,29 @@ def add_supplier(request):
         write_log(request, 'Tedarikçiler', f'Tedarikçi Firma Eklendi. ID={rec.id}'.upper())
 
     return JsonResponse({'result': True, 'supplier_id': rec.id})
+
+
+@login_required(login_url='login')
+@role_required('SUPPLIERS_SUPPLIERS_DETAIL')
+@require_POST
+def save_note(request, record_id):
+    supplier = get_object_or_404(Suppliers, id=record_id, store=request.user.store, is_deleted=False)
+    supplier.note = (request.POST.get('note') or '').strip()[:2000]
+    supplier.save(update_fields=['note'])
+    return JsonResponse({'result': True, 'note': supplier.note})
+
+
+@login_required(login_url='login')
+@menu_required(MENU_WHOLESALE)
+def last_slip(request, record_id):
+    """Tedarikçinin son tamamlanmış fişi, 80 mm yazıcı düzeninde."""
+    supplier = get_object_or_404(Suppliers, id=record_id, store=request.user.store)
+    receipt = WholesaleReceipt.objects.filter(store=request.user.store, supplier=supplier, status__in=(
+        WholesaleReceipt.Status.COMPLETED, WholesaleReceipt.Status.PARTIAL)).order_by('-created_at').first()
+    if receipt is None:
+        messages.info(request, _('Bu tedarikçiye ait tamamlanmış fiş yok.'))
+        return redirect('suppliers:detail', supplier.pk)
+    return redirect(f"{reverse('process:ws-print', args=[receipt.pk])}?w=80")
 
 
 @login_required(login_url='login')

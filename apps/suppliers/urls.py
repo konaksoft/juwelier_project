@@ -9,6 +9,8 @@ urlpatterns = [
     path('detail/<uuid:record_id>', suppliers_detail, name='detail'),
 
     path('add', add_supplier, name='add'),
+    path('note/<uuid:record_id>', save_note, name='note'),
+    path('last-slip/<uuid:record_id>', last_slip, name='last-slip'),
     path('delete', delete, name='delete'),
     path('change-status', change_status, name='change-status'),
     path('get-all', get_all, name='get-all'),

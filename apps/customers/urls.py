@@ -1,7 +1,7 @@
 from django.urls import path
 
 from apps.customers.views import *
-from apps.customers import payment_due
+from apps.customers import money, payment_due
 from apps.customers.cari_flow_views import cari_flow
 from apps.customers.listing import delete, get_all, restore
 from apps.customers.share import share
@@ -33,6 +33,10 @@ urlpatterns = [
     path('share/', share, name='share'),
     path('payment-due/', payment_due.index, name='payment-due'),
     path('payment-due/<uuid:customer_id>/', payment_due.save, name='payment-due-save'),
+    path('money/', money.index, name='money'),
+    path('money/<uuid:customer_id>/', money.state, name='money-state'),
+    path('money/<uuid:customer_id>/add/', money.add, name='money-add'),
+    path('money/<uuid:customer_id>/<uuid:row_id>/undo/', money.reverse_row, name='money-undo'),
     path('add', add_customer, name='add'),
     path('delete', delete, name='delete'),
     path('restore', restore, name='restore'),

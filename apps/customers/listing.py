@@ -13,6 +13,7 @@ from apps.accounts.models import Users
 from apps.activity_logs.views import write_log
 from apps.customer_orders.models import CustomerOrder
 from apps.customers.models import Customers
+from apps.customers.money import balances
 from apps.reports.operations import custody_lines
 from apps.roles.decorators import role_required
 
@@ -126,11 +127,13 @@ def open_matters(customers, store):
     custody = {entry.customer_id for entry in custody_lines(store) if entry.customer_id in ids}
     orders = set(CustomerOrder.objects.filter(customer__in=ids, status__in=CustomerOrder.OPEN_STATUSES)
                  .values_list('customer_id', flat=True))
+    money = {row['customer'] for row in balances(store, ids)}
     found = []
     for customer in customers:
         reasons = [text for hit, text in (
             (customer.balance_hs_db or customer.balance_eur_db, _('açık bakiye')),
-            (customer.pk in custody, _('teslim edilmemiş emanet')), (customer.pk in orders, _('açık sipariş'))) if hit]
+            (customer.pk in custody, _('teslim edilmemiş emanet')), (customer.pk in orders, _('açık sipariş')),
+            (customer.pk in money, _('para emaneti ya da döviz bakiyesi'))) if hit]
         if reasons:
             found.append(f"{customer}: {', '.join(reasons)}")
     return found

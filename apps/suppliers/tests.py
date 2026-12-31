@@ -152,3 +152,20 @@ class SupplierListFilterTests(TestCase):
             with self.subTest(params):
                 self.assertEqual(self._names(**params), names)
         self.assertContains(self.client.get(reverse('suppliers:index')), 'spFilterBar')
+
+    def test_note_and_last_slip(self):
+        from django.utils import timezone
+        from apps.process.wholesale_receipt import WholesaleReceipt
+        self.client.force_login(self.user)
+        supplier = Suppliers.objects.get(company_name='Borc')
+        self.client.post(reverse('suppliers:note', args=[supplier.pk]), {'note': ' Cuma gelir '})
+        self.assertContains(self.client.get(reverse('suppliers:detail', args=[supplier.pk])), '>Cuma gelir</textarea>')
+        slip = reverse('suppliers:last-slip', args=[supplier.pk])
+        self.assertRedirects(self.client.get(slip), reverse('suppliers:detail', args=[supplier.pk]))
+        for number, status in (('T1', 'COMPLETED'), ('T2', 'DRAFT')):
+            receipt = WholesaleReceipt.objects.create(store=self.store_a, supplier=supplier, process_no=number, status=status,
+                                                      created_at=timezone.now())
+            first = receipt if number == 'T1' else first
+        self.assertRedirects(self.client.get(slip), reverse('process:ws-print', args=[first.pk]) + '?w=80')
+        Suppliers.objects.filter(pk=supplier.pk).update(store=self.store_b)
+        self.assertEqual(self.client.post(reverse('suppliers:note', args=[supplier.pk]), {'note': 'x'}).status_code, 404)

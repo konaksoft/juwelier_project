@@ -110,6 +110,8 @@ class Suppliers(models.Model):
     post_code = models.CharField(max_length=10, blank=True, null=True, verbose_name=_lazy("Posta Kodu"))
     company_address = models.TextField(blank=True, null=True, verbose_name=_lazy("Açık Adres (Cadde, Sokak, Kapı No)"))
 
+    note = models.TextField(_lazy("Not"), max_length=2000, blank=True, default='')
+
     # --- Hesap Türü (Tedarikçi / Çantacı) ---
     account_type = models.CharField(
         max_length=20,

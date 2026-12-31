@@ -15,7 +15,7 @@ from apps.accounts.models import *
 from apps.activity_logs.views import write_log
 from apps.customers.models import Customers, CustomerLedger
 from apps.helpers.attempts import VERIFY_LIMIT, VERIFY_LIMIT_MESSAGE, clear_attempts, try_attempt
-from apps.customers import payment_due
+from apps.customers import money, payment_due
 from apps.customers.listing import staff_options
 from apps.process.models import Process, Payment
 from apps.process.views import generate_process_no as next_process_no
@@ -633,6 +633,7 @@ def customer_detail_view(request, customer_id):
         'base_currency': get_store_primary_currency(request.user.store),
         'base_currency_symbol': get_store_primary_currency_symbol(request.user.store),
         'staff': staff_options(request.user.store),
+        **money.panel_context(request.user.store),
         'due': payment_due.summary(customer, request.user.store) if payment_due.is_enabled(request.user.store) else None,
     }
     write_log(request, 'Müşteriler', f'Müşteri Detayları Görüntülendi. ID= {customer.id}')

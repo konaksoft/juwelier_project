@@ -1913,5 +1913,6 @@
             await refresh(false);
         });
         if (query.get('receipt')) openDetail(query.get('receipt'));
+        else if (Object.hasOwn(OPS, query.get('op')) && current()) openWorkspace(query.get('op'));
     }());
 }());

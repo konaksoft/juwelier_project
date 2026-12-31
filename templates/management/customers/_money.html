@@ -1,0 +1,89 @@
+{# Müşterinin para emaneti ve döviz carisi. customer_id boşsa pencere içinde, müşteri düğmeyle seçilir. #}
+{% load i18n kp_i18n %}
+<div id="moneyPanel" data-customer="{{ customer_id|default:'' }}">
+    <div class="row g-3 mb-4" id="moneyBalances"></div>
+    <form class="border rounded p-4 mb-4" id="moneyForm">
+        {% csrf_token %}
+        <div class="row g-3 align-items-end">
+            <div class="col-12 col-md-4"><label class="form-label" for="moneyKind">{% trans "İşlem" %}</label>
+                <select class="form-select" id="moneyKind" name="kind">{% for value, label in money_kinds %}<option value="{{ value }}">{{ label }}</option>{% endfor %}</select></div>
+            <div class="col-6 col-md-2"><label class="form-label" for="moneyCurrency">{% trans "Para Birimi" %}</label>
+                <select class="form-select" id="moneyCurrency" name="currency">{% for code in money_currencies %}<option>{{ code }}</option>{% endfor %}</select></div>
+            <div class="col-6 col-md-2"><label class="form-label" for="moneyAmount">{% trans "Tutar" %}</label>
+                <input class="form-control" id="moneyAmount" name="amount" inputmode="decimal" autocomplete="off" required></div>
+            <div class="col-12 col-md-4" id="moneyAccountBox"><label class="form-label" for="moneyAccount">{% trans "Kasa" %}</label>
+                <select class="form-select" id="moneyAccount" name="account"><option value="">{% trans "Kasa seçin" %}</option>{% for a in money_accounts %}<option value="{{ a.pk }}" data-currency="{{ a.currency }}">{{ a.name }} ({{ a.currency }})</option>{% endfor %}</select></div>
+            <div class="col-12 col-md-8"><label class="form-label" for="moneyNote">{% trans "Not" %}</label><input class="form-control" id="moneyNote" name="note" maxlength="200"></div>
+            <div class="col-12 col-md-4"><button type="submit" class="btn btn-primary w-100">{% trans "Kaydet" %}</button></div>
+        </div>
+        <div class="text-muted fs-7 mt-3" id="moneyHint"></div>
+    </form>
+    <div class="table-responsive"><table class="table table-row-dashed align-middle gy-2 fs-7 mb-0">
+        <thead><tr class="fw-bold text-muted text-uppercase"><th>{% trans "Tarih" %}</th><th>{% trans "İşlem" %}</th><th class="text-end">{% trans "Tutar" %}</th><th>{% trans "Kasa" %}</th><th>{% trans "Not" %}</th><th>{% trans "Personel" %}</th><th></th></tr></thead>
+        <tbody id="moneyRows"></tbody></table></div>
+</div>
+<script>
+(function () {
+    const panel = document.getElementById('moneyPanel'), form = document.getElementById('moneyForm'), primary = '{{ money_primary }}';
+    const base = "{% url 'customers:money-state' '00000000-0000-0000-0000-000000000000' %}";
+    const number = new Intl.NumberFormat(document.documentElement.lang || 'de', {minimumFractionDigits: 2, maximumFractionDigits: 2});
+    const hints = {CUSTODY_IN: "{% tjs 'Para müşterinindir; kasaya ve bilançoya girmez.' %}", CUSTODY_OUT: "{% tjs 'Emanet para müşteriye geri verilir.' %}",
+        CUSTODY_CASH: "{% tjs 'Emanet para seçilen kasaya girer, müşteri aynı tutarda alacaklı olur.' %}", LEND: "{% tjs 'Para kasadan çıkar, müşteri borçlanır.' %}",
+        COLLECT: "{% tjs 'Para kasaya girer, müşterinin borcu azalır.' %}", DEBT: "{% tjs 'Kasa değişmez; yalnız müşterinin borcu artar.' %}", CREDIT: "{% tjs 'Kasa değişmez; yalnız müşterinin alacağı artar.' %}"};
+    const cash = ['CUSTODY_CASH', 'LEND', 'COLLECT'], own = ['LEND', 'COLLECT', 'DEBT', 'CREDIT'];
+    let key = crypto.randomUUID();
+    const url = () => base.replace('00000000-0000-0000-0000-000000000000', panel.dataset.customer);
+    function adapt() {
+        const kind = form.kind.value;
+        document.getElementById('moneyHint').textContent = hints[kind];
+        document.getElementById('moneyAccountBox').hidden = !cash.includes(kind);
+        [...form.currency.options].forEach(option => { option.disabled = option.hidden = own.includes(kind) && option.value === primary; });
+        if (form.currency.selectedOptions[0]?.disabled) form.currency.value = [...form.currency.options].find(option => !option.disabled).value;
+        const fits = [...form.account.options].filter(option => {
+            option.hidden = option.disabled = !!option.value && ![form.currency.value, 'FX'].includes(option.dataset.currency);
+            return option.value && !option.hidden;
+        });
+        if (form.account.selectedOptions[0]?.disabled || !form.account.value) form.account.value = fits.length === 1 ? fits[0].value : '';
+    }
+    function show(data) {
+        document.getElementById('moneyBalances').innerHTML = data.balances.map(line => {
+            const account = Number(line.account), custody = Number(line.custody), card = (label, value) => `<div class="col-6 col-lg-3"><div class="border rounded p-3 h-100"><div class="text-muted fs-8">${label}</div><div class="fw-bold fs-5">${number.format(value)} ${kpEscape(line.currency)}</div></div></div>`;
+            return (custody ? card("{% tjs 'Bizde emanet' %}", custody) : '') + (account ? card(account > 0 ? "{% tjs 'Müşteri borçlu' %}" : "{% tjs 'Müşteri alacaklı' %}", Math.abs(account)) : '');
+        }).join('') || `<div class="col-12 text-muted">{% tjs 'Para emaneti ya da döviz bakiyesi yok.' %}</div>`;
+        document.getElementById('moneyRows').innerHTML = data.rows.map(row => `<tr class="${row.undone || row.reversal ? 'text-muted' : ''}"><td class="text-nowrap">${row.at}</td>
+            <td>${kpEscape(row.kind)}${row.reversal ? ` <span class="badge badge-light-warning">{% tjs 'Geri alma' %}</span>` : row.undone ? ` <span class="badge badge-light">{% tjs 'Geri alındı' %}</span>` : ''}<div class="text-muted fs-8">${row.no}</div></td>
+            <td class="text-end text-nowrap fw-bold">${number.format(row.amount)} ${kpEscape(row.currency)}</td><td>${kpEscape(row.cash || '–')}</td><td>${kpEscape(row.note)}</td><td>${kpEscape(row.who)}</td>
+            <td class="text-end">${row.undone || row.reversal ? '' : `<button type="button" class="btn btn-sm btn-light-danger" data-undo="${row.id}">{% tjs 'Geri al' %}</button>`}</td></tr>`).join('')
+            || `<tr><td colspan="7" class="text-center text-muted py-6">{% tjs 'Kayıt yok.' %}</td></tr>`;
+    }
+    async function send(address, body) {
+        const response = await fetch(address, {method: body ? 'POST' : 'GET', body, headers: {'X-Requested-With': 'XMLHttpRequest'}});
+        const data = await response.json().catch(() => ({}));
+        if (data.result) { show(data); return true; }
+        Swal.fire("{% tjs 'Hata' %}", data.error_msg || "{% tjs 'İşlem yapılamadı.' %}", 'error');
+    }
+    form.addEventListener('change', adapt);
+    form.addEventListener('submit', async event => {
+        event.preventDefault();
+        const body = new FormData(form), button = form.querySelector('[type=submit]');
+        body.append('key', key);
+        button.disabled = true;
+        try { if (await send(url() + 'add/', body)) { key = crypto.randomUUID(); form.amount.value = form.note.value = ''; panel.dataset.changed = '1'; } } finally { button.disabled = false; }
+    });
+    document.getElementById('moneyRows').addEventListener('click', event => {
+        const button = event.target.closest('[data-undo]');
+        if (!button) return;
+        Swal.fire({title: "{% tjs 'İşlem geri alınsın mı?' %}", text: "{% tjs 'Karşı kayıt yazılır; kasa ve cari eski hâline döner.' %}", icon: 'warning', input: 'text', inputPlaceholder: "{% tjs 'Neden (isteğe bağlı)' %}",
+            showCancelButton: true, confirmButtonText: "{% tjs 'Geri al' %}", cancelButtonText: "{% tjs 'Vazgeç' %}"}).then(answer => {
+            if (!answer.isConfirmed && answer.value === undefined || answer.dismiss) return;
+            const body = new FormData();
+            body.append('csrfmiddlewaretoken', form.csrfmiddlewaretoken.value);
+            body.append('reason', answer.value || '');
+            panel.dataset.changed = '1';
+            send(`${url()}${button.dataset.undo}/undo/`, body);
+        });
+    });
+    window.kpMoneyOpen = customer => { panel.dataset.customer = customer; key = crypto.randomUUID(); adapt(); return send(url()); };
+    adapt();
+})();
+</script>

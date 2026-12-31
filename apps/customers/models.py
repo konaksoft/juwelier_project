@@ -548,3 +548,41 @@ class CustomerFollowUp(models.Model):
         db_table = 'CustomerFollowUp'
         ordering = ['-created_on']
         indexes = [models.Index(fields=['customer', '-created_on'], name='cust_follow_up_idx')]
+
+
+class CustomerMoney(models.Model):
+    """Para emaneti ve döviz carisi defteri. Satır değişmez; geri alma karşı satır yazar (apps/customers/money.py)."""
+
+    class Kind(models.TextChoices):
+        CUSTODY_IN = 'CUSTODY_IN', _lazy('Para emaneti aldık')
+        CUSTODY_OUT = 'CUSTODY_OUT', _lazy('Para emanetini geri verdik')
+        CUSTODY_CASH = 'CUSTODY_CASH', _lazy('Emaneti kasaya aktardık')
+        LEND = 'LEND', _lazy('Kasadan döviz verdik')
+        COLLECT = 'COLLECT', _lazy('Kasaya döviz aldık')
+        DEBT = 'DEBT', _lazy('Döviz borcu yaz')
+        CREDIT = 'CREDIT', _lazy('Döviz alacağı yaz')
+
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    store = models.ForeignKey('stores.Stores', on_delete=models.CASCADE, related_name='+')
+    customer = models.ForeignKey(Customers, on_delete=models.CASCADE, related_name='money_entries')
+    kind = models.CharField(max_length=12, choices=Kind.choices)
+    currency = models.CharField(max_length=3)
+    amount = models.DecimalField(max_digits=14, decimal_places=2)
+    # Bizde duran emanetteki değişim ve döviz carisindeki değişim (artı: müşteri borçlanır).
+    custody_change = models.DecimalField(max_digits=14, decimal_places=2, default=0)
+    account_change = models.DecimalField(max_digits=14, decimal_places=2, default=0)
+    process_no = models.CharField(max_length=20)
+    note = models.CharField(max_length=200, blank=True, default='')
+    cash_entry = models.OneToOneField('banking.CashboxLedger', on_delete=models.SET_NULL, null=True, blank=True, related_name='+')
+    ledger_entry = models.OneToOneField(CustomerLedger, on_delete=models.SET_NULL, null=True, blank=True, related_name='+')
+    reversal_of = models.OneToOneField('self', on_delete=models.CASCADE, null=True, blank=True, related_name='+')
+    # Aynı isteğin tekrarı ikinci kayıt açmaz.
+    request_key = models.CharField(max_length=64, null=True, blank=True)
+    created_by = models.ForeignKey('accounts.Users', on_delete=models.SET_NULL, null=True, blank=True, related_name='+')
+    created_on = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        db_table = 'CustomerMoney'
+        ordering = ['-created_on']
+        indexes = [models.Index(fields=['store', 'customer', 'currency'], name='cust_money_idx')]
+        constraints = [models.UniqueConstraint(fields=['store', 'request_key'], name='uq_cust_money_request')]

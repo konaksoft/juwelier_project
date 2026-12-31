@@ -966,6 +966,11 @@
             </div>
 
             <div class="sd-actions">
+                {% if can_wholesale %}
+                <a class="sd-btn" href="{% url 'transactions-board:wholesale-index' %}?supplier={{ record.pk }}&amp;op=mal-aldik"><i class="fa-solid fa-circle-arrow-down"></i> {% trans "Yeni Alış" %}</a>
+                <a class="sd-btn" href="{% url 'transactions-board:wholesale-index' %}?supplier={{ record.pk }}&amp;op=nakit-doviz"><i class="fa-solid fa-coins"></i> {% trans "Ödeme / Tahsilat" %}</a>
+                <a class="sd-btn" href="{% url 'suppliers:last-slip' record.pk %}" target="_blank" title="{% trans "Son fişi 80 mm yazıcı için aç" %}"><i class="fa-solid fa-receipt"></i> {% trans "Son Fiş" %}</a>
+                {% endif %}
                 <!-- FAZ 52 — Açılış Carisi Gir (tek seferlik aksiyon) -->
                 <button type="button"
                         id="openingBalanceBtn"
@@ -1230,6 +1235,28 @@
                                 </div>
                             </div>
                         </div>
+
+                        <form class="analitik-contact-row align-items-start" id="supplierNote" action="{% url 'suppliers:note' record.pk %}" method="post">
+                            {% csrf_token %}
+                            <div class="analitik-contact-icon"><i class="bi bi-journal-text"></i></div>
+                            <div class="flex-grow-1">
+                                <label class="analitik-contact-label" for="supplierNoteText">{% trans "Not" %}</label>
+                                <textarea class="form-control form-control-sm" id="supplierNoteText" name="note" rows="2" maxlength="2000" placeholder="{% trans "Bu tedarikçi için kendinize not yazın" %}">{{ record.note }}</textarea>
+                                <button type="submit" class="btn btn-sm btn-light mt-2" hidden>{% trans "Kaydet" %}</button>
+                            </div>
+                        </form>
+                        <script>
+                            (function () {
+                                const form = document.getElementById('supplierNote'), button = form.querySelector('button');
+                                form.note.addEventListener('input', () => { button.hidden = false; });
+                                form.addEventListener('submit', async event => {
+                                    event.preventDefault();
+                                    const response = await fetch(form.action, {method: 'POST', body: new FormData(form), headers: {'X-Requested-With': 'XMLHttpRequest'}});
+                                    if (response.ok) button.hidden = true;
+                                    else Swal.fire("{% tjs 'Hata' %}", "{% tjs 'Not kaydedilemedi.' %}", 'error');
+                                });
+                            })();
+                        </script>
                     </div>
 
                 </div>
@@ -1344,6 +1371,9 @@
                             <i class="fa-solid fa-list"></i> {% trans "İşlem Geçmişi" %}
                         </a>
                     </li>
+                    {% if can_wholesale %}<li class="nav-item">
+                        <a class="nav-link" data-bs-toggle="tab" href="#tab_slips"><i class="fa-solid fa-receipt"></i> {% trans "Fişler" %}</a>
+                    </li>{% endif %}
                     <li class="nav-item">
                         <a class="nav-link" data-bs-toggle="tab" href="#tab_products">
                             <i class="fa-solid fa-chart-pie"></i> {% trans "Ürün Analizi" %}
@@ -1474,6 +1504,7 @@
                     </div>
                 </div>
 
+                {% if can_wholesale %}<div class="tab-pane fade" id="tab_slips">{% include 'management/suppliers/_slips.html' %}</div>{% endif %}
                 <div class="tab-pane fade" id="tab_products">
                     <div class="row">
                         <div class="col-lg-8">
