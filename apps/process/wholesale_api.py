@@ -444,6 +444,18 @@ def _profit(p, draft):
     return {'amount': _num(engine.quant(value, unit)), 'unit': unit, 'estimate': draft}
 
 
+def _bindings(receipt):
+    """Bağlama geçmişi, eskiden yeniye. Satırın son kaydı geçerlidir; öncekiler düzeltilmiş sayılır."""
+    rows = receipt.meta.get('bindings') or []
+    last, count, result = {row['line']: i for i, row in enumerate(rows)}, {}, []
+    for i, row in enumerate(rows):
+        count[row['line']] = number = count.get(row['line'], 0) + 1
+        at = timezone.localtime(datetime.fromisoformat(row['at']))
+        result.append({**row, 'at': f'{at:%d.%m.%Y %H:%M}', 'number': number,
+                       'state': 'cleared' if not row.get('currency') else 'active' if last[row['line']] == i else 'replaced'})
+    return result
+
+
 def _detail(receipt, user=None):
     draft = receipt.status == Status.DRAFT
     rows = engine.draft_rows(receipt) if draft else engine.receipt_rows(receipt).filter(supplier__isnull=False)
@@ -454,7 +466,7 @@ def _detail(receipt, user=None):
             line['profit'] = _profit(p, draft)
     data = {**_brief(receipt), 'lines': lines, 'meta': receipt.meta, 'group': _group(receipt, lines),
             'phone': (receipt.supplier.phone or '') if receipt.supplier else '', 'code': _code(receipt.supplier),
-            'cancel_reason': receipt.cancel_reason,
+            'cancel_reason': receipt.cancel_reason, 'bindings': _bindings(receipt),
             'canceled_at': timezone.localtime(receipt.canceled_at).strftime('%d.%m.%Y %H:%M') if receipt.canceled_at else ''}
     if draft:
         data['effect'] = _nums(engine.effects(engine.draft_rows(receipt)))

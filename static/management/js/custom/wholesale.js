@@ -804,6 +804,11 @@
             : r.meta.exchange ? table([[_('Çevrilen'), ''], [_('Karşılığı'), 'r'], [_('Kur'), 'r']], `<tr><td>${esc(text(r.meta.exchange.from_amount, r.meta.exchange.from))}</td><td class="r">${esc(text(r.meta.exchange.to_amount, r.meta.exchange.to))}</td><td class="r">${fmt(r.meta.exchange.rate)}</td></tr>`) : '');
         show('wtdStockSec', goods.length);
         html('wtdStock', table([[_('Ürün'), ''], [_('Değişim'), 'r'], [_('Birim'), '']], goods.map(l => { const [q, u] = quantityOf(l); return `<tr><td>${esc(l.name)}</td><td class="r"><span class="wtd-chg ${l.out ? 'is-out' : 'is-in'}">${stockSign(l)}${esc(q)}</span></td><td>${esc(u)}</td></tr>`; }).join('')));
+        const states = {active: _('Geçerli'), replaced: _('Düzeltildi'), cleared: _('Çözüldü')};
+        show('wtdBindSec', r.bindings.length);
+        html('wtdBind', r.bindings.length ? table([[_('Ürün'), ''], [_('Durum'), ''], [_('Bağlanan HAS'), 'r'], [_('Kur'), 'r'], [_('Tutar'), 'r']], r.bindings.map(b => `<tr style="${b.state === 'active' ? '' : 'opacity:.65'}">
+            <td>${esc(b.name)}<div style="opacity:.7;font-size:.85em">${esc(b.at)} · ${esc(b.by)}</div></td><td>${esc(states[b.state])}<div style="opacity:.7;font-size:.85em">Rev. ${b.number}</div></td>
+            <td class="r">${b.currency ? fmt(b.hs, 'HS') : '—'}</td><td class="r">${b.currency ? fmt(b.rate) : '—'}</td><td class="r strong">${b.currency ? esc(text(b.amount, b.currency)) : '—'}</td></tr>`).join('')) : '');
         const note = [r.note, r.cancel_reason && `${_('İptal Sebebi')}: ${r.cancel_reason}`].filter(Boolean).join(' · ');
         show('wtdNoteBox', note);
         label('wtdNote', note);

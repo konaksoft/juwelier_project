@@ -8,6 +8,7 @@ from apps.banking.models import BankAccount
 from apps.definitions.categories.models import Categories
 from apps.process import wholesale_engine as eng
 from apps.process.models import Payment, Process, WholesaleReceipt
+from apps.process.wholesale_api import _bindings
 from apps.products.models import Products
 from apps.stock_management.models import StockSnapshot
 from apps.stores.testing import TwoStoreTestCase
@@ -284,6 +285,10 @@ class EngineTests(WholesaleTestCase):
         eng.bind_receipt(receipt.pk, user=self.user, data={'clear': True})
         line.refresh_from_db()
         self.assertIsNone(line.bound_currency)
+        eng.bind_receipt(receipt.pk, user=self.user, data={'clear': True})  # değişmeyen bağlama yazılmaz
+        receipt.refresh_from_db()
+        self.assertEqual([(b['number'], b['state'], b.get('amount')) for b in _bindings(receipt)],
+                         [(1, 'replaced', '1000.00'), (2, 'replaced', '7700.00'), (3, 'cleared', None)])
         with self.assertRaises(ValidationError):
             eng.bind_receipt(receipt.pk, user=self.admin, data={'clear': True})
 

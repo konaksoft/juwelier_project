@@ -831,12 +831,14 @@ def opening(*, user, supplier, data):
     return _finish(receipt, supplier, before, rates(user.store))
 
 
+@transaction.atomic
 def bind_line(line_id, *, user, data):
     """Ürün karşılığı bağlama: has satırının para karşılığı ve kuru, bilgi olarak saklanır."""
     line = Process.objects.filter(pk=line_id, store=user.store, process_type='WHOLESALE',
                                   product__isnull=False, price_hs__gt=0, is_deleted=False).first()
     if line is None:
         raise ValidationError(_('Has değeri olan satır bulunamadı.'))
+    before = (line.bound_currency, line.bound_rate, line.bound_amount)
     if data.get('clear'):
         line.bound_currency = line.bound_rate = line.bound_amount = None
     else:
@@ -850,7 +852,24 @@ def bind_line(line_id, *, user, data):
             raise ValidationError(_('Bağlanan HAS, satırın hasını aşamaz.'))
         line.bound_amount = quant(part * line.bound_rate, line.bound_currency)
     line.save(update_fields=['bound_currency', 'bound_rate', 'bound_amount'])
+    if before != (line.bound_currency, line.bound_rate, line.bound_amount):
+        _log_binding(line, user)
     return line
+
+
+def _log_binding(line, user):
+    """Her bağlama, düzeltme ve çözme fişte sırayla kalır; eski kur ve tutar kaybolmaz."""
+    receipt = WholesaleReceipt.objects.select_for_update().filter(
+        store_id=line.store_id, process_no=line.process_no).first()
+    if receipt is None:
+        return
+    entry = {'line': str(line.pk), 'name': line.product.name, 'at': timezone.now().isoformat(),
+             'by': user.get_full_name() or user.username}
+    if line.bound_currency:
+        entry.update(currency=line.bound_currency, rate=str(line.bound_rate), amount=str(line.bound_amount),
+                     hs=str(quant(line.bound_amount / line.bound_rate, 'HS')))
+    receipt.meta = {**receipt.meta, 'bindings': [*receipt.meta.get('bindings', []), entry]}
+    receipt.save(update_fields=['meta'])
 
 
 @transaction.atomic
