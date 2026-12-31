@@ -588,6 +588,13 @@
     const storyEmpty = text => `<div class="kp-story-empty">${text}</div>`;
     const tone = value => Number(value) > 0 ? 'text-success' : (Number(value) < 0 ? 'text-warning' : '');
 
+    const profitRows = p => storyRow('{% tjs "Gelir (KDV hariç)" %}', money(p.revenue, CFG.primary)) + storyRow('{% tjs "Maliyet" %}', money(p.cost, CFG.primary))
+        + storyRow('{% tjs "Kâr" %}', money(p.gross, CFG.primary), Number(p.gross) < 0 ? 'text-danger' : 'text-success') + (p.margin ? storyRow('{% tjs "Marj" %}', `${kpFmtNum(p.margin)} %`) : '');
+    // Tek ürünlü siparişte ürünün kendi kutusu yeter
+    const orderProfit = o => !o.profit || o.items.length < 2 ? '' : `<div class="fw-bold fs-6 mt-3 mb-2">{% tjs "Sipariş Kâr Özeti" %}</div><div class="kp-story-item">`
+        + (o.profit.done ? storyBox('{% tjs "Gerçekleşen Kâr" %}', 'fa-chart-line', profitRows(o.profit.done)) : '') + (o.profit.expected ? storyBox('{% tjs "Tahmini Kâr" %}', 'fa-chart-line', profitRows(o.profit.expected)) : '')
+        + (o.profit.missing ? storyBox('{% tjs "Hesaba katılmayanlar" %}', 'fa-circle-info', storyRow('{% tjs "Maliyeti henüz bilinmeyen ürün" %}', o.profit.missing)) : '') + '</div>';
+
     function storyHtml(o) {
         const general = storyBox('{% tjs "Genel" %}', 'fa-circle-info', storyRow('{% tjs "Sipariş No" %}', esc(o.order_no)) + storyRow('{% tjs "Müşteri" %}', esc(o.customer))
             + storyRow('{% tjs "Kaynak" %}', `<span class="badge badge-light-primary">${o.retail ? '{% tjs "Perakende" %}' : '{% tjs "Sipariş Ekranı" %}'}</span>`)
@@ -603,7 +610,7 @@
                 <td class="text-end">${canReverse ? `<button type="button" class="btn btn-sm btn-light-danger py-1" data-do="reverse" data-payment="${p.id}">{% tjs "İptal et" %}</button>` : ''}</td></tr>`;
         }).join('');
         const events = [...o.events].reverse().map(e => `<div class="kp-story-event"><time>${esc(e.at.replace(/\.\d{4}/, ''))}</time><span><b>${esc(e.action)}</b> <small>${esc([e.detail, e.user].filter(Boolean).join(' · '))}</small></span></div>`).join('');
-        return `${items}<div class="kp-story-item">
+        return `${items}${orderProfit(o)}<div class="kp-story-item">
             ${storyBox('{% tjs "Para Hareketleri" %}', 'fa-cash-register', payments ? `<div class="table-responsive co-frame-table"><table><tbody>${payments}</tbody></table></div>` : storyEmpty('{% tjs "Henüz para hareketi yok." %}'), true)}
             ${storyBox('{% tjs "Olay Geçmişi" %}', 'fa-clock-rotate-left', events, true)}</div>`;
     }
@@ -642,8 +649,7 @@
         html += storyBox('{% tjs "Teslimat" %}', 'fa-hand-holding-heart', delivery);
         if (i.profit) {
             const p = i.profit;
-            html += storyBox('{% tjs "Kârlılık" %}', 'fa-chart-line', p.known ? storyRow('{% tjs "Gelir (KDV hariç)" %}', money(p.revenue, CFG.primary)) + storyRow('{% tjs "Maliyet" %}', money(p.cost, CFG.primary))
-                + storyRow('{% tjs "Kâr" %}', money(p.gross, CFG.primary), Number(p.gross) < 0 ? 'text-danger' : 'text-success') + (p.margin ? storyRow('{% tjs "Marj" %}', `%${kpFmtNum(p.margin)}`) : '') : storyEmpty('{% tjs "Ürünün maliyeti bilinmiyor." %}'));
+            html += storyBox(p.estimated ? '{% tjs "Tahmini Kâr" %}' : '{% tjs "Kârlılık" %}', 'fa-chart-line', p.known ? profitRows(p) + (p.estimated ? storyEmpty('{% tjs "Tedarikçiden alış tutarına göre; teslimde kesinleşir." %}') : '') : storyEmpty('{% tjs "Ürünün maliyeti bilinmiyor." %}'));
         }
         return html;
     }

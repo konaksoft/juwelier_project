@@ -697,6 +697,10 @@
                                 <a class="nav-link" data-bs-toggle="tab"
                                    href="#payments"><i class="fa-solid fa-money-bill-wave"></i>{% trans "Ödemeler" %}</a>
                             </li>
+                            <li class="nav-item">
+                                <a class="nav-link" data-bs-toggle="tab" id="ordersTabLink"
+                                   href="#customer_orders"><i class="fa-solid fa-bag-shopping"></i>{% trans "Siparişler" %}</a>
+                            </li>
                         </ul>
                     </div>
 
@@ -1232,6 +1236,9 @@
                             </div>
                         </div>
 
+                        <div class="tab-pane fade" id="customer_orders" role="tabpanel">
+                            {% include "management/customers/_orders.html" %}
+                        </div>
                         <div class="tab-pane fade" id="repairs" role="tabpanel">
                             <div class="card mb-5 mb-xl-10">
                                 <div class="card-header cursor-pointer">
@@ -5363,6 +5370,8 @@
                 : '<span class="cf-due is-credit">' + txt + '</span><span class="cf-due-sub">{% tjs "Müşteri alacaklı" %}</span>';
         }
 
+        var URL_SLIP = "{% url 'customers:collection-receipt' customer.id %}";
+
         function dateHtml(r) {
             var d = r.date ? new Date(r.date) : null;
             var d1 = d ? d.toLocaleDateString('tr-TR') : '-';
@@ -5372,6 +5381,10 @@
                     ? '<span class="cf-pno js-open-process-modal" data-process-no="' + esc(r.process_no) + '" title="{% tjs "Fişi görüntüle" %}">' + esc(r.process_no) + '</span>'
                     : '<span class="cf-pno is-plain">' + esc(r.process_no) + '</span>')
                 : '';
+            // Tahsilat ve ödeme satırının fişi: yalnız yazdırır, kayıt oluşturmaz
+            if (r.cat === 'payment' && r.process_no && (r.kind.indexOf('COLLECTION') === 0 || r.pay_type)) {
+                pno += ' <a class="cf-slip" target="_blank" rel="noopener" href="' + URL_SLIP + '?process_no=' + encodeURIComponent(r.process_no) + '" title="{% tjs "Makbuz yazdır" %}" aria-label="{% tjs "Makbuz yazdır" %}"><i class="fa-solid fa-receipt"></i></a>';
+            }
             return '<div class="cf-d1">' + esc(d1) + ' <span class="cf-d2">' + esc(d2) + '</span></div>' + pno;
         }
 

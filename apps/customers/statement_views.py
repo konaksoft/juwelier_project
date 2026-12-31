@@ -4,7 +4,8 @@ from decimal import Decimal, InvalidOperation
 
 from django.contrib.auth.decorators import login_required
 from django.core.exceptions import ValidationError
-from django.http import JsonResponse
+from django.db.models import Q
+from django.http import Http404, JsonResponse
 from django.shortcuts import get_object_or_404, render
 from django.utils import timezone
 from django.utils.dateparse import parse_date
@@ -13,10 +14,11 @@ from django.views.decorators.http import require_GET, require_POST
 
 from apps.activity_logs.views import write_log
 from apps.customers.cari_flow_views import build_flow
-from apps.customers.models import Customers
+from apps.customers.models import CustomerLedger, Customers
 from apps.customers.services import customer_virman, extract_audit_context
 from apps.customers.services.exceptions import LedgerError
 from apps.roles.decorators import role_required
+from apps.settings.currency import get_store_primary_currency_symbol
 from apps.settings.language import in_store_language
 
 D0 = Decimal('0')
@@ -132,3 +134,40 @@ def virman_create(request, customer_id):
         write_log(request, 'Cari', f"Virman {result['process_no']}: {source} → {target}, "
                                    f"{result['amount']} HS")
     return JsonResponse({'result': True, 'data': result})
+
+
+@login_required
+@role_required('CUSTOMERS_CUSTOMER_DETAIL_VIEW')
+@require_GET
+@in_store_language
+def collection_receipt(request, customer_id):
+    """Tahsilat ya da müşteriye ödeme makbuzu (58/80 mm). Var olan cari satırları gösterir, kayıt oluşturmaz."""
+    store = request.user.store
+    customer = get_object_or_404(Customers, pk=customer_id, store=store, is_deleted=False)
+    process_no = (request.GET.get('process_no') or '').strip()
+    rows = list(CustomerLedger.objects.filter(
+        customer=customer, store=store, process_no=process_no, is_active=True, is_approved=True).filter(
+        Q(transaction_type__in=CustomerLedger.COLLECTION_TYPES)
+        | Q(transaction_type__in=(CustomerLedger.DEBT, CustomerLedger.CREDIT), related_payment__isnull=False)
+    ).select_related('related_payment', 'created_by').order_by('created_on', 'id')) if process_no else []
+    if not rows:
+        raise Http404
+    undone = set(CustomerLedger.objects.filter(
+        parent__in=rows, transaction_type=CustomerLedger.REVERSAL, is_active=True).values_list('parent_id', flat=True))
+    live = [row for row in rows if row.pk not in undone]
+    signed = [(-1 if row.transaction_type == CustomerLedger.DEBT else 1, row) for row in live or rows]
+    total = sum((sign * (row.amount_eur or 0) for sign, row in signed), Decimal('0'))
+    kinds = {'CASH': _('Nakit'), 'CREDIT_CARD': _('Kart'), 'TRANSFER': _('Havale')}
+    balance = customer.balance_eur
+    return render(request, 'management/customers/collection_receipt.html', {
+        'title': _('Ödeme Makbuzu') if total < 0 else _('Tahsilat Makbuzu'), 'store': store, 'customer': customer,
+        'process_no': process_no, 'date': timezone.localtime(rows[0].created_on), 'canceled': not live,
+        'staff': rows[0].created_by.first_name if rows[0].created_by else '',
+        'rows': [{'label': kinds.get(row.related_payment.payment_type if row.related_payment else '')
+                  or (_('Has altın') if row.transaction_type == CustomerLedger.COLLECTION_HS else _('Tahsilat')),
+                  'has': row.amount_hs if row.transaction_type == CustomerLedger.COLLECTION_HS else None,
+                  'fx': row.amount_fx if row.transaction_type == CustomerLedger.COLLECTION_FX else None,
+                  'currency': row.currency, 'amount': abs(row.amount_eur or 0), 'undone': row.pk in undone} for row in rows],
+        'total': abs(total), 'balance': abs(balance), 'in_debt': balance > 0, 'symbol': get_store_primary_currency_symbol(store),
+        'paper': '58' if request.GET.get('paper') == '58' else '80',
+    })

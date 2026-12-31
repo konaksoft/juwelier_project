@@ -1,0 +1,53 @@
+{% load i18n kp_i18n %}{% get_current_language as KP_LC %}<!doctype html>
+<html lang="{{ KP_LC }}">
+<head>
+    <meta charset="utf-8">
+    <title>{{ title }} {{ process_no }}</title>
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <style>
+        :root { --w: {% if paper == '58' %}48{% else %}72{% endif %}mm; }
+        @page { size: {{ paper }}mm auto; margin: 0; }
+        html, body { margin: 0; padding: 0; background: #fff; }
+        body { font-family: var(--kp-receipt-font-family); }
+        .ticket { width: var(--w); margin: 0 auto; padding: 2mm; box-sizing: border-box; word-break: break-word; }
+        .center { text-align: center; }
+        .kline { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 0 6px; page-break-inside: avoid; }
+        .kline .v { flex: 1 1 auto; text-align: right; }
+        .sec-title { text-transform: uppercase; border-bottom: 1.5px solid #000; margin: 6px 0 3px; padding-bottom: 2px; }
+        .total-strip { text-align: center; font-size: var(--kp-receipt-font-md); font-weight: var(--kp-receipt-weight-bold);
+                       margin: 6px 0; padding: 5px 0; border-top: 2px solid #000; border-bottom: 2px solid #000; }
+        .box { border: 1px solid #000; padding: 4px 6px; margin-top: 4px; }
+        .warning { text-align: center; font-size: var(--kp-receipt-font-sm); margin-top: 6px; padding: 4px; border: 1px dashed #000; }
+        .sign { margin-top: 12px; display: flex; gap: 8px; }
+        .sign > div { flex: 1 1 0; text-align: center; font-size: var(--kp-receipt-font-sm); border-top: 1.5px solid #000; margin-top: 26px; padding-top: 2px; }
+        .no-print { margin-top: 12px; display: flex; gap: 8px; justify-content: center; flex-wrap: wrap; }
+        .no-print button { border: 2px solid #111; background: #fff; color: #000; padding: 8px 10px; border-radius: 8px; font-size: 13px; font-weight: 700; cursor: pointer; }
+        @media print { .no-print { display: none; } }
+    </style>
+    {% include 'management/_partials/receipt_typography.html' %}
+</head>
+<body>
+<div class="ticket kp-receipt is-dense{% if paper == '58' %} is-58mm{% endif %}" id="kpTicketRoot">
+    <div class="center">
+        <div class="brand">{{ store.company.title|default:store.title }}</div>
+        {% if store.company.title and store.title %}<div class="tiny">{{ store.title }}</div>{% endif %}
+        {% if store.address %}<div class="tiny">{{ store.address }}</div>{% endif %}
+        {% if store.phone %}<div class="tiny">{% trans "Tel:" %} {{ store.phone }}</div>{% endif %}
+        <div class="tiny">{{ title }}</div>
+    </div>
+    <hr>
+    <div class="kline"><span class="k">{% trans "Fiş No" %}</span><span class="v mono">{{ process_no }}</span></div>
+    <div class="kline"><span class="k">{% trans "Tarih" %}</span><span class="v mono">{{ date|date:"d.m.Y H:i" }}</span></div>
+    <div class="kline"><span class="k">{% trans "Müşteri" %}</span><span class="v">{{ customer }}</span></div>
+    {% if staff %}<div class="kline"><span class="k">{% trans "Personel" %}</span><span class="v">{{ staff }}</span></div>{% endif %}
+    <hr>
+    {% for row in rows %}<div class="kline"{% if row.undone %} style="text-decoration: line-through"{% endif %}><span class="k">{{ row.label }}{% if row.has %} · {{ row.has|floatformat:"3g" }} g{% endif %}{% if row.fx %} · {{ row.fx|floatformat:"2g" }} {{ row.currency }}{% endif %}</span><span class="v">{{ row.amount|floatformat:"2g" }} {{ symbol }}</span></div>{% endfor %}
+    <div class="total-strip">{% trans "TOPLAM" %} {{ total|floatformat:"2g" }} {{ symbol }}</div>
+    {% if canceled %}<div class="warning"><b>{% trans "Bu işlem iptal edildi." %}</b></div>{% endif %}
+    <div class="box"><div class="kline"><span class="k">{% trans "Güncel bakiye" %}</span><span class="v">{{ balance|floatformat:"2g" }} {{ symbol }}{% if balance %} · {% if in_debt %}{% trans "Müşteri borçlu" %}{% else %}{% trans "Müşteri alacaklı" %}{% endif %}{% endif %}</span></div></div>
+    <div class="sign"><div>{% trans "Müşteri İmza" %}</div><div>{% trans "Mağaza Yetkilisi" %}</div></div>
+    <div class="warning">{% trans "Bu belge fatura yerine geçmez." %}</div>
+    <div class="no-print"><button type="button" onclick="window.print()">{% trans "Tarayıcıdan Yazdır" %}</button></div>
+</div>
+</body>
+</html>

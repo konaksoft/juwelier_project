@@ -590,6 +590,27 @@ class SupplyTests(OrderTestCase):
         self.post('item-ready', order, 400, item=str(order.items.get().pk), ready=True)
         self.post('status', order, 400, status='READY')
 
+    def test_profit_is_estimated_until_delivery(self):
+        product = self.make_product()
+        order = self.order(self.line(product=str(product.pk), quantity='2', unit_price='250', vat=True), self.line())
+        item = order.items.first()
+
+        def profit():
+            return self.client.get(reverse('customer_orders:detail', args=[order.pk])).json()['order']['profit']
+
+        bind = {'item': str(item.pk), 'supplier': str(self.supplier.pk), 'product': str(product.pk), 'quantity': '2',
+                'amount': '400', 'currency': 'EUR'}
+        self.post('procure', order, **bind)
+        self.assertIsNone(profit())  # mal gelmeden maliyet yazılmaz
+        self.post('procure', order, **bind, receive=True)
+        result = profit()
+        self.assertEqual((result['expected']['revenue'], result['expected']['cost'], result['expected']['gross']),
+                         ('500.00', '400.00', '100.00'))
+        self.assertEqual((result['missing'], 'done' in result), (1, False))
+        self.deliver(order, {'item': item, 'quantity': '2'}, to_ledger=True)
+        result = profit()
+        self.assertEqual((D(result['done']['gross']), 'expected' in result), (D('100'), False))
+
     def test_receiving_fills_stock_and_supplier_account(self):
         product = self.make_product()
         order = self.order(self.line(quantity='2'))

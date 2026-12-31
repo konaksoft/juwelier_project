@@ -5,7 +5,7 @@ from apps.customers import money, payment_due
 from apps.customers.cari_flow_views import cari_flow
 from apps.customers.listing import delete, get_all, restore
 from apps.customers.share import share
-from apps.customers.statement_views import statement, virman_create, virman_preview
+from apps.customers.statement_views import collection_receipt, statement, virman_create, virman_preview
 from apps.customers.cari_views import (
     cari_collect,
     cari_custody_offset,
@@ -75,6 +75,7 @@ urlpatterns = [
          cari_ledger_list, name='cari-ledger-list'),
     path('<uuid:customer_id>/cari/flow',
          cari_flow, name='cari-flow'),
+    path('<uuid:customer_id>/cari/receipt', collection_receipt, name='collection-receipt'),
     path('<uuid:customer_id>/cari/statement',
          statement, name='cari-statement'),
     path('<uuid:customer_id>/cari/virman/preview',

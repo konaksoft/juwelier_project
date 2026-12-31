@@ -1,0 +1,65 @@
+{# Müşterinin siparişleri: sekme açılınca Siparişler ekranının listesinden okunur. #}
+{% load i18n kp_i18n %}
+<div class="kp-cd__panel" id="coTab">
+    <div class="kp-cd__sec-head">
+        <h3 class="kp-cd__sec-title">{% trans "Siparişler" %}</h3>
+        <a class="kp-cd__btn kp-cd__btn--quiet" href="{% url 'customer_orders:index' %}"><i class="fa-solid fa-arrow-up-right-from-square"></i> {% trans "Siparişler Sayfası" %}</a>
+    </div>
+    <div class="kp-cd__sec-body">
+        <div class="d-flex flex-wrap gap-2 mb-3">
+            <select class="form-select form-select-sm w-auto" data-co="tab" aria-label="{% trans "Durum" %}">
+                <option value="">{% trans "Tümü" %}</option><option value="open">{% trans "Açık" %}</option>
+                <option value="delivered">{% trans "Teslim Edildi" %}</option><option value="canceled">{% trans "İptal Edildi" %}</option>
+            </select>
+            <input type="search" class="form-control form-control-sm w-auto" data-co="q" placeholder="{% trans "Sipariş no veya ürün ara" %}" aria-label="{% trans "Sipariş no veya ürün ara" %}">
+        </div>
+        <div class="table-responsive"><table class="cf-table">
+            <thead><tr><th>{% trans "Sipariş No" %}</th><th>{% trans "Ürün" %}</th><th>{% trans "Tahmini Teslim" %}</th><th class="num">{% trans "Toplam" %}</th><th class="num">{% trans "Kalan" %}</th><th>{% trans "Durum" %}</th></tr></thead>
+            <tbody></tbody>
+        </table></div>
+        <div class="d-flex justify-content-between align-items-center mt-3"><small class="text-muted" data-co="info"></small>
+            <button type="button" class="cf-more" data-co="more" hidden>{% trans "Daha fazla göster" %}</button></div>
+    </div>
+</div>
+<script>
+(function () {
+    const box = document.getElementById('coTab'), find = name => box.querySelector(`[data-co=${name}]`), body = box.querySelector('tbody');
+    const detail = "{% url 'customer_orders:detail-page' customer.id %}", PAGE = 25;
+    let shown = 0, call = 0, timer;
+    const cell = (text, cls) => { const td = document.createElement('td'); td.textContent = text; if (cls) td.className = cls; return td; };
+    const message = text => { const tr = document.createElement('tr'), td = cell(text, 'cf-msg'); td.colSpan = 6; tr.append(td); body.replaceChildren(tr); };
+    const money = (value, currency) => new Intl.NumberFormat(document.documentElement.lang || 'de', {style: 'currency', currency}).format(value);
+    function row(order) {
+        const tr = document.createElement('tr'), first = cell(''), link = document.createElement('a'), date = document.createElement('div');
+        link.href = detail.replace('{{ customer.id }}', order.id); link.textContent = order.order_no; link.className = 'fw-bold';
+        date.textContent = order.created_at; date.className = 'text-muted fs-8'; first.append(link, date);
+        const due = order.estimated_delivery ? order.estimated_delivery.split('-').reverse().join('.') : '–';
+        tr.append(first, cell(order.items.map(item => item.name).join(', ')), cell(due, order.overdue ? 'text-danger fw-bold' : ''),
+            cell(money(order.total, order.currency), 'num'), cell(money(order.remaining, order.currency), 'num'), cell(order.status_display));
+        return tr;
+    }
+    async function load(more) {
+        const mine = ++call;
+        if (!more) { shown = 0; message('{% tjs "Yükleniyor…" %}'); }
+        try {
+            const query = new URLSearchParams({customer: '{{ customer.id }}', tab: find('tab').value, 'search[value]': find('q').value, start: shown, length: PAGE});
+            const answer = await fetch(`{% url 'customer_orders:list' %}?${query}`, {headers: {'X-Requested-With': 'XMLHttpRequest'}});
+            if (!answer.ok) throw new Error(answer.status);
+            const data = await answer.json();
+            if (mine !== call) return;
+            if (!shown) body.replaceChildren();
+            body.append(...data.data.map(row)); shown += data.data.length;
+            if (!shown) message('{% tjs "Sipariş yok." %}');
+            find('info').textContent = shown ? `${shown} / ${data.recordsFiltered}` : '';
+            find('more').hidden = shown >= data.recordsFiltered;
+        } catch (problem) { if (mine === call) message('{% tjs "Siparişler yüklenemedi." %}'); }
+    }
+    document.addEventListener('DOMContentLoaded', () => {
+        let opened = false;
+        document.getElementById('ordersTabLink').addEventListener('shown.bs.tab', () => { if (!opened) { opened = true; load(); } });
+        find('tab').addEventListener('change', () => load());
+        find('q').addEventListener('input', () => { clearTimeout(timer); timer = setTimeout(load, 300); });
+        find('more').addEventListener('click', () => load(true));
+    });
+})();
+</script>

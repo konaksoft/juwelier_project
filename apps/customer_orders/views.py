@@ -4,6 +4,7 @@ import uuid
 from datetime import date
 from decimal import Decimal
 from functools import wraps
+from uuid import UUID
 from urllib.parse import quote
 
 from django.contrib.auth.decorators import login_required
@@ -374,6 +375,11 @@ def _settlement(items):
 def order_list(request):
     params = request.GET
     base = _orders(request.user.store)
+    if params.get('customer'):  # müşteri detayındaki Siparişler sekmesi
+        try:
+            base = base.filter(customer=UUID(params['customer']))
+        except ValueError:
+            base = base.none()
     stocked = StockSnapshot.objects.filter(store=request.user.store, product=OuterRef('product'))
     waiting = CustomerOrderItem.objects.filter(order=OuterRef('pk'), status=ItemStatus.WAITING_SUPPLY).exclude(
         Q(unit='GRAM') & Exists(stocked.filter(stock_gram__gte=OuterRef('quantity')))).exclude(
@@ -537,17 +543,50 @@ def _deliveries(item):
     } for row in item.deliveries.all()]
 
 
-def _profit(item, can_manage):
-    """Teslim edilen kısmın satış kaydındaki kârı (ana para birimi, KDV hariç); yalnız Mağaza Yönetimi görür."""
-    sales = [(row, row.process) for row in item.deliveries.all() if not row.is_reversed and row.process]
-    if not can_manage or not sales:
+def _estimate(order, item):
+    """Teslim edilmemiş ama tedarikçiden alınmış ürünün beklenen kârı (ana para birimi, KDV hariç)."""
+    supply = item.active_supply
+    if not item.is_open or supply is None or supply.status != 'RECEIVED' or not supply.process:
         return None
+    cost = services.money((supply.process.amount or 0) / supply.quantity * item.quantity)
+    revenue = services.money((item.total - item.vat_amount) * order.fx_rate)
+    return _figures(revenue, cost, estimated=True)
+
+
+def _figures(revenue, cost, estimated=False):
+    gross = revenue - cost
+    return {'known': True, 'estimated': estimated, 'revenue': str(revenue), 'cost': str(cost), 'gross': str(gross),
+            'margin': str((gross / revenue * 100).quantize(Decimal('0.01'))) if revenue > 0 else None}
+
+
+def _order_profit(items):
+    """Siparişin geneli: gerçekleşen ve beklenen kâr ayrı toplanır; maliyeti bilinmeyen ürün sayılmaz, bildirilir."""
+    result = {}
+    for key, estimated in (('done', False), ('expected', True)):
+        rows = [row['profit'] for row in items if row['profit'] and row['profit']['known']
+                and row['profit']['estimated'] == estimated]
+        if rows:
+            result[key] = _figures(*(sum((Decimal(row[name]) for row in rows), Decimal('0')) for name in ('revenue', 'cost')),
+                                   estimated=estimated)
+    if not result:
+        return None
+    result['missing'] = sum(1 for row in items if row['status'] != ItemStatus.CANCELED
+                            and not (row['profit'] and row['profit']['known']))
+    return result
+
+
+def _profit(order, item, can_manage):
+    """Teslim edilen kısmın satış kaydındaki kârı (ana para birimi, KDV hariç); yalnız Mağaza Yönetimi görür."""
+    if not can_manage:
+        return None
+    sales = [(row, row.process) for row in item.deliveries.all() if not row.is_reversed and row.process]
+    if not sales:
+        return _estimate(order, item)
     if any(sale.cost_amount_eur is None or sale.cost_amount_eur <= 0 for _row, sale in sales):
-        return {'known': False}
+        return {'known': False, 'estimated': False}
     cost = sum((sale.cost_amount_eur for _row, sale in sales), Decimal('0'))
     gross = sum((sale.gross_profit or 0 for _row, sale in sales), Decimal('0'))
-    return {'known': True, 'revenue': str(cost + gross), 'cost': str(cost), 'gross': str(gross),
-            'margin': str((gross / (cost + gross) * 100).quantize(Decimal('0.01'))) if cost + gross > 0 else None}
+    return _figures(cost + gross, cost)
 
 
 @staff_view
@@ -566,7 +605,7 @@ def detail(request, order_id):
         'delivered': _number(item.delivered_quantity), 'open': _number(item.open_quantity),
         'product': str(item.product_id) if item.product_id else '',
         'product_name': item.product.name if item.product else '', 'ordered_total': str(item.ordered_total),
-        'rest_canceled': item.remainder_canceled, 'deliveries': _deliveries(item), 'profit': _profit(item, can_manage),
+        'rest_canceled': item.remainder_canceled, 'deliveries': _deliveries(item), 'profit': _profit(order, item, can_manage),
         'supplier': str(item.supplier_id) if item.supplier_id else '',
         'supplier_name': item.supplier.company_name if item.supplier else '',
         'fineness': _number(item.fineness), 'labor_per_gram': str(item.labor_per_gram), 'right_has': _number(item.right_has),
@@ -591,7 +630,7 @@ def detail(request, order_id):
         'created_by': _person(order.created_by), 'items': items, 'payments': payments, 'events': events,
         'delivered': any(not row['reversed'] for item in items for row in item['deliveries']), 'track_url': _track_url(request, order), 'whatsapp': _whatsapp_url(request, order),
         'items_locked': any(item['deliveries'] for item in items), 'has_rates': {'buy': str(buy), 'sale': str(sale)},
-        'manual': order.status in CustomerOrder.MANUAL_STATUSES,
+        'profit': _order_profit(items), 'manual': order.status in CustomerOrder.MANUAL_STATUSES,
         'remainder': {'amount': str(rest['amount']), 'credit': str(rest['credit'])} if rest else None,
     }})
 
