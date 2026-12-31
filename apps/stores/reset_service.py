@@ -469,6 +469,8 @@ def delete_bucket_a(store):
     try:
         from apps.customers.models import CustomerLedger, CustomerMoney
         CustomerMoney.objects.filter(store=store).delete()
+        from apps.scraps.models import WorkshopBatch
+        WorkshopBatch.objects.filter(store=store).delete()
         CustomerLedger.objects.filter(store=store).delete()
     except Exception:
         pass

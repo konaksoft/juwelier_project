@@ -71,7 +71,7 @@ except ImportError:
 
 # Hurda (opsiyonel)
 try:
-    from apps.scraps.models import Scraps
+    from apps.scraps.models import Scraps, WorkshopBatch, WorkshopBatchItem, WorkshopBatchReturn
     SCRAPS_AVAILABLE = True
 except ImportError:
     SCRAPS_AVAILABLE = False
@@ -428,6 +428,10 @@ class BackupService:
         )))
 
         # ----- 09: repairs -----
+        batches = WorkshopBatch.objects.filter(store__in=self.store_ids)
+        sections['09_repairs'].extend(batches)
+        for part in (WorkshopBatchItem, WorkshopBatchReturn):
+            sections['09_repairs'].extend(part.objects.filter(batch__in=batches))
         sections['09_repairs'].extend(list(_filter_active(
             Repairs.objects.filter(store__in=self.store_ids)
         )))
@@ -975,6 +979,7 @@ class BackupService:
         # ── Adım 2: Diğer Append-Only Ledger'lar ─────────────────────────────
         _delete_self_ref_safely(IncomeExpenseLedger, store__in=stores_qs)
         CustomerMoney.objects.filter(store__in=stores_qs).delete()
+        WorkshopBatch.objects.filter(store__in=stores_qs).delete()
         _delete_self_ref_safely(CustomerLedger, store__in=stores_qs)
         _delete_self_ref_safely(SupplierLedger, supplier__store__in=stores_qs)
         CustomerCustodyLedger.objects.filter(store__in=stores_qs).delete()
@@ -1071,7 +1076,7 @@ class BackupService:
             Products, ProductImage, Bracelets, GoldPurchases, StockSnapshot, StockLedger, StoreProductSetting, CostAdjustment,
             ProcessGroup, Process, Payment,
             BankTransaction, CustomerLedger, CustomerFollowUp, CustomerMoney, SupplierLedger, CashboxLedger, IncomeExpenseLedger,
-            CustomerCustodyLedger, Repairs, WholesaleReceipt,
+            CustomerCustodyLedger, Repairs, WorkshopBatch, WorkshopBatchItem, WorkshopBatchReturn, WholesaleReceipt,
             CustomerOrder, CustomerOrderItem, CustomerOrderDelivery, CustomerOrderPayment, CustomerOrderEvent,
             CustomerOrderProcurement,
             InvoiceSettings, InvoiceCounter, Invoice, InvoiceLine,

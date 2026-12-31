@@ -42,6 +42,7 @@ SOURCES = {
     'initial_stock': _lazy('Açılış Stoğu'), 'count': _lazy('Stok Sayımı'), 'bracelet_add': _lazy('Bilezik Alımı'),
     'scrap_add': _lazy('Hurda Alımı'), 'scrap_delete': _lazy('Hurda Silme'), 'conversion': _lazy('Dönüşüm'),
     'customer_payment': _lazy('Ürün ile Tahsilat / Ödeme'), 'custody_to_stock_in': _lazy('Emanetten Stoğa Alma'),
+    'scrap_workshop': _lazy('Atölyeye Gönderilen Hurda'), 'scrap_workshop_return': _lazy('Atölyeden Dönen Hurda'),
     'store_transfer': _lazy('Mağazalar Arası Transfer'),
     'store_transfer_reject': _lazy('Mağazalar Arası Transfer (Ret)'),
 }

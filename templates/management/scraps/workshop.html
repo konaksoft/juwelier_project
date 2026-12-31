@@ -1,0 +1,102 @@
+{% extends 'management/base.html' %}
+{% load i18n kp_i18n %}
+{% block header %}{% include 'management/counts/_head.html' %}{% endblock header %}
+{% block body %}
+{% include 'management/_partials/_product_mgmt_tabs.html' with active_tab='scraps' %}
+<div class="app-main flex-column flex-row-fluid px-3 px-md-5" id="kt_app_main">
+    <div class="ct-head">
+        <div><h1>{% trans "Atölyedeki Hurda" %}</h1><div class="ct-sub">{% trans "Eritmeye veya işlenmeye gönderilen hurda, dönenler ve fire." %}</div></div>
+        <div class="ct-acts"><button type="button" class="btn btn-primary" data-bs-toggle="modal" data-bs-target="#sendModal"><i class="fa-solid fa-paper-plane me-1"></i>{% trans "Atölyeye gönder" %}</button></div>
+    </div>
+    {% include 'management/scraps/_nav.html' with here='workshop' %}
+    <div class="ct-kpis">
+        <div class="ct-kpi"><span>{% trans "Açık fiş" %}</span><b>{{ waiting }}</b></div>
+        <div class="ct-kpi"><span>{% trans "Atölyede kalan has" %}</span><b>{{ waiting_has|floatformat:"3g" }}</b></div>
+        <div class="ct-kpi"><span>{% trans "Tarihi geçen" %}</span><b class="{% if late %}text-danger{% endif %}">{{ late }}</b></div>
+    </div>
+    <div class="ct-card">
+        <div class="d-flex flex-wrap gap-2 mb-3"><a class="btn btn-sm {% if tab == 'open' %}btn-primary{% else %}btn-light{% endif %}" href="?tab=open">{% trans "Atölyede" %}</a><a class="btn btn-sm {% if tab == 'closed' %}btn-primary{% else %}btn-light{% endif %}" href="?tab=closed">{% trans "Kapananlar" %}</a><a class="btn btn-sm {% if tab == 'all' %}btn-primary{% else %}btn-light{% endif %}" href="?tab=all">{% trans "Tümü" %}</a></div>
+        <div class="table-responsive"><table class="table table-row-dashed align-middle gy-3 mb-0">
+            <thead><tr class="fw-bold text-muted fs-8 text-uppercase"><th>{% trans "Fiş No" %}</th><th>{% trans "Tarih" %}</th><th>{% trans "Atölye" %}</th><th>{% trans "İş" %}</th><th>{% trans "Durum" %}</th><th class="ct-num">{% trans "Gönderilen gram" %}</th><th class="ct-num">{% trans "Gönderilen has" %}</th><th class="ct-num">{% trans "Dönen has" %}</th><th class="ct-num">{% trans "Kalan / Fire" %}</th><th></th></tr></thead>
+            <tbody>{% for batch in batches %}<tr>
+                <td class="fw-bold">{{ batch.number }}</td><td>{{ batch.created_on|date:"d.m.Y" }}{% if batch.expected_on %}<div class="fs-8 {% if batch.late %}text-danger{% else %}text-muted{% endif %}">{% trans "Beklenen" %}: {{ batch.expected_on|date:"d.m.Y" }}</div>{% endif %}</td><td>{{ batch.workshop.company_name }}</td><td>{{ batch.get_work_display }}</td>
+                <td><span class="badge {% if batch.status == 'OPEN' %}badge-light-primary{% elif batch.status == 'PARTIAL' %}badge-light-warning{% elif batch.status == 'DONE' %}badge-light-success{% else %}badge-light{% endif %}">{{ batch.get_status_display }}</span></td>
+                <td class="ct-num">{{ batch.figures.sent.gram|floatformat:"3g" }}</td><td class="ct-num">{{ batch.figures.sent.has|floatformat:"3g" }}</td><td class="ct-num">{{ batch.figures.back.has|floatformat:"3g" }}</td>
+                <td class="ct-num">{% if batch.status == 'CANCELED' %}–{% elif batch.status == 'DONE' %}{{ batch.figures.difference|floatformat:"3g" }}{% else %}{{ batch.figures.open_has|floatformat:"3g" }}{% endif %}</td>
+                <td class="text-end"><button type="button" class="btn btn-sm btn-light-primary" data-batch="{% url 'scraps:workshop-detail' batch.pk %}" data-number="{{ batch.number }}">{% trans "Aç" %}</button></td>
+            </tr>{% empty %}<tr><td colspan="10" class="text-center text-muted py-8">{% trans "Fiş yok." %}</td></tr>{% endfor %}</tbody>
+        </table></div>
+    </div>
+</div>
+<div class="modal fade" id="batchModal" tabindex="-1" aria-hidden="true"><div class="modal-dialog modal-xl modal-dialog-scrollable"><div class="modal-content"><div class="modal-header py-4"><h3 class="modal-title" id="batchTitle"></h3><button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="{% trans 'Kapat' %}"></button></div><div class="modal-body" id="batchBody"></div></div></div></div>
+<div class="modal fade" id="sendModal" tabindex="-1" aria-hidden="true"><div class="modal-dialog modal-lg modal-dialog-scrollable"><form class="modal-content ws-form" action="{% url 'scraps:workshop-send' %}">{% csrf_token %}
+    <div class="modal-header py-4"><h3 class="modal-title">{% trans "Atölyeye gönder" %}</h3><button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="{% trans 'Kapat' %}"></button></div>
+    <div class="modal-body">
+        <div class="row g-3 mb-4">
+            <div class="col-md-6"><label class="form-label required" for="wsWorkshop">{% trans "Atölye" %}</label><select class="form-select" id="wsWorkshop" name="workshop" required><option value="">{% trans "Atölye seçin" %}</option>{% for w in workshops %}<option value="{{ w.pk }}">{{ w.company_name }}</option>{% endfor %}</select>{% if not workshops %}<a class="fs-7" href="{% url 'workshops:index' %}">{% trans "Önce atölye ekleyin" %}</a>{% endif %}</div>
+            <div class="col-md-6"><label class="form-label" for="wsWork">{% trans "İş" %}</label><select class="form-select" id="wsWork" name="work">{% for value, label in works %}<option value="{{ value }}">{{ label }}</option>{% endfor %}</select></div>
+            <div class="col-6"><label class="form-label" for="wsDue">{% trans "Beklenen dönüş" %}</label><input type="date" class="form-control" id="wsDue" name="expected_on"></div>
+            <div class="col-6"><label class="form-label" for="wsLoss">{% trans "Beklenen fire" %}</label><input class="form-control" id="wsLoss" name="expected_loss" inputmode="decimal" placeholder="gr"></div>
+        </div>
+        <table class="table table-row-dashed align-middle gy-2"><thead><tr class="fw-bold text-muted fs-8 text-uppercase"><th>{% trans "Havuz" %}</th><th class="ct-num">{% trans "Stokta" %}</th><th class="ct-num">{% trans "Gönderilecek gram" %}</th><th></th></tr></thead>
+            <tbody>{% for row in pools %}<tr><td>{% trans row.product.name %}{% if row.product.material_type == 'SILVER' %} · {% trans "Gümüş" %}{% endif %}<div class="text-muted fs-8">{{ row.product.product_mileage|floatformat:"0" }} {% trans "milyem" %}</div></td><td class="ct-num">{{ row.stock_gram|floatformat:"3g" }}</td>
+                <td><input type="hidden" name="product" value="{{ row.product.pk }}"><input class="form-control ct-qty ms-auto" name="gram" inputmode="decimal" aria-label="{{ row.product.name }}"></td><td><button type="button" class="btn btn-sm btn-light" data-all="{{ row.stock_gram|stringformat:'.3f' }}">{% trans "Hepsi" %}</button></td></tr>
+            {% empty %}<tr><td colspan="4" class="text-center text-muted py-6">{% trans "Havuzlarda hurda yok." %}</td></tr>{% endfor %}</tbody></table>
+        <label class="form-label" for="wsNote">{% trans "Not" %}</label><input class="form-control" id="wsNote" name="note" maxlength="500">
+    </div>
+    <div class="modal-footer"><button type="button" class="btn btn-light" data-bs-dismiss="modal">{% trans "Vazgeç" %}</button><button type="submit" class="btn btn-primary">{% trans "Gönder" %}</button></div>
+</form></div></div>
+<div class="modal fade" id="receiveModal" tabindex="-1" aria-hidden="true"><div class="modal-dialog"><form class="modal-content ws-form">{% csrf_token %}
+    <div class="modal-header py-4"><h3 class="modal-title">{% trans "Dönüş al" %}</h3><button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="{% trans 'Kapat' %}"></button></div>
+    <div class="modal-body"><p class="text-muted">{% trans "Atölyede kalan has" %}: <b id="wrOpen"></b> · {% trans "Dönen has" %}: <b id="wrHas">0</b></p>
+        <div class="row g-3">
+            <div class="col-6"><label class="form-label required" for="wrGram">{% trans "Dönen gram" %}</label><input class="form-control" id="wrGram" name="gram" inputmode="decimal" required></div>
+            <div class="col-6"><label class="form-label required" for="wrMill">{% trans "Milyem" %}</label><input class="form-control" id="wrMill" name="mileage" inputmode="decimal" required></div>
+            <div class="col-12"><label class="form-label" for="wrPool">{% trans "Gireceği havuz" %}</label><select class="form-select" id="wrPool" name="pool"><option value="">{% trans "Milyemine göre seçilsin" %}</option>{% for name in pool_names %}<option value="{{ name }}">{% trans name %}</option>{% endfor %}</select></div>
+            <div class="col-5"><label class="form-label" for="wrLabor">{% trans "Ödenen işçilik" %}</label><input class="form-control" id="wrLabor" name="labor" inputmode="decimal"></div>
+            <div class="col-7"><label class="form-label" for="wrAccount">{% trans "Ödendiği kasa" %}</label><select class="form-select" id="wrAccount" name="account"><option value="">–</option>{% for a in accounts %}{% if a.currency != 'FX' %}<option value="{{ a.pk }}">{{ a.name }} ({{ a.currency }})</option>{% endif %}{% endfor %}</select></div>
+            <div class="col-12"><label class="form-label" for="wrNote">{% trans "Not" %}</label><input class="form-control" id="wrNote" name="note" maxlength="500"></div>
+            <div class="col-12"><label class="form-check"><input class="form-check-input" type="checkbox" name="finish" value="1" checked> <span class="form-check-label">{% trans "Başka dönüş olmayacak; kalan has fire sayılsın" %}</span></label></div>
+        </div></div>
+    <div class="modal-footer"><button type="button" class="btn btn-light" data-bs-dismiss="modal">{% trans "Vazgeç" %}</button><button type="submit" class="btn btn-primary">{% trans "Kaydet" %}</button></div>
+</form></div></div>
+{% endblock body %}
+{% block footer %}
+<script>
+(function () {
+    const token = '{{ csrf_token }}', keys = new WeakMap(), $$ = selector => document.querySelector(selector);
+    async function post(url, body) {
+        const data = await (await fetch(url, {method: 'POST', body, headers: {'X-CSRFToken': token, 'X-Requested-With': 'XMLHttpRequest'}})).json().catch(() => ({}));
+        if (data.result) return location.reload();
+        Swal.fire("{% tjs 'Hata' %}", data.error_msg || "{% tjs 'İşlem yapılamadı.' %}", 'error');
+    }
+    document.querySelectorAll('.ws-form').forEach(form => form.addEventListener('submit', async event => {
+        event.preventDefault();
+        const body = new FormData(form), button = form.querySelector('[type=submit]');
+        if (!keys.has(form)) keys.set(form, crypto.randomUUID());
+        body.append('key', keys.get(form));
+        button.disabled = true;
+        try { await post(form.getAttribute('action'), body); } finally { button.disabled = false; }
+    }));
+    const parse = input => Number(input.value.replace(',', '.')) || 0;
+    ['#wrGram', '#wrMill'].forEach(id => $$(id).addEventListener('input', () => {
+        $$('#wrHas').textContent = (parse($$('#wrGram')) * parse($$('#wrMill')) / 1000).toLocaleString(document.documentElement.lang || 'de', {minimumFractionDigits: 3, maximumFractionDigits: 3});
+    }));
+    document.addEventListener('click', async event => {
+        const button = event.target.closest('[data-batch], [data-post], [data-receive], [data-all]');
+        if (!button) return;
+        const data = button.dataset;
+        if (data.all) button.closest('tr').querySelector('[name=gram]').value = data.all;
+        else if (data.batch) {
+            $$('#batchTitle').textContent = data.number;
+            $$('#batchBody').innerHTML = await (await fetch(data.batch)).text();
+            $('#batchModal').modal('show');
+        } else if (data.receive) {
+            $$('#receiveModal form').setAttribute('action', data.receive);
+            $$('#wrOpen').textContent = data.open;
+            $('#batchModal').one('hidden.bs.modal', () => $('#receiveModal').modal('show')).modal('hide');
+        } else Swal.fire({text: data.ask, icon: 'question', showCancelButton: true, confirmButtonText: button.textContent.trim(), cancelButtonText: "{% tjs 'Vazgeç' %}"}).then(answer => answer.isConfirmed && post(data.post, new FormData()));
+    });
+})();
+</script>
+{% endblock footer %}

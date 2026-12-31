@@ -1,0 +1,42 @@
+{% extends 'management/base.html' %}
+{% load i18n %}
+{% block header %}{% include 'management/counts/_head.html' %}{% endblock header %}
+{% block body %}
+{% include 'management/_partials/_product_mgmt_tabs.html' with active_tab='scraps' %}
+<div class="app-main flex-column flex-row-fluid px-3 px-md-5" id="kt_app_main">
+    <div class="ct-head">
+        <div><h1>{% trans "Hurdalar" %}</h1><div class="ct-sub">{% trans "Alınan her hurda; kimden, ne zaman, kaç gram." %}</div></div>
+        <div class="ct-acts"><a class="btn btn-light-success" href="{% url 'scraps:records-excel' %}?{{ export }}"><i class="fa-solid fa-file-excel me-1"></i>Excel</a></div>
+    </div>
+    {% include 'management/scraps/_nav.html' with here='records' %}
+    <div class="ct-kpis">
+        <div class="ct-kpi"><span>{% trans "Kayıt" %}</span><b>{{ totals.count }}</b></div>
+        <div class="ct-kpi"><span>{% trans "Gram" %}</span><b>{{ totals.gram|floatformat:"3g" }}</b></div>
+        <div class="ct-kpi"><span>{% trans "Has" %}</span><b>{{ totals.has|floatformat:"3g" }}</b></div>
+        <div class="ct-kpi"><span>{% trans "Alış tutarı" %}</span><b>{{ totals.amount|floatformat:"2g" }}</b></div>
+    </div>
+    <div class="ct-card">
+        <form class="d-flex flex-wrap gap-2 mb-4" method="get">
+            <input type="search" class="form-control w-auto flex-grow-1" name="q" value="{{ chosen.q }}" maxlength="100" placeholder="{% trans 'Müşteri, tedarikçi veya işlem no ara' %}" aria-label="{% trans 'Ara' %}">
+            <select class="form-select w-auto" name="party" aria-label="{% trans 'Kimden' %}"><option value="">{% trans "Herkes" %}</option><option value="customer" {% if chosen.party == 'customer' %}selected{% endif %}>{% trans "Müşterilerden" %}</option><option value="supplier" {% if chosen.party == 'supplier' %}selected{% endif %}>{% trans "Tedarikçilerden" %}</option><option value="none" {% if chosen.party == 'none' %}selected{% endif %}>{% trans "İsim yazılmamış" %}</option></select>
+            <select class="form-select w-auto" name="karat" aria-label="{% trans 'Havuz' %}"><option value="">{% trans "Bütün havuzlar" %}</option>{% for name in karats %}<option value="{{ name }}" {% if chosen.karat == name %}selected{% endif %}>{% trans name %}</option>{% endfor %}</select>
+            <input type="date" class="form-control w-auto" name="start" value="{{ chosen.start }}" aria-label="{% trans 'Başlangıç' %}"><input type="date" class="form-control w-auto" name="end" value="{{ chosen.end }}" aria-label="{% trans 'Bitiş' %}">
+            <button class="btn btn-primary">{% trans "Göster" %}</button>
+        </form>
+        <div class="table-responsive"><table class="table table-row-dashed align-middle gy-3 mb-0">
+            <thead><tr class="fw-bold text-muted fs-8 text-uppercase"><th>{% trans "Tarih" %}</th><th>{% trans "İşlem No" %}</th><th>{% trans "Kimden" %}</th><th>{% trans "Havuz" %}</th><th class="ct-num">{% trans "Gram" %}</th><th class="ct-num">{% trans "Milyem" %}</th><th class="ct-num">{% trans "Has" %}</th><th class="ct-num">{% trans "Tutar" %}</th><th>{% trans "Personel" %}</th></tr></thead>
+            <tbody>{% for row in page.object_list %}<tr>
+                <td class="text-nowrap">{{ row.date|date:"d.m.Y H:i" }}</td><td>{% if row.process_no %}<a href="{% url 'process:detail' row.process_no %}">{{ row.process_no }}</a>{% endif %}</td>
+                <td>{% if row.customer %}<a class="text-gray-800 fw-bold" href="{% url 'customers:detail' row.customer.pk %}">{{ row.party }}</a>{% else %}{{ row.party|default:"–" }}{% endif %}</td>
+                <td>{% trans row.product.name %}</td><td class="ct-num">{{ row.gram|floatformat:"3g" }}</td><td class="ct-num">{{ row.mileage|default_if_none:"–" }}</td><td class="ct-num">{{ row.price_hs|floatformat:"3g" }}</td><td class="ct-num">{{ row.amount|floatformat:"2g" }}</td>
+                <td>{% firstof row.employee.get_full_name row.employee.username "–" %}</td>
+            </tr>{% empty %}<tr><td colspan="9" class="text-center text-muted py-8">{% trans "Bu seçimde hurda yok." %}</td></tr>{% endfor %}</tbody>
+        </table></div>
+        {% if page.paginator.num_pages > 1 %}<div class="d-flex justify-content-between align-items-center mt-4">
+            {% if page.has_previous %}<a class="btn btn-sm btn-light" href="?{{ export }}&page={{ page.previous_page_number }}">{% trans "Önceki" %}</a>{% else %}<span></span>{% endif %}
+            <span class="text-muted">{{ page.number }} / {{ page.paginator.num_pages }}</span>
+            {% if page.has_next %}<a class="btn btn-sm btn-light" href="?{{ export }}&page={{ page.next_page_number }}">{% trans "Sonraki" %}</a>{% else %}<span></span>{% endif %}
+        </div>{% endif %}
+    </div>
+</div>
+{% endblock body %}

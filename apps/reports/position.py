@@ -18,6 +18,7 @@ from apps.banking.models import IncomeExpenseLedger
 from apps.customer_orders.models import CustomerOrderProcurement
 from apps.customers import money
 from apps.gold_purchases.models import GoldPurchases
+from apps.scraps.workshop import at_workshop
 from apps.products.fx_rates import get_fx_rates_for_store
 from apps.stock_management.models import StockSnapshot
 from apps.store_transfers.models import StoreTransfer, StoreTransferItem
@@ -177,6 +178,7 @@ class StorePosition:
                        items=line['kinds'], missing=line['missing'])
         yield from self.transit_stock()
         yield from self.supplied_goods()
+        yield from self.workshop_scrap()
 
     def transit_stock(self):
         """Yoldaki ürün, karşı şube kabul edene kadar gönderen şubenindir."""
@@ -196,6 +198,18 @@ class StorePosition:
             value, has = add(value, worth), add(has, known)
         if items:
             yield Line(ASSET, 'stock', 'transit', _('Şubeler arası yolda'), value, has, items=items, missing=missing)
+
+    def workshop_scrap(self):
+        """Atölyedeki hurda mağazanındır; dönen kadarı düşer, kalan fiş kapanınca fire olur."""
+        value = has = None
+        items = missing = 0
+        for row in at_workshop(self.store):
+            known = row['has'] if row['material'] == 'GOLD' else self.in_has(row['cost'] or None)
+            worth = self.ctx.in_primary(row['has'], 'HS') if row['material'] == 'GOLD' else row['cost'] or None
+            items, missing = items + 1, missing + (worth is None)
+            value, has = add(value, worth), add(has, known)
+        if items:
+            yield Line(ASSET, 'stock', 'workshop', _('Atölyedeki hurda'), value, has, items=items, missing=missing)
 
     def supplied_goods(self):
         """Sipariş için teslim alınan, stok kartı olmayan ürünler; borcu tedarikçi carisindedir."""

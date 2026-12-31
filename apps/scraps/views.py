@@ -416,6 +416,7 @@ def recalculate_scrap_pool_mileage_after_cancel(product, store):
                 StockLedger.Reason.PURCHASE,
                 StockLedger.Reason.INITIAL,
                 StockLedger.Reason.ADJUSTMENT_PLUS,
+                StockLedger.Reason.CONVERSION_IN,  # atölyeden dönen metal
             ],
         )
         .exclude(ref_type__endswith='_cancel')

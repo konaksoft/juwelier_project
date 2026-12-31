@@ -1,4 +1,5 @@
 from django.urls import path
+from . import records, workshop
 from .views import *
 
 app_name = 'scraps'
@@ -11,6 +12,16 @@ urlpatterns = [
     # Aynı endpoint'leri kullanır; template `view_material_type='SILVER'`
     # olarak set edilir → tüm POST/GET çağrıları gümüşe sabitlenir.
     path('silver/index', silver_index, name='silver_index'),
+
+    path('records/', records.index, name='records'),
+    path('records/excel/', records.excel, name='records-excel'),
+    path('workshop/', workshop.index, name='workshop'),
+    path('workshop/send/', workshop.send, name='workshop-send'),
+    path('workshop/<uuid:batch_id>/', workshop.detail, name='workshop-detail'),
+    path('workshop/<uuid:batch_id>/receive/', workshop.receive, name='workshop-receive'),
+    path('workshop/<uuid:batch_id>/close/', workshop.close, name='workshop-close'),
+    path('workshop/<uuid:batch_id>/cancel/', workshop.cancel, name='workshop-cancel'),
+    path('workshop/return/<uuid:return_id>/undo/', workshop.undo_return, name='workshop-undo'),
 
     # Ortak endpoint'ler (material_type query/POST ile filtre yapılır)
     path('add', scrap_add, name='add'),
