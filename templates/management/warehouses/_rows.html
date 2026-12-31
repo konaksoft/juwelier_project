@@ -1,0 +1,15 @@
+{% load i18n kp_i18n warehouse_tags %}{# transfers: geçiş satırları #}
+<div class="table-responsive"><table class="table table-row-dashed align-middle gy-3 mb-0">
+    <thead><tr class="fw-bold text-muted fs-8 text-uppercase"><th>{% trans "No" %}</th><th>{% trans "Nereden, nereye" %}</th><th>{% trans "İçerik" %}</th><th>{% trans "Durum" %}</th><th></th></tr></thead>
+    <tbody>{% for t in transfers %}<tr>
+        <td class="text-nowrap"><div class="fw-bold">{{ t.label }}</div><div class="text-muted fs-8">{{ t.created_on|date:"d.m.Y H:i" }}</div></td>
+        <td>{{ t.source.name }} <i class="fa-solid fa-arrow-right fs-8 mx-1"></i> {{ t.target.name }}<div class="text-muted fs-8">{% firstof t.created_by.get_full_name t.created_by.username %}{% if t.note %} · {{ t.note }}{% endif %}</div></td>
+        <td>{% for i in t.items.all %}<div>{% if i.product %}{{ i.product.name }}{% if i.product.barcode %} <span class="text-muted fs-8">{{ i.product.barcode }}</span>{% endif %}: <b>{{ i|amount }}</b>{% else %}{{ i.source_account.name }}: <b>{{ i.amount|num }} {{ i.currency }}</b>{% endif %}</div>{% endfor %}</td>
+        <td><span class="badge badge-light-{% if t.is_pending %}warning{% elif t.status == "DONE" %}success{% else %}secondary{% endif %}">{{ t.get_status_display }}</span>{% if t.reversal %}<div class="text-muted fs-8">{% trans "Geri alındı" %}: {{ t.reversal.label }}</div>{% endif %}{% if t.decision_note %}<div class="text-muted fs-8">{{ t.decision_note }}</div>{% endif %}</td>
+        <td class="text-end text-nowrap">
+            {% if t.can_accept %}<form class="d-inline" data-branch-form method="post" action="{% url 'warehouses:transfer_accept' t.pk %}">{% csrf_token %}<button type="submit" class="btn btn-sm btn-primary">{% if t.status == "SENT" %}{% trans "Teslim al" %}{% else %}{% trans "Onayla" %}{% endif %}</button></form>{% endif %}
+            {% if t.can_cancel or t.can_accept %}<form class="d-inline" data-branch-form data-confirm="{% trans "Bu geçişten vazgeçilsin mi?" %}" method="post" action="{% url 'warehouses:transfer_close' t.pk %}">{% csrf_token %}<button type="submit" class="btn btn-sm btn-light-danger">{% if t.can_cancel %}{% trans "İptal et" %}{% else %}{% trans "Reddet" %}{% endif %}</button></form>{% endif %}
+            {% if t.can_reverse %}<form class="d-inline" data-branch-form data-confirm="{% trans "Mal ve para çıktığı depoya dönsün mü?" %}" method="post" action="{% url 'warehouses:transfer_reverse' t.pk %}">{% csrf_token %}<button type="submit" class="btn btn-sm btn-light">{% trans "Geri al" %}</button></form>{% endif %}
+            <a class="btn btn-sm btn-light" target="_blank" href="{% url 'warehouses:transfer_print' t.pk %}" title="{% trans "Yazdır" %}" aria-label="{% trans "Yazdır" %}"><i class="fa-solid fa-print p-0"></i></a>
+        </td></tr>{% empty %}<tr><td colspan="5" class="text-muted">{% trans "Geçiş yok." %}</td></tr>{% endfor %}</tbody>
+</table></div>

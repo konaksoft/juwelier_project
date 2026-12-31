@@ -61,6 +61,9 @@ from apps.banking.models import (
 )
 from apps.reports.models import StaffBonusPayment, StaffBonusRate, WhatsAppReportSchedule
 from apps.settings.models import StoreConfiguration, StoreLabelSettings
+from apps.warehouses.models import (
+    Warehouse, WarehouseStaff, WarehouseStock, WarehouseTransfer, WarehouseTransferItem,
+)
 from apps.products.models import ProductImage, Products, StoreProductSetting
 
 # Pırlanta / Saat detayları (opsiyonel)
@@ -298,6 +301,7 @@ class BackupService:
             RoleDetail.objects.filter(role__in=_store_roles_qs)
         ))
 
+        sections['01_foundation'].extend(Warehouse.objects.filter(store__in=self.store_ids))
         sections['01_foundation'].extend(list(_filter_active(
             BankAccount.objects.filter(store__in=self.store_ids)
         )))
@@ -429,6 +433,16 @@ class BackupService:
         sections['08_ledgers'].extend(list(_filter_active(
             CustomerCustodyLedger.objects.filter(store__in=self.store_ids)
         )))
+
+        # Depolar: mal nerede duruyor, kim çalışıyor, geçişler (geri alma aslından sonra gelir)
+        places = Warehouse.objects.filter(store__in=self.store_ids)
+        moves = WarehouseTransfer.objects.filter(store__in=self.store_ids)
+        warehouse_rows = [
+            *WarehouseStock.objects.filter(warehouse__in=places),
+            *WarehouseStaff.objects.filter(warehouse__in=places, user__in=users),
+            *moves.order_by('created_on'), *WarehouseTransferItem.objects.filter(transfer__in=moves)]
+        _drop_missing_links(warehouse_rows, [obj for rows in sections.values() for obj in rows])
+        sections['08_ledgers'].extend(warehouse_rows)
 
         # ----- 09: repairs -----
         batches = WorkshopBatch.objects.filter(store__in=self.store_ids)
@@ -983,6 +997,8 @@ class BackupService:
         StaffBonusPayment.objects.filter(store__in=stores_qs).delete()
         StaffBonusRate.objects.filter(store__in=stores_qs).delete()
         WhatsAppReportSchedule.objects.filter(store__in=stores_qs).delete()
+        WarehouseTransfer.objects.filter(store__in=stores_qs).delete()
+        WarehouseStock.objects.filter(warehouse__store__in=stores_qs).delete()
         _delete_self_ref_safely(IncomeExpenseLedger, store__in=stores_qs)
         CustomerMoney.objects.filter(store__in=stores_qs).delete()
         WorkshopBatch.objects.filter(store__in=stores_qs).delete()
@@ -1082,7 +1098,8 @@ class BackupService:
             Products, ProductImage, Bracelets, GoldPurchases, StockSnapshot, StockLedger, StoreProductSetting, CostAdjustment,
             ProcessGroup, Process, Payment,
             BankTransaction, CustomerLedger, CustomerFollowUp, CustomerMoney, SupplierLedger, CashboxLedger, IncomeExpenseLedger,
-            StaffBonusRate, StaffBonusPayment, WhatsAppReportSchedule, CustomerCustodyLedger, Repairs, WorkshopBatch, WorkshopBatchItem, WorkshopBatchReturn, WholesaleReceipt,
+            StaffBonusRate, StaffBonusPayment, WhatsAppReportSchedule,
+            Warehouse, WarehouseStaff, WarehouseStock, WarehouseTransfer, WarehouseTransferItem, CustomerCustodyLedger, Repairs, WorkshopBatch, WorkshopBatchItem, WorkshopBatchReturn, WholesaleReceipt,
             CustomerOrder, CustomerOrderItem, CustomerOrderDelivery, CustomerOrderPayment, CustomerOrderEvent,
             CustomerOrderProcurement,
             InvoiceSettings, InvoiceCounter, Invoice, InvoiceLine,

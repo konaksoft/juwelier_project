@@ -1,0 +1,32 @@
+{% load i18n %}{% if choices %}<div class="{{ css }}">
+    <label class="kp-depot-switch" title="{% trans "Çalışılan depo: satış ve alış bu depodan yapılır" %}">
+        <i class="fa-solid fa-warehouse" aria-hidden="true"></i>
+        <select aria-label="{% trans "Çalışılan depo" %}" autocomplete="off"{% if choices|length == 1 %} disabled{% endif %}>
+            {% for w in choices %}<option value="{{ w.pk }}"{% if w.pk == current.pk %} selected{% endif %}>{{ w.name }}</option>{% endfor %}
+        </select>
+    </label>
+</div>
+<style>
+    .kp-depot-switch { display: inline-flex; align-items: center; gap: .4rem; height: 34px; padding: 0 .6rem; border-radius: .5rem;
+        background: var(--bs-light, #f9f9f9); color: #1e293b; margin: 0; border: 1px solid var(--bs-border-color, #e2e8f0); }
+    .kp-depot-switch i { font-size: .8rem; color: #a87c1c; }
+    .kp-depot-switch select { border: 0; background: transparent; color: inherit; font-size: .82rem; font-weight: 600; max-width: 9rem; text-overflow: ellipsis; outline-offset: 2px; }
+    .kp-depot-switch option { color: #1e293b; background: #fff; }
+    [data-bs-theme="dark"] .kp-depot-switch { color: var(--bs-body-color); }
+    /* Telefonda yalnız simge görünür; seçim kutusu üstünde saydam durur */
+    @media (max-width: 575.98px) { .kp-depot-switch { position: relative; width: 34px; padding: 0; justify-content: center; }
+        .kp-depot-switch select { position: absolute; inset: 0; width: 100%; max-width: none; opacity: 0; }
+        .kp-depot-switch:focus-within { outline: 2px solid #c99a2e; } }
+</style>
+<script>
+    document.currentScript.previousElementSibling.previousElementSibling.querySelector('select').addEventListener('change', function () {
+        fetch('{% url 'warehouses:choose' %}', {
+            method: 'POST', headers: {'X-CSRFToken': '{{ csrf_token }}', 'X-Requested-With': 'XMLHttpRequest'},
+            body: new URLSearchParams({warehouse: this.value})
+        }).finally(function () {
+            try { localStorage.setItem('kpDepot', String(Date.now())); } catch (error) {}
+            location.reload();
+        });
+    });
+    window.addEventListener('storage', function (event) { if (event.key === 'kpDepot') location.reload(); });
+</script>{% endif %}

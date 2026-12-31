@@ -565,7 +565,8 @@ def get_bank_accounts(request):
     if include_balance:
         fields += ['total_in', 'total_out']
 
-    accounts = list(qs.values(*fields))
+    from apps.warehouses.scope import order_accounts
+    accounts = [{name: getattr(a, name) for name in fields} for a in order_accounts(request, qs)]
 
     # --- FAZ 22: Bakiye hesaplama (include_balance=true ise) ---
     if include_balance:

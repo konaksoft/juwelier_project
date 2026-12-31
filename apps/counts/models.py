@@ -23,6 +23,7 @@ class InventoryCountSession(models.Model):
         MATERIAL      = 'MATERIAL',      _lazy('Materyal Tipi')
         BRAND         = 'BRAND',         _lazy('Marka')
         JEWELRY_TYPE  = 'JEWELRY_TYPE',  _lazy('Mücevher Tipi')
+        WAREHOUSE     = 'WAREHOUSE',     _lazy('Depo')
 
     id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
     store = models.ForeignKey(Stores, on_delete=models.CASCADE, null=True, blank=True)

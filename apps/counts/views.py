@@ -70,6 +70,15 @@ def _is_product_sold(product):
 # uygulanacak Q() filtresi üretir. Backward-compatible: scope_type='ALL'
 # veya boş ise hiçbir ek filtre uygulanmaz.
 
+def warehouse_stock(scope_filter, products=None):
+    """Sayılan depodaki stok: {ürün kimliği: (gram, adet)}."""
+    from apps.warehouses.models import Warehouse
+    from apps.warehouses.stock import quantities
+    warehouse = Warehouse.objects.select_related('store').filter(
+        pk__in=(scope_filter or {}).get('warehouse_ids') or []).first()
+    return quantities(warehouse.store, warehouse, products) if warehouse else {}
+
+
 def _build_scope_q_for_product(scope_type, scope_filter):
     """
     Products queryset'i için kapsam Q() filtresi döner.
@@ -103,6 +112,9 @@ def _build_scope_q_for_product(scope_type, scope_filter):
         if jtypes:
             return Q(jewelry_type__in=jtypes)
         return Q(pk__in=[])
+
+    if scope_type == InventoryCountSession.ScopeType.WAREHOUSE:
+        return Q(pk__in=list(warehouse_stock(scope_filter)))
 
     return Q()
 
@@ -141,6 +153,9 @@ def _build_scope_q_for_gold_purchases(scope_type, scope_filter):
             return Q(product__jewelry_type__in=jtypes)
         return Q(pk__in=[])
 
+    if scope_type == InventoryCountSession.ScopeType.WAREHOUSE:
+        return Q(product__in=list(warehouse_stock(scope_filter)))
+
     return Q()
 
 
@@ -171,6 +186,9 @@ def _product_in_scope(product, scope_type, scope_filter):
     if scope_type == InventoryCountSession.ScopeType.JEWELRY_TYPE:
         jtypes = scope_filter.get('jewelry_types') or []
         return (product.jewelry_type or '') in jtypes
+
+    if scope_type == InventoryCountSession.ScopeType.WAREHOUSE:
+        return bool(warehouse_stock(scope_filter, [product.pk]))
 
     return True
 
@@ -204,6 +222,7 @@ def _normalize_scope_payload(scope_type_raw, scope_filter_raw, scope_label_raw):
             scope_filter.get('material_types'),
             scope_filter.get('brands'),
             scope_filter.get('jewelry_types'),
+            scope_filter.get('warehouse_ids'),
         ])
         if not has_any:
             return None, None, None, "Kapsam seçildi fakat hiçbir değer belirtilmedi."
@@ -270,6 +289,14 @@ def start_or_continue_session(request):
     )
     if err:
         return JsonResponse({'error': True, 'error_msg': err})
+
+    if scope_type == InventoryCountSession.ScopeType.WAREHOUSE:
+        # Bir sayım tek deponundur; farkın hangi depoya yazılacağı belli olmalı
+        from apps.warehouses.scope import usable
+        chosen = scope_filter.get('warehouse_ids')
+        if chosen not in [[str(w.pk)] for w in usable(request.user, user_store)]:
+            return JsonResponse({'error': True, 'error_msg': _kpt('Sayılacak bir depo seçin.')})
+        scope_filter = {'warehouse_ids': chosen}
 
     session = InventoryCountSession.objects.filter(store=user_store, is_closed=False).first()
     if session:
@@ -807,6 +834,8 @@ def scope_options(request):
             'count': base_products.filter(jewelry_type=j).count(),
         })
 
+    from apps.warehouses.scope import usable
+    from apps.warehouses.stock import quantities
     return JsonResponse({
         'result': True,
         'total_products': base_products.count(),
@@ -814,6 +843,8 @@ def scope_options(request):
         'materials': materials,
         'brands': brands,
         'jewelry_types': jewelry_types,
+        'warehouses': [{'value': str(w.pk), 'label': w.name, 'count': len(quantities(user_store, w))}
+                       for w in usable(request.user, user_store)],
     })
 
 

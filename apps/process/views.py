@@ -322,6 +322,8 @@ def update_product_stock(product, transaction_type, quantity_pieces, quantity_we
             # düşmüyor" durumunda hangi senaryonun (snapshot yok / pieces yetersiz /
             # gram yetersiz) tetiklendiğini göremiyordu. InsufficientStockError zaten
             # available/requested/deficit alanlarını taşıyor; bunları görüntüye taşıyoruz.
+            if getattr(exc, 'user_message', None):  # ürün başka depoda
+                raise ValidationError(exc.user_message)
             _avail = getattr(exc, 'available', None)
             _req = getattr(exc, 'requested', None)
             _unit = getattr(exc, 'unit', '')

@@ -85,6 +85,7 @@ INSTALLED_APPS = [
     "apps.invoices",
     "apps.stock_management.apps.StockManagementConfig",
     "apps.store_transfers.apps.StoreTransfersConfig",
+    "apps.warehouses.apps.WarehousesConfig",
 ]
 
 REST_FRAMEWORK = {
@@ -104,6 +105,7 @@ MIDDLEWARE = [
     "django.middleware.csrf.CsrfViewMiddleware",
     "django.contrib.auth.middleware.AuthenticationMiddleware",
     "apps.accounts.middleware.AccountAccessMiddleware",
+    "apps.warehouses.scope.WarehouseMiddleware",
     "django.contrib.messages.middleware.MessageMiddleware",
     "django.middleware.clickjacking.XFrameOptionsMiddleware",
 ]

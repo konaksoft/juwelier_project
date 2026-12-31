@@ -1,0 +1,143 @@
+{% extends 'management/base.html' %}
+{% load i18n kp_i18n warehouse_tags %}
+{% block header %}{% include 'management/counts/_head.html' %}
+<style>
+    .wh-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(270px, 1fr)); gap: 1rem; margin-bottom: 1rem; }
+    .wh-card { display: flex; flex-direction: column; gap: .5rem; color: inherit; background: var(--bs-body-bg); border: 1px solid var(--bs-border-color); border-radius: .75rem; padding: 1rem 1.25rem; }
+    .wh-card:hover { border-color: #c99a2e; color: inherit; }
+    .wh-card.is-current { border-color: #c99a2e; box-shadow: inset 0 0 0 1px #c99a2e; }
+    .wh-card h2 { font-size: 1.05rem; font-weight: 700; margin: 0; }
+    .wh-card dl { display: grid; grid-template-columns: 1fr auto; gap: .15rem .75rem; margin: 0; font-variant-numeric: tabular-nums; }
+    .wh-card dt { font-weight: 400; color: var(--bs-gray-600); } .wh-card dd { margin: 0; font-weight: 600; text-align: right; }
+    .wh-line { display: grid; grid-template-columns: 1fr 7rem 7rem auto; gap: .5rem; align-items: center; padding: .5rem 0; border-bottom: 1px dashed var(--bs-border-color); }
+    .wh-line.is-cash { grid-template-columns: 1fr 1fr 5.5rem 7rem auto; }
+    .wh-found { max-height: 15rem; overflow: auto; border: 1px solid var(--bs-border-color); border-radius: .5rem; margin-top: .25rem; }
+    .wh-found button { display: flex; justify-content: space-between; gap: 1rem; width: 100%; border: 0; background: none; padding: .5rem .75rem; text-align: left; color: inherit; }
+    .wh-found button:hover, .wh-found button:focus { background: var(--bs-gray-100); }
+    @media (max-width: 575.98px) { .wh-line { grid-template-columns: 1fr 1fr auto; } .wh-line > :first-child { grid-column: 1 / -1; } .wh-line.is-cash { grid-template-columns: 1fr 1fr auto; } .wh-line.is-cash > :nth-child(2) { grid-column: 1 / -1; } }
+</style>{% endblock header %}
+{% block body %}
+<div class="app-main flex-column flex-row-fluid px-3 px-md-5" id="kt_app_main">
+    <div class="ct-head">
+        <div><h1>{% trans "Depo / Gişe Yönetimi" %}</h1><div class="ct-sub">{{ request.user.store.title }}</div></div>
+        <div class="ct-acts">
+            {% if manager %}<button type="button" class="btn btn-light" data-bs-toggle="modal" data-bs-target="#whAdd"><i class="fa-solid fa-plus me-1"></i>{% trans "Yeni depo" %}</button>{% endif %}
+            {% if cards %}<button type="button" class="btn btn-primary" data-bs-toggle="modal" data-bs-target="#whMove"><i class="fa-solid fa-right-left me-1"></i>{% trans "Yeni geçiş" %}</button>{% endif %}
+        </div>
+    </div>
+    {% if not cards %}
+    <div class="ct-card"><h2>{% trans "Mağazanızı depolara ayırın" %}</h2>
+        <p class="mb-2">{% trans "Vitrin, gişe, hurda deposu ya da toptan deposu açabilirsiniz. Hangi ürünün ve hangi paranın nerede olduğu ayrı ayrı görünür; satış, çalışılan deponun stoğundan yapılır." %}</p>
+        <p class="text-muted mb-0">{% trans "İlk depoyu açtığınızda bugünkü bütün stok Ana Depo'da kalır; oradan istediğiniz depoya geçiş yaparsınız." %}</p></div>
+    {% else %}
+    {% if pending %}<div class="ct-card"><h2>{% trans "Bekleyen geçişler" %} <span class="badge badge-light-warning">{{ pending|length }}</span></h2>{% include 'management/warehouses/_rows.html' with transfers=pending %}</div>{% endif %}
+    <div class="wh-grid">{% for c in cards %}<a class="wh-card{% if c.warehouse.pk == current.pk %} is-current{% endif %}" href="{% url 'warehouses:detail' c.warehouse.pk %}">
+        <div class="d-flex justify-content-between align-items-start gap-2"><div><h2>{{ c.warehouse.name }}</h2><div class="text-muted fs-8">{{ c.warehouse.get_kind_display }}{% if c.warehouse.code %} · {{ c.warehouse.code }}{% endif %}</div></div>
+            {% if c.warehouse.pk == current.pk %}<span class="badge badge-light-primary">{% trans "Çalışılan depo" %}</span>{% endif %}</div>
+        <dl><dt>{% trans "Ürün çeşidi" %}</dt><dd>{{ c.kinds }}</dd><dt>{% trans "Adet" %}</dt><dd>{{ c.pieces }}</dd>
+            <dt>{% trans "Gram" %}</dt><dd>{{ c.gram|num }} g</dd><dt>{% trans "Has Karşılığı" %}</dt><dd>{{ c.has|num }} g</dd>
+            {% if c.scrap %}<dt>{% trans "Hurda" %}</dt><dd>{{ c.scrap|num }} g</dd>{% endif %}
+            {% for a in c.cash %}{% for currency, value in a.balances %}<dt class="text-truncate">{{ a.account.name }}</dt><dd>{{ value|num }} {{ currency }}</dd>{% endfor %}{% endfor %}</dl>
+        {% if c.staff %}<div class="text-muted fs-8"><i class="fa-solid fa-user-group me-1"></i>{% for p in c.staff %}{% firstof p.get_full_name p.username %}{% if not forloop.last %}, {% endif %}{% endfor %}</div>{% endif %}
+    </a>{% endfor %}</div>
+    <div class="ct-card"><h2>{% trans "Son geçişler" %}</h2>{% include 'management/warehouses/_rows.html' %}</div>
+    {% endif %}
+</div>
+{% if manager %}<div class="modal fade" id="whAdd" tabindex="-1" aria-hidden="true"><div class="modal-dialog modal-dialog-centered"><form class="modal-content" data-branch-form method="post" action="{% url 'warehouses:create' %}">{% csrf_token %}
+    <div class="modal-header"><h5 class="modal-title">{% trans "Yeni depo" %}</h5><button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="{% trans "Kapat" %}"></button></div>
+    <div class="modal-body">{% include 'management/warehouses/_form.html' with warehouse=None %}</div>
+    <div class="modal-footer"><button type="button" class="btn btn-light" data-bs-dismiss="modal">{% trans "Vazgeç" %}</button><button type="submit" class="btn btn-primary">{% trans "Kaydet" %}</button></div>
+</form></div></div>{% endif %}
+{% if cards %}<div class="modal fade" id="whMove" tabindex="-1" aria-hidden="true"><div class="modal-dialog modal-lg modal-dialog-centered modal-dialog-scrollable modal-fullscreen-md-down"><form class="modal-content" id="whMoveForm" data-branch-form method="post" action="{% url 'warehouses:transfer_create' %}">{% csrf_token %}
+    <input type="hidden" name="lines">
+    <div class="modal-header"><h5 class="modal-title">{% trans "Yeni geçiş" %}</h5><button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="{% trans "Kapat" %}"></button></div>
+    <div class="modal-body">
+        <div class="row g-3">
+            <div class="col-sm-6"><label class="form-label required" for="whFrom">{% trans "Çıkan depo" %}</label><select class="form-select" id="whFrom" name="source">{% for w in warehouses %}<option value="{{ w.pk }}"{% if w.pk == current.pk %} selected{% endif %}>{{ w.name }}</option>{% endfor %}</select></div>
+            <div class="col-sm-6"><label class="form-label required" for="whTo">{% trans "Giren depo" %}</label><select class="form-select" id="whTo" name="target">{% for w in warehouses %}<option value="{{ w.pk }}">{{ w.name }}</option>{% endfor %}</select></div>
+            <div class="col-12 text-muted fs-7" id="whHint" role="status"></div>
+            <div class="col-12"><label class="form-label" for="whSearch">{% trans "Ürün ya da hurda ekle" %}</label><input class="form-control" id="whSearch" type="search" autocomplete="off" placeholder="{% trans "Ad, barkod ya da kategori" %}"><div class="wh-found d-none" id="whFound"></div></div>
+            <div class="col-12" id="whLines"></div>
+            <div class="col-12"><button type="button" class="btn btn-sm btn-light" id="whCash"><i class="fa-solid fa-plus me-1"></i>{% trans "Kasadan para ekle" %}</button></div>
+            <div class="col-12"><label class="form-label">{% trans "Not" %}</label><input class="form-control" name="note" maxlength="255"></div>
+        </div>
+    </div>
+    <div class="modal-footer"><button type="button" class="btn btn-light" data-bs-dismiss="modal">{% trans "Vazgeç" %}</button><button type="submit" class="btn btn-primary">{% trans "Kaydet" %}</button></div>
+</form></div></div>
+{{ accounts|json_script:"whAccounts" }}{{ mine|json_script:"whMine" }}
+<script>
+(function () {
+    const $ = id => document.getElementById(id), read = id => JSON.parse($(id).textContent);
+    const accounts = read('whAccounts'), mine = read('whMine'), form = $('whMoveForm'), from = $('whFrom'), to = $('whTo'), lines = $('whLines');
+    const el = (tag, attrs, text) => { const node = Object.assign(document.createElement(tag), attrs || {}); if (text !== undefined) node.textContent = text; return node; };
+    const remove = line => { const b = el('button', {type: 'button', className: 'btn btn-sm btn-icon btn-light-danger', ariaLabel: '{% tjs "Satırı sil" %}'}); b.innerHTML = '<i class="fa-solid fa-xmark"></i>'; b.onclick = () => line.remove(); return b; };
+
+    function hint() {
+        const gives = mine.includes(from.value), takes = mine.includes(to.value);
+        $('whHint').textContent = from.value === to.value ? '{% tjs "İki farklı depo seçin." %}'
+            : gives && takes ? '{% tjs "Geçiş kaydedince hemen tamamlanır." %}'
+            : gives ? '{% tjs "Karşı depo teslim alınca tamamlanır." %}'
+            : takes ? '{% tjs "Bu bir taleptir; çıkan depo onaylayınca tamamlanır." %}' : '{% tjs "Bu depolar için yetkiniz yok." %}';
+        $('whCash').disabled = !gives;
+    }
+    function other() { if (from.value === to.value) to.value = [...to.options].map(o => o.value).find(v => v !== from.value); }
+    from.onchange = () => { lines.replaceChildren(); $('whFound').classList.add('d-none'); $('whSearch').value = ''; other(); hint(); };
+    to.onchange = () => { lines.querySelectorAll('.is-cash').forEach(n => n.remove()); hint(); };
+    other(); hint();
+
+    let timer, turn = 0;
+    $('whSearch').oninput = () => { clearTimeout(timer); timer = setTimeout(search, 250); };
+    $('whSearch').onfocus = () => { if ($('whFound').classList.contains('d-none')) search(); };
+    async function search() {
+        const mark = ++turn, box = $('whFound');
+        const data = await fetch('{% url 'warehouses:products' %}?' + new URLSearchParams({warehouse: from.value, q: $('whSearch').value})).then(r => r.json()).catch(() => ({products: []}));
+        if (mark !== turn) return;
+        box.replaceChildren(...data.products.map(p => {
+            const b = el('button', {type: 'button'}); b.append(el('span', {}, p.name + (p.barcode ? ' · ' + p.barcode : '')), el('b', {}, p.text));
+            b.onclick = () => { addProduct(p); box.classList.add('d-none'); $('whSearch').value = ''; }; return b;
+        }));
+        if (!data.products.length) box.append(el('div', {className: 'text-muted p-3'}, '{% tjs "Bu depoda ürün bulunamadı." %}'));
+        box.classList.remove('d-none');
+    }
+    document.addEventListener('click', e => { if (!e.target.closest('#whFound, #whSearch')) $('whFound').classList.add('d-none'); });
+
+    function addProduct(p) {
+        if (lines.querySelector('[data-product="' + p.id + '"]')) return;
+        const line = el('div', {className: 'wh-line'}); line.dataset.product = p.id;
+        const name = el('div'); name.append(el('div', {className: 'fw-bold'}, p.name), el('div', {className: 'text-muted fs-8'}, p.text));
+        const pieces = el('input', {className: 'form-control form-control-sm', inputMode: 'numeric', placeholder: '{% tjs "Adet" %}', ariaLabel: '{% tjs "Adet" %}', value: p.pieces === 1 ? '1' : '', disabled: !p.pieces});
+        const gram = el('input', {className: 'form-control form-control-sm', inputMode: 'decimal', placeholder: '{% tjs "Gram" %}', ariaLabel: '{% tjs "Gram" %}'});
+        pieces.dataset.key = 'pieces'; gram.dataset.key = 'gram';
+        line.append(name, pieces, gram, remove(line)); lines.append(line); (p.pieces ? pieces : gram).focus();
+    }
+    $('whCash').onclick = () => {
+        const giving = accounts.filter(a => a.warehouse === from.value), taking = accounts.filter(a => a.warehouse === to.value);
+        if (!giving.some(g => taking.some(t => t.currency === g.currency))) {
+            Swal.fire({icon: 'info', text: '{% tjs "İki deponun da aynı para biriminde kasası olmalı. Kasayı depo ayarlarından açabilirsiniz." %}'}); return;
+        }
+        const line = el('div', {className: 'wh-line is-cash'}), pick = key => { const s = el('select', {className: 'form-select form-select-sm'}); s.dataset.key = key; return s; };
+        const giver = pick('source_account'), taker = pick('target_account'), currency = pick('currency');
+        const amount = el('input', {className: 'form-control form-control-sm', inputMode: 'decimal', placeholder: '{% tjs "Tutar" %}', ariaLabel: '{% tjs "Tutar" %}'}); amount.dataset.key = 'amount';
+        giver.ariaLabel = '{% tjs "Çıkan kasa" %}'; taker.ariaLabel = '{% tjs "Giren kasa" %}'; currency.ariaLabel = '{% tjs "Para birimi" %}';
+        giving.filter(g => taking.some(t => t.currency === g.currency)).forEach(a => giver.append(new Option(a.name, a.id)));
+        const fill = () => {
+            const account = accounts.find(a => a.id === giver.value);
+            taker.replaceChildren(...taking.filter(t => t.currency === account.currency).map(a => new Option(a.name, a.id)));
+            currency.replaceChildren(...Object.keys(account.balances).filter(c => account.currency !== 'FX' || Number(account.balances[c]) > 0).map(c => new Option(c, c)));
+            show();
+        };
+        const show = () => { const account = accounts.find(a => a.id === giver.value); amount.title = (account.balances[currency.value] || '0') + ' ' + currency.value; amount.placeholder = 'max. ' + (account.balances[currency.value] || '0'); };
+        giver.onchange = fill; currency.onchange = show; fill();
+        line.append(giver, taker, currency, amount, remove(line)); lines.append(line); amount.focus();
+    };
+    // Gönderimden önce satırlar tek alana yazılır; kaydetme _branch_script ile yapılır
+    form.addEventListener('submit', () => {
+        const values = line => Object.fromEntries([...line.querySelectorAll('[data-key]')].map(i => [i.dataset.key, i.value]));
+        form.elements.lines.value = JSON.stringify({
+            products: [...lines.querySelectorAll('[data-product]')].map(l => ({product: l.dataset.product, ...values(l)})),
+            cash: [...lines.querySelectorAll('.is-cash')].map(values)});
+    });
+})();
+</script>{% endif %}
+{% include 'management/stores/_branch_script.html' %}
+{% endblock body %}

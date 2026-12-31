@@ -67,6 +67,7 @@ urlpatterns = [
     path('banks/', include('apps.banking.bank_urls'), name='bank-management'),
     # FAZ 46 — Şubeler Arası Transfer (Kasa)
     path('store-transfers/', include('apps.store_transfers.urls'), name='store-transfers'),
+    path('warehouses/', include('apps.warehouses.urls')),
     # Yüklenen dosyalar: özel klasörler yetki ister (bkz. apps/helpers/media_access.py)
     path('media/<path:path>', media_file),
 ]

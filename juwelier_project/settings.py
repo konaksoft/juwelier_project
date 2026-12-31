@@ -68,6 +68,7 @@ INSTALLED_APPS = [
     'apps.stock_management.apps.StockManagementConfig',
     # FAZ 45 — Çoklu Şube Transfer Altyapısı (DORMANT, sadece şema)
     'apps.store_transfers.apps.StoreTransfersConfig',
+    'apps.warehouses.apps.WarehousesConfig',
 ]
 
 REST_FRAMEWORK = {
@@ -137,6 +138,7 @@ MIDDLEWARE = [
     'django.middleware.common.CommonMiddleware', 'django.middleware.csrf.CsrfViewMiddleware',
     'django.contrib.auth.middleware.AuthenticationMiddleware',
     'apps.accounts.middleware.AccountAccessMiddleware',
+    'apps.warehouses.scope.WarehouseMiddleware',
     'apps.settings.middleware.StoreLanguageMiddleware',
     'django.contrib.messages.middleware.MessageMiddleware',
     'django.middleware.clickjacking.XFrameOptionsMiddleware',

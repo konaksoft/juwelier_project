@@ -447,6 +447,10 @@ class StockLedger(models.Model):
         help_text=_lazy('Hareket hakkinda serbest metin aciklama')
     )
 
+    # Hareketin yapıldığı depo; boşsa ana depo ya da depolu çalışmayan mağaza (apps.warehouses.stock yazar)
+    warehouse = models.ForeignKey(
+        'warehouses.Warehouse', on_delete=models.SET_NULL, null=True, blank=True, related_name='ledger_entries')
+
     created_by = models.ForeignKey(
         'accounts.Users',
         on_delete=models.SET_NULL,

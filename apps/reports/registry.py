@@ -6,7 +6,7 @@ from django.utils.translation import gettext_lazy as _lazy
 
 from apps.roles.decorators import MENU_BARCODE, MENU_COUNTS, MENU_CUSTOMERS, MENU_DASHBOARD, MENU_RETAIL
 
-from . import cash, documents, operations, parties, profit, stock  # noqa: F401  (raporları kaydeder)
+from . import cash, depots, documents, operations, parties, profit, stock  # noqa: F401  (raporları kaydeder)
 from .engine import REGISTRY  # noqa: F401
 
 
@@ -50,7 +50,7 @@ CATEGORIES = (
                  Group(_lazy('Stok Raporları'), (
                      'stock_now', 'stock_period', 'page:daily_stock', 'stock_moves',
                      Link(_lazy('Sayım Ekranı'), 'counts:index', 'fa-clipboard-list', (MENU_COUNTS,)),
-                     'custody',
+                     'custody', 'warehouses',
                      Link(_lazy('Barkodlu Ürünler Ekranı'), 'gold-purchases:index', 'fa-barcode', (MENU_BARCODE,)))))),
     Category('cash', _lazy('Kasa ve Finans'), _lazy('Kasa, banka ve finansal raporlar'), 'fa-wallet', 'blue',
              _lazy('Tüm Finans Raporları'), (

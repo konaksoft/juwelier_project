@@ -1,0 +1,55 @@
+{% load i18n kp_i18n warehouse_tags %}
+<!doctype html>
+{% get_current_language as KP_LC %}<html lang="{{ KP_LC }}">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="robots" content="noindex,nofollow">
+    <title>{% trans "Depo Geçiş Fişi" %} {{ transfer.label }}</title>
+    <style>
+        * { box-sizing: border-box; }
+        body { margin: 0; background: #eef1f5; color: #1e293b; font: 12px/1.5 system-ui, 'Segoe UI', sans-serif; }
+        .slip { max-width: 900px; margin: 16px auto; background: #fff; border-radius: 12px; padding: 28px; }
+        header { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 16px; border-bottom: 2px solid #1e293b; padding-bottom: 12px; margin-bottom: 16px; }
+        h1 { font-size: 19px; margin: 0; }
+        h2 { font-size: 13px; margin: 20px 0 6px; }
+        .muted { color: #64748b; }
+        .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 16px; }
+        .grid h2 { margin-top: 0; }
+        .scroll { overflow-x: auto; }
+        table { width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums; }
+        tr { break-inside: avoid; }
+        th, td { text-align: left; padding: 6px 4px; border-bottom: 1px solid #e2e8f0; vertical-align: top; }
+        th { color: #64748b; font-weight: 600; }
+        .n { text-align: right; white-space: nowrap; }
+        .signs { display: grid; grid-template-columns: 1fr 1fr; gap: 48px; margin-top: 64px; }
+        .signs div { border-top: 1px solid #1e293b; padding-top: 6px; text-align: center; }
+        button { font: inherit; font-size: 13px; padding: 8px 16px; border-radius: 8px; border: 0; background: #1e293b; color: #fff; cursor: pointer; }
+        .bar { text-align: center; margin-top: 16px; }
+        @page { size: A4; margin: 12mm; }
+        @media print { body { background: #fff; } .slip { margin: 0; padding: 0; max-width: none; } .bar { display: none; } .scroll { overflow: visible; } }
+    </style>
+</head>
+<body>
+<div class="bar"><button type="button" onclick="window.print()">{% trans "Yazdır" %}</button></div>
+<main class="slip">
+    <header>
+        <div><h1>{% trans "Depo Geçiş Fişi" %}</h1><span class="muted">{{ store.title }}</span></div>
+        <div class="n"><b>{{ transfer.label }}</b><br>{{ transfer.get_status_display }}</div>
+    </header>
+    <div class="grid">
+        <div><h2>{% trans "Çıkan depo" %}</h2>{{ transfer.source.name }}</div>
+        <div><h2>{% trans "Giren depo" %}</h2>{{ transfer.target.name }}</div>
+        <div><h2>{% trans "Açan" %}</h2>{% firstof transfer.created_by.get_full_name transfer.created_by.username "-" %}<br>{{ transfer.created_on|date:"d.m.Y H:i" }}</div>
+        {% if transfer.decided_on %}<div><h2>{% trans "Tamamlayan" %}</h2>{% firstof transfer.decided_by.get_full_name transfer.decided_by.username "-" %}<br>{{ transfer.decided_on|date:"d.m.Y H:i" }}</div>{% endif %}
+    </div>
+    <h2>{% trans "İçerik" %}</h2>
+    <div class="scroll"><table>
+        <thead><tr><th>{% trans "Ürün / Kasa" %}</th><th>{% trans "Barkod" %}</th><th class="n">{% trans "Miktar" %}</th></tr></thead>
+        <tbody>{% for i in transfer.items.all %}<tr>{% if i.product %}<td>{{ i.product.name }}</td><td>{{ i.product.barcode|default:"-" }}</td><td class="n">{{ i|amount }}</td>{% else %}<td>{{ i.source_account.name }} → {{ i.target_account.name }}</td><td>-</td><td class="n">{{ i.amount|num }} {{ i.currency }}</td>{% endif %}</tr>{% endfor %}</tbody>
+    </table></div>
+    {% if transfer.note %}<p class="muted">{{ transfer.note }}</p>{% endif %}
+    <div class="signs"><div>{% trans "Teslim eden" %}</div><div>{% trans "Teslim alan" %}</div></div>
+</main>
+</body>
+</html>

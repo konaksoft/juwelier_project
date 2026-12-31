@@ -61,6 +61,11 @@ def _in_branch_network(user):
     return has_store(user) and (user.store.parent_store_id is not None or user.store.child_branches.exists())
 
 
+def _warehouses(user):
+    from apps.warehouses.scope import can_open
+    return can_open(user)
+
+
 def _store_settings_url(user):
     return reverse('stores:store-detail', args=[user.store_id]) if user.store_id else reverse('stores:index')
 
@@ -138,6 +143,8 @@ SIDEBAR = (
         # Sayfa da rolde bu kodu arar; menu_allowed mağaza paketine baktığı için burada kullanılmaz
         Leaf('store_transfers', _('Şubeler Arası Transfer'), 'fa-solid fa-arrows-left-right', 'store_transfers:index',
              lambda user: has_menu(user, 'STORE_TRANSFERS_TRANSFER_INDEX'), ('store_transfers',)),
+        Leaf('warehouses', _('Depo / Gişe Yönetimi'), 'fa-solid fa-warehouse', 'warehouses:index',
+             _warehouses, ('warehouses',)),
         Leaf('workshops', _('Atölyeler'), 'fa-solid fa-industry', 'workshops:index',
              menus(MENU_WORKSHOPS), ('workshops',)),
     )),

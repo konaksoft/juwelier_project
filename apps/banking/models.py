@@ -264,6 +264,9 @@ class BankAccount(models.Model):
         related_name='bank_accounts',
         null=True, blank=True,
     )
+    # Deponun ya da gişenin kendi kasası; boşsa mağazanın ortak hesabı
+    warehouse = models.ForeignKey(
+        'warehouses.Warehouse', on_delete=models.SET_NULL, null=True, blank=True, related_name='accounts')
     name = models.CharField(_('Hesap Adı'), max_length=150)
     bank_name = models.CharField(_('Banka Adı'), max_length=150, null=True, blank=True)
     iban = models.CharField(_('IBAN'), max_length=34, null=True, blank=True)

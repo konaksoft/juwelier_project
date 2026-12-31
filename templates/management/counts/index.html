@@ -1,5 +1,5 @@
 {% extends 'management/base.html' %}
-{% load i18n kp_i18n %}
+{% load i18n kp_i18n warehouse_tags %}
 {% load static %}
 
 {% block header %}
@@ -1796,6 +1796,16 @@
                                 </span>
                                 <span class="kp-scope-check" aria-hidden="true"><i class="fa-solid fa-check"></i></span>
                             </label>
+                            {% warehouse_count as kp_depots %}{% if kp_depots %}
+                            <label class="scope-type-card kp-scope-opt" data-scope-type="WAREHOUSE">
+                                <input type="radio" name="scopeType" value="WAREHOUSE" class="form-check-input d-none">
+                                <span class="kp-scope-ico t-indigo"><i class="fa-solid fa-warehouse"></i></span>
+                                <span class="kp-scope-txt">
+                                    <span class="kp-scope-title">{% trans "Depoya Göre" %}</span>
+                                    <span class="kp-scope-desc">{% trans "Yalnız bir deponun ya da gişenin ürünleri" %}</span>
+                                </span>
+                                <span class="kp-scope-check" aria-hidden="true"><i class="fa-solid fa-check"></i></span>
+                            </label>{% endif %}
                         </div>
 
                         <!-- Kapsam seçenek listesi (dinamik) -->
@@ -3086,6 +3096,9 @@
                     items = (scopeOptionsCache.jewelry_types || []).map(function (j) {
                         return { value: j.value, label: j.label, count: j.count };
                     });
+                } else if (scopeType === 'WAREHOUSE') {
+                    scopeValueLabel.textContent = '{% tjs "Depo Seçin" %}';
+                    items = scopeOptionsCache.warehouses || [];
                 }
 
                 // Arama filtresi
@@ -3118,6 +3131,13 @@
                     cb.addEventListener('change', function () {
                         var v = cb.value;
                         var idx = pendingScopeValues.indexOf(v);
+                        if (cb.checked && pendingScopeType === 'WAREHOUSE') {
+                            // Bir sayım tek deponundur
+                            pendingScopeValues.length = 0; idx = -1;
+                            scopeValueList.querySelectorAll('input:checked').forEach(function (other) {
+                                if (other !== cb) { other.checked = false; other.closest('.scope-value-item').classList.remove('selected'); }
+                            });
+                        }
                         if (cb.checked && idx === -1) pendingScopeValues.push(v);
                         if (!cb.checked && idx !== -1) pendingScopeValues.splice(idx, 1);
                         cb.closest('.scope-value-item').classList.toggle('selected', cb.checked);
@@ -3153,6 +3173,7 @@
                 else if (pendingScopeType === 'MATERIAL') source = scopeOptionsCache.materials || [];
                 else if (pendingScopeType === 'BRAND') source = scopeOptionsCache.brands || [];
                 else if (pendingScopeType === 'JEWELRY_TYPE') source = scopeOptionsCache.jewelry_types || [];
+                else if (pendingScopeType === 'WAREHOUSE') source = scopeOptionsCache.warehouses || [];
 
                 pendingScopeValues.forEach(function (v) {
                     var found = source.find(function (s) {
@@ -3187,6 +3208,7 @@
                 if (pendingScopeType === 'MATERIAL') return { material_types: pendingScopeValues.slice() };
                 if (pendingScopeType === 'BRAND') return { brands: pendingScopeValues.slice() };
                 if (pendingScopeType === 'JEWELRY_TYPE') return { jewelry_types: pendingScopeValues.slice() };
+                if (pendingScopeType === 'WAREHOUSE') return { warehouse_ids: pendingScopeValues.slice() };
                 return {};
             }
 

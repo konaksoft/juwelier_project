@@ -29,6 +29,7 @@ from apps.roles.decorators import (
 from apps.settings.currency import get_store_primary_currency
 from apps.settings.language import in_store_language, store_language
 from apps.suppliers.models import SupplierLedger, Suppliers
+from apps.warehouses.scope import order_accounts
 
 PAGE = 40
 EXPORT_LIMIT = 5000
@@ -89,11 +90,11 @@ def _suppliers(store):
             for s in Suppliers.objects.filter(store=store, is_deleted=False).order_by('company_name')]
 
 
-def _accounts(store):
+def _accounts(request, store):
     return [{'id': str(a.pk), 'name': a.name, 'type': a.account_type,
              'balances': {c: _num(engine.account_balance(a, c)) for c in engine.account_currencies(a)}}
-            for a in BankAccount.objects.filter(store=store, is_active=True, is_deleted=False)
-            .select_related('store').order_by('account_type', 'name')]
+            for a in order_accounts(request, BankAccount.objects.filter(store=store, is_active=True, is_deleted=False)
+                                    .select_related('store').order_by('account_type', 'name'))]
 
 
 def _drafts(store):
@@ -123,7 +124,7 @@ def _state(request):
     store = request.user.store
     return {
         'base': get_store_primary_currency(store), 'axes': engine.axes(store),
-        'suppliers': _suppliers(store), 'accounts': _accounts(store), 'drafts': _drafts(store),
+        'suppliers': _suppliers(store), 'accounts': _accounts(request, store), 'drafts': _drafts(store),
         'rates': {c: {k: _num(v) for k, v in r.items()} for c, r in engine.rates(store).items()},
         'can': _rights(request.user),
     }

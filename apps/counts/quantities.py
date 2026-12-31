@@ -12,6 +12,9 @@ from apps.counts.models import InventoryCountItem, InventoryCountSession
 from apps.products.models import Products
 from apps.stock_management.models import StockSnapshot
 from apps.stock_management.services.stock_service import StockService
+from apps.warehouses.models import Warehouse
+from apps.warehouses.scope import working_in
+from apps.warehouses.stock import quantities
 
 LIMIT = Decimal('9999999')
 PLACES = Decimal('0.001')
@@ -39,10 +42,26 @@ def _stock(product, snapshot):
     return Decimal(snapshot.stock_pieces if snapshot else 0)
 
 
+def _warehouse(session):
+    """Yalnız bir depo sayılıyorsa o depo."""
+    if session.scope_type != InventoryCountSession.ScopeType.WAREHOUSE:
+        return None
+    return Warehouse.objects.filter(pk__in=session.scope_filter.get('warehouse_ids') or [], store=session.store).first()
+
+
+def _snapshots(session):
+    """{ürün kimliği: stok}; depo sayımında deponun, diğerlerinde mağazanın stoğu."""
+    warehouse = _warehouse(session)
+    if warehouse is None:
+        return {s.product_id: s for s in StockSnapshot.objects.filter(store=session.store)}
+    return {key: StockSnapshot(product_id=key, stock_gram=gram, stock_pieces=pieces)
+            for key, (gram, pieces) in quantities(session.store, warehouse).items()}
+
+
 def sheet(session):
     """Giriş ekranının satırları. Sayılmış satırda sayım anındaki stok gösterilir."""
     items = {item.product_id: item for item in session.items.filter(counted__isnull=False)}
-    snapshots = {s.product_id: s for s in StockSnapshot.objects.filter(store=session.store)}
+    snapshots = _snapshots(session)
     result = []
     for product in products(session):
         item = items.get(product.pk)
@@ -64,7 +83,7 @@ def save(session, values):
         raise ValidationError(_('Bu sayım kapatılmış.'))
     allowed = {str(p.pk): p for p in products(session)}
     items = {str(item.product_id): item for item in session.items.filter(product_id__in=allowed)}
-    snapshots = {str(s.product_id): s for s in StockSnapshot.objects.filter(store=session.store)}
+    snapshots = {str(key): value for key, value in _snapshots(session).items()}
     saved = 0
     for key, (text, note) in values.items():
         product, text, note = allowed.get(key), (text or '').strip(), (note or '').strip()
@@ -128,12 +147,16 @@ def apply(session, user):
     items = differences(session)
     if not items:
         raise ValidationError(_('Stoğa uygulanacak fark yok.'))
+    warehouse = _warehouse(session)
+    if warehouse and not warehouse.is_active:
+        raise ValidationError(_('Sayılan depo kapatılmış; fark uygulanamıyor.'))
     for item in items:
         product = item.product
         snapshot = StockSnapshot.objects.select_for_update().filter(store=session.store, product=product).first()
         # Sayımdan sonraki alış ve satışlar korunur: bugünkü stoğa yalnız fark eklenir
         actual = _stock(product, snapshot) + item.counted - item.expected
-        if actual < 0:
+        held = quantities(session.store, warehouse, [product.pk]).get(product.pk, (0, 0)) if warehouse else None
+        if actual < 0 or held and held[0 if by_gram(product) else 1] + item.counted - item.expected < 0:
             raise ValidationError(_('"%(product)s" stoğu sayımdan sonra azalmış; fark uygulanamıyor.')
                                   % {'product': product.name})
         grams = snapshot.stock_gram if snapshot else Decimal('0')
@@ -142,9 +165,10 @@ def apply(session, user):
             grams = actual
         else:
             pieces = int(actual)
-        StockService.adjustment(product=product, store=session.store, actual_gram=grams, actual_pieces=pieces,
-                                ref_id=str(session.pk), user=user,
-                                notes=_('Sayım farkı: %(note)s') % {'note': item.difference_note})
+        with working_in(warehouse):
+            StockService.adjustment(product=product, store=session.store, actual_gram=grams, actual_pieces=pieces,
+                                    ref_id=str(session.pk), user=user,
+                                    notes=_('Sayım farkı: %(note)s') % {'note': item.difference_note})
         if by_gram(product) and Bracelets.objects.filter(product=product).exists():
             Products.objects.filter(pk=product.pk).update(gram=actual)
     session.applied_at, session.applied_by = timezone.now(), user

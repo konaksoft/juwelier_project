@@ -38,6 +38,7 @@ from apps.banking.services import (
 # --- FAZ 3: StockSnapshot ve PriceService entegrasyonu ---
 from apps.stock_management.models import StockSnapshot
 from apps.stock_management.services.price_service import PriceService
+from apps.warehouses.scope import own_cash_account
 
 # pavo_process ve invoice_process kaldırıldı — pavo/invoices app Juwelier Plus'ta yok
 from apps.process.invoice_process import create_invoice_from_process  # stub
@@ -185,7 +186,8 @@ def _resolve_or_create_cash_account(store, currency=None):
 
         if count == 1:
             return qs.first(), 1
-        return None, count
+        own = own_cash_account(qs, store.pk)
+        return own, 1 if own else count
 
     # Yabancı döviz (birincil olmayan): Merkez Döviz Kasası
     # Tüm yabancı döviz türleri tek bir kasada toplanır (currency='FX')
@@ -214,6 +216,9 @@ def _resolve_or_create_cash_account(store, currency=None):
 
     if fx_count == 1:
         return fx_qs.first(), 1
+    own = own_cash_account(fx_qs, store.pk)
+    if own:
+        return own, 1
 
     # 2+ Merkez Döviz Kasası: kullanıcıya seçim sorulmalı (nadir durum)
     return None, fx_count
