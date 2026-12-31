@@ -37,11 +37,13 @@ EFFECTS = {
 }
 
 
-def balances(store, customers=None):
+def balances(store, customers=None, until=None):
     """[{customer, currency, custody, account}]; sıfır olanlar yoktur."""
     rows = CustomerMoney.objects.filter(store=store)
     if customers is not None:
         rows = rows.filter(customer__in=customers)
+    if until:
+        rows = rows.filter(created_on__lt=until)
     return list(rows.values('customer', 'currency').annotate(
         custody=Sum('custody_change'), account=Sum('account_change'), last=Max('created_on'),
     ).exclude(custody=0, account=0).order_by('customer', 'currency'))

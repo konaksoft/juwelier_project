@@ -1,11 +1,12 @@
 """Genel Bilanço: bir şubenin ya da bütün şubelerin varlıkları ve borçları, has karşılığıyla.
 
-Yalnız bugünü gösterir. Ağırlıklı maliyetin, tedarikçi carisinin ve döviz kurlarının geçmiş hâli
-saklanmadığı için eski bir günün bilançosu hesaplanamaz.
+Geçmiş bir gün seçilirse stok, kasa ve cariler o günün sonuna kadarki kayıtlardan yeniden hesaplanır (position.py).
 """
 from django.http import JsonResponse
 from django.shortcuts import render
 from django.urls import path
+from django.utils import timezone
+from django.utils.dateparse import parse_date
 from django.utils.translation import gettext as _
 from django.views.decorators.http import require_GET
 
@@ -64,7 +65,24 @@ def expenses(positions, start, end):
 @require_GET
 def index(request):
     return render(request, 'management/reports/balance.html', {
-        'stores': stores_of(request.user), 'shown': pick_store(request)})
+        'stores': stores_of(request.user), 'shown': pick_store(request), 'today': timezone.localdate()})
+
+
+def past_note(positions):
+    """Geçmiş bilançonun neye dayandığı: kullanılan kurların günü ve sınırı."""
+    names = {}
+    for position in positions:
+        for code, found in position.ctx.rate_days.items():
+            if code == 'HS' or any(line.unit == code for line in position.lines):
+                names.setdefault(_('Has altın') if code == 'HS' else code, found)
+    dated = ', '.join(f'{name} {found:%d.%m.%Y}' for name, found in sorted(names.items()) if found)
+    live = ', '.join(name for name, found in sorted(names.items()) if not found)
+    notes = [_('O günün sonuna kadarki kayıtlardan yeniden hesaplandı. Sonradan iptal edilen işlemler hiç yapılmamış sayılabilir.')]
+    if dated:
+        notes.append(_('Kullanılan son işlem kurları: %(rates)s.') % {'rates': dated})
+    if live:
+        notes.append(_('O tarihte kayıtlı kur olmadığı için bugünkü kur kullanıldı: %(rates)s.') % {'rates': live})
+    return ' '.join(notes)
 
 
 @page_required('balance')
@@ -77,7 +95,14 @@ def data(request):
         start, end = parse_period({'start': request.GET.get('exp_from'), 'end': request.GET.get('exp_to')})
     except PeriodError as problem:
         return error(problem)
-    positions = [StorePosition(store, request.user) for store in (stores_of(request.user) if every else [picked])]
+    today, text = timezone.localdate(), request.GET.get('day')
+    try:
+        day = parse_date(text) if text else today
+    except ValueError:
+        day = None
+    if day is None or day > today:
+        return error(_('Geçerli bir gün seçin.'))
+    positions = [StorePosition(store, request.user, day) for store in (stores_of(request.user) if every else [picked])]
     home, balance = positions[0].ctx, build_balance(positions)
 
     def show(value, kind='money', symbol=home.symbol):
@@ -107,6 +132,7 @@ def data(request):
         notes.append(_('%(count)s şubenin giderleri kur olmadığı için eklenemedi.') % {'count': spent['unrated']})
     return JsonResponse({
         'title': _('Tüm şubeler') if every else picked.title, 'count': len(positions),
+        'past': f'{day:%d.%m.%Y}' if day < today else '', 'past_note': past_note(positions) if day < today else '',
         'net': pair(balance.net), 'assets': pair(balance.total(ASSET)), 'debts': pair(balance.total(DEBT)),
         'asset_groups': side(ASSET), 'debt_groups': side(DEBT), 'stores': stores if len(stores) > 1 else [],
         'rates': [{'title': position.store.title, 'rates': [{

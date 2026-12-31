@@ -155,6 +155,7 @@
         {% for store in stores %}<option value="{{ store.pk }}"{% if store.pk == shown.pk %} selected{% endif %}>{{ store.title }}</option>{% endfor %}
       </select>
       {% endif %}
+      <input type="date" class="form-control form-control-sm w-auto" id="cbDay" value="{{ today|date:'Y-m-d' }}" max="{{ today|date:'Y-m-d' }}" aria-label="{% trans 'Bilanço günü' %}" title="{% trans 'Bilanço günü' %}">
       <button type="button" class="btn btn-light btn-sm" id="cbPrintBtn"><i class="fa-solid fa-print"></i>{% trans "Yazdır" %}</button>
     </div>
   </div>
@@ -324,7 +325,7 @@
   }
 
   function render(data) {
-    byId('cbSubtitle').textContent = data.title + (data.count > 1 ? ` (${data.count})` : '');
+    byId('cbSubtitle').textContent = data.title + (data.count > 1 ? ` (${data.count})` : '') + (data.past ? ` · ${data.past}` : '');
     byId('cbNetHas').innerHTML = number(data.net.has);
     byId('cbNetValue').textContent = data.net.value.text === '—' ? '' : '≈ ' + data.net.value.text;
     byId('cbNetSub').textContent = data.net.missing ? "{% tjs 'Bazı kalemlerin değeri bilinmiyor; rakam onlar hariçtir.' %}" : "{% tjs 'Bütün kalemler hesaplandı.' %}";
@@ -335,9 +336,10 @@
       + [row.assets, row.debts, row.net, row.value, row.rate].map(cell => `<td class="cb-num">${number(cell)}</td>`).join('')
       + `<td class="cb-num">${row.missing || '—'}</td></tr>`).join('');
     byId('cbRates').innerHTML = data.rates.map(store => (data.rates.length > 1 ? `<div class="fw-semibold small mb-1">${esc(store.title)}</div>` : '')
-      + store.rates.map(rate => `<span class="cb-rate-chip"><span class="cb-muted">${esc(rate.label)}</span>{% tjs "alış" %} <b>${esc(rate.buy)}</b> · {% tjs "satış" %} <b>${esc(rate.sale)}</b></span>`).join('')).join('');
+      + store.rates.map(rate => `<span class="cb-rate-chip"><span class="cb-muted">${esc(rate.label)}</span>{% tjs "alış" %} <b>${esc(rate.buy)}</b> ${rate.sale === '—' ? '' : ` · {% tjs "satış" %} <b>${esc(rate.sale)}</b>`}</span>`).join('')).join('');
     renderExpenses(data.expenses);
-    warn(data.net.missing ? "{% tjs '%s kalemin değeri bilinmiyor ve toplamlara eklenmedi (0 sayılmadı). Genellikle alış maliyeti girilmemiş ürünlerdir; tablolarda sarı etiketle gösterilir.' %}".replace('%s', data.net.missing) : '');
+    const unknown = data.net.missing ? "{% tjs '%s kalemin değeri bilinmiyor ve toplamlara eklenmedi (0 sayılmadı). Genellikle alış maliyeti girilmemiş ürünlerdir; tablolarda sarı etiketle gösterilir.' %}".replace('%s', data.net.missing) : '';
+    warn([data.past_note, unknown].filter(Boolean).join(' '));
   }
 
   async function load() {
@@ -345,6 +347,7 @@
     const from = byId('cbExpFrom').value, to = byId('cbExpTo').value;
     const store = byId('cbStoreSelect')?.value || '{{ shown.pk|default:"" }}';
     if (store) query.set('store', store);
+    query.set('day', byId('cbDay').value);
     if (from && to) { query.set('exp_from', from); query.set('exp_to', to); }
     root.classList.add('cb-loading');
     try {
@@ -366,6 +369,7 @@
     load();
   }));
   byId('cbStoreSelect')?.addEventListener('change', load);
+  byId('cbDay').addEventListener('change', load);
   byId('cbExpFrom').addEventListener('change', load);
   byId('cbExpTo').addEventListener('change', load);
   byId('cbPrintBtn').addEventListener('click', () => window.print());

@@ -1,4 +1,5 @@
 import io
+from datetime import timedelta
 from decimal import Decimal as D
 from types import SimpleNamespace
 from unittest.mock import patch
@@ -21,6 +22,7 @@ from .engine import Context
 from .parties import assets as proven_assets
 from .position import ASSET, DEBT, StorePosition, build_balance
 from .screens.assets import DETAILS
+from .stock import stock_rows
 
 RATE = SimpleNamespace(buy=D('0.80'), sale=D('0.90'))
 
@@ -122,6 +124,57 @@ class StorePositionTests(PositionCase):
         self.assertEqual(self.lines()[ASSET, 'cash_EUR'].value, D('100'))
         self.assertEqual(self.lines(self.store_b), {})
         self.assertEqual(target.get_balance(), 0)
+
+
+class PastBalanceTests(PositionCase):
+    """Geçmiş bir günün bilançosu o günün sonuna kadarki kayıtlardan kurulur."""
+
+    def setUp(self):
+        super().setUp()
+        self.payment(self.eur, '1000')
+        self.ring = self.gold('Ring', '10', '0.600', barcode='B1')
+        self.customer_debt('300')
+        old = timezone.now() - timedelta(days=5)
+        Payment.objects.update(date=old)
+        StockLedger.objects.update(created_on=old, hs_rate_eur=D('90'))
+        CustomerLedger.objects.update(created_on=old)
+        self.day = timezone.localdate() - timedelta(days=3)
+
+    def past(self, day=None):
+        return StorePosition(self.store_a, self.user, day or self.day)
+
+    def test_later_records_do_not_count(self):
+        StockService.record_entry(
+            product=self.ring, store=self.store_a, quantity_gram=D('10'), quantity_pieces=1, unit_cost_hs=D('0.800'),
+            reason=StockLedger.Reason.PURCHASE, ref_type='test', ref_id='x')
+        self.payment(self.eur, '500')
+        self.customer_debt('50')
+        lines = {(line.side, line.key): line for line in self.past().lines}
+        self.assertEqual((lines[ASSET, 'barcode'].has, lines[ASSET, 'barcode'].value), (D('6'), D('540')))  # o günün kuru
+        self.assertEqual((lines[ASSET, 'cash_EUR'].value, lines[ASSET, 'customers'].value), (D('1000'), D('300')))
+        self.assertEqual(self.lines()[ASSET, 'barcode'].has, D('14'))
+        self.assertEqual(self.past(timezone.localdate() - timedelta(days=9)).lines, [])
+
+    def test_replayed_stock_equals_the_live_stock(self):
+        """Defter bugüne kadar yürütülünce canlı stokla aynı miktar ve maliyet çıkar."""
+        StockService.record_exit(product=self.ring, store=self.store_a, quantity_gram=D('4'), quantity_pieces=0,
+                                 reason=StockLedger.Reason.SALE, ref_type='test', ref_id='s')
+        StockService.record_entry(
+            product=self.ring, store=self.store_a, quantity_gram=D('3'), quantity_pieces=1, unit_cost_hs=D('0.7'),
+            unit_cost_eur=D('70'), reason=StockLedger.Reason.PURCHASE, ref_type='test', ref_id='y')
+        keys = ('product', 'piece', 'gram', 'has', 'cost')
+        replayed = stock_rows(self.store_a, timezone.now() + timedelta(minutes=1))
+        self.assertEqual([[row[key] for key in keys] for row in replayed],
+                         [[row[key] for key in keys] for row in stock_rows(self.store_a)])
+
+    def test_screen(self):
+        url = reverse('reports:balance_data')
+        body = self.client.get(url, {'day': self.day.isoformat()}).json()
+        self.assertIn('1.', body['net']['value']['text'])
+        self.assertTrue(body['past'] and body['past_note'])
+        self.assertEqual(self.client.get(url).json()['past'], '')
+        for day in ('x', '2026-99-99', (timezone.localdate() + timedelta(days=1)).isoformat()):
+            self.assertEqual(self.client.get(url, {'day': day}).status_code, 400)
 
 
 class ScreenTests(PositionCase):

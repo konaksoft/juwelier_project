@@ -10,6 +10,7 @@ from decimal import ROUND_HALF_UP, Decimal, InvalidOperation
 from django.contrib.auth.decorators import login_required
 from django.core.exceptions import ValidationError
 from django.db import transaction
+from django.db.models import Q
 from django.http import JsonResponse
 from django.shortcuts import get_object_or_404, render
 from django.utils import timezone
@@ -46,9 +47,10 @@ def number(raw, label, limit, places=GRAM, zero=False):
     return value.quantize(places, rounding=ROUND_HALF_UP)
 
 
-def figures(batch):
+def figures(batch, until=None):
     """Fişin gönderilen, dönen ve kalan miktarı. Önceden çekilmiş satırları kullanır."""
-    items, backs = list(batch.items.all()), [row for row in batch.returns.all() if row.undone_on is None]
+    items, backs = list(batch.items.all()), [
+        row for row in batch.returns.all() if row.undone_on is None and (until is None or row.created_on < until)]
     sent = {'gram': sum((row.gram for row in items), ZERO), 'has': sum((row.has for row in items), ZERO),
             'cost': sum((row.gram * row.cost_eur for row in items), ZERO)}
     back = {'gram': sum((row.gram for row in backs), ZERO), 'has': sum((row.has for row in backs), ZERO),
@@ -58,11 +60,15 @@ def figures(batch):
             'count': len(backs)}
 
 
-def at_workshop(store):
-    """Açık fişlerin atölyede kalan hası ve maliyeti."""
-    for batch in WorkshopBatch.objects.filter(store=store, status__in=WorkshopBatch.ACTIVE).prefetch_related(
-            'items', 'returns'):
-        line = figures(batch)
+def at_workshop(store, until=None):
+    """Açık fişlerin atölyede kalan hası ve maliyeti; `until` verilirse o andaki durum."""
+    rows = WorkshopBatch.objects.filter(store=store).prefetch_related('items', 'returns')
+    if until:
+        rows = rows.filter(created_on__lt=until).filter(Q(closed_on__isnull=True) | Q(closed_on__gte=until))
+    else:
+        rows = rows.filter(status__in=WorkshopBatch.ACTIVE)
+    for batch in rows:
+        line = figures(batch, until)
         if line['open_has']:
             yield {'batch': batch, 'material': batch.material, 'has': line['open_has'], 'cost': line['open_cost']}
 

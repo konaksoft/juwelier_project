@@ -8,7 +8,9 @@ from django.db.models import Case, DecimalField, F, IntegerField, Q, Sum, When
 from django.utils.translation import gettext as _
 from django.utils.translation import gettext_lazy as _lazy
 
-from apps.stock_management.models import StockLedger, StockSnapshot
+from apps.products.models import Products
+from apps.stock_management.models import CostAdjustment, StockLedger, StockSnapshot
+from apps.stock_management.services.stock_service import piece_weight
 
 from .engine import MAX_ROWS, ZERO, Card, Column, Report, Table, dec, ratio, report
 from .profit import PROFIT, person, total
@@ -31,9 +33,52 @@ def stock_value(snapshot):
     return has, quantity * cost if cost else None
 
 
-def stock_rows(store, **filters):
+def past_snapshots(store, until):
+    """`until` anındaki stok: defter baştan yürütülür, ağırlıklı maliyet StockService ile aynı kuralla bulunur."""
+    fixes = {}
+    for fix in CostAdjustment.objects.filter(
+            store=store, created_on__lt=until, product__is_currency=False).order_by('created_on'):
+        fixes.setdefault(fix.product_id, []).append(fix)
+    queues, states = {}, {}
+    products = Products.objects.select_related('category').in_bulk(list(fixes))
+
+    def correct(key, before=None):
+        queue, state = queues.setdefault(key, list(fixes.get(key, ()))), states[key]
+        while queue and (before is None or queue[0].created_on < before):
+            fix = queue.pop(0)
+            state[2:] = [dec(fix.new_unit_cost) / (piece_weight(products[key]) or 1), dec(fix.new_cost_eur)]
+
+    for key, when, direction, gram, pieces, has, cost in movements(store).filter(
+            created_on__lt=until, product__is_deleted=False).order_by('created_on', 'pk').values_list(
+            'product_id', 'created_on', 'direction', 'quantity_gram', 'quantity_pieces', 'unit_cost_hs',
+            'unit_cost_eur').iterator(chunk_size=2000):
+        state = states.setdefault(key, [ZERO, 0, ZERO, ZERO])  # gram, adet, gram başına has ve para
+        correct(key, when)
+        if direction == 'OUT':
+            state[0], state[1] = state[0] - gram, state[1] - pieces
+            continue
+        weight = state[0] + gram
+        if weight > 0:
+            state[2] = (state[0] * state[2] + gram * has) / weight
+            state[3] = (state[0] * state[3] + gram * cost) / weight
+        else:
+            state[2], state[3] = has, cost
+        state[0], state[1] = weight, state[1] + pieces
+    found = Products.objects.select_related('category').in_bulk([key for key, state in states.items() if any(state[:2])])
     rows = []
-    for item in snapshots(store).filter(**filters).order_by('product__category__name', 'product__name'):
+    for key, product in found.items():
+        correct(key)
+        gram, pieces, has, cost = states[key]
+        rows.append(StockSnapshot(product=product, store=store, stock_gram=gram, stock_pieces=pieces,
+                                  weighted_avg_cost_hs=has.quantize(Decimal('0.0001')),
+                                  weighted_avg_cost_eur=cost.quantize(Decimal('0.01'))))
+    return sorted(rows, key=lambda row: (row.product.category.name if row.product.category else '', row.product.name or ''))
+
+
+def stock_rows(store, until=None, **filters):
+    rows = []
+    for item in past_snapshots(store, until) if until else snapshots(store).filter(**filters).order_by(
+            'product__category__name', 'product__name'):
         has, cost = stock_value(item)
         product = item.product
         rows.append({'item': item, 'product': product.name, 'barcode': product.barcode,

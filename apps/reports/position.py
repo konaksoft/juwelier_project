@@ -1,4 +1,4 @@
-"""Mağazanın bugünkü mali durumu: para, stok, alacaklar ve borçlar.
+"""Mağazanın bugünkü ya da geçmiş bir günün sonundaki mali durumu: para, stok, alacaklar ve borçlar.
 
 Varlık Raporu ve Genel Bilanço bu hesabı ortak kullanır; ikisinin toplamı bu yüzden aynıdır.
 Her kalemin ana para birimi karşılığı ve has karşılığı güncel alış kuruyla bulunur. Değeri bilinmeyen kalem
@@ -8,19 +8,19 @@ from dataclasses import dataclass, field, replace
 from decimal import Decimal
 from typing import Any, Optional
 
-from django.db.models import Case, Count, DecimalField, Exists, ExpressionWrapper, F, OuterRef, Sum, Value, When
+from django.db.models import Case, Count, DecimalField, Exists, ExpressionWrapper, F, OuterRef, Q, Sum, Value, When
 from django.utils import timezone
 from django.utils.functional import cached_property
 from django.utils.translation import gettext as _
 from django.utils.translation import gettext_lazy as _lazy
 
-from apps.banking.models import IncomeExpenseLedger
-from apps.customer_orders.models import CustomerOrderProcurement
+from apps.banking.models import CashboxLedger, IncomeExpenseLedger
+from apps.customer_orders.models import CustomerOrderDelivery, CustomerOrderProcurement
 from apps.customers import money
 from apps.gold_purchases.models import GoldPurchases
 from apps.scraps.workshop import at_workshop
 from apps.products.fx_rates import get_fx_rates_for_store
-from apps.stock_management.models import StockSnapshot
+from apps.stock_management.models import StockLedger, StockSnapshot
 from apps.store_transfers.models import StoreTransfer, StoreTransferItem
 from apps.stores.services import compute_store_has_tl
 from apps.suppliers.models import Suppliers
@@ -95,10 +95,48 @@ def split_labor(row):
     return (metal, has - metal) if ZERO < metal < has else (has, ZERO)
 
 
+class PastContext(Context):
+    """Geçmiş günün kurları: o güne kadar kaydedilmiş son işlem kuru. Hiç yoksa güncel kur kullanılır."""
+
+    def __init__(self, store, user, day):
+        super().__init__(store, user, day, day)
+        self.rate_days, self.known = {}, {}
+
+    def remember(self, code, found, live):
+        """found: (kur, kayıt anı)"""
+        if code not in self.known:
+            self.rate_days[code] = timezone.localdate(found[1]) if found else None
+            self.known[code] = dec(found[0]) if found else live()
+        return self.known[code]
+
+    @cached_property
+    def has_rate(self):
+        found = [row for row in (
+            StockLedger.objects.filter(store=self.store, hs_rate_eur__gt=0, created_on__lt=self.bounds[1])
+            .order_by('-created_on').values_list('hs_rate_eur', 'created_on').first(),
+            IncomeExpenseLedger.objects.filter(store=self.store, exchange_rate_eur__gt=0, created_on__lt=self.bounds[1])
+            .order_by('-created_on').values_list('exchange_rate_eur', 'created_on').first()) if row]
+        return self.remember('HS', max(found, key=lambda row: row[1], default=None),
+                             lambda: Context(self.store, self.user, self.start, self.end).has_rate)
+
+    def fx_rate(self, code):
+        if code == self.currency:
+            return Decimal('1')
+        if code in self.known:
+            return self.known[code]
+        found = CashboxLedger.objects.filter(
+            store=self.store, currency=code, exchange_rate__gt=0, created_on__lt=self.bounds[1]).order_by(
+            '-created_on').values_list('exchange_rate', 'created_on').first() if len(code) == 3 else None
+        return self.remember(code, found, lambda: super(PastContext, self).fx_rate(code))
+
+
 class StorePosition:
-    def __init__(self, store, user):
+    def __init__(self, store, user, day=None):
         today = timezone.localdate()
-        self.store, self.ctx = store, Context(store, user, today, today)
+        self.store, self.past = store, day is not None and day < today
+        self.ctx = PastContext(store, user, day) if self.past else Context(store, user, today, today)
+        # Geçmişte yalnız bu andan önceki kayıtlar sayılır; bugün için süzgeç yoktur
+        self.until = self.ctx.bounds[1] if self.past else None
 
     def in_has(self, value):
         return value / self.ctx.has_rate if value is not None and self.ctx.has_rate else None
@@ -134,7 +172,7 @@ class StorePosition:
 
     @cached_property
     def stock(self):
-        rows = stock_rows(self.store)
+        rows = stock_rows(self.store, self.until)
         for row in rows:
             row['class'] = stock_class(row['item'].product)
             row['gold'] = row['class'] not in NOT_GOLD
@@ -184,9 +222,14 @@ class StorePosition:
         """Yoldaki ürün, karşı şube kabul edene kadar gönderen şubenindir."""
         value = has = None
         items = missing = 0
+        if self.past:
+            on_way = Q(transfer__dispatched_at__lt=self.until) & ~Q(transfer__status=StoreTransfer.Status.CANCELLED) & (
+                Q(transfer__completed_at__isnull=True, transfer__status=StoreTransfer.Status.IN_TRANSIT)
+                | Q(transfer__completed_at__gte=self.until))
+        else:
+            on_way = Q(transfer__status=StoreTransfer.Status.IN_TRANSIT)
         for item in StoreTransferItem.objects.filter(
-                transfer__source_store=self.store, transfer__status=StoreTransfer.Status.IN_TRANSIT,
-                item_type='STOCK').select_related('product'):
+                on_way, transfer__source_store=self.store, item_type='STOCK').select_related('product'):
             by_piece = item.product.material_type in PIECE_MATERIALS
             if item.product.material_type == 'GOLD':
                 known = dec(item.quantity_gram) * dec(item.unit_cost_hs) or None
@@ -203,7 +246,7 @@ class StorePosition:
         """Atölyedeki hurda mağazanındır; dönen kadarı düşer, kalan fiş kapanınca fire olur."""
         value = has = None
         items = missing = 0
-        for row in at_workshop(self.store):
+        for row in at_workshop(self.store, self.until):
             known = row['has'] if row['material'] == 'GOLD' else self.in_has(row['cost'] or None)
             worth = self.ctx.in_primary(row['has'], 'HS') if row['material'] == 'GOLD' else row['cost'] or None
             items, missing = items + 1, missing + (worth is None)
@@ -215,10 +258,18 @@ class StorePosition:
         """Sipariş için teslim alınan, stok kartı olmayan ürünler; borcu tedarikçi carisindedir."""
         value = has = None
         items = missing = 0
-        for supply in CustomerOrderProcurement.objects.filter(
-                item__order__store=self.store, status=CustomerOrderProcurement.Status.RECEIVED,
-                product__isnull=True).select_related('item'):
-            open_part = supply.item.open_quantity / supply.item.quantity if supply.item.quantity else ZERO
+        supplies = CustomerOrderProcurement.objects.filter(
+            item__order__store=self.store, status=CustomerOrderProcurement.Status.RECEIVED,
+            product__isnull=True).select_related('item')
+        gone = {}
+        if self.past:
+            supplies = supplies.filter(received_at__lt=self.until)
+            gone = dict(CustomerOrderDelivery.objects.filter(
+                item__order__store=self.store, is_reversed=False, created_at__lt=self.until).values_list('item').annotate(
+                total=Sum('quantity')))
+        for supply in supplies:
+            left = supply.item.quantity - gone.get(supply.item_id, ZERO) if self.past else supply.item.open_quantity
+            open_part = left / supply.item.quantity if supply.item.quantity else ZERO
             if not open_part:
                 continue
             line = self.line(ASSET, 'stock', '', '', dec(supply.amount) * open_part, supply.currency)
@@ -232,16 +283,16 @@ class StorePosition:
 
     @cached_property
     def customers(self):
-        return customer_balances(self.store)
+        return customer_balances(self.store, self.until)
 
     @cached_property
     def suppliers(self):
-        return [row for row in supplier_balances(self.store) if row['balance']]
+        return [row for row in supplier_balances(self.store, self.until) if row['balance']]
 
     @cached_property
     def customer_money(self):
         """Müşterilerin döviz carisi ve bizde duran emanet paraları. Emanet bilançoya girmez."""
-        return money.balances(self.store)
+        return money.balances(self.store, until=self.until)
 
     def party_lines(self):
         for side, group, sign, name in ((ASSET, 'receivable', 1, _('Müşterilerden döviz alacağı')),
@@ -272,7 +323,7 @@ class StorePosition:
 
     @cached_property
     def orders(self):
-        return order_balances(self.store)
+        return order_balances(self.store, self.until)
 
     def order_lines(self):
         for side, group, sign, name in ((ASSET, 'receivable', -1, _('Teslim edilen siparişlerden alacak')),
@@ -300,8 +351,10 @@ class StorePosition:
     @cached_property
     def rates(self):
         """[(kod, alış, satış)]; önce has, sonra kullanılan dövizler."""
-        buy, sale = compute_store_has_tl(self.store)
         codes = {line.unit for line in self.lines if line.unit} - {'HS', 'HG', self.ctx.currency}
+        if self.past:
+            return [('HS', self.ctx.has_rate, None), *((code, self.ctx.fx_rate(code), None) for code in sorted(codes))]
+        buy, sale = compute_store_has_tl(self.store)
         found = get_fx_rates_for_store(self.store, codes, self.ctx.currency)
         return [('HS', self.ctx.has_rate, sale or buy or None)] + [
             (code, found[code].buy if code in found else None, found[code].sale if code in found else None)

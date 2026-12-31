@@ -6,7 +6,7 @@ from django.db.models import Sum
 from django.utils.translation import gettext as _
 from django.utils.translation import gettext_lazy as _lazy
 
-from apps.customer_orders.models import CustomerOrder, CustomerOrderDelivery
+from apps.customer_orders.models import CustomerOrder, CustomerOrderDelivery, CustomerOrderPayment
 from apps.customers.models import CustomerLedger, Customers
 from apps.roles.decorators import MENU_CUSTOMERS, MENU_SUPPLIERS
 from apps.suppliers.models import SupplierLedger
@@ -38,14 +38,19 @@ def signed(entry):
     return ZERO, ZERO
 
 
+def before(rows, until, name='created_on'):
+    """Geçmiş bir anın hesabı için yalnız o ana kadarki kayıtlar."""
+    return rows.filter(**{f'{name}__lt': until}) if until else rows
+
+
 def customer_entries(store):
     return CustomerLedger.objects.filter(
         store=store, is_active=True, is_approved=True, customer__is_deleted=False).select_related('customer')
 
 
-def customer_balances(store):
+def customer_balances(store, until=None):
     lines = {}
-    for entry in customer_entries(store).iterator(chunk_size=2000):
+    for entry in before(customer_entries(store), until).iterator(chunk_size=2000):
         line = lines.setdefault(entry.customer_id, {
             'customer': customer_name(entry.customer), 'phone': entry.customer.phone, 'hs': ZERO, 'money': ZERO,
             'last': entry.created_on})
@@ -124,10 +129,10 @@ def supplier_entries(store):
     ).select_related('supplier', 'product')
 
 
-def supplier_balances(store):
+def supplier_balances(store, until=None):
     """Tedarikçi ve birim başına bakiye. Artı: mağaza borçlu."""
     lines = {}
-    for entry in supplier_entries(store).iterator(chunk_size=2000):
+    for entry in before(supplier_entries(store), until).iterator(chunk_size=2000):
         line = lines.setdefault((entry.supplier_id, entry.currency), {
             'supplier': supplier_name(entry.supplier), 'kind': entry.supplier.get_account_type_display(),
             'code': entry.currency, 'debt': ZERO, 'paid': ZERO, 'last': entry.created_on})
@@ -234,13 +239,19 @@ def supplier_cost(ctx):
         notes=[_('Milyem, işçilik dahil has maliyetinin grama oranıdır.')])
 
 
-def order_balances(store):
+def order_balances(store, until=None):
     """Alınan para ile teslim edilen ürünün farkı. Artı: müşteriye ürün (ya da iade) borcu."""
-    handed = dict(CustomerOrderDelivery.objects.filter(
-        item__order__store=store, is_reversed=False).values_list('item__order').annotate(total=Sum('amount')))
+    handed = dict(before(CustomerOrderDelivery.objects.filter(
+        item__order__store=store, is_reversed=False), until, 'created_at').values_list('item__order').annotate(
+        total=Sum('amount')))
+    past = {}
+    if until:
+        for order, kind, amount in before(CustomerOrderPayment.objects.filter(
+                order__store=store), until, 'created_at').values_list('order', 'kind', 'amount'):
+            past[order] = past.get(order, ZERO) + (amount if kind in ('COLLECTION', 'LEDGER') else -amount)
     rows = []
     for order in CustomerOrder.objects.filter(store=store).select_related('customer'):
-        paid = order.collected + order.transferred
+        paid = past.get(order.pk, ZERO) if until else order.collected + order.transferred
         delivered = handed.get(order.pk, ZERO)
         if paid != delivered:
             rows.append({'order': order, 'paid': paid, 'delivered': delivered, 'balance': paid - delivered,
