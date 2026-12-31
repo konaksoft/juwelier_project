@@ -32,7 +32,7 @@ class SidebarMenuTests(TwoStoreTestCase):
     def test_store_admin_menu(self):
         menu = self._keys(self.user)
         self.assertEqual(list(menu), ['home', 'islemler', 'urun', 'cari', 'magaza', 'finans', 'ayarlar', 'oturum'])
-        self.assertEqual(menu['islemler'], ['retail', 'wholesale', 'operations'])
+        self.assertEqual(menu['islemler'], ['fast', 'retail', 'wholesale', 'operations'])
         self.assertEqual(menu['urun'], ['products', 'barcoded', 'unbarcoded', 'repairs', 'counts'])
         self.assertEqual(menu['cari'], ['customers', 'suppliers', 'customer_orders', 'custody'])
         self.assertEqual(menu['finans'], ['cashbox', 'income_expense', 'invoices'])

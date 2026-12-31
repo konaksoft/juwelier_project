@@ -14,7 +14,7 @@ from django.utils.translation import gettext_lazy as _, pgettext_lazy
 
 from apps.roles.decorators import (
     MENU_BANK, MENU_BARCODE, MENU_BRACELETS, MENU_CASH, MENU_COUNTS, MENU_CUSTODY, MENU_CUSTOMERS, MENU_DASHBOARD,
-    MENU_OPERATIONS, MENU_PRODUCTS, MENU_REPAIRS, MENU_RETAIL, MENU_SCRAPS, MENU_STORE, MENU_SUPPLIERS, MENU_SUPPORTS,
+    MENU_FAST, MENU_OPERATIONS, MENU_PRODUCTS, MENU_REPAIRS, MENU_RETAIL, MENU_SCRAPS, MENU_STORE, MENU_SUPPLIERS, MENU_SUPPORTS,
     MENU_WHOLESALE, MENU_WORKSHOPS, has_menu,
 )
 
@@ -99,6 +99,8 @@ SIDEBAR = (
         Leaf('home', _('Anasayfa'), 'fa-solid fa-house', 'accounts:profile', active=('accounts:profile',)),
     )),
     Group('islemler', _('İşlemler'), 'fa-solid fa-bolt', (
+        Leaf('fast', _('Hızlı İşlem'), 'fa-solid fa-bolt', 'transactions-board:fast-index',
+             menus(MENU_FAST), ('transactions-board:fast-index',)),
         Leaf('retail', _('Perakende İşlem'), 'fa-solid fa-store', 'transactions-board:retail-index',
              menus(MENU_RETAIL), ('transactions-board:retail-index',)),
         Leaf('wholesale', _('Toptan İşlem'), 'fa-solid fa-warehouse', 'transactions-board:wholesale-index',

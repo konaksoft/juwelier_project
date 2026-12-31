@@ -55,6 +55,6 @@ class DirectAddressTests(TwoStoreTestCase):
 
     def test_pages_without_template_redirect(self):
         self.client.force_login(self.admin)
-        for name in ('supports:add', 'roles:add', 'transactions-board:fast-index'):
+        for name in ('supports:add', 'roles:add'):
             with self.subTest(name=name):
                 self.assertEqual(self.client.get(reverse(name)).status_code, 302)

@@ -1569,6 +1569,8 @@ def get_product_details(request):
                 "fixed_labor": str(effective_labor),
                 "is_gram_bullion": p.is_gram_bullion,
                 "is_currency": _is_currency,
+                "is_vat_exempt": bool(p.is_vat_exempt),
+                "barcode": p.barcode or "",
                 "stock_gram": _stock_gram_out,
                 "stock_pieces": _stock_pieces_out,
                 # YOL 2: Döviz ürünler için yeni SSOT alanları

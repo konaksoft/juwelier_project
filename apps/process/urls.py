@@ -2,6 +2,7 @@ from django.urls import path
 from apps.process.views import *
 from apps.process.retail_views import *
 from apps.process.fast_views import *
+from apps.process.fast_checkout import fast_checkout
 from apps.process.wholesale_views import *
 from apps.process.operations import *
 from apps.process.goods_entry_views import goods_entry_dispatch
@@ -26,6 +27,7 @@ urlpatterns = [
     path('add-wholesale-cash-item', add_wholesale_cash_item, name='add-wholesale-cash-item'),
     path('add-fast-process', add_fast_process, name='add-fast-process'),
     path('check-fast-stock', check_fast_stock, name='check-fast-stock'),
+    path('fast-checkout', fast_checkout, name='fast-checkout'),
     path('check-retail-compliance', check_retail_compliance, name='check-retail-compliance'),
 
     path('complete-process', complete_process, name='complete-process'),

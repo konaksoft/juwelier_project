@@ -1,4 +1,5 @@
-from django.shortcuts import redirect, render
+from django.conf import settings
+from django.shortcuts import render
 from django.contrib.auth.decorators import login_required
 from django.http import HttpResponseForbidden
 from apps.process.models import Process
@@ -7,6 +8,7 @@ from apps.customers.models import Customers
 from apps.settings.models import StoreConfiguration  # Bu importu eklediğinizden emin olun
 from apps.roles.decorators import role_required
 from apps.settings.currency import get_store_primary_currency
+from apps.stores.services import compute_store_has_tl
 
 
 def _get_common_context(request):
@@ -62,8 +64,12 @@ def _get_common_context(request):
 @login_required
 @role_required('TRANSACTIONS_BOARD_FAST_INDEX_VIEW')
 def fast_index_view(request):
-    # Hızlı işlem ekranı bu sürümde yok; eski bağlantılar perakende ekranına gider.
-    return redirect('transactions-board:retail-index')
+    context, error = _get_common_context(request)
+    if error: return HttpResponseForbidden(error)
+
+    has_buy, has_sale = compute_store_has_tl(context['store'])
+    context.update(title='Hızlı İşlem', has_buy=has_buy or 0, has_sale=has_sale or 0, vat_rate=settings.VAT_RATE)
+    return render(request, 'management/transactions_board/fast_index.html', context)
 
 
 @login_required

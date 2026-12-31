@@ -40,6 +40,7 @@ SECTION_MENUS = {
 VIEW_MENUS = {
     'process:add-process': RETAIL_SALES,
     'process:add-fast-process': RETAIL_SALES,
+    'process:fast-checkout': RETAIL_SALES,
     'process:add_scrap_to_process': RETAIL_SALES,
     'process:add-bracelet-retail': RETAIL_SALES,
     'process:complete-process': RETAIL_SALES,

@@ -1,0 +1,352 @@
+{% extends 'management/transactions_board/base.html' %}
+{% load i18n kp_i18n role_tags %}
+{% load static %}
+{% block header %}
+    <link href="{% static 'management/css/kp-pos-shell.css' %}?v=20261214b" rel="stylesheet" type="text/css"/>
+    <style>
+        .fx-root [hidden] { display: none !important; }
+        .fx-root { flex: 1 1 auto; min-width: 0; min-height: 0; padding: 14px; display: grid; gap: 14px; grid-template-columns: minmax(0, 1fr) 420px; align-items: start; overflow-y: auto; color: #E3EAF2; }
+        .fx-card { background: rgba(26, 37, 58, .95); border: 1px solid #2F4468; border-radius: 12px; padding: 14px; }
+        .fx-card + .fx-card { margin-top: 14px; }
+        .fx-head { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin-bottom: 12px; }
+        .fx-head h2 { margin: 0; font-size: 1.05rem; font-weight: 700; color: #FFD700; }
+        .fx-head input { margin-left: auto; max-width: 240px; }
+        .fx-root input, .fx-root select { width: 100%; height: 42px; border-radius: 8px; border: 1px solid #3A5078; background: #0F1B2B; color: #E3EAF2; padding: 0 12px; font-size: 1rem; }
+        .fx-root input:focus-visible, .fx-root select:focus-visible, .fx-root button:focus-visible, .fx-root a:focus-visible { outline: 2px solid #FFD700; outline-offset: 1px; }
+        .fx-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 10px; }
+        .fx-item { text-align: left; min-height: 104px; border: 1px solid #2F4468; border-radius: 10px; background: #1F2C47; color: inherit; padding: 10px; display: flex; flex-direction: column; gap: 4px; }
+        .fx-item:hover { border-color: rgba(255, 215, 0, .5); }
+        .fx-item.is-on { border-color: #FFD700; box-shadow: inset 0 0 0 1px #FFD700; }
+        .fx-item b { font-size: .92rem; line-height: 1.25; overflow-wrap: anywhere; }
+        .fx-item span { font-size: .78rem; color: #A9B6C8; }
+        .fx-item .fx-price { margin-top: auto; font-size: .95rem; font-weight: 700; color: #FFD700; }
+        .fx-item .is-empty { color: #ff9c9c; }
+        .fx-seg { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; gap: 6px; }
+        .fx-seg button { min-height: 42px; border-radius: 8px; border: 1px solid #3A5078; background: transparent; color: #E3EAF2; font-weight: 600; padding: 4px 6px; }
+        .fx-seg button[aria-pressed=true] { background: #FFD700; border-color: #FFD700; color: #10192A; }
+        .fx-seg button:disabled { opacity: .4; }
+        .fx-two { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+        .fx-field { margin-top: 10px; }
+        .fx-field label, .fx-label { display: block; font-size: .8rem; color: #A9B6C8; margin-bottom: 4px; }
+        .fx-sum { margin: 14px 0 0; padding: 12px; border-radius: 10px; background: #0F1B2B; }
+        .fx-sum div { display: flex; justify-content: space-between; gap: 12px; padding: 3px 0; }
+        .fx-sum dt { font-weight: 400; color: #A9B6C8; } .fx-sum dd { margin: 0; font-variant-numeric: tabular-nums; }
+        .fx-sum .fx-total { border-top: 1px solid #2F4468; margin-top: 6px; padding-top: 8px; font-size: 1.25rem; font-weight: 700; }
+        .fx-sum .fx-total dt { color: #E3EAF2; font-weight: 700; } .fx-sum .fx-total dd { color: #FFD700; }
+        .fx-save { width: 100%; min-height: 50px; margin-top: 12px; border: 0; border-radius: 10px; background: #FFD700; color: #10192A; font-size: 1.05rem; font-weight: 700; }
+        .fx-save:disabled { opacity: .45; }
+        .fx-boxes { display: grid; grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); gap: 10px; }
+        .fx-box { border: 1px solid #2F4468; border-radius: 10px; padding: 10px; }
+        .fx-box span { display: block; font-size: .78rem; color: #A9B6C8; } .fx-box b { font-variant-numeric: tabular-nums; }
+        .fx-link { margin-left: auto; color: #FFD700; font-weight: 600; }
+        .fx-cust { display: grid; grid-template-columns: 1fr 42px; gap: 8px; }
+        .fx-cust button { height: 42px; border-radius: 8px; border: 1px solid #3A5078; background: transparent; color: #FFD700; }
+        .fx-root .select2-container .select2-selection--single { height: 42px; background: #0F1B2B; border: 1px solid #3A5078; border-radius: 8px; display: flex; align-items: center; }
+        .fx-root .select2-container .select2-selection__rendered { color: #E3EAF2 !important; line-height: 40px; }
+        @media (max-width: 1100px) { .fx-root { grid-template-columns: minmax(0, 1fr); padding-bottom: 90px; } }
+        @media (max-width: 480px) { .fx-grid { grid-template-columns: 1fr 1fr; } .fx-head input { max-width: none; margin-left: 0; } }
+    </style>
+{% endblock header %}
+
+{% block body %}
+    {% include 'management/transactions_board/_pos_topbar.html' %}
+    <div class="fi-shell">
+        {% include 'management/transactions_board/_pos_icon_rail.html' %}
+        <div class="fi-shell-main">
+            <main class="fx-root">
+                {% csrf_token %}
+                <div>
+                    <section class="fx-card">
+                        <div class="fx-head">
+                            <h2>{% trans "Ziynet Ürünleri" %}</h2>
+                            <input type="search" id="fxSearch" placeholder="{% trans "Ürün ara" %}" aria-label="{% trans "Ürün ara" %}">
+                        </div>
+                        <div class="fx-grid" id="fxGold"></div>
+                    </section>
+                    <section class="fx-card">
+                        <div class="fx-head"><h2>{% trans "Döviz Ürünleri" %}</h2></div>
+                        <div class="fx-grid" id="fxMoney"></div>
+                    </section>
+                    {% if request.user|menu_allowed:'ABC1017D' or request.user|menu_allowed:'ABC1706D' %}
+                        <section class="fx-card" id="fxBoxCard" hidden>
+                            <div class="fx-head"><h2>{% trans "Kasalarım" %}</h2>
+                                <a class="fx-link" href="{% url 'bank-management:index' %}">{% trans "Transfer Yap" %}</a></div>
+                            <div class="fx-boxes" id="fxBoxes"></div>
+                        </section>
+                    {% endif %}
+                </div>
+                <form class="fx-card" id="fxForm" autocomplete="off">
+                    <div class="fx-seg" id="fxOperation" role="group" aria-label="{% trans "İşlem türü" %}">
+                        <button type="button" data-v="SALE" aria-pressed="true">{% trans "Satış" %}</button>
+                        <button type="button" data-v="PURCHASE" aria-pressed="false">{% trans "Alış" %}</button>
+                    </div>
+                    <div class="fx-field"><span class="fx-label">{% trans "Ürün" %}</span><b id="fxName">{% trans "Soldan bir ürün seçin" %}</b></div>
+                    <div class="fx-two">
+                        <div class="fx-field"><label for="fxQty" id="fxQtyLabel">{% trans "Adet" %}</label><input id="fxQty" inputmode="decimal"></div>
+                        <div class="fx-field"><label for="fxPrice">{% trans "Birim Fiyat" %} ({{ store_currency_symbol }})</label><input id="fxPrice" inputmode="decimal"></div>
+                        <div class="fx-field" id="fxHasField"><label for="fxHas">{% trans "Has Fiyat" %}</label><input id="fxHas" inputmode="decimal"></div>
+                        <div class="fx-field" id="fxDiscountField"><label for="fxDiscount">{% trans "İskonto" %} ({{ store_currency_symbol }})</label><input id="fxDiscount" inputmode="decimal"></div>
+                    </div>
+                    <div class="fx-field"><label for="customer_id">{% trans "Müşteri" %}</label>
+                        <div class="fx-cust"><div><select id="customer_id" class="form-select"></select></div>
+                            <button type="button" id="btnCustomerAdd" title="{% trans "Yeni Müşteri Ekle" %}" aria-label="{% trans "Yeni Müşteri Ekle" %}"><i class="fa-solid fa-user-plus" aria-hidden="true"></i></button></div>
+                    </div>
+                    <dl class="fx-sum" aria-live="polite">
+                        <div><dt>{% trans "Ara Toplam" %}</dt><dd id="fxNet"></dd></div>
+                        <div id="fxLaborRow"><dt>{% trans "İşçilik (fiyata dahil)" %}</dt><dd id="fxLabor"></dd></div>
+                        <div id="fxDiscountRow"><dt>{% trans "İskonto" %}</dt><dd id="fxDiscountSum"></dd></div>
+                        <div id="fxVatRow"><dt>{% trans "KDV" %}</dt><dd id="fxVat"></dd></div>
+                        <div class="fx-total"><dt>{% trans "Genel Toplam" %}</dt><dd id="fxTotal"></dd></div>
+                    </dl>
+                    <div class="fx-field"><span class="fx-label">{% trans "Ödeme" %}</span>
+                        <div class="fx-seg" id="fxPay" role="group" aria-label="{% trans "Ödeme" %}">
+                            <button type="button" data-v="cash" aria-pressed="true">{% trans "Nakit" %}</button>
+                            <button type="button" data-v="card" aria-pressed="false">{% trans "Kart" %}</button>
+                            <button type="button" data-v="transfer" aria-pressed="false">{% trans "Havale" %}</button>
+                            <button type="button" data-v="split" aria-pressed="false">{% trans "Çoklu" %}</button>
+                        </div>
+                    </div>
+                    {% trans "Nakit" as label_cash %}{% trans "Kart" as label_card %}{% trans "Havale" as label_transfer %}
+                    <div class="fx-two fx-way" data-way="cash">
+                        <div class="fx-field fx-amount"><label for="fxCash">{{ label_cash }} ({{ store_currency_symbol }})</label><input id="fxCash" inputmode="decimal"></div>
+                        <div class="fx-field"><label for="fxCashBox">{% trans "Kasa" %}</label><select id="fxCashBox"></select></div>
+                    </div>
+                    <div class="fx-two fx-way" data-way="card">
+                        <div class="fx-field fx-amount"><label for="fxCard">{{ label_card }} ({{ store_currency_symbol }})</label><input id="fxCard" inputmode="decimal"></div>
+                        <div class="fx-field"><label for="fxCardBox">{% trans "Kart cihazı" %}</label><select id="fxCardBox"></select></div>
+                    </div>
+                    <div class="fx-two fx-way" data-way="transfer">
+                        <div class="fx-field fx-amount"><label for="fxTransfer">{{ label_transfer }} ({{ store_currency_symbol }})</label><input id="fxTransfer" inputmode="decimal"></div>
+                        <div class="fx-field"><label for="fxTransferBox">{% trans "Banka hesabı" %}</label><select id="fxTransferBox"></select></div>
+                    </div>
+                    <div class="fx-field" id="fxFxBoxField" hidden><label for="fxFxBox">{% trans "Döviz kasası" %}</label><select id="fxFxBox"></select></div>
+                    <p class="fx-field mb-0" id="fxRest" hidden></p>
+                    {% if store_config.payment_due_tracking %}
+                        <div class="fx-field" id="fxDueField" hidden><label for="fxDue">{% trans "Ödeme tarihi" %}</label><input type="date" id="fxDue"></div>
+                    {% endif %}
+                    <button class="fx-save" id="fxSave" disabled>{% trans "Satışı Tamamla" %}</button>
+                </form>
+            </main>
+        </div>
+    </div>
+{% endblock body %}
+
+{% block footer %}
+<script>
+(function () {
+    'use strict';
+    const $id = id => document.getElementById(id), CODE = "{{ store_primary_currency|escapejs }}", SYMBOL = "{{ store_currency_symbol|escapejs }}";
+    const VAT = Number("{{ vat_rate|stringformat:'s' }}"), DUE_DAYS = {{ store_config.payment_due_days|default:0 }};
+    const HAS = {SALE: Number("{{ has_sale|stringformat:'s' }}"), PURCHASE: Number("{{ has_buy|stringformat:'s' }}")};
+    const ROUND = "{{ store_config.price_rounding_enabled|yesno:'1,' }}" ? {step: Number("{{ store_config.price_rounding_step|stringformat:'s' }}"), mode: "{{ store_config.price_rounding_mode|escapejs }}"} : null;
+    const WAYS = {cash: ['fxCash', 'fxCashBox', 'CASH'], card: ['fxCard', 'fxCardBox', 'POS'], transfer: ['fxTransfer', 'fxTransferBox', 'BANK']};
+    let products = [], chosen = null, operation = 'SALE', way = 'cash', busy = false;
+
+    const r2 = n => KPMoney.safeRound(n, 2);
+    const money = (n, d = 2) => KPMoney.fmtMoney(n, d) + ' ' + SYMBOL;
+    // Alanlara virgül de nokta da yazılabilir; "1.250" ve "1.250,50" binlik ayraçlı sayılır.
+    const read = id => {
+        let text = $id(id).value.trim().replace(/\s/g, '');
+        if (text.includes(',') && text.includes('.')) text = text.lastIndexOf(',') > text.lastIndexOf('.') ? text.replace(/\./g, '').replace(',', '.') : text.replace(/,/g, '');
+        else if (text.includes(',')) text = text.replace(',', '.');
+        else if (['fxDiscount', 'fxCash', 'fxCard', 'fxTransfer'].includes(id) && /^\d{1,3}(\.\d{3})+$/.test(text)) text = text.replace(/\./g, '');
+        const value = Number(text || 0);
+        return isFinite(value) && value >= 0 ? value : NaN;
+    };
+    const write = (id, value, places) => { $id(id).value = value ? String(Number(value.toFixed(places))).replace('.', window.KP_LANG === 'en' ? '.' : ',') : ''; };
+    const stepPrice = price => {
+        if (!ROUND || !(price > 0) || !(ROUND.step > 0)) return price;
+        const rounded = ({up: Math.ceil, down: Math.floor, nearest: Math.round}[ROUND.mode] || Math.round)(Math.round(price / ROUND.step * 1e6) / 1e6) * ROUND.step;
+        return rounded > 0 ? r2(rounded) : price;
+    };
+    const notify = (text, icon = 'warning') => Swal.fire({icon, text, confirmButtonText: '{% tjs "Tamam" %}'});
+
+    /* Ürünler */
+    function stockText(p) {
+        if (p.is_currency) return KPMoney.fmtMoney(p.fx_balance, 2) + ' ' + p.fx_currency;
+        return p.is_gram_bullion ? KPMoney.fmtMoney(p.stock_gram, 3) + ' {% tjs "gr" %}' : p.stock_pieces + ' {% tjs "adet" %}';
+    }
+    const hasStock = p => (p.is_currency ? p.fx_balance : p.is_gram_bullion ? p.stock_gram : p.stock_pieces) > 0;
+    const listPrice = p => operation === 'SALE' ? p.sale_price_eur : p.buy_price_eur;
+
+    function drawProducts() {
+        const query = $id('fxSearch').value.trim().toLocaleLowerCase();
+        for (const [box, currency] of [['fxGold', false], ['fxMoney', true]]) {
+            const rows = products.filter(p => p.is_currency === currency && p.name.toLocaleLowerCase().includes(query));
+            $id(box).replaceChildren(...rows.map(p => {
+                const item = document.createElement('button');
+                item.type = 'button';
+                item.className = 'fx-item' + (chosen && chosen.id === p.id ? ' is-on' : '');
+                item.setAttribute('aria-pressed', chosen && chosen.id === p.id);
+                const add = (tag, text, css) => { const el = document.createElement(tag); el.textContent = text; if (css) el.className = css; item.append(el); };
+                add('b', p.is_currency ? p.fx_currency || p.name : p.name);
+                add('span', stockText(p), hasStock(p) ? '' : 'is-empty');
+                add('span', listPrice(p) > 0 ? p.is_currency ? listPrice(p).toLocaleString(window.KP_LANG === 'en' ? 'en-GB' : 'de-DE', {minimumFractionDigits: 4}) + ' ' + SYMBOL : money(listPrice(p)) : '–', 'fx-price');
+                item.onclick = () => choose(p);
+                return item;
+            }));
+            if (!rows.length) $id(box).textContent = '{% tjs "Ürün bulunamadı." %}';
+        }
+    }
+
+    function choose(product, keep) {
+        chosen = product;
+        $id('fxName').textContent = product.is_currency ? product.fx_currency || product.name : product.name;
+        $id('fxQtyLabel').textContent = product.is_currency ? '{% tjs "Miktar" %}' : product.is_gram_bullion ? '{% tjs "Gram" %}' : '{% tjs "Adet" %}';
+        if (!keep) { $id('fxQty').value = product.is_currency || product.is_gram_bullion ? '' : '1'; }
+        $id('fxDiscount').value = '';
+        const price = listPrice(product);
+        write('fxPrice', product.is_currency ? price : stepPrice(price), product.is_currency ? 6 : 2);
+        // Fiyata dokunulmadıkça has, ürün kartındaki has fiyatıdır.
+        const cardHas = Number(operation === 'SALE' ? product.sale_price_hs : product.buy_price_hs);
+        if (cardHas > 0 && !product.is_currency) write('fxHas', cardHas, 3); else fillHas();
+        $id('fxHasField').hidden = product.is_currency;
+        $id('fxFxBoxField').hidden = !product.is_currency || $id('fxFxBox').options.length < 2;
+        drawProducts(); refresh();
+        if (!keep) { if (window.innerWidth <= 1100) $id('fxForm').scrollIntoView({block: 'start'}); $id('fxQty').focus({preventScroll: true}); $id('fxQty').select(); }
+    }
+    const laborOf = () => chosen && operation === 'SALE' ? Number(chosen.fixed_labor) || 0 : 0;
+    const hasOf = price => HAS[operation] > 0 ? Math.max(price - laborOf(), 0) / HAS[operation] : 0;
+    function fillHas() { if (chosen && !chosen.is_currency) write('fxHas', hasOf(read('fxPrice')) || 0, 3); }
+
+    /* Hesap: sunucu birim fiyatı 2 haneye yuvarlar ve KDV'yi üstüne ekler; ekran aynı sırayı izler. */
+    function totals() {
+        const qty = read('fxQty'), price = read('fxPrice'), discount = operation === 'SALE' ? read('fxDiscount') : 0;
+        if (!chosen || !(qty > 0) || !(price > 0) || isNaN(discount)) return null;
+        if (!(chosen.is_gram_bullion && !chosen.is_currency) && !Number.isInteger(qty)) return null;
+        const gross = r2(qty * price), unit = discount ? r2((gross - discount) / qty) : chosen.is_currency ? price : r2(price);
+        if (!(unit > 0)) return null;
+        const net = r2(qty * unit), taxed = operation === 'SALE' && !chosen.is_currency && !chosen.is_vat_exempt;
+        const vat = taxed ? r2(net * VAT) : 0;
+        return {qty, unit, gross, net, vat, taxed, discount: r2(gross - net), total: r2(net + vat)};
+    }
+    function paid(total) {
+        const amounts = {cash: 0, card: 0, transfer: 0};
+        for (const key of way === 'split' ? Object.keys(amounts) : [way]) amounts[key] = $id(WAYS[key][0]).dataset.own || way === 'split' ? read(WAYS[key][0]) : total;
+        return amounts;
+    }
+    function refresh() {
+        const sum = totals(), show = value => sum ? money(value) : '–';
+        $id('fxNet').textContent = show(sum && sum.gross);
+        $id('fxDiscountRow').hidden = !sum || !sum.discount; $id('fxDiscountSum').textContent = sum ? '−' + money(sum.discount) : '';
+        const labor = laborOf() * (sum ? sum.qty : 0);
+        $id('fxLaborRow').hidden = !labor; $id('fxLabor').textContent = money(labor);
+        $id('fxVatRow').hidden = !sum || !sum.taxed; $id('fxVat').textContent = show(sum && sum.vat);
+        $id('fxTotal').textContent = show(sum && sum.total);
+        $id('fxDiscountField').hidden = operation !== 'SALE' || !!(chosen && chosen.is_currency);
+        document.querySelectorAll('.fx-way').forEach(row => { row.hidden = way !== 'split' && row.dataset.way !== way; });
+        if (way !== 'split') { const input = $id(WAYS[way][0]); if (!input.dataset.own) write(input.id, sum ? sum.total : 0, 2); }
+        const amounts = sum ? Object.values(paid(sum.total)) : [], rest = sum ? r2(sum.total - amounts.reduce((a, b) => a + b, 0)) : 0;
+        const note = $id('fxRest');
+        note.hidden = !(Math.abs(rest) > 0.009);
+        note.textContent = rest > 0 ? '{% tjs "Müşterinin hesabına yazılacak:" %} ' + money(rest) : '{% tjs "Toplamdan fazla:" %} ' + money(-rest);
+        if ($id('fxDueField')) $id('fxDueField').hidden = !(rest > 0.009 && operation === 'SALE');
+        $id('fxSave').textContent = operation === 'SALE' ? '{% tjs "Satışı Tamamla" %}' : '{% tjs "Alışı Tamamla" %}';
+        $id('fxSave').disabled = busy || !sum || isNaN(rest);
+        return {sum, rest};
+    }
+
+    /* Kasalar */
+    async function loadBoxes() {
+        const answer = await fetch("{% url 'banking:bank_accounts' %}?active_only=1&include_balance=true").then(r => r.json()).catch(() => ({}));
+        const rows = answer.data || [], fill = (id, list) => $id(id).replaceChildren(...list.map(a => new Option(a.name, a.id)));
+        for (const [, select, type] of Object.values(WAYS)) fill(select, rows.filter(a => a.account_type === type && a.currency === CODE));
+        fill('fxFxBox', rows.filter(a => a.account_type === 'CASH' && a.currency === 'FX'));
+        const shown = rows.filter(a => a.balance !== undefined && a.currency !== 'FX');
+        if ($id('fxBoxCard') && shown.length) {
+            $id('fxBoxCard').hidden = false;
+            $id('fxBoxes').replaceChildren(...shown.map(a => {
+                const box = document.createElement('div'), name = document.createElement('span'), value = document.createElement('b');
+                box.className = 'fx-box'; name.textContent = a.name;
+                value.textContent = KPMoney.fmtMoney(a.balance, 2) + ' ' + (a.currency === CODE ? SYMBOL : a.currency);
+                box.append(name, value); return box;
+            }));
+        }
+    }
+    async function loadProducts() {
+        const answer = await fetch("{% url 'products:get-product-details' %}").then(r => r.json()).catch(() => null);
+        if (!answer) { notify('{% tjs "Ürünler yüklenemedi. Sayfayı yenileyin." %}', 'error'); return; }
+        products = answer.data.flatMap(c => c.products).filter(p => !p.is_scrap && !p.is_bracelet && !p.barcode);
+        drawProducts();
+    }
+    window.loadCustomers = function (selected) {
+        return $.getJSON("{% url 'customers:get-customers' %}", rows => {
+            const list = $('#customer_id');
+            if (list.hasClass('select2-hidden-accessible')) list.select2('destroy');
+            list.empty().append(new Option('{% tjs "Müşterisiz" %}', ''));
+            rows.forEach(c => list.append(new Option(c.first_name + ' ' + c.last_name, c.id)));
+            list.val(selected || '').select2({width: '100%'});
+        });
+    };
+
+    /* Kayıt */
+    $id('fxForm').addEventListener('submit', async event => {
+        event.preventDefault();
+        const {sum, rest} = refresh(), customer = $id('customer_id').value;
+        if (!sum || busy) return;
+        if (rest > 0.009 && !customer) return notify('{% tjs "Eksik kalan tutar müşterinin hesabına yazılır, önce müşteri seçin." %}');
+        if (rest < -0.009) return notify('{% tjs "Ödenen tutar toplamdan fazla." %}');
+        const amounts = paid(sum.total), body = new FormData(), sale = operation === 'SALE';
+        for (const [key, [, select]] of Object.entries(WAYS)) {
+            if (amounts[key] > 0 && !$id(select).value) return notify('{% tjs "Bu ödeme yolu için tanımlı kasa ya da hesap yok." %}');
+            body.set('manual_' + key, amounts[key].toFixed(2));
+            body.set('bank_account_' + key, amounts[key] > 0 ? $id(select).value : '');
+        }
+        const gram = chosen.is_gram_bullion && !chosen.is_currency;
+        // İskontolu satışta has da iskontolu birim fiyattan yazılır.
+        const has = chosen.is_currency ? 0 : sum.discount ? hasOf(sum.unit) : read('fxHas');
+        const fields = {product_id: chosen.id, operationType: operation, piece: gram ? 0 : sum.qty, gram: gram ? sum.qty : 0,
+            unit_price: sum.unit, total_price: sum.net, sale_price_hs: (has || 0).toFixed(3), labor_price: (laborOf() * sum.qty).toFixed(2),
+            customer_id: customer, cash_status: sale ? 1 : 0, paymentType: 'CASH', is_manual_payment: 'true',
+            bank_account_fx: chosen.is_currency ? $id('fxFxBox').value : '', payment_due_date: rest > 0.009 && $id('fxDue') ? $id('fxDue').value : ''};
+        Object.entries(fields).forEach(([key, value]) => body.set(key, value));
+        busy = true; refresh();
+        try {
+            const response = await fetch("{% url 'process:fast-checkout' %}", {method: 'POST', body, headers: {'X-CSRFToken': document.querySelector('[name=csrfmiddlewaretoken]').value}});
+            const answer = await response.json();
+            if (!answer.result) { notify(answer.error_msg || '{% tjs "İşlem kaydedilemedi." %}', 'error'); return; }
+            const number = encodeURIComponent(answer.process_no);
+            Swal.fire({icon: 'success', title: '{% tjs "İşlem tamamlandı" %}', text: answer.process_no + ' · ' + money(sum.total),
+                showDenyButton: true, showCancelButton: true, reverseButtons: true, denyButtonColor: '#1e293b',
+                confirmButtonText: '{% tjs "Yeni İşlem" %}', denyButtonText: '{% tjs "Fişi Yazdır" %}', cancelButtonText: '{% tjs "Detay" %}',
+                preDeny: () => { window.open(`/process/receipt/${number}/`, '_blank', 'noopener'); return false; }
+            }).then(choice => { if (choice.dismiss === Swal.DismissReason.cancel) window.location.href = `/process/detail/${number}/`; });
+            clear();
+            loadProducts(); loadBoxes(); window.loadCustomers();
+        } catch (error) {
+            notify('{% tjs "Sunucuya ulaşılamadı. Tekrar denemeden önce İşlemler sayfasından kaydı kontrol edin." %}', 'error');
+        } finally { busy = false; refresh(); }
+    });
+    function clear() {
+        chosen = null;
+        ['fxQty', 'fxPrice', 'fxHas', 'fxDiscount', 'fxCash', 'fxCard', 'fxTransfer'].forEach(id => { $id(id).value = ''; delete $id(id).dataset.own; });
+        $id('fxName').textContent = '{% tjs "Soldan bir ürün seçin" %}';
+        $id('fxFxBoxField').hidden = true;
+    }
+
+    const segment = (id, change) => $id(id).addEventListener('click', event => {
+        const button = event.target.closest('button[data-v]');
+        if (!button) return;
+        $id(id).querySelectorAll('button').forEach(b => b.setAttribute('aria-pressed', b === button));
+        change(button.dataset.v);
+    });
+    segment('fxOperation', value => { operation = value; if (chosen) choose(chosen, true); else { drawProducts(); refresh(); } });
+    segment('fxPay', value => {
+        way = value;
+        Object.values(WAYS).forEach(([input]) => { $id(input).value = ''; delete $id(input).dataset.own; });
+        refresh();
+    });
+    $id('fxSearch').addEventListener('input', drawProducts);
+    $id('fxQty').addEventListener('input', refresh);
+    $id('fxDiscount').addEventListener('input', refresh);
+    $id('fxPrice').addEventListener('input', () => { fillHas(); refresh(); });
+    $id('fxHas').addEventListener('input', () => { if (HAS[operation] > 0) write('fxPrice', r2(read('fxHas') * HAS[operation] + laborOf()), 2); refresh(); });
+    Object.values(WAYS).forEach(([input]) => $id(input).addEventListener('input', event => { event.target.dataset.own = '1'; refresh(); }));
+    if ($id('fxDue')) {
+        const day = new Date(Date.now() + DUE_DAYS * 864e5), pad = n => String(n).padStart(2, '0');
+        $id('fxDue').value = day.getFullYear() + '-' + pad(day.getMonth() + 1) + '-' + pad(day.getDate());
+    }
+    loadProducts(); loadBoxes(); window.loadCustomers(new URLSearchParams(location.search).get('customer')); refresh();
+})();
+</script>
+{% endblock footer %}
