@@ -240,7 +240,7 @@ def _get_approval_status(user):
 def _process_currency_exchange(
     process_no, product, qty, unit_price, total_amount_eur,
     operation_type, user, needs_approval,
-    try_bank_account_id=None, fx_bank_account_id=None,
+    try_bank_account_id=None, fx_bank_account_id=None, base_leg=True,
 ):
     """
     FAZ 18 — Döviz Bozma: Çift Taraflı (Double-Entry) Kasa İşlemi.
@@ -256,6 +256,9 @@ def _process_currency_exchange(
     - SALE (Döviz Satışı — müşteriye USD veriyoruz):
         • USD kasasından -qty ÇIKIŞ (currency_amount=qty, amount=total_amount_eur)
         • TRY kasasına +total_amount_eur GİRİŞ
+
+    `base_leg=False`: ana para bacağını çağıran ödeme kaydı olarak kendisi yazar (perakende); burada
+    yalnız döviz kasası hareket eder. İkisi birden yazılırsa aynı euro kasada iki kez görünür.
 
     Args:
         process_no: str — işlem numarası
@@ -312,7 +315,7 @@ def _process_currency_exchange(
             account_type='CASH', currency=_primary_cur,
             is_active=True, is_deleted=False,
         ).first()
-    if not try_account:
+    if not try_account and base_leg:
         try_account, try_count = _resolve_or_create_cash_account(store, _primary_cur)
         if not try_account:
             raise ValidationError(
@@ -345,15 +348,16 @@ def _process_currency_exchange(
             reference=fx_reference,
         )
         # 2) TRY kasasından ÇIKIŞ (-TL tutar)
-        Payment.objects.create(
-            process_no=process_no,
-            payment_type='CASH',
-            amount=total_amount_eur,
-            is_output=True,  # ÇIKIŞ
-            bank_account=try_account,
-            reconciliation_status=Payment.ReconciliationStatus.NOT_REQUIRED,
-            is_approved=_is_approved,
-        )
+        if base_leg:
+            Payment.objects.create(
+                process_no=process_no,
+                payment_type='CASH',
+                amount=total_amount_eur,
+                is_output=True,  # ÇIKIŞ
+                bank_account=try_account,
+                reconciliation_status=Payment.ReconciliationStatus.NOT_REQUIRED,
+                is_approved=_is_approved,
+            )
     else:
         # Döviz SATIŞI: Müşteriye döviz veriyoruz
         # ─── YOL 3 (Acil Guard): Bakiye yeterliliğini Payment yazmadan ÖNCE kontrol et ───
@@ -380,15 +384,16 @@ def _process_currency_exchange(
             reference=fx_reference,
         )
         # 2) TRY kasasına GİRİŞ (+TL tutar)
-        Payment.objects.create(
-            process_no=process_no,
-            payment_type='CASH',
-            amount=total_amount_eur,
-            is_output=False,  # GİRİŞ
-            bank_account=try_account,
-            reconciliation_status=Payment.ReconciliationStatus.NOT_REQUIRED,
-            is_approved=_is_approved,
-        )
+        if base_leg:
+            Payment.objects.create(
+                process_no=process_no,
+                payment_type='CASH',
+                amount=total_amount_eur,
+                is_output=False,  # GİRİŞ
+                bank_account=try_account,
+                reconciliation_status=Payment.ReconciliationStatus.NOT_REQUIRED,
+                is_approved=_is_approved,
+            )
 
     return total_amount_eur, fx_account, try_account
 

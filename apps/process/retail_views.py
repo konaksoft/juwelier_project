@@ -1723,7 +1723,6 @@ def complete_process(request):
 
             _needs_approval_fx = _get_approval_status(request.user)
             # FAZ 20.1: UI'dan seçilen kasa ID'leri
-            _ui_try_id = (request.POST.get('bank_account_cash') or '').strip() or None
             _ui_fx_id  = (request.POST.get('bank_account_fx') or '').strip() or None
 
             for _cp in _currency_purchase_items:
@@ -1758,8 +1757,8 @@ def complete_process(request):
                         operation_type='PURCHASE',
                         user=request.user,
                         needs_approval=_needs_approval_fx,
-                        try_bank_account_id=_ui_try_id,
                         fx_bank_account_id=_ui_fx_id,
+                        base_leg=False,
                     )
 
             # Aynı mantık: Döviz SATIŞ kalemleri (müşteriye döviz verme)
@@ -1818,12 +1817,13 @@ def complete_process(request):
                         operation_type='SALE',
                         user=request.user,
                         needs_approval=_needs_approval_fx,
-                        try_bank_account_id=_ui_try_id,
                         fx_bank_account_id=_ui_fx_id,
+                        base_leg=False,
                     )
 
             # ─────────────────────────────────────────────────
             # 7. ÖDEME KAYITLARI — Fark tutarı tahsilatı
+            # Dövizin euro karşılığı da burada, müşterinin ödediği yolla bir kez yazılır.
             # FAZ 19: abs_total zaten calc_sales - calc_purchases farkıdır.
             # Döviz kalem girişleri yukarıda ayrıca işlendi.
             # Bu bölüm sadece FARK tutarını (Nakit/Kart/Havale) tahsil eder.
