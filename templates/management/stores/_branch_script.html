@@ -1,0 +1,23 @@
+{% load i18n kp_i18n %}
+<script>
+    // Şube formları: kaydeder, hatayı gösterir, başarıda sayfayı yeniler
+    document.addEventListener('submit', function (event) {
+        var form = event.target;
+        if (!form.hasAttribute('data-branch-form')) return;
+        event.preventDefault();
+        var ask = form.dataset.confirm, button = form.querySelector('[type=submit]');
+        (ask ? Swal.fire({icon: 'question', text: ask, showCancelButton: true, confirmButtonText: '{% tjs "Evet" %}', cancelButtonText: '{% tjs "Vazgeç" %}'}) : Promise.resolve({isConfirmed: true}))
+            .then(function (answer) {
+                if (!answer.isConfirmed) return;
+                button.disabled = true;
+                return fetch(form.action, {method: 'POST', body: new FormData(form), headers: {'X-Requested-With': 'XMLHttpRequest'}})
+                    .then(function (response) { return response.json(); })
+                    .catch(function () { return {}; })
+                    .then(function (data) {
+                        if (data.result) { location.assign(form.dataset.next || location.href); return; }
+                        button.disabled = false;
+                        Swal.fire({icon: 'error', text: data.error_msg || '{% tjs "Sunucu hatası." %}'});
+                    });
+            });
+    });
+</script>

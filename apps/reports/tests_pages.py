@@ -15,6 +15,7 @@ from apps.stock_management.models import StockLedger, StockSnapshot
 from apps.suppliers.models import SupplierLedger, Suppliers
 
 from .engine import Context
+from .models import DayEndClosing
 from .screens import daily_stock, day_end
 from .tests import ReportCase, berlin
 
@@ -148,6 +149,16 @@ class ExpenseTests(PageCase):
         self.assertEqual(D(self.json('expenses_data', account=bank.pk, **period)[1]['total']), D('50'))
         self.assertEqual(self.json('expenses_data', category='x', **period)[0], 400)
 
+    def test_income_and_the_common_view(self):
+        self.expense('30', self.cash)
+        self.expense('100', self.cash, entry_type='OTHER_INCOME')
+        period = {'start': '2026-05-01', 'end': '2026-05-31'}
+        totals = {kind: self.json('expenses_data', kind=kind, **period)[1] for kind in ('expense', 'income', 'all')}
+        self.assertEqual([D(data['total']) for data in totals.values()], [D('30'), D('100'), D('70')])
+        self.assertEqual((D(totals['all']['income']), D(totals['all']['expense'])), (D('100'), D('30')))
+        for kind in totals:
+            self.assertEqual(self.client.get(reverse('reports:expenses'), {'kind': kind}).status_code, 200)
+
 
 class DailyStockTests(PageCase):
     def move(self, direction, reason, gram, day=10, product=None, **fields):
@@ -275,3 +286,31 @@ class DayEndTests(PageCase):
         response = self.client.get(reverse('reports:day_end'), {'date': '2026-05-10'})
         self.assertContains(response, 'P1')
         self.assertNotContains(response, 'P3')
+
+
+class DayEndClosingTests(PageCase):
+    def act(self, action, day='2026-05-10', note=''):
+        return self.client.post(reverse('reports:day_end_close'), {'date': day, 'action': action, 'note': note})
+
+    def test_close_freezes_and_reopen_needs_a_reason(self):
+        self.act('close', note='tamam')
+        closing = DayEndClosing.objects.get()
+        self.assertEqual((closing.store, closing.is_closed, closing.summary['sale']), (self.store_a, True, '0'))
+        self.pay('10')
+        self.act('close')
+        self.act('reopen')
+        closing.refresh_from_db()
+        self.assertEqual((closing.is_closed, len(closing.history)), (True, 1))
+        self.assertContains(self.client.get(reverse('reports:day_end'), {'date': '2026-05-10'}), 'tamam')
+        self.act('reopen', note='eksik fatura')
+        closing.refresh_from_db()
+        self.assertEqual([event['closed'] for event in closing.history], [True, False])
+        self.act('close')
+        self.assertEqual(D(DayEndClosing.objects.get().summary['channels']['CASH']), D('10'))
+
+    def test_future_day_and_missing_right(self):
+        self.act('close', day='2999-01-01')
+        self.act('close', day='x')
+        RoleDetail.objects.filter(role=self.user.role, permission__code='ABC1016D').update(status=False)
+        self.act('close')
+        self.assertFalse(DayEndClosing.objects.exists())

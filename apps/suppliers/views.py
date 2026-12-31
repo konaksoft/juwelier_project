@@ -6,7 +6,7 @@ from datetime import timedelta
 from django.contrib.auth.decorators import login_required
 from django.db import transaction
 from django.db.models import Q
-from django.db.models import Sum, DecimalField, Value, Avg
+from django.db.models import F, Sum, DecimalField, Value, Avg
 from django.db.models.aggregates import Max
 from django.db.models.functions import Coalesce
 from django.http import Http404, HttpResponse
@@ -497,11 +497,22 @@ def get_supplier_process_history(request):
 
 # --- DİĞER STANDART VIEWLAR ---
 
+HS_FIELD = DecimalField(max_digits=14, decimal_places=3)
+
+
+def _supplier_cities(store_id):
+    """Mağazanın tedarikçisi olan şehirler."""
+    city = Suppliers._meta.get_field('city').related_model
+    return city.objects.filter(pk__in=Suppliers.objects.filter(
+        store_id=store_id, is_deleted=False, city__isnull=False).values('city')).order_by('name')
+
+
 @login_required(login_url='login')
 @role_required('SUPPLIERS_SUPPLIERS_VIEW')
 def suppliers_view(request):
     write_log(request, 'Tedarikçiler', 'Tedarikçiler Görüntülendi.')
-    return render(request, 'management/suppliers/index.html', {'title': 'Tedarikçiler'})
+    return render(request, 'management/suppliers/index.html', {
+        'title': 'Tedarikçiler', 'supplier_cities': _supplier_cities(request.user.store_id)})
 
 
 @login_required(login_url='login')
@@ -636,8 +647,10 @@ def get_all(request):
     order_col_idx = request.GET.get('order[0][column]')
     order_col_name = request.GET.get(f'columns[{order_col_idx}][data]')
 
-    valid_columns = ['company_name', 'phone', 'email', 'city__name', 'district__name']
+    valid_columns = ['company_name', 'phone', 'email', 'city__name', 'district__name', 'is_active']
     order_col = order_col_name if order_col_name in valid_columns else 'company_name'
+    if order_col_name == 'payable_hs':
+        order_col = 'net_hs'
     order_dir = '-' if request.GET.get('order[0][dir]') == 'desc' else ''
 
     store = request.user.store_id
@@ -658,11 +671,18 @@ def get_all(request):
 
     qs = (Suppliers.objects
           .filter(is_deleted=False, store_id=store)
-          .annotate(payable_hs=agg_pay, receivable_hs=agg_rec, last_activity=last_act))
+          .annotate(payable_hs=agg_pay, receivable_hs=agg_rec, last_activity=last_act)
+          .annotate(net_hs=Coalesce(F('receivable_hs'), Decimal('0'), output_field=HS_FIELD)
+                    - Coalesce(F('payable_hs'), Decimal('0'), output_field=HS_FIELD)))
+    everything = Suppliers.objects.filter(is_deleted=False, store_id=store).count()
 
     if search:
         qs = qs.filter(
             Q(company_name__icontains=search) |
+            Q(person_name__icontains=search) |
+            Q(person_surname__icontains=search) |
+            Q(tax_number__icontains=search) |
+            Q(city__name__icontains=search) |
             Q(phone__icontains=search) |
             Q(email__icontains=search)
         )
@@ -671,9 +691,23 @@ def get_all(request):
     if is_active_filter:
         qs = qs.filter(is_active=(is_active_filter == 'true' or is_active_filter == 'True'))
 
+    account_type = request.GET.get('account_type')
+    if account_type == Suppliers.AccountType.CANTACI:
+        qs = qs.filter(account_type=account_type)
+    elif account_type:
+        qs = qs.exclude(account_type=Suppliers.AccountType.CANTACI)
+
+    city = request.GET.get('city', '')
+    if city:
+        qs = qs.filter(city__in=[c for c in _supplier_cities(store) if str(c.pk) == city])
+
+    balance = {'debt': Q(net_hs__lt=0), 'credit': Q(net_hs__gt=0), 'zero': Q(net_hs=0)}.get(request.GET.get('balance'))
+    if balance:
+        qs = qs.filter(balance)
+
     total = qs.count()
 
-    data = (qs.order_by(f'{order_dir}{order_col}')
+    data = (qs.order_by(f'{order_dir}{order_col}', 'pk')
             [start: None if length == -1 else start + length]
             .values('id', 'company_name', 'person_name', 'person_surname',
                     'email', 'phone', 'company_address', 'is_active',
@@ -683,7 +717,7 @@ def get_all(request):
                     'account_type'))
 
     return JsonResponse({'draw': draw, 'recordsFiltered': total,
-                         'recordsTotal': total, 'data': list(data)})
+                         'recordsTotal': everything, 'data': list(data)})
 
 
 @login_required(login_url='login')

@@ -1524,6 +1524,12 @@ class ExpenseCategory(models.Model):
         verbose_name=_('Mağaza'),
     )
 
+    class Kind(models.TextChoices):
+        EXPENSE = 'EXPENSE', _('Gider')
+        INCOME = 'INCOME', _('Gelir')
+
+    kind = models.CharField(_('Tür'), max_length=7, choices=Kind.choices, default=Kind.EXPENSE)
+
     # --- Görünüm Alanları ---
     name = models.CharField(
         _('Kategori Adı'),
@@ -1595,7 +1601,7 @@ class ExpenseCategory(models.Model):
         ordering = ['display_order', 'name']
         constraints = [
             models.UniqueConstraint(
-                fields=['store', 'name'],
+                fields=['store', 'kind', 'name'],
                 name='kp_expense_cat_store_name_uniq',
             ),
         ]

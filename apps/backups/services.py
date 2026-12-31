@@ -38,7 +38,7 @@ from django.utils import timezone
 from apps.helpers.errors import error_text
 from apps.bracelets.models import Bracelets
 from apps.custody.models import CustomerCustodyLedger
-from apps.customers.models import Customers, CustomerLedger
+from apps.customers.models import CustomerFollowUp, Customers, CustomerLedger
 from apps.gold_purchases.models import GoldPurchases, ProductCategory, BarcodeTemplate
 from apps.helpers.media_access import with_random_suffix
 from apps.stock_management.models import CostAdjustment, StockSnapshot, StockLedger
@@ -60,7 +60,7 @@ from apps.banking.models import (
     BankAccount, BankTransaction, CashboxLedger, IncomeExpenseLedger,
 )
 from apps.settings.models import StoreConfiguration, StoreLabelSettings
-from apps.products.models import Products, StoreProductSetting
+from apps.products.models import ProductImage, Products, StoreProductSetting
 
 # Pırlanta / Saat detayları (opsiyonel)
 try:
@@ -366,6 +366,7 @@ class BackupService:
         sections['05_stock'].extend(list(StockSnapshot.objects.filter(store__in=self.store_ids)))
         sections['05_stock'].extend(list(StockLedger.objects.filter(store__in=self.store_ids)))
         sections['05_stock'].extend(list(StoreProductSetting.objects.filter(store__in=self.store_ids)))
+        sections['05_stock'].extend(ProductImage.objects.filter(product__store__in=self.store_ids))
         # Ters kayıt düzelttiği satırdan sonra yüklenir
         sections['05_stock'].extend(list(
             CostAdjustment.objects.filter(store__in=self.store_ids).order_by('created_on')))
@@ -409,6 +410,7 @@ class BackupService:
         # Karar 3: TÜM satırlar yedeklenir (yasal saklama).
         cust_ledger_qs = CustomerLedger.objects.filter(store__in=self.store_ids)
         sections['08_ledgers'].extend(_ordered_self_ref(cust_ledger_qs))
+        sections['08_ledgers'].extend(CustomerFollowUp.objects.filter(store__in=self.store_ids))
 
         supp_ledger_qs = SupplierLedger.objects.filter(supplier__in=suppliers)
         sections['08_ledgers'].extend(_ordered_self_ref(supp_ledger_qs))
@@ -1063,9 +1065,9 @@ class BackupService:
         models = [
             Company, Stores, Roles, RoleDetail, BankAccount, StoreConfiguration, StoreLabelSettings, StorePriceCache,
             Users, ContactConsent, OtpCode, ProductCategory, Suppliers, BarcodeTemplate, Customers, Workshops,
-            Products, Bracelets, GoldPurchases, StockSnapshot, StockLedger, StoreProductSetting, CostAdjustment,
+            Products, ProductImage, Bracelets, GoldPurchases, StockSnapshot, StockLedger, StoreProductSetting, CostAdjustment,
             ProcessGroup, Process, Payment,
-            BankTransaction, CustomerLedger, SupplierLedger, CashboxLedger, IncomeExpenseLedger,
+            BankTransaction, CustomerLedger, CustomerFollowUp, SupplierLedger, CashboxLedger, IncomeExpenseLedger,
             CustomerCustodyLedger, Repairs, WholesaleReceipt,
             CustomerOrder, CustomerOrderItem, CustomerOrderDelivery, CustomerOrderPayment, CustomerOrderEvent,
             CustomerOrderProcurement,

@@ -7,7 +7,7 @@ from datetime import datetime, time, timedelta
 from decimal import Decimal
 
 from django.core.exceptions import ValidationError
-from django.db.models import BooleanField, Case, Count, Max, Q, Sum, Value, When
+from django.db.models import BooleanField, Case, Count, Max, Prefetch, Q, Sum, Value, When
 from django.db.models.functions import Coalesce
 from django.utils import timezone
 from django.utils.dateparse import parse_date
@@ -102,7 +102,7 @@ def filtered(user, params):
     if query:
         rows = rows.filter(Q(number__icontains=query) | Q(buyer_name__icontains=query)
                            | Q(process_no__icontains=query) | Q(buyer_vat_id__icontains=query.replace(' ', ''))
-                           | Q(original__number__icontains=query))
+                           | Q(original__number__icontains=query) | Q(corrects__number__icontains=query))
     return rows
 
 
@@ -121,9 +121,12 @@ def ordered(rows, params):
     return rows.order_by(sign + field, '-moment', '-number', 'pk')
 
 
+CORRECTIONS = Prefetch('corrections', Invoice.objects.defer('pdf', 'xml'))
+
+
 def summary(rows):
-    """Kart değerleri. İptal edilen fatura ile iptal faturası birbirini götürdüğü için tutara girmez."""
-    valid = Q(kind=Invoice.Kind.INVOICE)
+    """Kart değerleri. İptal edilen fatura ile iptal faturası birbirini götürdüğü için tutara girmez; iade düşülür."""
+    valid = Q(kind__in=(Invoice.Kind.INVOICE, Invoice.Kind.CORRECTION))
     data = rows.aggregate(
         count=Count('pk'), draft=Count('pk', filter=Q(status=DRAFT)), issued=Count('pk', filter=Q(status=ISSUED)),
         cancelled=Count('pk', filter=Q(status=CANCELLED)),
@@ -145,7 +148,7 @@ def summary(rows):
 def for_display(rows):
     """Tablo satırları: büyük alanlar okunmaz, XML'in varlığı ayrıca bildirilir."""
     return rows.annotate(has_xml=Case(When(xml='', then=Value(False)), default=Value(True), output_field=BooleanField())
-                         ).defer('pdf', 'xml').select_related('store', 'original').prefetch_related('lines')
+                         ).defer('pdf', 'xml').select_related('store', 'original', 'corrects').prefetch_related('lines', CORRECTIONS)
 
 
 def mark_rows(invoices, user, can_cancel):
@@ -154,7 +157,7 @@ def mark_rows(invoices, user, can_cancel):
     for invoice in invoices:
         invoice.own = invoice.store_id == user.store_id
         invoice.can_cancel = (invoice.own and can_cancel and invoice.status == ISSUED
-                              and invoice.kind == Invoice.Kind.INVOICE)
+                              and invoice.kind == Invoice.Kind.INVOICE and not invoice.corrections.all())
         if invoice.is_draft:
             if invoice.store_id not in configs:
                 configs[invoice.store_id] = services.get_settings(invoice.store)
@@ -189,7 +192,7 @@ def _invoice_table(rows, title, many_stores):
     if many_stores:
         columns.insert(1, Column('store', _('Mağaza')))
     data = []
-    for invoice in rows.defer('pdf', 'xml').select_related('store'):
+    for invoice in rows.defer('pdf', 'xml').select_related('store').prefetch_related(CORRECTIONS):
         counts = invoice.kind == Invoice.Kind.INVOICE and invoice.status == ISSUED
         data.append({
             'number': invoice.number or _('Taslak'), 'date': invoice.issue_date or timezone.localtime(invoice.created_at).date(),
@@ -226,7 +229,7 @@ def _product_table(rows, title):
         Column('description', _('Ürün / Hizmet')), Column('quantity', _('Miktar'), 'gram3'), Column('unit', _('Birim')),
         Column('invoices', _('Belge sayısı'), 'int'), Column('net', _('Net'), 'money', True)],
         [{**group, 'unit': str(units[group['unit']])} for group in groups],
-        note=_('İptal faturaları miktar ve tutardan düşülmüştür.'))
+        note=_('İptal ve iade faturaları miktar ve tutardan düşülmüştür.'))
 
 
 def report(user, params, what):

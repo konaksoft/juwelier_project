@@ -13,9 +13,9 @@ from django.urls import NoReverseMatch, reverse
 from django.utils.translation import gettext_lazy as _, pgettext_lazy
 
 from apps.roles.decorators import (
-    MENU_BANK, MENU_BARCODE, MENU_BRACELETS, MENU_CASH, MENU_COUNTS, MENU_CUSTODY, MENU_CUSTOMERS, MENU_OPERATIONS,
-    MENU_PRODUCTS, MENU_REPAIRS, MENU_RETAIL, MENU_SCRAPS, MENU_STORE, MENU_SUPPLIERS, MENU_SUPPORTS, MENU_WHOLESALE,
-    MENU_WORKSHOPS, has_menu,
+    MENU_BANK, MENU_BARCODE, MENU_BRACELETS, MENU_CASH, MENU_COUNTS, MENU_CUSTODY, MENU_CUSTOMERS, MENU_DASHBOARD,
+    MENU_OPERATIONS, MENU_PRODUCTS, MENU_REPAIRS, MENU_RETAIL, MENU_SCRAPS, MENU_STORE, MENU_SUPPLIERS, MENU_SUPPORTS,
+    MENU_WHOLESALE, MENU_WORKSHOPS, has_menu,
 )
 
 
@@ -57,8 +57,16 @@ def _unbarcoded_url(user):
     return reverse('scraps:index' if menus(MENU_SCRAPS)(user) else 'bracelets:index')
 
 
+def _in_branch_network(user):
+    return has_store(user) and (user.store.parent_store_id is not None or user.store.child_branches.exists())
+
+
 def _store_settings_url(user):
     return reverse('stores:store-detail', args=[user.store_id]) if user.store_id else reverse('stores:index')
+
+
+def _income_expense_url(user):
+    return reverse('reports:expenses') + '?kind=all'
 
 
 @dataclass(frozen=True)
@@ -123,6 +131,8 @@ SIDEBAR = (
         Leaf('store_settings', _('Mağaza Yönetimi'), 'fa-solid fa-store', 'stores:store-detail', menus(MENU_STORE),
              ('stores:store-detail', 'stores:store-roles-list', 'stores:store-role-create',
               'stores:store-role-update', 'accounts:detail'), _store_settings_url),
+        Leaf('branches', _('Şube Yönetimi'), 'fa-solid fa-diagram-project', 'stores:branches',
+             lambda user: _in_branch_network(user) and has_menu(user, MENU_STORE), ('stores:branches', 'stores:branch')),
         # Sayfa da rolde bu kodu arar; menu_allowed mağaza paketine baktığı için burada kullanılmaz
         Leaf('store_transfers', _('Şubeler Arası Transfer'), 'fa-solid fa-arrows-left-right', 'store_transfers:index',
              lambda user: has_menu(user, 'STORE_TRANSFERS_TRANSFER_INDEX'), ('store_transfers',)),
@@ -132,6 +142,10 @@ SIDEBAR = (
     Group('finans', _('Finans'), 'fa-solid fa-wallet', (
         Leaf('cashbox', _('Kasa Yönetimi'), 'fa-solid fa-vault', 'bank-management:index',
              menus(MENU_CASH), ('bank-management',)),
+        Leaf('income_expense', _('Gelir-Gider'), 'fa-solid fa-scale-unbalanced', 'reports:expenses',
+             every(has_store, menus(MENU_DASHBOARD), menus(MENU_CASH)),
+             ('reports:expenses', *(f'bank-management:{kind}_{page}' for kind in ('income', 'expense')
+                                    for page in ('quick', 'categories', 'report'))), _income_expense_url),
         Leaf('invoices', _('Faturalar'), 'fa-solid fa-file-invoice-dollar', 'invoices:index',
              every(has_store, menus(MENU_BANK)), ('invoices',)),
     )),

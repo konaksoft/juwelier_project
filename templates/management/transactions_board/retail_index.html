@@ -2054,6 +2054,13 @@
             flex: 1 1 auto;
         }
 
+        .retail-pos-page .rtx-tool {
+            flex: 0 0 auto; width: 38px; height: 38px; border-radius: 10px; display: inline-flex; align-items: center; justify-content: center;
+            background: rgba(255, 255, 255, .06); border: 1px solid rgba(255, 215, 0, .3); color: var(--accent-gold);
+        }
+        .retail-pos-page .rtx-tool:hover, .retail-pos-page .rtx-tool:focus-visible { border-color: var(--accent-gold); }
+        .retail-pos-page .rtx-tool[aria-pressed="true"] { background: var(--accent-gold); color: #1b2440; }
+        #barcodeCameraModal video { width: 100%; max-height: 60vh; background: #000; border-radius: 10px; }
         .retail-pos-page .rtx-search > i {
             position: absolute;
             left: 12px;
@@ -2450,6 +2457,8 @@
             gap: 6px;
         }
 
+        #basketSides .btn-side { color: #cbd5e1; background: rgba(255,255,255,.06); }
+        #basketSides .btn-side.active { color: #1e293b; background: #ffd60a; }
         .retail-pos-page .rtx-basket-body {
             flex: 1 1 auto;
             min-height: 0;
@@ -3104,6 +3113,8 @@
                                            placeholder="{% trans "Ara" %}"
                                            class="form-control product-search-input">
                         </div>
+                        <button type="button" class="rtx-tool" id="btnBarcodeCamera" title="{% trans "Kamerayla barkod oku" %}" aria-label="{% trans "Kamerayla barkod oku" %}"><i class="fa-solid fa-barcode" aria-hidden="true"></i></button>
+                        <button type="button" class="rtx-tool" id="btnStockOnly" aria-pressed="false" title="{% trans "Yalnız stokta olanlar" %}" aria-label="{% trans "Yalnız stokta olanlar" %}"><i class="fa-solid fa-filter" aria-hidden="true"></i></button>
                     </div>
                     <ul id="categoryList" class="rtx-cats"></ul>
                     <div class="productList" id="productList"></div>
@@ -3273,7 +3284,15 @@
                 <div class="retail-card rtx-basket">
                     <div class="d-flex justify-content-between align-items-center gap-2">
                         <h5 class="retail-h5"><i class="fa-solid fa-basket-shopping"></i> {% trans "Sepet" %}</h5>
-                        <button type="button" class="btn btn-sm btn-warning" id="btnBasketToOrder"><i class="fa-solid fa-clipboard-list"></i> {% trans "Siparişe Çevir" %}</button>
+                        <div class="d-flex align-items-center gap-2 flex-wrap justify-content-end">
+                            <div class="btn-group btn-group-sm" id="basketSides" role="group" hidden>
+                                <button type="button" class="btn btn-sm btn-side active" data-side="">{% trans "Tümü" %}</button>
+                                <button type="button" class="btn btn-sm btn-side" data-side="in">{% trans "Alınanlar" %} <span></span></button>
+                                <button type="button" class="btn btn-sm btn-side" data-side="out">{% trans "Verilenler" %} <span></span></button>
+                            </div>
+                            <button type="button" class="btn btn-sm btn-danger" id="btnBasketClear" hidden><i class="fa-solid fa-trash-can"></i> {% trans "Tümünü Sil" %}</button>
+                            <button type="button" class="btn btn-sm btn-warning" id="btnBasketToOrder"><i class="fa-solid fa-clipboard-list"></i> {% trans "Siparişe Çevir" %}</button>
+                        </div>
                     </div>
                     <div class="rtx-basket-body">
                         <div class="rtx-basket-part rtx-basket-part--in">
@@ -3625,6 +3644,16 @@
             </div>
         </div>
     </div>
+    <div class="modal fade" id="barcodeCameraModal" tabindex="-1" aria-hidden="true">
+        <div class="modal-dialog modal-dialog-centered"><div class="modal-content retail-card border-0 p-0 overflow-hidden">
+            <div class="modal-header border-bottom border-secondary p-3">
+                <h5 class="modal-title fw-bold" style="color: var(--accent-gold);">{% trans "Kamerayla barkod oku" %}</h5>
+                <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal" aria-label="{% trans "Kapat" %}"></button>
+            </div>
+            <div class="modal-body p-3"><video id="barcodeCameraVideo" playsinline muted></video>
+                <div class="text-muted small mt-2" id="barcodeCameraNote" role="status"></div></div>
+        </div></div>
+    </div>
     <div class="modal fade" id="manualPaymentModal" tabindex="-1" aria-hidden="true">
         <div class="modal-dialog modal-dialog-centered modal-lg">
             <div class="modal-content retail-card border-0 p-0 overflow-hidden">
@@ -3641,6 +3670,15 @@
                         <span class="fs-6 fw-semibold text-muted">{% trans "Toplam Tutar" %}</span>
                         <span class="fs-4 fw-bold" id="modalTotalAmount"
                               style="color: var(--accent-gold);">0,00 {{ store_currency_symbol|default:'€' }}</span>
+                    </div>
+
+                    <div class="p-3 mb-4 rounded-3" id="oldAccountBox" style="border: 1px solid rgba(255, 215, 0, 0.3);" hidden>
+                        <label class="d-flex align-items-center gap-2 mb-0" for="closeOldAccount">
+                            <input type="checkbox" class="form-check-input m-0" id="closeOldAccount">
+                            <span class="fw-semibold">{% trans "Eski hesabı kapat" %}</span>
+                            <span class="ms-auto" id="oldAccountAmount"></span>
+                        </label>
+                        <div class="small text-muted mt-1" id="oldAccountNote"></div>
                     </div>
 
                     <div class="mb-3" id="payRowCash">
@@ -3774,6 +3812,7 @@
 {% endblock body %}
 
 {% block footer %}
+    <script src="{% static 'management/js/kp_barcode_camera.js' %}?v=20261231a"></script>
     <script>
         let dtOpts = {
             paging: true,
@@ -3792,6 +3831,18 @@
         // ==========================================
         // Not: View tarafından gönderilen 'store_config' objesi kullanılıyor.
         const CONF_ENFORCE_CUSTOMER_ALWAYS = "{{ store_config.enforce_customer_always|yesno:'true,false' }}" === "true";
+        const CONF_CARD_CUSTOMER = "{{ store_config.enforce_card_payment_customer|yesno:'true,false' }}" === "true";
+        const CONF_TRANSFER_CUSTOMER = "{{ store_config.enforce_transfer_payment_customer|yesno:'true,false' }}" === "true";
+        const PRICE_ROUNDING = "{{ store_config.price_rounding_enabled|yesno:'true,false' }}" === "true"
+            ? {step: Number("{{ store_config.price_rounding_step|stringformat:"s" }}"), mode: "{{ store_config.price_rounding_mode }}"} : null;
+
+        // Yalnız kendiliğinden gelen fiyat yuvarlanır; elle yazılan fiyat aynen kalır.
+        function roundStorePrice(price) {
+            if (!PRICE_ROUNDING || !(price > 0)) return price;
+            const steps = Math.round(price / PRICE_ROUNDING.step * 1e6) / 1e6;
+            const rounded = {up: Math.ceil, down: Math.floor, nearest: Math.round}[PRICE_ROUNDING.mode](steps) * PRICE_ROUNDING.step;
+            return rounded > 0 ? Math.round(rounded * 100) / 100 : price;
+        }
         const CONF_ENFORCE_CASH = "{{ store_config.enforce_cash_limit|yesno:'true,false' }}" === "true";
         const CONF_ENFORCE_INVOICE = "{{ store_config.enforce_invoice_customer|yesno:'true,false' }}" === "true";
         const CONF_ENFORCE_MASAK = "{{ store_config.enforce_masak_identity|yesno:'true,false' }}" === "true";
@@ -3800,7 +3851,6 @@
         const STORE_CURRENCY_SYMBOL = "{{ store_currency_symbol|default:'€' }}";
         window.STORE_CURRENCY_CODE = STORE_CURRENCY_CODE;
         window.STORE_CURRENCY_SYMBOL = STORE_CURRENCY_SYMBOL;
-        const PRICE_MARGIN_PERCENT = parseFloat("{{ store_config.price_margin_percent|stringformat:'.2f'|default:'0.00' }}".replace(',', '.')) || 0;
         const STORE_USE_AVG_LABOR = "{{ store_config.use_average_labor|yesno:'true,false' }}" === "true";
         const STORE_USE_MANUEL_HAS = "{{ store_config.use_manual_has_calculation|yesno:'true,false' }}" === "true";
         const STORE_HAS_PRICING_CHAMBER = "{{ store_config.active_pricing_chamber_id|default:'' }}" !== "None" && "{{ store_config.active_pricing_chamber_id|default:'' }}" !== "";
@@ -4206,7 +4256,7 @@
 
         function loadTableData() {
             window.loadCategories();
-            loadCustomers();
+            loadCustomers($('#customer_id').val());
 
             // 1. Formları ve Tabloları Temizle
             resetForms();
@@ -4264,6 +4314,12 @@
 
                 dtIn.draw();
                 dtOut.draw();
+                window.__basketIds = data.data.map(r => r.id);
+                $('#btnBasketClear').prop('hidden', !data.data.length);
+                $('#basketSides').prop('hidden', !(dtIn.rows().count() && dtOut.rows().count()));
+                $('#basketSides [data-side=in] span').text(dtIn.rows().count());
+                $('#basketSides [data-side=out] span').text(dtOut.rows().count());
+                $('#basketSides [data-side=""]').trigger('click');
 
                 // 3. Hesaplamalar
                 const netTl = totPurTl - totSaleTl;
@@ -4330,11 +4386,46 @@
         $(document).ready(function () {
             loadTableData();
 
+            $('#basketSides').on('click', '[data-side]', function () {
+                const side = this.dataset.side;
+                $('#basketSides [data-side]').removeClass('active');
+                $(this).addClass('active');
+                $('.rtx-basket-part--in').toggle(side !== 'out');
+                $('.rtx-basket-part--out').toggle(side !== 'in');
+            });
+            $('#btnBasketClear').on('click', () => Swal.fire({
+                icon: 'warning', title: '{% tjs "Sepetteki bütün satırlar silinsin mi?" %}', showCancelButton: true,
+                confirmButtonColor: '#d33', confirmButtonText: '{% tjs "Tümünü Sil" %}', cancelButtonText: '{% tjs "Vazgeç" %}'
+            }).then(answer => { if (answer.isConfirmed) deleteRecord(window.__basketIds); }));
+
+            /** Tamamlanan satışın sonucu: fişin gerçekten yazdığı kasa, stok ve cari hareketleri. */
+            function showSaleResult(processNo) {
+                const esc = value => $('<i>').text(value == null ? '' : value).html();
+                const areas = {cash: '{% tjs "Kasa" %}', stock: '{% tjs "Stok" %}', customer: '{% tjs "Müşteri" %}', supplier: '{% tjs "Tedarikçi" %}'};
+                const units = {g: '{% tjs "gr" %}', pcs: '{% tjs "adet" %}', EUR: STORE_CURRENCY_SYMBOL, HS: '{% tjs "has" %}'};
+                const amount = m => KPMoney.fmtMoney(m.value, m.unit === 'pcs' ? 0 : ['g', 'HS'].includes(m.unit) ? 3 : 2) + ' ' + (units[m.unit] || m.unit);
+                const show = data => Swal.fire({
+                    icon: 'success', title: '{% tjs "İşlem tamamlandı" %}', width: 640,
+                    html: `<div class="mb-3">${esc(processNo)}${data.customer_name ? ' · ' + esc(data.customer_name) : ''}</div>
+                        <table class="table table-sm text-start align-middle mb-0" id="saleResultRows"><tbody>${(data.movements || []).map(m =>
+                            `<tr><td class="fw-bold">${esc(areas[m.area] || m.area)}</td><td>${esc(m.title)}${m.text ? `<div class="small text-muted">${esc(m.text)}</div>` : ''}</td>
+                             <td class="text-end text-nowrap ${m.in === null ? '' : m.in ? 'text-success' : 'text-danger'}">${m.in === null ? '' : m.in ? '+' : '−'}${esc(amount(m))}</td></tr>`).join('')}</tbody></table>`,
+                    showDenyButton: true, showCancelButton: true, reverseButtons: true,
+                    confirmButtonText: '{% tjs "Yeni İşlem" %}', denyButtonText: '{% tjs "Fişi Yazdır" %}', cancelButtonText: '{% tjs "Detay" %}',
+                    denyButtonColor: '#1e293b', allowOutsideClick: false,
+                    preDeny: () => { window.open(`/process/receipt/${encodeURIComponent(processNo)}/`, '_blank', 'noopener'); return false; }
+                }).then(answer => {
+                    window.location.href = answer.dismiss === Swal.DismissReason.cancel
+                        ? `/process/detail/${encodeURIComponent(processNo)}/` : window.location.pathname;
+                });
+                $.getJSON(`/process/detail-modal-json/${encodeURIComponent(processNo)}/`).then(show, () => show({}));
+            }
+
             window.deleteRecord = function (id) {
                 if (!id) return;
                 $.ajax({
                     url: "/process/delete", type: "POST",
-                    data: {ids: [id], csrfmiddlewaretoken: $("input[name='csrfmiddlewaretoken']").val()},
+                    data: {ids: [].concat(id), csrfmiddlewaretoken: $("input[name='csrfmiddlewaretoken']").val()},
                     success(data) {
                         if (data.result) {
                             // FAZ 19 / Bulgu C — Hayalet kayıt savunması:
@@ -4563,7 +4654,7 @@
                 // atılır ve race condition oluşur (kullanıcı pill render'ı beklemeden Onayla'ya basabilir).
                 var _cashCacheKey = 'CASH_' + (window.STORE_CURRENCY_CODE || 'EUR');
                 if (_bankAccountCacheRetail[_cashCacheKey]) {
-                    _handleCashAccountsRetail(_bankAccountCacheRetail[_cashCacheKey], gross);
+                    loadOldAccount().then(() => _handleCashAccountsRetail(_bankAccountCacheRetail[_cashCacheKey], gross));
                 } else {
                     Swal.fire({
                         title: '{% tjs "Kasalar yükleniyor..." %}', allowOutsideClick: false, didOpen: function () {
@@ -4582,7 +4673,7 @@
                             // Backend currency filtresi desteklemiyorsa fallback (loadBankAccountsRetail ile aynı mantık)
                             accounts = accounts.filter(function (a) { return (a.currency || _curForFetch) === _curForFetch; });
                             _bankAccountCacheRetail[_cashCacheKey] = accounts;
-                            _handleCashAccountsRetail(accounts, gross);
+                            loadOldAccount().then(() => _handleCashAccountsRetail(accounts, gross));
                         })
                         .catch(function (err) {
                             console.error('Nakit kasa yükleme hatası:', err);
@@ -4618,9 +4709,12 @@
                     return;
                 }
 
-                if (accounts.length === 1) {
+                if (accounts.length === 1 && !oldAccount) {
                     // Tek kasa: otomatik seç ve formu gönder
                     var form = document.getElementById('payment-form');
+                    // Yarım kalan bir ödeme penceresinin değerleri bu ödemeye karışmasın
+                    ensureHiddenInput(form, 'is_manual_payment', 'is_manual_payment').value = 'false';
+                    ensureHiddenInput(form, 'close_old', 'close_old').value = '';
                     ensureHiddenInput(form, 'bank_account_cash', 'bank_account_cash').value = accounts[0].id;
                     $('#payment-form').submit();
                     return;
@@ -4740,15 +4834,11 @@
                     success(data) {
                         hideWorking();
                         if (data.result) {
-                            Swal.fire({
-                                toast: true,
-                                position: 'top-end',
-                                icon: 'success',
-                                title: '{% tjs "Tamamlandı" %}',
-                                showConfirmButton: false,
-                                timer: 1500
-                            })
-                                .then(() => setTimeout(() => window.location.reload(), 250));
+                            {% if store_config and not store_config.show_transaction_result_modal %}
+                            window.location.reload();
+                            {% else %}
+                            showSaleResult(data.process_no || $('#process_no').val());
+                            {% endif %}
                         } else Swal.fire('{% tjs "Hata" %}', data.error_msg, 'error');
                     },
                     error: () => {
@@ -4827,12 +4917,6 @@
             ul.classList.add('product-list');
 
             filtered.forEach(p => {
-                // Marj Uygulaması
-                let displaySale = parseFloat(p.sale_price_eur || 0);
-                if (PRICE_MARGIN_PERCENT > 0 && displaySale > 0) {
-                    displaySale = displaySale * (1 + (PRICE_MARGIN_PERCENT / 100));
-                }
-
                 const li = document.createElement('li');
                 li.classList.add('product-item');
                 // YOL 2 (SSOT): Döviz ürünler için stok yerine FX bakiye göster.
@@ -4868,7 +4952,7 @@
                         p.name,
                         p.buy_price_hs,
                         p.sale_price_hs,
-                        displaySale,
+                        parseFloat(p.sale_price_eur || 0),
                         p.buy_price_eur,
                         !!p.is_gram_bullion,
                         p.barcode,
@@ -5016,6 +5100,7 @@
             // visibility reset edilemez ve Has/İşçilik gizli kalır.
             // KURAL 6 — defensive DOM (null-check zorunlu).
             const _isFxCategory = (category_name === 'Döviz');
+            $('#unit_price').data('is-fx', _isFxCategory);
             const _retailHasCol = document.getElementById('retailHasCol');
             const _retailLaborCol = document.getElementById('retailLaborCol');
             const _retailUnitPriceCol = document.getElementById('retailUnitPriceCol');
@@ -5159,6 +5244,7 @@
                 ? (salePriceHs ? (salePriceTl / salePriceHs * custom_price_hs) : 0)
                 : (hsPerGram > 0 && rate > 0) ? (hsPerGram * rate) : (Number(salePriceTl) || Number(buyPriceTl) || 0);
 
+            if (!$('#unit_price').data('is-fx')) unitPrice = roundStorePrice(Number(unitPrice) || 0);
             $('#unit_price').val(kpUnitText(Number(unitPrice) || 0));
 
             $('#labor_price').val('0.00');
@@ -5425,6 +5511,7 @@
             }
 
             if (price > 0) {
+                if (!$('#unit_price').data('is-fx')) price = roundStorePrice(price);
 
                 $('#unit_price').val(kpUnitText(price));
 
@@ -5589,6 +5676,7 @@
                     })
                     .then(data => {
                         categoryList.innerHTML = '';
+                        _rtCategories = data.data;
                         if (!data.data.length) _rtRenderState('empty', '{% tjs "Tanımlı ürün kategorisi bulunamadı." %}');
                         if (data.data.length > 0) {
                             // FIX 4B (resetForms döngü bug'ı): Form sıfırlama
@@ -5663,6 +5751,7 @@
             const RT_PAGE_SIZE = 60;
             let _rtPending = [];
             let _rtMakeCard = null;
+            let _rtCategories = [];
 
             function _rtRenderState(kind, text) {
                 _rtPending = [];
@@ -5705,6 +5794,43 @@
             }
 
             document.getElementById('rtListMore').addEventListener('click', _rtAppendChunk);
+            document.getElementById('btnStockOnly').addEventListener('click', function () {
+                this.setAttribute('aria-pressed', this.getAttribute('aria-pressed') === 'true' ? 'false' : 'true');
+                productList.scrollTop = 0;
+                filterProducts();
+            });
+
+            // Okunan barkod, ürünün kartına tıklanmış gibi seçilir; sepete kendiliğinden eklenmez.
+            function selectBarcode(code) {
+                const wanted = code.trim().toUpperCase();
+                const index = _rtCategories.findIndex(c => (c.products || []).some(p => String(p.barcode || '').trim().toUpperCase() === wanted));
+                if (index < 0) return false;
+                categoryList.children[index].click();
+                const product = allProducts.find(p => String(p.barcode || '').trim().toUpperCase() === wanted);
+                const card = _rtMakeCard && _rtMakeCard(product);
+                if (!card) return false;
+                productSearch.value = product.barcode;
+                filterProducts();
+                card.click();
+                return true;
+            }
+            const cameraModal = document.getElementById('barcodeCameraModal'), cameraNote = document.getElementById('barcodeCameraNote');
+            document.getElementById('btnBarcodeCamera').addEventListener('click', () => bootstrap.Modal.getOrCreateInstance(cameraModal).show());
+            cameraModal.addEventListener('hide.bs.modal', () => KPBarcodeCamera.stop());
+            cameraModal.addEventListener('shown.bs.modal', function () {
+                cameraNote.textContent = '{% tjs "Etiketi 10–15 cm uzakta tutun." %}';
+                KPBarcodeCamera.start(document.getElementById('barcodeCameraVideo'), "{% static 'management/plugins/custom/zxing/zxing.min.js' %}", function (code) {
+                    if (!selectBarcode(code)) {
+                        cameraNote.textContent = code + ': {% tjs "bu barkodla ürün bulunamadı." %}';
+                        return false;
+                    }
+                    bootstrap.Modal.getInstance(cameraModal).hide();
+                    return true;
+                }).catch(function () {
+                    KPBarcodeCamera.stop();
+                    cameraNote.textContent = '{% tjs "Kamera açılamadı. Tarayıcıdan kamera izni verin ya da barkodu arama alanına yazın." %}';
+                });
+            });
             productList.addEventListener('scroll', function () {
                 if (_rtPending.length && (productList.scrollTop + productList.clientHeight) >= (productList.scrollHeight - 240)) {
                     _rtAppendChunk();
@@ -5865,7 +5991,9 @@
                 const productSearch = document.getElementById('productSearch');
                 const term = _normalize(productSearch.value || '');
 
+                const stockOnly = document.getElementById('btnStockOnly').getAttribute('aria-pressed') === 'true';
                 const filtered = allProducts.filter(p => {
+                    if (stockOnly && _isSold(p)) return false;
                     const name = _normalize(p.name);
                     const disp = _normalize(_buildDisplayName(p));
                     const bc = _normalize(p.barcode);
@@ -6502,18 +6630,6 @@
                 return;
             }
 
-            // Müşteri Kontrolü
-            const custId = ($('#customer_id').val() || '').trim();
-            if (!custId) {
-                Swal.fire({
-                    icon: 'warning',
-                    title: '{% tjs "Müşteri Zorunlu" %}',
-                    text: '{% tjs "Manuel/Parçalı ödeme için lütfen önce bir müşteri seçiniz." %}',
-                    confirmButtonText: '{% tjs "Tamam" %}'
-                });
-                return;
-            }
-
             document.getElementById('modalTotalAmount').textContent = formatCurrencyForSummary(gross);
 
             // Inputları Sıfırla
@@ -6543,11 +6659,11 @@
                 return;
             }
             const custId = ($('#customer_id').val() || '').trim();
-            if (!custId) {
+            if (!custId && CONF_CARD_CUSTOMER) {
                 Swal.fire({
                     icon: 'warning',
-                    title: '{% tjs "Musteri Zorunlu" %}',
-                    text: '{% tjs "Kart odemesi icin lutfen once bir musteri seciniz." %}',
+                    title: '{% tjs "Müşteri Zorunlu" %}',
+                    text: '{% tjs "Kart ödemesi için önce müşteri seçin." %}',
                     confirmButtonText: '{% tjs "Tamam" %}'
                 });
                 return;
@@ -6572,11 +6688,11 @@
                 return;
             }
             const custId = ($('#customer_id').val() || '').trim();
-            if (!custId) {
+            if (!custId && CONF_TRANSFER_CUSTOMER) {
                 Swal.fire({
                     icon: 'warning',
-                    title: '{% tjs "Musteri Zorunlu" %}',
-                    text: '{% tjs "Havale odemesi icin lutfen once bir musteri seciniz." %}',
+                    title: '{% tjs "Müşteri Zorunlu" %}',
+                    text: '{% tjs "Havale ödemesi için önce müşteri seçin." %}',
                     confirmButtonText: '{% tjs "Tamam" %}'
                 });
                 return;
@@ -6590,6 +6706,60 @@
             window._paymentModalMode = 'direct_transfer';
             updateRemainingInModalRetail(gross);
             new bootstrap.Modal(document.getElementById('manualPaymentModal')).show();
+        });
+
+        // ── Eski hesabı kapat: sepet ile müşterinin önceki bakiyesi tek ödemede birleşir ──
+        // İşaret: + müşteri borçlu, − müşteri alacaklı.
+        let oldAccount = null;
+        const closeOld = document.getElementById('closeOldAccount');
+
+        function rtSignedTotal() {
+            const basket = (parseMoneyText($('#payment_grand_total_tl').text()) || 0) * ($('#cash_out_btn').is(':checked') ? -1 : 1);
+            return oldAccount && closeOld.checked ? +(basket + oldAccount.eur).toFixed(2) : basket;
+        }
+        function rtPayTotal() { return Math.abs(rtSignedTotal()); }
+
+        function loadOldAccount() {
+            const id = ($('#customer_id').val() || '').trim();
+            oldAccount = null;
+            if (!id) return Promise.resolve();
+            return fetch('/customers/' + id + '/cari/balance', {headers: {'X-Requested-With': 'XMLHttpRequest'}})
+                .then(r => r.ok ? r.json() : null).then(function (answer) {
+                    const d = answer && answer.data, eur = d ? parseFloat(d.ledger_balance_eur) : 0, hs = d ? parseFloat(d.ledger_balance_hs) : 0;
+                    if (($('#customer_id').val() || '').trim() === id && eur && hs && (eur > 0) === (hs > 0)) {
+                        oldAccount = {eur: eur, raw: d.ledger_balance_eur, hs: hs};
+                    }
+                }).catch(() => null);
+        }
+
+        function paintOldAccount() {
+            document.getElementById('oldAccountBox').hidden = !oldAccount;
+            if (!oldAccount) return;
+            const total = rtSignedTotal();
+            document.getElementById('oldAccountAmount').textContent = formatCurrencyForSummary(Math.abs(oldAccount.eur)) + ' '
+                + (oldAccount.eur > 0 ? '{% tjs "borçlu" %}' : '{% tjs "alacaklı" %}');
+            document.getElementById('oldAccountNote').textContent = !closeOld.checked ? '{% tjs "İşaretlerseniz bu tutar ödemeye katılır." %}'
+                : !total ? '{% tjs "Sepet eski hesabı tam kapatıyor; para alınmaz ve verilmez." %}'
+                : (total > 0 ? '{% tjs "Müşteriden alınacak" %}' : '{% tjs "Müşteriye ödenecek" %}') + ': ' + formatCurrencyForSummary(Math.abs(total))
+                    + '. {% tjs "Eksik ödenen kısım hesapta kalır." %}';
+        }
+
+        document.getElementById('manualPaymentModal').addEventListener('show.bs.modal', function () {
+            closeOld.checked = false;
+            paintOldAccount();
+            loadOldAccount().then(paintOldAccount);
+        });
+        closeOld.addEventListener('change', function () {
+            const total = rtPayTotal(), field = {direct_cash: 'payCash', direct_card: 'payCard', direct_transfer: 'payTransfer'}[window._paymentModalMode];
+            paintOldAccount();
+            _cardBaseAmountRetail = total;
+            document.getElementById('modalTotalAmount').textContent = formatCurrencyForSummary(total);
+            ['payCash', 'payCard', 'payTransfer'].forEach(function (id) {
+                const input = document.getElementById(id);
+                input.value = id === field && total ? total.toFixed(2) : '';
+                input.dispatchEvent(new Event('input'));
+            });
+            updateRemainingInModalRetail(total);
         });
 
         // Kalan Tutar Hesapla
@@ -6632,8 +6802,7 @@
         // Input Listener
         document.querySelectorAll('.manual-pay-input').forEach(input => {
             input.addEventListener('input', function () {
-                const totalText = $('#payment_grand_total_tl').text();
-                const gross = parseMoneyText(totalText);
+                const gross = rtPayTotal();
                 updateRemainingInModalRetail(gross);
             });
         });
@@ -6642,8 +6811,7 @@
         document.querySelectorAll('.btn-fill-remaining').forEach(btn => {
             btn.addEventListener('click', function () {
                 const targetId = this.getAttribute('data-target');
-                const totalText = $('#payment_grand_total_tl').text();
-                const gross = parseMoneyText(totalText);
+                const gross = rtPayTotal();
 
                 // Kart dışı hedeflerde komisyonu dahil et (Kart hedefinde komisyon
                 // henüz bilinmez — kart tutarına bağlıdır, sonradan hesaplanır)
@@ -6664,8 +6832,7 @@
 
         // Onayla ve Bitir Butonu
         document.getElementById('btnConfirmManualPayment').addEventListener('click', function () {
-            const totalText = $('#payment_grand_total_tl').text();
-            const gross = parseMoneyText(totalText);
+            const gross = rtPayTotal();
 
             const cash = parseFloat(document.getElementById('payCash').value) || 0;
             const card = parseFloat(document.getElementById('payCard').value) || 0;
@@ -6686,6 +6853,32 @@
                     title: '{% tjs "Limit Hatası" %}',
                     text: '{% tjs "Yasa gereği manuel olarak 30.000 TL üzeri nakit tahsilat girişi yapamazsınız. Lütfen tutarı karta veya havaleye kaydırın." %}'
                 });
+                return;
+            }
+
+            if (!($('#customer_id').val() || '').trim()
+                && ((card > 0 && CONF_CARD_CUSTOMER) || (transfer > 0 && CONF_TRANSFER_CUSTOMER))) {
+                Swal.fire('{% tjs "Müşteri Zorunlu" %}', card > 0 && CONF_CARD_CUSTOMER
+                    ? '{% tjs "Kart ödemesi için önce müşteri seçin." %}' : '{% tjs "Havale ödemesi için önce müşteri seçin." %}', 'warning');
+                return;
+            }
+            if (!($('#customer_id').val() || '').trim() && remaining > 0.01) {
+                Swal.fire('{% tjs "Müşteri Zorunlu" %}', '{% tjs "Eksik kalan tutar müşterinin hesabına yazılır, önce müşteri seçin." %}', 'warning');
+                return;
+            }
+
+            if (oldAccount && closeOld.checked) {
+                if (remaining < -0.01) {
+                    Swal.fire('{% tjs "Uyarı" %}', '{% tjs "Ödenen tutar, eski hesapla birlikte toplamdan büyük olamaz." %}', 'warning');
+                    return;
+                }
+                if (remaining <= 0.01) { submitManualPaymentRetail(cash, card, transfer); return; }
+                Swal.fire({
+                    title: '{% tjs "Eski hesap tam kapanmıyor" %}', icon: 'warning', showCancelButton: true, reverseButtons: true,
+                    text: formatCurrencyForSummary(remaining) + ' ' + (rtSignedTotal() > 0
+                        ? '{% tjs "müşterinin borcu olarak kalacak." %}' : '{% tjs "müşterinin alacağı olarak kalacak." %}'),
+                    confirmButtonText: '{% tjs "Evet, Onayla ve Bitir" %}', cancelButtonText: '{% tjs "İptal" %}'
+                }).then(answer => { if (answer.isConfirmed) submitWithDueDate(cash, card, transfer, remaining); });
                 return;
             }
 
@@ -6750,22 +6943,50 @@
                     reverseButtons: true,
                     focusConfirm: false
                 }).then((result) => {
-                    if (result.isConfirmed) submitManualPaymentRetail(cash, card, transfer);
+                    if (result.isConfirmed) submitWithDueDate(cash, card, transfer, remaining);
                 });
             } else {
                 submitManualPaymentRetail(cash, card, transfer);
             }
         });
 
+        // Müşteri borçlu kalıyorsa ödeme tarihini sorar, sonra satışı bitirir
+        const PAYMENT_DUE = "{{ store_config.payment_due_tracking|yesno:'true,false' }}" === "true"
+            ? {days: {{ store_config.payment_due_days|default:0 }}, required: "{{ store_config.payment_due_required|yesno:'true,false' }}" === "true"} : null;
+
+        function submitWithDueDate(cash, card, transfer, remaining) {
+            if (!PAYMENT_DUE || remaining <= 0.01 || rtSignedTotal() <= 0) { submitManualPaymentRetail(cash, card, transfer); return; }
+            const day = new Date(Date.now() + PAYMENT_DUE.days * 864e5), pad = n => String(n).padStart(2, '0');
+            const iso = d => d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate());
+            Swal.fire({
+                title: '{% tjs "Ödeme tarihi" %}',
+                html: `<p>{% tjs "Müşteri kalan tutarı ne zaman ödeyecek?" %}</p><input type="date" id="retailDueDate" class="form-control" min="${iso(new Date())}" value="${iso(day)}">` +
+                    (PAYMENT_DUE.required ? '' : '<p class="mt-2 fs-7">{% tjs "Tarihsiz bitirmek için alanı boş bırakın." %}</p>'),
+                showCancelButton: true, reverseButtons: true,
+                confirmButtonText: '{% tjs "Kaydet ve bitir" %}', cancelButtonText: '{% tjs "İptal" %}',
+                preConfirm: () => {
+                    const value = document.getElementById('retailDueDate').value;
+                    if (value || !PAYMENT_DUE.required) return {date: value};
+                    Swal.showValidationMessage('{% tjs "Ödeme tarihini girin." %}');
+                    return false;
+                }
+            }).then(answer => {
+                if (answer.value && answer.value.date !== undefined) submitManualPaymentRetail(cash, card, transfer, answer.value.date);
+            });
+        }
+
         // Formu Gönder
-        function submitManualPaymentRetail(cash, card, transfer) {
+        function submitManualPaymentRetail(cash, card, transfer, dueDate) {
             const form = document.getElementById('payment-form');
+            ensureHiddenInput(form, 'payment_due_date', 'payment_due_date').value = dueDate || '';
 
             // Gizli Inputları Form İçine Ekle (Varsa güncelle, yoksa yarat)
             ensureHiddenInput(form, 'manual_cash', 'manual_cash').value = cash.toString().replace(',', '.');
             ensureHiddenInput(form, 'manual_card', 'manual_card').value = card.toString().replace(',', '.');
             ensureHiddenInput(form, 'manual_transfer', 'manual_transfer').value = transfer.toString().replace(',', '.');
             ensureHiddenInput(form, 'is_manual_payment', 'is_manual_payment').value = 'true';
+            ensureHiddenInput(form, 'close_old', 'close_old').value = oldAccount && closeOld.checked ? '1' : '';
+            ensureHiddenInput(form, 'old_expected', 'old_expected').value = oldAccount && closeOld.checked ? oldAccount.raw : '';
 
             // ── Banka Hesabı Seçimlerini Hidden Input'lara Aktar ──
             const cashSelect = document.getElementById('bankAccountCashSelect');
@@ -6989,7 +7210,7 @@
             } else {
                 baseAmount = _cardBaseAmountRetail;
                 if (!baseAmount || baseAmount <= 0) {
-                    baseAmount = parseMoneyText($('#payment_grand_total_tl').text()) || 0;
+                    baseAmount = rtPayTotal();
                 }
             }
 
@@ -7037,7 +7258,7 @@
                         var modalTotalEl = document.getElementById('modalTotalAmount');
                         if (modalTotalEl) {
                             if (isManualMode) {
-                                var originalTotal = parseMoneyText($('#payment_grand_total_tl').text()) || 0;
+                                var originalTotal = rtPayTotal();
                                 modalTotalEl.innerHTML = formatCurrencyForSummary(originalTotal) +
                                     ' <small class="text-warning">{% tjs "(Kart komisyonu: +" %}' + comm.toFixed(2) + ' ' + STORE_CURRENCY_SYMBOL + ')</small>';
                             } else {
@@ -7057,7 +7278,7 @@
                         var modalTotalEl = document.getElementById('modalTotalAmount');
                         if (modalTotalEl) {
                             if (isManualMode) {
-                                var originalTotal = parseMoneyText($('#payment_grand_total_tl').text()) || 0;
+                                var originalTotal = rtPayTotal();
                                 modalTotalEl.textContent = formatCurrencyForSummary(originalTotal);
                             } else {
                                 modalTotalEl.textContent = formatCurrencyForSummary(baseAmount);
@@ -7077,7 +7298,7 @@
 
                     // Manual modda kalan tutarı güncelle (komisyon dahil)
                     if (isManualMode) {
-                        var gross = parseMoneyText($('#payment_grand_total_tl').text()) || 0;
+                        var gross = rtPayTotal();
                         if (gross > 0) updateRemainingInModalRetail(gross);
                     }
                 })

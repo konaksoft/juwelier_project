@@ -117,6 +117,9 @@ class Products(models.Model):
     piece_labor = models.DecimalField(max_digits=12, decimal_places=2, default=Decimal('0.00'), blank=True, null=True)
     rfid_code = models.CharField(max_length=32, blank=True, null=True, unique=True, verbose_name=_lazy("RFID Kodu"))
     ring_size = models.CharField(max_length=10, blank=True, null=True, verbose_name=_lazy("Alyans Numarası"))
+    model_name = models.CharField(_lazy("Model Adı"), max_length=100, blank=True, default='')
+    # Altın ürünün altına inilemeyecek toplam has satış fiyatı; boşsa sınır yoktur.
+    min_sale_price_hs = models.DecimalField(_lazy("En düşük satış (Has)"), max_digits=10, decimal_places=3, null=True, blank=True)
 
     sale_price_hs = models.DecimalField(max_digits=10, decimal_places=3, default=Decimal('0.000'), blank=True,
                                         null=True)
@@ -1079,3 +1082,16 @@ class StoreProductSetting(models.Model):
         constraints = [
             models.UniqueConstraint(fields=['store', 'product'], name='uniq_store_product_setting'),
         ]
+
+
+class ProductImage(models.Model):
+    """Galerideki fotoğraf; ana fotoğraf `Products.image` ile aynı dosyayı gösterendir (apps/products/gallery.py)."""
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    product = models.ForeignKey(Products, on_delete=models.CASCADE, related_name='photos')
+    image = models.ImageField(upload_to='Products/Gallery/')
+    created_on = models.DateTimeField(auto_now_add=True)
+    created_by = models.ForeignKey(Users, on_delete=models.SET_NULL, null=True, blank=True)
+
+    class Meta:
+        db_table = 'ProductImage'
+        ordering = ('created_on', 'id')

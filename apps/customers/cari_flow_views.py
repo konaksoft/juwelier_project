@@ -33,9 +33,10 @@ from django.views.decorators.http import require_GET
 
 from apps.custody.models import CustomerCustodyLedger
 from apps.customers.models import Customers, CustomerLedger
+from apps.customers.services.customer_virman import is_virman
 from apps.process.models import Process, Payment
 from apps.roles.decorators import role_required
-from django.utils.translation import gettext_lazy as _lazy
+from django.utils.translation import gettext as _, gettext_lazy as _lazy
 
 D0 = Decimal('0')
 
@@ -117,13 +118,8 @@ def _iso(dt):
     return timezone.localtime(dt).isoformat() if dt else None
 
 
-@login_required
-@role_required('CUSTOMERS_CUSTOMER_DETAIL_VIEW')
-@require_GET
-def cari_flow(request, customer_id):
-    store = request.user.store
-    customer = get_object_or_404(Customers, pk=customer_id, store=store, is_deleted=False)
-
+def build_flow(customer, store) -> list:
+    """Kronolojik hareketler; her birinde işlem sonrası bakiye (``bal_hs``/``bal_eur``)."""
     # ── 1) Fişler (Process, process_no bazında gruplu) ──
     procs = (
         Process.objects
@@ -244,6 +240,8 @@ def cari_flow(request, customer_id):
         # Müşteriye yapılan ödeme (ödeme bağlı DEBT) → "Ödeme"
         if t == CustomerLedger.DEBT and r.related_payment_id:
             label = 'Ödeme'
+        if t != CustomerLedger.REVERSAL and is_virman(r.process_no):
+            label = _('Müşteriler Arası Virman')
         events.append({
             'sort': r.created_on, 'cat': cat, 'kind': t,
             'date': _iso(r.created_on), 'process_no': r.process_no or '',
@@ -273,7 +271,20 @@ def cari_flow(request, customer_id):
     for e in events:
         run_hs += e['eff_hs']; run_eur += e['eff_eur']
         e['bal_hs'], e['bal_eur'] = run_hs, run_eur
-        del e['sort']
+        e['at'] = e.pop('sort')
+    return events
+
+
+@login_required
+@role_required('CUSTOMERS_CUSTOMER_DETAIL_VIEW')
+@require_GET
+def cari_flow(request, customer_id):
+    store = request.user.store
+    customer = get_object_or_404(Customers, pk=customer_id, store=store, is_deleted=False)
+    events = build_flow(customer, store)
+    for e in events:
+        del e['at']
+    run_hs, run_eur = (events[-1]['bal_hs'], events[-1]['bal_eur']) if events else (D0, D0)
 
     def _out(v):
         if isinstance(v, Decimal):

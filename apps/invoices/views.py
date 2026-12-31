@@ -1,6 +1,7 @@
 """Fatura ekranları. Yazma işlemleri yalnız kullanıcının kendi mağazasında yapılır; aynı firmada erişimi
 olan şubelerin faturaları yalnız görüntülenir."""
 import io
+import re
 import uuid
 from decimal import Decimal, InvalidOperation
 from functools import wraps
@@ -8,7 +9,7 @@ from functools import wraps
 from django import forms
 from django.contrib import messages
 from django.contrib.auth.decorators import login_required
-from django.core.exceptions import ValidationError
+from django.core.exceptions import PermissionDenied, ValidationError
 from django.core.paginator import Paginator
 from django.db import transaction
 from django.db.models import Q
@@ -21,6 +22,7 @@ from django.utils.dateparse import parse_date
 from django.utils.translation import gettext as _
 from django.utils.translation import gettext_lazy as _lazy
 from django.views.decorators.http import require_GET, require_POST
+from PIL import Image, ImageOps
 
 from apps.activity_logs.views import write_log
 from apps.banking.exchange_rate_service import get_current_has_rate
@@ -303,13 +305,16 @@ def detail(request, store, invoice_id):
         return _editor(
             request, store, invoice, lines=lines, warnings=services.warnings(invoice),
             errors=services.issue_errors(invoice, services.get_settings(store)) if lines else [])
+    can_change = (own and has_menu(request.user, MENU_STORE) and invoice.status == Invoice.Status.ISSUED
+                  and invoice.kind == Invoice.Kind.INVOICE)
+    corrections = list(invoice.corrections.defer('pdf', 'xml').order_by('issued_at'))
     return render(request, 'management/invoices/detail.html', {
         'invoice': invoice, 'lines': lines, 'breakdown': invoice.tax_breakdown(), 'own': own,
         'seller': services.get_settings(invoice.store).seller_snapshot() if invoice.is_draft else invoice.seller,
         'notes': [TAX_NOTES[t] for t in dict.fromkeys(l.tax_treatment for l in lines) if t in TAX_NOTES],
         'sale_cancelled': services.sale_is_cancelled(invoice),
-        'can_cancel': own and has_menu(request.user, MENU_STORE) and invoice.status == Invoice.Status.ISSUED
-        and invoice.kind == Invoice.Kind.INVOICE,
+        'can_cancel': can_change and not corrections, 'corrections': corrections,
+        'returnable': [line for line in services.returnable(invoice) if line.left > 0] if can_change else [],
         'cancellation': Invoice.objects.filter(original=invoice).defer('pdf', 'xml').first()})
 
 
@@ -445,6 +450,25 @@ def cancel(request, store, invoice_id):
 
 @require_POST
 @invoice_view
+def correct(request, store, invoice_id):
+    invoice = _own(store, invoice_id)
+    if not has_menu(request.user, MENU_STORE):
+        messages.error(request, _('İade faturası için mağaza yönetimi yetkisi gerekir.'))
+        return redirect('invoices:detail', invoice_id)
+    try:
+        quantities = {line.position: _decimal(request.POST.get(f'quantity_{line.position}') or '0', 3)
+                      for line in invoice.lines.all()}
+        correction = services.correct(invoice_id, store, request.user, quantities, request.POST.get('reason') or '')
+    except ValidationError as error:
+        _show_errors(request, error)
+        return redirect('invoices:detail', invoice_id)
+    write_log(request, 'Faturalar', f'İade faturası kesildi: {correction.corrects.number} / {correction.number}')
+    messages.success(request, _('İade faturası kesildi: %(number)s') % {'number': correction.number})
+    return redirect('invoices:detail', correction.pk)
+
+
+@require_POST
+@invoice_view
 def delete(request, store, invoice_id):
     _own(store, invoice_id)
     try:
@@ -493,19 +517,28 @@ SETTINGS_GROUPS = (
     (_lazy('İletişim'), 'fa-address-card', ('contact_name', 'phone', 'email')),
     (_lazy('Banka bilgileri'), 'fa-building-columns', ('bank_name', 'iban', 'bic')),
     (_lazy('Numara ve ödeme'), 'fa-hashtag', ('number_prefix', 'first_number', 'payment_days')),
+    (_lazy('Fatura görünümü'), 'fa-palette', ('logo_file', 'remove_logo', 'logo_side', 'show_name', 'accent_color',
+                                              'intro_text', 'closing_text')),
 )
 
 
 class SettingsForm(forms.ModelForm):
+    logo_file = forms.ImageField(label=_lazy('Logo'), required=False,
+                                 help_text=_lazy('PNG, JPG ya da WebP. En fazla 5 MB.'))
+    remove_logo = forms.BooleanField(label=_lazy('Logoyu kaldır'), required=False)
+
     class Meta:
         model = InvoiceSettings
-        exclude = ['store']
+        exclude = ['store', 'logo']
+        widgets = {'accent_color': forms.TextInput(attrs={'type': 'color'}),
+                   'intro_text': forms.Textarea(attrs={'rows': 2}), 'closing_text': forms.Textarea(attrs={'rows': 2})}
 
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
         for name, field in self.fields.items():
-            checkbox = isinstance(field.widget, forms.CheckboxInput)
-            field.widget.attrs['class'] = 'form-check-input' if checkbox else 'form-control'
+            kinds = {forms.CheckboxInput: 'form-check-input', forms.Select: 'form-select'}
+            field.widget.attrs['class'] = kinds.get(type(field.widget), 'form-control')
+        self.fields['accent_color'].widget.attrs['class'] += ' form-control-color w-100'
 
     def clean_number_prefix(self):
         prefix = self.cleaned_data['number_prefix'].strip().upper()
@@ -515,11 +548,45 @@ class SettingsForm(forms.ModelForm):
             raise ValidationError(_('Bu ön eki firmanızın başka şubesi kullanıyor.'))
         return prefix
 
+    def clean_logo_file(self):
+        upload = self.cleaned_data['logo_file']
+        if not upload:
+            return None
+        if upload.size > 5 * 1024 * 1024:
+            raise ValidationError(_('Logo en fazla 5 MB olabilir.'))
+        try:
+            upload.seek(0)
+            with Image.open(upload, formats=('PNG', 'JPEG', 'WEBP')) as picture:
+                if picture.width * picture.height > 40_000_000:
+                    raise ValidationError(_('Logo dosyası okunamadı.'))
+                picture = ImageOps.exif_transpose(picture).convert('RGBA')
+        except (OSError, ValueError, Image.DecompressionBombError):
+            raise ValidationError(_('Logo dosyası okunamadı.'))
+        picture.thumbnail((900, 900))
+        # PDF/A için saydamlık beyaz zemine basılır
+        flat = Image.new('RGB', picture.size, 'white')
+        flat.paste(picture, mask=picture.getchannel('A'))
+        output = io.BytesIO()
+        flat.save(output, 'PNG', optimize=True)
+        return output.getvalue()
+
+    def clean_accent_color(self):
+        color = self.cleaned_data['accent_color'].lower()
+        if not re.fullmatch(r'#[0-9a-f]{6}', color):
+            raise ValidationError(_('Renk geçersiz.'))
+        return color
+
+    def _post_clean(self):
+        super()._post_clean()
+        if self.cleaned_data.get('logo_file'):
+            self.instance.logo = self.cleaned_data['logo_file']
+        elif self.cleaned_data.get('remove_logo'):
+            self.instance.logo = None
+
     def clean_iban(self):
         iban = self.cleaned_data['iban'].replace(' ', '').upper()
         if iban:
-            digits = ''.join(str(int(c, 36)) for c in iban[4:] + iban[:4]) if iban.isascii() and iban.isalnum() else ''
-            if len(iban) < 15 or not digits or int(digits) % 97 != 1:
+            if not services.valid_iban(iban):
                 raise ValidationError(_('IBAN geçersiz.'))
         return iban
 
@@ -528,9 +595,21 @@ class SettingsForm(forms.ModelForm):
 
 
 @invoice_view
+@require_POST
+def settings_sample(request, store):
+    """Formdaki (henüz kaydedilmemiş) görünümle örnek fatura."""
+    if not has_menu(request.user, MENU_STORE):
+        raise PermissionDenied
+    form = SettingsForm(request.POST, request.FILES, instance=services.get_settings(store))
+    if not form.is_valid():
+        return JsonResponse({'errors': [str(error) for errors in form.errors.values() for error in errors]}, status=400)
+    return _download(documents.sample_pdf(form.instance), 'application/pdf', 'Muster.pdf', 'inline')
+
+
+@invoice_view
 def settings_view(request, store):
     can_edit = has_menu(request.user, MENU_STORE)
-    form = SettingsForm(request.POST or None, instance=services.get_settings(store))
+    form = SettingsForm(request.POST or None, request.FILES or None, instance=services.get_settings(store))
     if request.method == 'POST':
         if not can_edit:
             messages.error(request, _('Fatura ayarları için mağaza yönetimi yetkisi gerekir.'))
@@ -540,6 +619,7 @@ def settings_view(request, store):
             messages.success(request, _('Fatura ayarları kaydedildi.'))
             return redirect('invoices:settings')
     return render(request, 'management/invoices/settings.html', {
-        'form': form, 'groups': [(title, icon, [form[name] for name in names])
+        'form': form, 'groups': [(title, icon, [form[name] for name in names
+                                                if name != 'remove_logo' or form.instance.logo])
                                  for title, icon, names in SETTINGS_GROUPS],
         'can_edit': can_edit, 'year': timezone.localdate().year})

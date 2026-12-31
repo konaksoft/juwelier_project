@@ -72,9 +72,10 @@
         .kp-pi-tabs { display: flex; align-items: center; gap: 4px; overflow-x: auto; overflow-y: hidden; }
         .kp-pi-page .kp-pi-tab {
             border: 0; background: transparent; padding: 14px 12px; font-size: .875rem; font-weight: 600;
-            color: #2b6cf0; display: inline-flex; align-items: center; gap: 8px; white-space: nowrap;
-            border-bottom: 2px solid #2b6cf0; margin-bottom: -1px; cursor: default;
+            color: #667085; display: inline-flex; align-items: center; gap: 8px; white-space: nowrap;
+            border-bottom: 2px solid transparent; margin-bottom: -1px; cursor: pointer;
         }
+        .kp-pi-page .kp-pi-tab[aria-selected="true"] { color: #2b6cf0; border-bottom-color: #2b6cf0; }
         .kp-pi-tab .cnt {
             background: #e7f7ee; color: #1a7f4b; border-radius: 999px; font-size: .74rem; font-weight: 600;
             padding: 2px 8px; min-width: 28px; text-align: center; font-variant-numeric: tabular-nums;
@@ -271,6 +272,9 @@
                                 <i class="fa-solid fa-filter"></i>
                                 <span id="piFilterToggleText">{% trans "Filtreleri Göster" %}</span>
                             </button>
+                            <button type="button" class="kp-pi-act" id="piExcel">
+                                <i class="fa-solid fa-file-excel"></i> {% trans "Excel İndir" %}
+                            </button>
                             <div>
                                 <button type="button" class="kp-pi-act primary"
                                         data-kt-menu-trigger="click"
@@ -298,7 +302,7 @@
                         </div>
                     </div>
 
-                    <!-- ÖZET BANDI (TR "Günlük Özet" şeridi; rakamlar listelenen sayfadan) -->
+                    <!-- ÖZET BANDI (süzülen tamamlanmış işlemlerin toplamı) -->
                     <div class="kp-tx-strip" id="miniStats" style="display:none;">
                         <span class="kp-tx-strip-ico"><i class="fa-solid fa-calendar-day"></i></span>
                         <span class="kp-tx-stat">
@@ -327,7 +331,12 @@
                             <span class="kp-tx-stat-v" id="s_net_hs">-</span>
                             <span class="kp-tx-stat-u">{% trans "HAS" %}</span>
                         </span>
-                        <span class="kp-tx-strip-note">{% trans "Tutarlar bu sayfadaki satırlardan" %}</span>
+                        <span class="kp-tx-strip-sep pi-profit"></span>
+                        <span class="kp-tx-stat pi-profit" title="{% trans "Süzülen satış ve iadelerin kârı; maliyeti bilinmeyen satışlar hariç" %}">
+                            <span class="kp-tx-stat-k">{% trans "Kâr" %}</span>
+                            <span class="kp-tx-stat-v" id="s_profit">0</span>
+                        </span>
+                        <span class="kp-tx-strip-note" id="piUnknown"></span>
                     </div>
 
                     <!-- Aktif filtre etiketleri — hiç filtre yokken görünmez -->
@@ -356,6 +365,23 @@
                                 </div>
                             </div>
 
+                            <div class="pf-cell">
+                                <label class="pf-label">{% trans "Ödeme türü" %}</label>
+                                <div class="chip-group" id="pf_pay">
+                                    <button type="button" class="chip active" data-val="">{% trans "Tümü" %}</button>
+                                    <button type="button" class="chip" data-val="CASH">{% trans "Nakit" %}</button>
+                                    <button type="button" class="chip" data-val="CARD">{% trans "Kart" %}</button>
+                                    <button type="button" class="chip" data-val="BANK">{% trans "Havale" %}</button>
+                                </div>
+                            </div>
+                            <div class="pf-cell">
+                                <label class="pf-label">{% trans "Fatura Durumu" %}</label>
+                                <div class="chip-group" id="pf_invoice">
+                                    <button type="button" class="chip active" data-val="">{% trans "Tümü" %}</button>
+                                    <button type="button" class="chip" data-val="YES">{% trans "Faturası kesilmiş" %}</button>
+                                    <button type="button" class="chip" data-val="NO">{% trans "Faturası kesilmemiş satışlar" %}</button>
+                                </div>
+                            </div>
                             <div class="pf-cell">
                                 <label class="pf-label">{% trans "Müşteri" %}</label>
                                 <div class="chip-group" id="pf_customer">
@@ -418,9 +444,10 @@
                     <div class="kp-pi-tablecard">
                         <div id="tableToolbar" class="kp-pi-tabsbar">
                             <div class="kp-pi-tabs" role="tablist">
-                                <span class="kp-pi-tab" role="tab" aria-selected="true">
-                                    {% trans "Tamamlandı" %} <span class="cnt" id="piTabCount">0</span>
-                                </span>
+                                <button type="button" class="kp-pi-tab" role="tab" aria-selected="false" data-status="all">{% trans "Tümü" %} <span class="cnt">0</span></button>
+                                <button type="button" class="kp-pi-tab" role="tab" aria-selected="true" data-status="COMPLETED">{% trans "Tamamlandı" %} <span class="cnt">0</span></button>
+                                <button type="button" class="kp-pi-tab" role="tab" aria-selected="false" data-status="PENDING">{% trans "Beklemede" %} <span class="cnt">0</span></button>
+                                <button type="button" class="kp-pi-tab" role="tab" aria-selected="false" data-status="CANCELED">{% trans "İptal Edildi" %} <span class="cnt">0</span></button>
                             </div>
                             <div class="kp-pi-tabsbar-right toolbar-buttons">
                                 <div id="dataTableSearch"></div>
@@ -452,6 +479,7 @@
                                     <th>{% trans "Personel" %}</th>
                                     <th>{% trans "Müşteri" %}</th>
                                     <th>{% trans "Tarih" %}</th>
+                                    <th class="text-end">{% trans "Kâr" %}</th>
                                     <th>{% trans "Detay" %}</th>
                                 </tr>
                                 </thead>
@@ -650,6 +678,9 @@
                 customer: 'all',
                 product_kind: 'all',
                 mileage: '',
+                pay: '',
+                invoice: '',
+                status: 'COMPLETED',
                 scope: 'today',
                 date_from: '',
                 date_to: ''
@@ -711,6 +742,9 @@
                     customer_filter: st.customer,
                     product_kind: st.product_kind,
                     mileage: st.mileage,
+                    pay: st.pay,
+                    invoice: st.invoice,
+                    status: st.status,
                     date_from: st.date_from || '',
                     date_to: st.date_to || ''
                 };
@@ -727,6 +761,11 @@
                 setAct('#pf_customer', 'data-val', st.customer);
                 setAct('#pf_product', 'data-val', st.product_kind);
                 setAct('#pf_mileage', 'data-val', st.mileage);
+                setAct('#pf_pay', 'data-val', st.pay);
+                setAct('#pf_invoice', 'data-val', st.invoice);
+                document.querySelectorAll('.kp-pi-tab').forEach(function (tab) {
+                    tab.setAttribute('aria-selected', tab.dataset.status === st.status ? 'true' : 'false');
+                });
                 setAct('#pf_dates', 'data-scope', st.scope);
 
                 document.getElementById('pf_range').style.display = (st.scope === 'range') ? 'flex' : 'none';
@@ -748,10 +787,10 @@
                     add('{% tjs "İşlem Türü:" %} ' + map[st.process_kind], 'process_kind');
                 }
                 if (st.tx_kind !== 'all') {
-                    add('{% tjs "Yön:" %} ' + (st.tx_kind === 'SALE' ? '{% tjs "Satış" %}' : 'Alış'), 'tx_kind');
+                    add('{% tjs "Yön:" %} ' + (st.tx_kind === 'SALE' ? '{% tjs "Satış" %}' : '{% tjs "Alış" %}'), 'tx_kind');
                 }
                 if (st.customer !== 'all') {
-                    add('{% tjs "Müşteri:" %} ' + (st.customer === 'with_customer' ? '{% tjs "Müşterili" %}' : 'Müşterisiz'), 'customer');
+                    add('{% tjs "Müşteri:" %} ' + (st.customer === 'with_customer' ? '{% tjs "Müşterili" %}' : '{% tjs "Müşterisiz" %}'), 'customer');
                 }
                 if (st.product_kind !== 'all') {
                     const pmap = {barcoded: '{% tjs "Barkodlu" %}', gram: '{% tjs "Gram Altın" %}', bracelet: '{% tjs "Bilezik" %}', scrap: '{% tjs "Hurda" %}'};
@@ -761,6 +800,9 @@
                     const ayarMap = {'999': '{% tjs "24 Ayar" %}', '995': '{% tjs "24 Ayar" %}', '916': '{% tjs "22 Ayar" %}', '750': '{% tjs "18 Ayar" %}', '585': '{% tjs "14 Ayar" %}', '417': '{% tjs "10 Ayar" %}', '333': '{% tjs "8 Ayar" %}'};
                     add('{% tjs "Ayar:" %} ' + (ayarMap[st.mileage] || st.mileage), 'mileage');
                 }
+                ['pay', 'invoice'].forEach(function (field) {
+                    if (st[field]) add(document.querySelector('#pf_' + field + ' [data-val="' + st[field] + '"]').textContent, field);
+                });
                 if (st.scope === 'range' && st.date_from && st.date_to) {
                     add('{% tjs "Tarih:" %} ' + st.date_from + ' – ' + st.date_to, 'date');
                 } else if (!['today'].includes(st.scope)) {
@@ -775,6 +817,7 @@
                         if (f === 'customer') st.customer = 'all';
                         if (f === 'product_kind') st.product_kind = 'all';
                         if (f === 'mileage') st.mileage = '';
+                        if (f === 'pay' || f === 'invoice') st[f] = '';
                         if (f === 'date') setQuick('today');
                         syncChips();
                         _reload();
@@ -829,6 +872,22 @@
                         _reload();
                     });
                 });
+                ['pay', 'invoice'].forEach(function (field) {
+                    document.querySelectorAll('#pf_' + field + ' .chip').forEach(function (b) {
+                        b.addEventListener('click', function () {
+                            st[field] = b.dataset.val;
+                            syncChips();
+                            _reload();
+                        });
+                    });
+                });
+                document.querySelectorAll('.kp-pi-tab').forEach(function (tab) {
+                    tab.addEventListener('click', function () {
+                        st.status = tab.dataset.status;
+                        syncChips();
+                        _reload();
+                    });
+                });
                 document.querySelectorAll('#pf_dates .dq').forEach(function (b) {
                     b.addEventListener('click', function () {
                         const sc = b.dataset.scope;
@@ -858,7 +917,7 @@
                     st.tx_kind = 'all';
                     st.customer = 'all';
                     st.product_kind = 'all';
-                    st.mileage = '';
+                    st.mileage = st.pay = st.invoice = '';
                     setQuick('today');
                     syncChips();
                     _reload();
@@ -928,7 +987,7 @@
             searchDelay: 400,
             processing: true,
             serverSide: true,
-            order: [[8, 'desc']],
+            order: [[7, 'desc']],
             orderMulti: false,
             autoWidth: false,
             stateSave: false,
@@ -980,7 +1039,9 @@
                     render: kpText
                 },
                 {
-                    data: "transaction_type", className: "dt-nowrap", render: function (d) {
+                    data: "transaction_type", className: "dt-nowrap", render: function (d, type, row) {
+                        if (row.status === 'CANCELED') return badgeTx(d) + ' <span class="badge badge-light-danger">{% tjs "İptal Edildi" %}</span>';
+                        if (row.status !== 'COMPLETED') return badgeTx(d) + ' <span class="badge badge-light-warning">{% tjs "Beklemede" %}</span>';
                         return badgeTx(d);
                     }
                 },
@@ -996,6 +1057,15 @@
                             hour: '2-digit',
                             minute: '2-digit'
                         });
+                    }
+                },
+                {
+                    data: "profit",
+                    className: "dt-nowrap text-end",
+                    orderable: false,
+                    render: function (d) {
+                        if (d === null) return '-';
+                        return '<span class="' + (d < 0 ? 'text-danger' : 'text-success') + '">' + fmtTL(d) + '</span>';
                     }
                 },
                 {
@@ -1068,22 +1138,23 @@
         $('#kt_datatable_example_1').on('xhr.dt', function () {
             const json = dt.ajax.json();
             if (!json || !json.data) return;
-            let sumBuy = 0, sumSale = 0, sumNet = 0, sumHas = 0;
-            json.data.forEach(function (r) {
-                sumBuy += Number(r.purchase_amount || 0);
-                sumSale += Number(r.sale_amount || 0);
-                sumNet += Number(r.total_amount || 0);
-                sumHas += Number(r.price_hs || 0);
-            });
+            const t = json.totals, sumBuy = t.buy, sumSale = t.sale, sumNet = t.net, sumHas = t.net_hs;
             $('#s_buy_tl').text(fmtTL(sumBuy));
             $('#s_sale_tl').text(fmtTL(sumSale));
             const netEl = $('#s_net_tl').text(fmtTL(sumNet)).closest('span');
             netEl.toggleClass('text-success', sumNet > 0).toggleClass('text-danger', sumNet < 0);
-            $('#s_net_hs').text(fmtHS(sumHas));
+            $('#s_net_hs').text(sumHas ? fmtHS(sumHas) : '0');
             $('#miniStats').show();
             const total = Number(json.recordsFiltered || 0);
             $('#piStripCount').text(total.toLocaleString('tr-TR'));
-            $('#piTabCount').text(total.toLocaleString('tr-TR'));
+            document.querySelectorAll('.kp-pi-tab').forEach(function (tab) {
+                tab.querySelector('.cnt').textContent = (json.counts[tab.dataset.status] || 0).toLocaleString('tr-TR');
+            });
+            const profit = json.totals.profit;
+            $('.pi-profit').toggleClass('d-none', profit === null);
+            $('#s_profit').text(fmtTL(profit)).toggleClass('text-success', profit > 0).toggleClass('text-danger', profit < 0);
+            $('#piUnknown').text(profit !== null && json.totals.unknown ? json.totals.unknown + ' {% tjs "satışın maliyeti bilinmiyor" %}' : '');
+            dt.column(8).visible(profit !== null, false);
             const fs = filtersPanel.state();
             const scopeMap = {today: '{% tjs "Bugün" %}', yesterday: '{% tjs "Dün" %}', week: '{% tjs "Bu Hafta" %}', month: '{% tjs "Bu Ay" %}', all: '{% tjs "Tüm Tarihler" %}'};
             let period = scopeMap[fs.scope] || '';
@@ -1114,6 +1185,9 @@
         })();
 
         filtersPanel.init(dt);
+        document.getElementById('piExcel').addEventListener('click', function () {
+            location.href = "{% url 'process:summary-export' %}?" + $.param(Object.assign({q: dt.search()}, filtersPanel.toParams()));
+        });
     </script>
 
     <script>

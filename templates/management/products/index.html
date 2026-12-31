@@ -985,6 +985,38 @@
                                                         <option value="custom">{% trans "Özel ürün" %}</option>
                                                     </select>
                                                 </label>
+                                                <label class="kp-select">
+                                                    <i class="fa-solid fa-circle-check"></i>
+                                                    <select class="form-select" data-kp-filter="status" aria-label="{% trans "Ürün Durumu" %}">
+                                                        <option value="active">{% trans "Aktif ürünler" %}</option>
+                                                        <option value="passive">{% trans "Pasif ürünler" %}</option>
+                                                        <option value="all">{% trans "Aktif ve pasif" %}</option>
+                                                    </select>
+                                                </label>
+                                                <label class="kp-select">
+                                                    <i class="fa-solid fa-scale-balanced"></i>
+                                                    <select class="form-select" data-kp-filter="cost" aria-label="{% trans "Maliyet Durumu" %}">
+                                                        <option value="all">{% trans "Maliyet Durumu" %}</option>
+                                                        <option value="has">{% trans "Maliyeti olanlar" %}</option>
+                                                        <option value="none">{% trans "Maliyeti olmayanlar" %}</option>
+                                                    </select>
+                                                </label>
+                                                <label class="kp-select">
+                                                    <i class="fa-solid fa-arrow-down-wide-short"></i>
+                                                    <select class="form-select" data-kp-filter="sort" aria-label="{% trans "Sıralama" %}">
+                                                        <option value="manual">{% trans "Kendi sıram" %}</option>
+                                                        <option value="name:asc">{% trans "Ada göre A-Z" %}</option>
+                                                        <option value="name:desc">{% trans "Ada göre Z-A" %}</option>
+                                                        <option value="stock:desc">{% trans "Stok yüksekten düşüğe" %}</option>
+                                                        <option value="stock:asc">{% trans "Stok düşükten yükseğe" %}</option>
+                                                        <option value="buy:desc">{% trans "Alış fiyatı yüksekten" %}</option>
+                                                        <option value="buy:asc">{% trans "Alış fiyatı düşükten" %}</option>
+                                                        <option value="sale:desc">{% trans "Satış fiyatı yüksekten" %}</option>
+                                                        <option value="sale:asc">{% trans "Satış fiyatı düşükten" %}</option>
+                                                        <option value="cost:desc">{% trans "Ort. maliyet yüksekten" %}</option>
+                                                        <option value="cost:asc">{% trans "Ort. maliyet düşükten" %}</option>
+                                                    </select>
+                                                </label>
                                                     <label class="kp-select">
                                                         <i class="fa-solid fa-eye"></i>
                                                         <select class="form-select" data-kp-filter="vis"
@@ -1082,6 +1114,30 @@
                                                         <option value="in_stock">{% trans "Pozisyonu olanlar" %}</option>
                                                         <option value="zero">{% trans "Pozisyonu sıfır" %}</option>
                                                         <option value="negative">{% trans "Negatif pozisyon" %}</option>
+                                                    </select>
+                                                </label>
+                                                <label class="kp-select">
+                                                    <i class="fa-solid fa-scale-balanced"></i>
+                                                    <select class="form-select" data-kp-filter="cost" aria-label="{% trans "Maliyet Durumu" %}">
+                                                        <option value="all">{% trans "Maliyet Durumu" %}</option>
+                                                        <option value="has">{% trans "Maliyeti olanlar" %}</option>
+                                                        <option value="none">{% trans "Maliyeti olmayanlar" %}</option>
+                                                    </select>
+                                                </label>
+                                                <label class="kp-select">
+                                                    <i class="fa-solid fa-arrow-down-wide-short"></i>
+                                                    <select class="form-select" data-kp-filter="sort" aria-label="{% trans "Sıralama" %}">
+                                                        <option value="manual">{% trans "Kendi sıram" %}</option>
+                                                        <option value="name:asc">{% trans "Ada göre A-Z" %}</option>
+                                                        <option value="name:desc">{% trans "Ada göre Z-A" %}</option>
+                                                        <option value="stock:desc">{% trans "Stok yüksekten düşüğe" %}</option>
+                                                        <option value="stock:asc">{% trans "Stok düşükten yükseğe" %}</option>
+                                                        <option value="buy:desc">{% trans "Alış fiyatı yüksekten" %}</option>
+                                                        <option value="buy:asc">{% trans "Alış fiyatı düşükten" %}</option>
+                                                        <option value="sale:desc">{% trans "Satış fiyatı yüksekten" %}</option>
+                                                        <option value="sale:asc">{% trans "Satış fiyatı düşükten" %}</option>
+                                                        <option value="cost:desc">{% trans "Ort. maliyet yüksekten" %}</option>
+                                                        <option value="cost:asc">{% trans "Ort. maliyet düşükten" %}</option>
                                                     </select>
                                                 </label>
                                                     <label class="kp-select">
@@ -2615,10 +2671,11 @@
                         url: '/products/get-all',
                         type: 'GET',
                         dataType: 'json',
-                        dataSrc: 'data',
+                        dataSrc: json => window.kpProductRows(category, json.data),
                         data: function (d) {
                             d.category = category;
                             d.hidden = 1;     // gizlenenler görünürlük filtresiyle ayrılır
+                            d.passive = 1;    // pasifler durum süzgeciyle ayrılır
                             // length=-1 ⇒ get_all view'ı tüm satırları döner
                             // (apps/products/views.py: `if str(length) == '-1': queryset = queryset.order_by(*ordering)`).
                             d.length = -1;
@@ -2714,7 +2771,10 @@
                                 if (!r.is_global) {
                                     html += ' <button type="button" class="btn btn-sm btn-light-primary ms-1 edit-product-btn" '
                                         + 'data-id="' + r.id + '" title="{% tjs "Ürün kartını düzenle" %}">'
-                                        + '<i class="fa-solid fa-pen"></i></button>';
+                                        + '<i class="fa-solid fa-pen"></i></button>'
+                                        + ' <button type="button" class="btn btn-sm btn-light ms-1 active-product-btn" data-id="' + r.id + '" title="'
+                                        + (r.is_active ? '{% tjs "Pasife al" %}' : '{% tjs "Yeniden aktif et" %}') + '">'
+                                        + '<i class="fa-solid ' + (r.is_active ? 'fa-toggle-on text-success' : 'fa-toggle-off') + '"></i></button>';
                                 }
                                 if (!r.is_protected && !r.is_global) {
                                     html += ' <button class="btn btn-sm btn-light-danger ms-1 delete-product-btn" '
@@ -2992,10 +3052,11 @@
                         url: '/products/get-all',
                         type: 'GET',
                         dataType: 'json',
-                        dataSrc: 'data',
+                        dataSrc: json => window.kpProductRows(category, json.data),
                         data: function (d) {
                             d.category = category;
                             d.hidden = 1;     // gizlenenler görünürlük filtresiyle ayrılır
+                            d.passive = 1;    // pasifler durum süzgeciyle ayrılır
                             d.length = -1;
                             d.start = 0;
                             d.draw = 1;
@@ -3291,6 +3352,12 @@
             });
         });
 
+        $(document).on('click', '.active-product-btn', function () {
+            $.post("{% url 'products:change-status' %}", {ids: [this.dataset.id], csrfmiddlewaretoken: getCookie('csrftoken')}, function (data) {
+                if (data.result) $('#datatable-Ziynet').DataTable().ajax.reload(null, false);
+                else Swal.fire('{% tjs "Hata" %}', data.error_msg, 'error');
+            });
+        });
         $(document).on('click', '.edit-product-btn', function () {
             var row = $('#datatable-Ziynet').DataTable().row($(this).closest('tr')).data();
             var form = document.getElementById('edit-form-Sarrafiye');
@@ -4054,8 +4121,31 @@
                 ptype: {piece: '{% tjs "Adetli (sarrafiye)" %}', gram: '{% tjs "Gram bazlı" %}', system: '{% tjs "Sistem ürünü" %}', custom: '{% tjs "Özel ürün" %}'}
             };
             var state = {
-                ziynet: {search: '', stock: 'all', ptype: 'all', vis: 'all'},
-                doviz: {search: '', stock: 'all', vis: 'all'}
+                ziynet: {search: '', status: 'active', stock: 'all', cost: 'all', ptype: 'all', vis: 'all', sort: 'manual'},
+                doviz: {search: '', status: 'active', stock: 'all', cost: 'all', vis: 'all', sort: 'manual'}
+            };
+            var DEFAULTS = {search: '', status: 'active', sort: 'manual'};
+            function initial(k) { return k in DEFAULTS ? DEFAULTS[k] : 'all'; }
+
+            // Sıralama: satırlar tabloya sıralı verilir; "Kendi sıram" sunucudan gelen sürükle-bırak sırasıdır.
+            var SORT_VALUE = {
+                stock: function (r) { return num(r.total_stock_pieces); },
+                buy: function (r) { return num(r.buy_price_eur); },
+                sale: function (r) { return num(r.sale_price_eur); },
+                // Adetli ürünün maliyeti adet başınadır; gram bazlılarla karşılaştırmak için grama bölünür.
+                cost: function (r) { return num(r.avg_cost) / (!r.is_gram_bullion && num(r.gram) > 0 ? num(r.gram) : 1); }
+            };
+            var original = {};
+            function sorted(sec) {
+                var rows = (original[sec] || []).slice(), parts = state[sec].sort.split(':'), way = parts[1] === 'desc' ? -1 : 1;
+                if (parts[0] === 'name') return rows.sort(function (a, b) { return way * String(a.name || '').localeCompare(String(b.name || ''), window.KP_LANG || 'tr'); });
+                var value = SORT_VALUE[parts[0]];
+                return value ? rows.sort(function (a, b) { return way * (value(a) - value(b)); }) : rows;
+            }
+            window.kpProductRows = function (category, rows) {
+                var sec = category === 'Döviz' ? 'doviz' : 'ziynet';
+                original[sec] = rows || [];
+                return sorted(sec);
             };
             var activeSection = 'ziynet';
 
@@ -4071,7 +4161,7 @@
             }
             function isFiltered(sec) {
                 var st = state[sec];
-                return !!(st.search || st.stock !== 'all' || (st.ptype && st.ptype !== 'all') || st.vis !== 'all');
+                return Object.keys(st).some(function (k) { return st[k] !== initial(k); });
             }
 
             // Satır filtresi — yalnız Ziynet/Döviz tablolarına uygulanır
@@ -4080,6 +4170,8 @@
                 if (!sec || !row) return true;
                 var st = state[sec];
                 if (!!row.is_hidden !== (st.vis === 'hidden')) return false;
+                if (st.status !== 'all' && row.is_active !== (st.status === 'active')) return false;
+                if (st.cost !== 'all' && (num(row.avg_cost) > 0) !== (st.cost === 'has')) return false;
                 var stock = num(row.total_stock_pieces);
                 if (st.stock === 'in_stock' && !(stock > 0)) return false;
                 if (st.stock === 'zero' && stock !== 0) return false;
@@ -4098,7 +4190,7 @@
                 if (!box) return;
                 var t = dt(activeSection);
                 if (!t) { box.classList.add('is-loading'); return; }
-                var rows = t.rows().data().toArray().filter(function (r) { return !r.is_hidden; });
+                var rows = t.rows().data().toArray().filter(function (r) { return !r.is_hidden && r.is_active; });
                 var c = {total: rows.length, in_stock: 0, zero_stock: 0, negative: 0};
                 rows.forEach(function (r) {
                     var s = num(r.total_stock_pieces);
@@ -4125,6 +4217,10 @@
                 if (st.search) chips.push({k: 'search', t: '{% tjs "Arama:" %} ' + st.search});
                 if (st.stock !== 'all') chips.push({k: 'stock', t: (sec === 'doviz' ? LABELS.stock_doviz : LABELS.stock)[st.stock]});
                 if (st.ptype && st.ptype !== 'all') chips.push({k: 'ptype', t: LABELS.ptype[st.ptype]});
+                ['status', 'cost', 'sort'].forEach(function (k) {
+                    var option = st[k] !== initial(k) && document.querySelector('[data-kp-filterbar="' + sec + '"] [data-kp-filter="' + k + '"] option[value="' + st[k] + '"]');
+                    if (option) chips.push({k: k, t: option.textContent});
+                });
                 if (st.vis !== 'all') chips.push({k: 'vis', t: '{% tjs "Gizlenenler" %}'});
                 wrap.innerHTML = chips.map(function (c) {
                     return '<span class="kp-chip">' + kpEscape(c.t)
@@ -4135,7 +4231,7 @@
                 var bar = document.querySelector('[data-kp-filterbar="' + sec + '"]');
                 if (bar) {
                     bar.querySelectorAll('select[data-kp-filter]').forEach(function (sel) {
-                        sel.classList.toggle('kp-dirty', sel.value !== 'all');
+                        sel.classList.toggle('kp-dirty', sel.value !== initial(sel.dataset.kpFilter));
                     });
                 }
             }
@@ -4149,10 +4245,16 @@
                 $(SECTIONS[sec].table + ' tbody .fa-grip-vertical').css('cursor', on ? 'grab' : 'not-allowed');
             }
 
+            var appliedSort = {ziynet: 'manual', doviz: 'manual'};
             function apply(sec) {
                 var t = dt(sec);
                 renderChips(sec);
-                if (t) { t.search(state[sec].search).draw(); }
+                if (!t) return;
+                if (appliedSort[sec] !== state[sec].sort) {
+                    appliedSort[sec] = state[sec].sort;
+                    t.clear().rows.add(sorted(sec));
+                }
+                t.search(state[sec].search).draw();
             }
 
             function writeControls(sec) {
@@ -4190,13 +4292,13 @@
                 $(document).on('click', '[data-kp-chip-remove]', function () {
                     var sec = $(this).closest('[data-kp-chips]').attr('data-kp-chips');
                     var k = $(this).attr('data-kp-chip-remove');
-                    state[sec][k] = (k === 'search') ? '' : 'all';
+                    state[sec][k] = initial(k);
                     writeControls(sec);
                     apply(sec);
                 });
                 $(document).on('click', '[data-kp-clear]', function () {
                     var sec = $(this).attr('data-kp-clear');
-                    Object.keys(state[sec]).forEach(function (k) { state[sec][k] = (k === 'search') ? '' : 'all'; });
+                    Object.keys(state[sec]).forEach(function (k) { state[sec][k] = initial(k); });
                     writeControls(sec);
                     apply(sec);
                 });

@@ -1182,7 +1182,7 @@ def add_fast_process(request):
 
             # --- FAZ 3: HAS ALTIN FİYATLANDIRMA - PriceService ---
             try:
-                hs_data = PriceService.get_price('GOLD_24K')
+                hs_data = PriceService.get_price('GOLD_24K', store=request.user.store)
                 hs_rate_sale_eur = _dec(hs_data.get('sell_tl', Decimal('0')), '0.01')
                 hs_rate_buy_eur = _dec(hs_data.get('buy_tl', hs_rate_sale_eur), '0.01')
             except Exception:

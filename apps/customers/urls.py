@@ -1,7 +1,11 @@
 from django.urls import path
 
 from apps.customers.views import *
+from apps.customers import payment_due
 from apps.customers.cari_flow_views import cari_flow
+from apps.customers.listing import delete, get_all, restore
+from apps.customers.share import share
+from apps.customers.statement_views import statement, virman_create, virman_preview
 from apps.customers.cari_views import (
     cari_collect,
     cari_custody_offset,
@@ -26,8 +30,12 @@ app_name = 'customers'
 
 urlpatterns = [
     path('index', customers_view, name='index'),
+    path('share/', share, name='share'),
+    path('payment-due/', payment_due.index, name='payment-due'),
+    path('payment-due/<uuid:customer_id>/', payment_due.save, name='payment-due-save'),
     path('add', add_customer, name='add'),
     path('delete', delete, name='delete'),
+    path('restore', restore, name='restore'),
     path('change-status', change_status, name='change-status'),
     path('get-all', get_all, name='get-all'),
     path('get-customers', get_customers, name='get-customers'),
@@ -63,6 +71,12 @@ urlpatterns = [
          cari_ledger_list, name='cari-ledger-list'),
     path('<uuid:customer_id>/cari/flow',
          cari_flow, name='cari-flow'),
+    path('<uuid:customer_id>/cari/statement',
+         statement, name='cari-statement'),
+    path('<uuid:customer_id>/cari/virman/preview',
+         virman_preview, name='cari-virman-preview'),
+    path('<uuid:customer_id>/cari/virman',
+         virman_create, name='cari-virman'),
     path('<uuid:customer_id>/cari/preview-close',
          cari_preview_close, name='cari-preview-close'),
     path('cari/pending-approvals',

@@ -1,0 +1,31 @@
+{% load i18n kp_i18n %}
+<div class="modal fade" id="dueModal" tabindex="-1" aria-hidden="true"><div class="modal-dialog modal-dialog-centered"><form class="modal-content" data-branch-form method="post" action="{{ due_url|default:"" }}">{% csrf_token %}
+    <div class="modal-header"><h5 class="modal-title">{% trans "Ödeme takibi" %} <span class="text-muted fs-7" data-due-name></span></h5><button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="{% trans "Kapat" %}"></button></div>
+    <div class="modal-body">
+        <label class="form-label required" for="dueKind">{% trans "Ne yapıldı?" %}</label>
+        <select class="form-select mb-4" name="kind" id="dueKind">
+            <option value="DATE">{% trans "Ödeme tarihi ver" %}</option><option value="PROMISE">{% trans "Arandı, ödeme sözü verdi" %}</option>
+            <option value="REACHED">{% trans "Arandı, ulaşıldı" %}</option><option value="NO_ANSWER">{% trans "Ulaşılamadı" %}</option>
+            <option value="MESSAGE">{% trans "Mesaj gönderildi" %}</option><option value="OTHER">{% trans "Diğer" %}</option>
+            <option value="CLEARED">{% trans "Ödeme tarihini kaldır" %}</option>
+        </select>
+        <div class="mb-4" data-due-date><label class="form-label required" for="dueDate">{% trans "Ödeme tarihi" %}</label><input type="date" class="form-control" name="due_date" id="dueDate"></div>
+        <label class="form-label" for="dueText">{% trans "Not" %}</label><input type="text" class="form-control" name="text" id="dueText" maxlength="500">
+    </div>
+    <div class="modal-footer"><button type="button" class="btn btn-light" data-bs-dismiss="modal">{% trans "Vazgeç" %}</button><button type="submit" class="btn btn-primary">{% trans "Kaydet" %}</button></div>
+</form></div></div>
+{% include 'management/stores/_branch_script.html' %}
+<script>
+    (function () {
+        var modal = document.getElementById('dueModal'), kind = document.getElementById('dueKind');
+        function toggle() { modal.querySelector('[data-due-date]').hidden = ['DATE', 'PROMISE'].indexOf(kind.value) < 0; }
+        kind.addEventListener('change', toggle);
+        document.addEventListener('click', function (event) {
+            var button = event.target.closest('[data-due-open]');
+            if (!button) return;
+            modal.querySelector('form').action = button.dataset.dueOpen;
+            modal.querySelector('[data-due-name]').textContent = button.dataset.name || '';
+            bootstrap.Modal.getOrCreateInstance(modal).show();
+        });
+    })();
+</script>

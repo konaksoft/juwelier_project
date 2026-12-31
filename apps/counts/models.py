@@ -76,6 +76,15 @@ class InventoryCountSession(models.Model):
         ),
     )
 
+    # Kapanış anında dondurulan rapor: {'missing': [...], 'error': [...], 'found': [...]} ve özet rakamları.
+    # Boşsa sayım açıktır ya da bu alanlar eklenmeden önce kapanmıştır.
+    report = models.JSONField(default=dict, blank=True)
+    summary = models.JSONField(default=dict, blank=True)
+    was_reset = models.BooleanField(default=False)
+    closed_by = models.ForeignKey(Users, on_delete=models.SET_NULL, null=True, blank=True, related_name='+')
+    applied_at = models.DateTimeField(null=True, blank=True)
+    applied_by = models.ForeignKey(Users, on_delete=models.SET_NULL, null=True, blank=True, related_name='+')
+
     def __str__(self):
         return f"{self.store} - {self.start_time.strftime('%Y-%m-%d %H:%M:%S')}"
 
@@ -89,6 +98,10 @@ class InventoryCountItem(models.Model):
     product = models.ForeignKey(Products,null=True, blank=True, on_delete=models.SET_NULL)
     is_counted = models.BooleanField(default=False)
     scanned_at = models.DateTimeField(auto_now_add=True)
+    # Adet ya da gramla sayılan ürün: sayılan miktar ve sayım anındaki kayıtlı stok (barkodla okutulanda boş)
+    counted = models.DecimalField(max_digits=14, decimal_places=3, null=True, blank=True)
+    expected = models.DecimalField(max_digits=14, decimal_places=3, null=True, blank=True)
+    difference_note = models.CharField(max_length=255, blank=True, default='')
 
     def __str__(self):
         return f"{self.product.barcode} / {self.session}"

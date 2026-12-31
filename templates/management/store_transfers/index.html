@@ -353,6 +353,12 @@
                                 <em>{% trans "WATCH/DIAMOND tipi ürünler için hedefte aynı barkodlu kayıt önceden tanımlı olmalıdır." %}</em>
                             </small>
                         </div>
+                        <div class="input-group input-group-sm mb-3">
+                            <span class="input-group-text"><i class="fa-solid fa-barcode"></i></span>
+                            <input type="text" id="ntBarcode" class="form-control" autocomplete="off"
+                                   aria-label="{% trans "Barkod" %}"
+                                   placeholder="{% trans "Barkodu okutun, ürün listeye eklensin" %}">
+                        </div>
                         <div id="ntStockContainer">
                             <!-- STOCK satırları JS ile eklenir -->
                         </div>
@@ -361,6 +367,23 @@
                         </div>
                     </div>
                     {% endif %}
+                </div>
+
+                <div id="ntImpact" class="mt-5" style="display:none;">
+                    <h6 class="fw-bold text-gray-800 mb-2"><i class="fa-solid fa-scale-balanced me-1"></i> {% trans "Kasa ve stok etkisi (tahmini)" %}</h6>
+                    <div class="table-responsive">
+                        <table class="table table-sm table-row-bordered align-middle mb-0">
+                            <thead class="text-muted small">
+                                <tr>
+                                    <th>{% trans "Kalem" %}</th>
+                                    <th class="text-end">{% trans "Transfer" %}</th>
+                                    <th class="text-end">{% trans "Bu şube: önce / sonra" %}</th>
+                                    <th class="text-end">{% trans "Hedef şube: önce / sonra" %}</th>
+                                </tr>
+                            </thead>
+                            <tbody id="ntImpactBody"></tbody>
+                        </table>
+                    </div>
                 </div>
 
                 <div class="alert alert-light-warning d-flex align-items-center mt-5" role="alert">
@@ -427,6 +450,8 @@
         destinationStores:"{% url 'store_transfers:destination_stores' %}",
         sourceAccounts:   "{% url 'store_transfers:source_accounts' %}",
         sourceProducts:   "{% url 'store_transfers:source_products' %}",  // FAZ 47
+        stockImpact:      "{% url 'store_transfers:stock_impact' %}",
+        print:            (id) => `/store-transfers/${id}/print`,
         create:           "{% url 'store_transfers:create' %}",
         detail:           (id) => `/store-transfers/${id}/detail`,
         dispatch:         (id) => `/store-transfers/${id}/dispatch`,
@@ -488,7 +513,7 @@
             paging: true,
             order: [],
             ordering: false,
-            lengthMenu: [[25, 50, 100, -1], [25, 50, 100, 'Tümü']],
+            lengthMenu: [[25, 50, 100, -1], [25, 50, 100, '{% tjs "Tümü" %}']],
             pageLength: 25,
             ajax: {
                 url: URLS.getAll,
@@ -886,6 +911,75 @@
 
     $('#btnAddStockItem').on('click', addStockRow);
 
+    // Barkod okutma: tam eşleşen ürün satır olarak eklenir; aynı barkod ikinci kez eklenmez.
+    $('#ntBarcode').on('keydown', function(e) {
+        if (e.key !== 'Enter') return;
+        e.preventDefault();
+        const code = this.value.trim();
+        if (!code) return;
+        $.get(URLS.sourceProducts, { q: code, limit: 30 }, res => {
+            const p = (res.products || []).find(x => x.barcode === code && (x.stock_pieces > 0 || parseFloat(x.stock_gram) > 0));
+            if (!p) return showError('{% tjs "Bu barkod şubenizin stoğunda bulunamadı." %}');
+            this.value = '';
+            this.focus();
+            if ($(`#ntStockContainer [data-product-id="${p.product_id}"]`).length) return;
+            addStockRow();
+            const id = `stock${stockRowSeq}`;
+            $(`#${id}_row`).attr('data-product-id', p.product_id).attr('data-mt', p.material_type);
+            $(`.js-stock-search[data-row="${id}"]`).val(p.name);
+            $(`.js-stock-selected[data-row="${id}"]`).text(`✓ ${p.name} (${p.barcode})`);
+            $(`.js-stock-wac[data-row="${id}"]`).val(parseFloat(p.wac_hs || 0).toFixed(4));
+            $(`.js-stock-available[data-row="${id}"]`).text(`${p.stock_pieces} {% tjs "ad" %}`);
+            $(`.js-stock-pieces[data-row="${id}"]`).val(p.stock_pieces > 0 ? 1 : 0);
+            if (p.stock_pieces === 1 && parseFloat(p.stock_gram) > 0)
+                $(`.js-stock-gram[data-row="${id}"]`).val(fmtQty(p.stock_gram));
+            queueImpact();
+        }).fail(() => showError('{% tjs "Ürün aranamadı." %}'));
+    });
+
+    // Kasa ve stok etkisi: hesap sunucuda yapılır, ekran yalnız gösterir.
+    const fmtQty = v => (parseFloat(v) || 0).toLocaleString((window.KP_LANG === 'en' ? 'en-GB' : 'tr-TR'),
+        { minimumFractionDigits: 0, maximumFractionDigits: 3 });
+    let impactTimer = null, impactSeq = 0;
+    function queueImpact() {
+        clearTimeout(impactTimer);
+        impactTimer = setTimeout(loadImpact, 350);
+    }
+    function loadImpact() {
+        const items = [];
+        $('#ntItemsContainer .item-row-cash').each(function() {
+            items.push({ item_type: 'CASH', currency: $(this).find('.js-ccy').val(),
+                         amount: KPMoney.parseMoney($(this).find('.js-amount').val()) || 0 });
+        });
+        $('#ntStockContainer .item-row-cash').each(function() {
+            items.push({ item_type: 'STOCK', product_id: $(this).attr('data-product-id'),
+                         quantity_pieces: $(this).find('.js-stock-pieces').val() || 0,
+                         quantity_gram: KPMoney.parseMoney($(this).find('.js-stock-gram').val()) || 0 });
+        });
+        const seq = ++impactSeq, target = $('#ntDestStore').val();
+        if (!target || !items.length) return $('#ntImpact').hide();
+        $.ajax({
+            url: URLS.stockImpact, method: 'POST', contentType: 'application/json',
+            headers: { 'X-CSRFToken': CSRF },
+            data: JSON.stringify({ destination_store_id: target, items: items }),
+        }).done(res => {
+            if (seq !== impactSeq) return;
+            const rows = res.rows || [];
+            $('#ntImpactBody').html(rows.map(r => `
+                <tr>
+                    <td class="fw-semibold">${kpEscape(r.label)}</td>
+                    <td class="text-end">${fmtQty(r.amount)} ${kpEscape(r.unit)}</td>
+                    <td class="text-end ${r.short ? 'text-danger fw-bold' : ''}">${fmtQty(r.source_now)} / ${fmtQty(r.source_after)}
+                        ${r.short ? '<div class="small">{% tjs "Yetersiz" %}</div>' : ''}</td>
+                    <td class="text-end">${fmtQty(r.target_now)} / ${fmtQty(r.target_after)}</td>
+                </tr>`).join(''));
+            $('#ntImpact').toggle(rows.length > 0);
+        }).fail(() => { if (seq === impactSeq) $('#ntImpact').hide(); });
+    }
+    $('#newTransferModal').on('input change', 'input, select', queueImpact)
+        .on('click', '.js-rm, .js-rm-stock, .js-pick-stock', queueImpact)
+        .on('show.bs.modal', () => { impactSeq++; $('#ntImpact').hide(); });
+
     // -----------------------------------------------------------------
     // 5. Form Validasyon ve Submit
     // -----------------------------------------------------------------
@@ -1001,6 +1095,21 @@
         }).fail(() => showError('{% tjs "Detay yüklenemedi." %}'));
     }
 
+    // Gelen transferde her kalem ayrı ayrı kabul edilebilir; işareti kalkan kalem sebebiyle geri döner.
+    const canReceive = t => t.status === 'IN_TRANSIT' && t.source_store.id !== MY_STORE_ID;
+    function receiveCell(it) {
+        return `<label class="form-check form-check-sm m-0">
+                    <input type="checkbox" class="form-check-input js-item-accept" data-item="${it.id}" checked>
+                    <span class="form-check-label">{% tjs "Teslim al" %}</span></label>
+                <input type="text" class="form-control form-control-sm mt-1 js-item-reason" data-item="${it.id}"
+                       placeholder="{% tjs "Red sebebi (zorunlu)" %}" style="display:none;">`;
+    }
+    $('#dtBody').on('change', '.js-item-accept', function() {
+        $(`.js-item-reason[data-item="${$(this).data('item')}"]`).toggle(!this.checked);
+        const all = !$('.js-item-accept:not(:checked)').length;
+        $('#btnDtAccept span').text(all ? '{% tjs "Tamamını Kabul Et" %}' : '{% tjs "Seçilenleri Kabul Et" %}');
+    });
+
     function renderDetail(t) {
         $('#dtStatusBadge')
             .removeClass()
@@ -1030,7 +1139,7 @@
                 <td class="text-end">${fmtMoney(it.amount_eur_equivalent)} €</td>
                 <td>${kpEscape(srcAcc)}</td>
                 <td>${kpEscape(destAcc)}</td>
-                <td>${renderItemBadge(it.item_status)}${rejReason}</td>
+                <td>${canReceive(t) ? receiveCell(it) : renderItemBadge(it.item_status) + rejReason}</td>
             </tr>`;
         }).join('');
 
@@ -1058,7 +1167,7 @@
                 </td>
                 <td class="text-end fw-bold">${qtyLabel}</td>
                 <td class="text-end small text-muted">${wacLabel}</td>
-                <td>${renderItemBadge(it.item_status)}${linkBadge}${rejReason}</td>
+                <td>${canReceive(t) ? receiveCell(it) : renderItemBadge(it.item_status) + linkBadge + rejReason}</td>
             </tr>`;
         }).join('');
 
@@ -1068,7 +1177,7 @@
             <thead class="text-muted small">
                 <tr>
                     <th>{% tjs "Tutar" %}</th>
-                    <th class="text-end">{% tjs "TL Karşılığı" %}</th>
+                    <th class="text-end">{% tjs "Euro Karşılığı" %}</th>
                     <th>{% tjs "Kaynak Kasa" %}</th>
                     <th>{% tjs "Hedef Kasa" %}</th>
                     <th>{% tjs "Durum" %}</th>
@@ -1077,7 +1186,7 @@
             <tbody>${cashRowsHtml}</tbody>
             <tfoot>
                 <tr class="fw-bold">
-                    <td colspan="1" class="text-end">{% tjs "TOPLAM TL:" %}</td>
+                    <td colspan="1" class="text-end">{% tjs "Toplam" %}</td>
                     <td class="text-end fs-5 text-primary">${fmtMoney(t.total_cash_tl_equivalent)} €</td>
                     <td colspan="3"></td>
                 </tr>
@@ -1098,7 +1207,7 @@
             <tbody>${stockRowsHtml}</tbody>
         </table>`;
 
-        const itemsHtml = (cashTable || stockTable)
+        const itemsHtml = (cashTable + stockTable)
             || '<div class="text-muted text-center py-4">{% tjs "Kalem bulunmuyor." %}</div>';
 
         const html = `
@@ -1118,13 +1227,13 @@
                 </div>
             </div>
 
-            <div class="col-md-3"><div class="text-muted small">{% tjs "Transfer No" %}</div><div class="fw-bold">${t.transfer_no || '<em>Taslak</em>'}</div></div>
+            <div class="col-md-3"><div class="text-muted small">{% tjs "Transfer No" %}</div><div class="fw-bold">${t.transfer_no || '<em>{% tjs "Taslak" %}</em>'}</div></div>
             <div class="col-md-3"><div class="text-muted small">{% tjs "Başlatan" %}</div><div>${kpEscape(t.initiated_by || '-')}</div></div>
             <div class="col-md-3"><div class="text-muted small">{% tjs "Yola Çıkış" %}</div><div>${fmtDate(t.dispatched_at)}</div></div>
             <div class="col-md-3"><div class="text-muted small">{% tjs "Tamamlandı" %}</div><div>${fmtDate(t.completed_at)}</div></div>
 
-            ${t.notes_sender ? `<div class="col-12"><div class="text-muted small">Gönderen Notu</div><div class="fst-italic">"${kpEscape(t.notes_sender)}"</div></div>` : ''}
-            ${t.notes_receiver ? `<div class="col-12"><div class="text-muted small">Alan Şube Notu</div><div class="fst-italic text-warning">"${kpEscape(t.notes_receiver)}"</div></div>` : ''}
+            ${t.notes_sender ? `<div class="col-12"><div class="text-muted small">{% tjs "Gönderen Notu" %}</div><div class="fst-italic">"${kpEscape(t.notes_sender)}"</div></div>` : ''}
+            ${t.notes_receiver ? `<div class="col-12"><div class="text-muted small">{% tjs "Alan Şube Notu" %}</div><div class="fst-italic text-warning">"${kpEscape(t.notes_receiver)}"</div></div>` : ''}
         </div>
 
         ${itemsHtml}`;
@@ -1133,7 +1242,7 @@
         // Aksiyon butonları
         const $f = $('#dtFooter');
         $f.find('.action-btn').remove();
-        const btns = [];
+        const btns = [`<a class="btn btn-light action-btn" target="_blank" rel="noopener" href="${URLS.print(t.id)}"><i class="fa-solid fa-print me-1"></i> {% tjs "Yazdır" %}</a>`];
 
         if (t.status === 'DRAFT' && direction === 'OUT') {
             btns.push(`<button class="btn btn-light-danger action-btn" id="btnDtCancel"><i class="fa-solid fa-trash me-1"></i> {% tjs "Taslağı İptal Et" %}</button>`);
@@ -1141,7 +1250,7 @@
         }
         if (t.status === 'IN_TRANSIT' && direction === 'IN') {
             btns.push(`<button class="btn btn-danger action-btn" id="btnDtReject"><i class="fa-solid fa-xmark me-1"></i> {% tjs "Reddet" %}</button>`);
-            btns.push(`<button class="btn btn-success action-btn" id="btnDtAccept"><i class="fa-solid fa-check me-1"></i> {% tjs "Tamamını Kabul Et" %}</button>`);
+            btns.push(`<button class="btn btn-success action-btn" id="btnDtAccept"><i class="fa-solid fa-check me-1"></i> <span>{% tjs "Tamamını Kabul Et" %}</span></button>`);
         }
 
         btns.forEach(b => $f.append(b));
@@ -1206,9 +1315,21 @@
 
     $(document).on('click', '#btnDtAccept', function() {
         if (!currentTransfer) return;
+        const decisions = {};
+        let missing = false;
+        $('.js-item-accept:not(:checked)').each(function() {
+            const id = $(this).data('item');
+            const reason = ($(`.js-item-reason[data-item="${id}"]`).val() || '').trim();
+            if (!reason) missing = true;
+            decisions[id] = { accept: false, reason: reason };
+        });
+        const rejected = Object.keys(decisions).length;
+        if (rejected && rejected === $('.js-item-accept').length)
+            return showError('{% tjs "Hiçbir kalem seçili değil. Tümünü geri göndermek için Reddet düğmesini kullanın." %}');
+        if (missing) return showError('{% tjs "Teslim almadığınız her kalem için sebep yazın." %}');
         Swal.fire({
-            icon:'question', title:'{% tjs "Transferi Tamamen Kabul Et?" %}',
-            text:'{% tjs "Tüm kalemler hedef kasalara aktarılacak." %}',
+            icon:'question', title: rejected ? '{% tjs "Seçilen Kalemleri Kabul Et?" %}' : '{% tjs "Transferi Tamamen Kabul Et?" %}',
+            text: rejected ? '{% tjs "İşareti kaldırılan kalemler gönderen şubeye geri döner." %}' : '{% tjs "Tüm kalemler hedef kasalara aktarılacak." %}',
             input:'text', inputPlaceholder:'{% tjs "(opsiyonel) not" %}',
             showCancelButton:true, confirmButtonText:'{% tjs "Evet, Kabul Et" %}',
             cancelButtonText:'{% tjs "Vazgeç" %}', scrollbarPadding:false
@@ -1218,7 +1339,7 @@
                 url: URLS.accept(currentTransfer.id),
                 method:'POST', contentType:'application/json',
                 headers: { 'X-CSRFToken': CSRF },
-                data: JSON.stringify({ notes_receiver: r.value || '' }),
+                data: JSON.stringify({ notes_receiver: r.value || '', partial_decisions: decisions }),
                 success: function(res) {
                     if (!res.result) return showError(res.error_msg);
                     $('#transferDetailModal').modal('hide');
@@ -1285,6 +1406,8 @@
     // -----------------------------------------------------------------
     $(function() {
         initTable();
+        // Kasa Yönetimi'ndeki Şubeye Transfer düğmesi yeni transfer penceresini açık getirir
+        if (new URLSearchParams(location.search).has('yeni')) $('#btnNewTransfer').click();
         // Sayfa yüklendiğinde her 60 sn'de bir gelen sayacını tazele
         setInterval(refreshInboundCount, 60_000);
     });

@@ -1,0 +1,116 @@
+{% load i18n kp_i18n %}
+<div class="modal fade kp-form-modal" id="cvModal" tabindex="-1" aria-labelledby="cvTitle" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered">
+        <div class="modal-content">
+            <div class="modal-header">
+                <div class="kp-fm-icon" aria-hidden="true"><i class="fa-solid fa-right-left"></i></div>
+                <div class="kp-fm-heading">
+                    <h3 class="modal-title" id="cvTitle">{% trans "Müşteriler Arası Virman" %}</h3>
+                    <p class="kp-fm-subtitle">{{ customer.first_name }} {{ customer.last_name }} · {{ balance_hs|floatformat:3 }} HS {% if balance_type == 'debt' %}{% trans "Borç" %}{% else %}{% trans "Alacak" %}{% endif %}</p>
+                </div>
+                <button type="button" class="kp-fm-close" data-bs-dismiss="modal" aria-label="{% trans "Kapat" %}"><i class="fa-solid fa-xmark"></i></button>
+            </div>
+            <div class="modal-body">
+                <div class="kp-fm-field">
+                    <label class="form-label kp-fm-required" for="cvTarget">{% trans "Aktarılacak müşteri" %}</label>
+                    <select id="cvTarget" class="form-select" data-placeholder="{% trans "Müşteri seçin" %}"><option></option></select>
+                </div>
+                <div class="kp-fm-field mt-4">
+                    <label class="form-label kp-fm-required" for="cvAmount">{% trans "Tutar" %}</label>
+                    <div class="input-group">
+                        <input type="text" class="form-control" id="cvAmount" inputmode="decimal" autocomplete="off">
+                        <span class="input-group-text">HS</span>
+                        <button type="button" class="btn btn-light" id="cvAll">{% trans "Tamamı" %}</button>
+                    </div>
+                </div>
+                <div class="kp-fm-field mt-4">
+                    <label class="form-label" for="cvNote">{% trans "Açıklama" %}</label>
+                    <input type="text" class="form-control" id="cvNote" maxlength="180" autocomplete="off">
+                </div>
+                <table class="table table-sm mt-5 mb-0 d-none" id="cvPreview" aria-live="polite">
+                    <thead><tr class="text-muted fs-8"><th>{% trans "Müşteri" %}</th><th class="text-end">{% trans "Önceki bakiye" %}</th><th class="text-end">{% trans "Yeni bakiye" %}</th></tr></thead>
+                    <tbody></tbody>
+                </table>
+                <div class="text-danger fw-semibold fs-7 mt-3 d-none" id="cvError" role="alert"></div>
+            </div>
+            <div class="modal-footer">
+                <span class="kp-fm-hint me-auto">{% trans "Kasa, stok ve kâr değişmez" %}</span>
+                <button type="button" class="btn kp-fm-btn-ghost" data-bs-dismiss="modal">{% trans "Vazgeç" %}</button>
+                <button type="button" class="btn kp-fm-btn-primary" id="cvSubmit" disabled>{% trans "Aktar" %}</button>
+            </div>
+        </div>
+    </div>
+</div>
+<script>
+document.addEventListener('DOMContentLoaded', function () {
+    var $id = function (id) { return document.getElementById(id); };
+    var modal = $id('cvModal'), target = $id('cvTarget'), amount = $id('cvAmount'), submit = $id('cvSubmit');
+    var self = '{{ customer.id }}', full = '{{ balance_hs|stringformat:"f" }}';
+    var expected = '', key = '', turn = 0, timer = null, loaded = false;
+    var fail = function (text) { $id('cvError').textContent = text || ''; $id('cvError').classList.toggle('d-none', !text); };
+
+    async function post(url, extra) {
+        var body = new FormData();
+        body.append('csrfmiddlewaretoken', '{{ csrf_token }}');
+        body.append('target', target.value);
+        body.append('amount', amount.value);
+        Object.keys(extra || {}).forEach(function (k) { body.append(k, extra[k]); });
+        var data;
+        try {
+            data = await (await fetch(url, {method: 'POST', body: body, credentials: 'same-origin'})).json();
+        } catch (e) { throw new Error('{% tjs "Sunucuya ulaşılamadı. Lütfen tekrar deneyin." %}'); }
+        if (!data.result) throw new Error(data.error_msg);
+        return data.data;
+    }
+    function face(b) {
+        var hs = Number(b.hs), side = hs > 0 ? '{% tjs "Borç" %}' : hs < 0 ? '{% tjs "Alacak" %}' : '{% tjs "Dengede" %}';
+        var loc = window.KP_LANG === 'en' ? 'en-GB' : 'de-DE';
+        return Math.abs(hs).toLocaleString(loc, {minimumFractionDigits: 3}) + ' HS · ' + side;
+    }
+    async function preview() {
+        var mine = ++turn;
+        submit.disabled = true; fail('');
+        $id('cvPreview').classList.add('d-none');
+        if (!target.value || !amount.value.trim()) return;
+        try {
+            var data = await post("{% url 'customers:cari-virman-preview' customer.id %}");
+            if (mine !== turn) return;
+            expected = data.source.before.hs;
+            var body = $id('cvPreview').querySelector('tbody');
+            body.replaceChildren();
+            [data.source, data.target].forEach(function (side) {
+                var row = body.insertRow();
+                [side.name, face(side.before), face(side.after)].forEach(function (text, i) {
+                    var cell = row.insertCell(); cell.textContent = text; if (i) cell.className = 'text-end';
+                });
+            });
+            $id('cvPreview').classList.remove('d-none');
+            submit.disabled = false;
+        } catch (e) { if (mine === turn) fail(e.message); }
+    }
+    function later() { submit.disabled = true; clearTimeout(timer); timer = setTimeout(preview, 300); }
+
+    modal.addEventListener('show.bs.modal', async function () {
+        key = Date.now().toString(36) + Math.random().toString(36).slice(2);
+        amount.value = ''; $id('cvNote').value = ''; $(target).val('').trigger('change'); fail('');
+        if (loaded) return;
+        try {
+            var list = await (await fetch("{% url 'customers:get-customers' %}", {credentials: 'same-origin'})).json();
+            list.filter(function (c) { return c.id !== self; }).forEach(function (c) {
+                target.add(new Option([(c.first_name || '') + ' ' + (c.last_name || ''), c.phone].filter(Boolean).join(' · '), c.id));
+            });
+            loaded = true;
+        } catch (e) { fail('{% tjs "Müşteri listesi yüklenemedi." %}'); }
+    });
+    $(target).select2({dropdownParent: $(modal), width: '100%'}).on('change', later);
+    amount.addEventListener('input', later);
+    $id('cvAll').addEventListener('click', function () { amount.value = full.replace(/(\.\d{3})\d*$/, '$1'); later(); });
+    submit.addEventListener('click', async function () {
+        submit.disabled = true; fail('');
+        try {
+            await post("{% url 'customers:cari-virman' customer.id %}", {expected: expected, request_key: key, note: $id('cvNote').value});
+            location.reload();
+        } catch (e) { fail(e.message); submit.disabled = false; }
+    });
+});
+</script>

@@ -18,7 +18,7 @@ XRECHNUNG = 'urn:cen.eu:en16931:2017#compliant#urn:xeinkauf.de:kosit:xrechnung_3
 PROCESS_ID = 'urn:fdc:peppol.eu:2017:poacc:billing:01:1.0'
 # Vergi muafiyeti kodları (VATEX); yatırım altını ve §19 için ayrı kod yok, metin yeterlidir
 VATEX = {TaxTreatment.MARGIN: 'VATEX-EU-F', TaxTreatment.REVERSE_CHARGE: 'VATEX-EU-AE'}
-TYPE_CODES = {Invoice.Kind.INVOICE: '380', Invoice.Kind.CANCELLATION: '384'}
+TYPE_CODES = {Invoice.Kind.INVOICE: '380', Invoice.Kind.CANCELLATION: '384', Invoice.Kind.CORRECTION: '384'}
 
 
 def _add(parent, path, text=None, **attributes):
@@ -178,10 +178,10 @@ def build_xml(invoice, profile=ZUGFERD):
     if invoice.paid_amount:
         _add(totals, 'ram:TotalPrepaidAmount', invoice.paid_amount)
     _add(totals, 'ram:DuePayableAmount', invoice.open_amount)
-    if invoice.original_id:
+    if invoice.reference:
         reference = _add(settlement, 'ram:InvoiceReferencedDocument')
-        _add(reference, 'ram:IssuerAssignedID', invoice.original.number)
-        _date(reference, 'ram:FormattedIssueDateTime', invoice.original.issue_date, prefix='qdt')
+        _add(reference, 'ram:IssuerAssignedID', invoice.reference.number)
+        _date(reference, 'ram:FormattedIssueDateTime', invoice.reference.issue_date, prefix='qdt')
     return etree.tostring(root, xml_declaration=True, encoding='UTF-8', pretty_print=True).decode('utf-8')
 
 

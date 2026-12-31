@@ -64,6 +64,22 @@ class ApiTests(WholesaleTestCase):
         self.assertContains(self.client.get(detail['share']), detail['no'])
         self.assertEqual(self.client.get(detail['share'][:-2]).status_code, 404)
 
+    def test_profit_code_and_narrow_slip(self):
+        buy = self._do('open', supplier_id=self.sup.pk)['receipt']['id']
+        self._do('goods', receipt_id=buy, product_id=self.gram.pk, direction='IN', gram='100', mileage='750')
+        self._do('complete', receipt_id=buy)
+        rid = self._do('open', supplier_id=self.sup.pk)['receipt']['id']
+        line = self._do('goods', receipt_id=rid, product_id=self.gram.pk, direction='OUT', gram='10', mileage='760')['receipt']['lines'][0]
+        self.assertEqual(line['profit'], {'amount': '0.1', 'unit': 'HS', 'estimate': True})
+        done = self._do('complete', receipt_id=rid)['receipt']
+        self.assertEqual(done['lines'][0]['profit'], {'amount': '0.1', 'unit': 'HS', 'estimate': False})
+        self.assertNotIn('profit', wholesale_api._detail(WholesaleReceipt.objects.get(pk=rid))['lines'][0])
+        self.assertRegex(done['code'], r'^A\d{3}$')
+        slip = reverse('process:ws-print', args=[rid])
+        self.assertContains(self.client.get(slip, {'w': '80'}), 'size: 80mm')
+        self.assertNotContains(self.client.get(slip), 'size: 80mm')
+        self.assertContains(self.client.get(slip), done['code'])
+
     def test_invoice_tab(self):
         def deal(*prices, direction='OUT'):
             rid = self._do('open', supplier_id=self.sup.pk)['receipt']['id']

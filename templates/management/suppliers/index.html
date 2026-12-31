@@ -116,6 +116,31 @@
             <div id="kt_app_content_container" class="container-fluid">
                 <div class="card">
                     <div class="card-body">
+                        <div id="spFilterBar" class="d-flex flex-wrap align-items-center gap-2 mb-3" role="search">
+                            <input type="search" class="form-control w-auto flex-grow-1" id="spSearch" autocomplete="off" maxlength="100"
+                                   placeholder="{% trans "Firma, yetkili, telefon, vergi no veya şehir ara" %}" aria-label="{% trans "Tedarikçi ara" %}">
+                            <select class="form-select w-auto" data-sp-filter="is_active" aria-label="{% trans "Durum" %}">
+                                <option value="">{% trans "Durum" %}: {% trans "Tümü" %}</option>
+                                <option value="true">{% trans "Aktif" %}</option>
+                                <option value="false">{% trans "Pasif" %}</option>
+                            </select>
+                            <select class="form-select w-auto" data-sp-filter="account_type" aria-label="{% trans "Hesap Türü" %}">
+                                <option value="">{% trans "Hesap Türü" %}: {% trans "Tümü" %}</option>
+                                <option value="SUPPLIER">{% trans "Tedarikçi" %}</option>
+                                <option value="CANTACI">{% trans "Çantacı" %}</option>
+                            </select>
+                            <select class="form-select w-auto" data-sp-filter="balance" aria-label="{% trans "Has bakiyesi" %}">
+                                <option value="">{% trans "Has bakiyesi" %}: {% trans "Tümü" %}</option>
+                                <option value="debt">{% trans "Has borcumuz var" %}</option>
+                                <option value="credit">{% trans "Has alacağımız var" %}</option>
+                                <option value="zero">{% trans "Has bakiyesi sıfır" %}</option>
+                            </select>
+                            {% if supplier_cities %}<select class="form-select w-auto" data-sp-filter="city" aria-label="{% trans "Şehir" %}">
+                                <option value="">{% trans "Şehir" %}: {% trans "Tümü" %}</option>
+                                {% for c in supplier_cities %}<option value="{{ c.pk }}">{{ c.name }}</option>{% endfor %}
+                            </select>{% endif %}
+                            <button type="button" class="btn btn-light btn-sm d-none" id="spFilterClear"><i class="fa-solid fa-xmark"></i> {% trans "Temizle" %}</button>
+                        </div>
                         <div id="tableToolbar"
                              class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
                             <div class="d-flex gap-2 my-margin1">
@@ -128,7 +153,7 @@
                                     <i class="fa-solid fa-circle-check"></i>
                                 </button>
                             </div>
-                            <div id="dataTableSearch"></div>
+                            <div id="dataTableSearch" class="d-none"></div>
                         </div>
 
                         <div class="table-responsive">
@@ -559,7 +584,8 @@
                 ajax: {
                     url: "{% url 'suppliers:get-all' %}",
                     data: function (d) {
-                        d.is_active = $('[data-kt-docs-table-filter="status"]').val();
+                        d.search.value = $('#spSearch').val().trim();
+                        $('#spFilterBar [data-sp-filter]').each(function () { d[this.dataset.spFilter] = this.value; });
                     }
                 },
                 columns: [
@@ -633,6 +659,16 @@
                 order: [[1, 'asc']],
                 language: {url: "https://cdn.datatables.net/plug-ins/1.11.5/i18n/tr.json"},
                 initComplete: function () {
+                    let spTimer;
+                    const spApply = () => {
+                        const used = $('#spFilterBar').find('input, select').get().some(e => e.value);
+                        $('#spFilterClear').toggleClass('d-none', !used);
+                        table.draw();
+                    };
+                    $('#spSearch').on('input', () => { clearTimeout(spTimer); spTimer = setTimeout(spApply, 300); });
+                    $('#spFilterBar').on('change', '[data-sp-filter]', spApply);
+                    $('#spFilterClear').on('click', () => { $('#spFilterBar').find('input, select').val(''); spApply(); });
+                    if ($('#spFilterBar').find('input, select').get().some(e => e.value)) spApply();
                     $('#kt_datatable_example_1_filter').appendTo('#dataTableSearch').addClass('mb-0');
                     new $.fn.dataTable.Buttons(table, {
                         buttons: [

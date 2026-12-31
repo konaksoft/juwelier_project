@@ -16,11 +16,12 @@ from reportlab.lib.enums import TA_RIGHT
 from reportlab.lib.pagesizes import A4
 from reportlab.lib.styles import ParagraphStyle
 from reportlab.lib.units import mm
+from reportlab.lib.utils import ImageReader
 from reportlab.pdfbase import pdfmetrics
 from reportlab.pdfbase.ttfonts import TTFont
-from reportlab.platypus import Paragraph, SimpleDocTemplate, Spacer, Table, TableStyle
+from reportlab.platypus import Image, Paragraph, SimpleDocTemplate, Spacer, Table, TableStyle
 
-from apps.invoices.models import TAX_NOTES, Invoice, InvoiceLine, TaxTreatment
+from apps.invoices.models import TAX_NOTES, Invoice, InvoiceLine, InvoiceSettings, TaxTreatment
 
 FONT, BOLD = 'KPInvoice', 'KPInvoiceBold'
 XML_NAME = 'factur-x.xml'
@@ -75,7 +76,7 @@ def day(value):
     return value.strftime('%d.%m.%Y')
 
 
-def _styles():
+def _styles(accent='#000000'):
     base = ParagraphStyle('base', fontName=FONT, fontSize=9, leading=12.5)
     return {
         'base': base,
@@ -83,8 +84,13 @@ def _styles():
         'right': ParagraphStyle('right', parent=base, alignment=TA_RIGHT),
         'right_bold': ParagraphStyle('right_bold', parent=base, alignment=TA_RIGHT, fontName=BOLD),
         'small': ParagraphStyle('small', parent=base, fontSize=7, leading=9, textColor=colors.HexColor('#555555')),
-        'title': ParagraphStyle('title', parent=base, fontName=BOLD, fontSize=15, leading=20),
+        'title': ParagraphStyle('title', parent=base, fontName=BOLD, fontSize=15, leading=20,
+                                textColor=colors.HexColor(accent)),
     }
+
+
+NUMBER_LABELS = {Invoice.Kind.INVOICE: 'Rechnungsnummer', Invoice.Kind.CANCELLATION: 'Stornonummer',
+                 Invoice.Kind.CORRECTION: 'Korrekturnummer'}
 
 
 def _text(value, style):
@@ -115,13 +121,28 @@ def _footer(seller, canvas, document):
     canvas.restoreState()
 
 
-def _head(invoice, styles):
+def _letterhead(seller, styles, design):
+    name = _text(seller['legal_name'], styles['title'])
+    if not design.logo:
+        return name
+    width, height = ImageReader(io.BytesIO(bytes(design.logo))).getSize()
+    scale = min(60 * mm / width, 24 * mm / height)
+    left = design.logo_side == design.LogoSide.LEFT
+    logo = Image(io.BytesIO(bytes(design.logo)), width * scale, height * scale, hAlign='LEFT' if left else 'RIGHT')
+    row, widths = [logo, name if design.show_name else ''], [66 * mm, WIDTH - 66 * mm]
+    table = Table([row if left else row[::-1]], colWidths=widths if left else widths[::-1])
+    table.setStyle(TableStyle([CELL_FONT, ('VALIGN', (0, 0), (-1, -1), 'MIDDLE'), ('LEFTPADDING', (0, 0), (-1, -1), 0),
+                               ('RIGHTPADDING', (0, 0), (-1, -1), 0)]))
+    return table
+
+
+def _head(invoice, styles, design):
     seller = invoice.seller
     buyer = [invoice.buyer_name, invoice.buyer_street,
              f'{invoice.buyer_postal_code} {invoice.buyer_city}'.strip(),
              invoice.buyer_country if invoice.buyer_country != 'DE' else '',
              f'USt-IdNr.: {invoice.buyer_vat_id}' if invoice.buyer_vat_id else '']
-    details = [('Rechnungsnummer' if invoice.kind == Invoice.Kind.INVOICE else 'Stornonummer', invoice.number),
+    details = [(NUMBER_LABELS[invoice.kind], invoice.number),
                ('Rechnungsdatum', day(invoice.issue_date)), ('Lieferdatum', day(invoice.delivery_date))]
     if invoice.process_no:
         details.append(('Vorgang', invoice.process_no))
@@ -137,10 +158,10 @@ def _head(invoice, styles):
     head = Table([[address, detail_table]], colWidths=[WIDTH - 75 * mm, 75 * mm])
     head.setStyle(TableStyle([CELL_FONT, ('VALIGN', (0, 0), (-1, -1), 'TOP'), ('LEFTPADDING', (0, 0), (-1, -1), 0),
                               ('RIGHTPADDING', (0, 0), (-1, -1), 0)]))
-    return [_text(seller['legal_name'], styles['title']), Spacer(1, 8 * mm), head, Spacer(1, 10 * mm)]
+    return [_letterhead(seller, styles, design), Spacer(1, 8 * mm), head, Spacer(1, 10 * mm)]
 
 
-def _line_table(invoice, styles):
+def _line_table(invoice, styles, accent):
     rows = [[_text(t, styles[s]) for t, s in (('Pos.', 'bold'), ('Bezeichnung', 'bold'), ('Menge', 'right_bold'),
                                               ('Einzelpreis netto', 'right_bold'), ('USt.', 'right_bold'),
                                               ('Betrag netto', 'right_bold'))]]
@@ -157,6 +178,7 @@ def _line_table(invoice, styles):
     table.setStyle(TableStyle([
         CELL_FONT, ('VALIGN', (0, 0), (-1, -1), 'TOP'), ('BACKGROUND', (0, 0), (-1, 0), colors.HexColor('#f1f1f1')),
         ('LINEBELOW', (0, 0), (-1, -1), 0.4, colors.HexColor('#cccccc')),
+        ('LINEBELOW', (0, 0), (-1, 0), 1, colors.HexColor(accent)),
         ('LEFTPADDING', (0, 0), (-1, -1), 3), ('RIGHTPADDING', (0, 0), (-1, -1), 3)]))
     return table
 
@@ -200,20 +222,27 @@ def _notes(invoice, styles):
     return [item for note in notes for item in (_text(note, styles['base']), Spacer(1, 2 * mm))]
 
 
-def build_pdf(invoice):
+def build_pdf(invoice, design=None):
     _register_fonts()
-    styles = _styles()
+    design = design or InvoiceSettings.objects.filter(store_id=invoice.store_id).first() or InvoiceSettings()
+    styles = _styles(design.accent_color)
     title = f'Rechnung {invoice.number}'
-    story = _head(invoice, styles)
-    if invoice.kind == Invoice.Kind.CANCELLATION:
-        title = f'Stornorechnung {invoice.number}'
-        story += [_text('Stornorechnung', styles['title']),
-                  _text(f'zur Rechnung {invoice.original.number} vom {day(invoice.original.issue_date)}',
+    story = _head(invoice, styles, design)
+    if invoice.reference:
+        name = 'Rechnungskorrektur' if invoice.kind == Invoice.Kind.CORRECTION else 'Stornorechnung'
+        title = f'{name} {invoice.number}'
+        story += [_text(name, styles['title']),
+                  _text(f'zur Rechnung {invoice.reference.number} vom {day(invoice.reference.issue_date)}',
                         styles['base'])]
     else:
         story.append(_text('Rechnung', styles['title']))
-    story += [Spacer(1, 4 * mm), _line_table(invoice, styles), Spacer(1, 4 * mm), _totals(invoice, styles),
-              Spacer(1, 8 * mm), *_notes(invoice, styles)]
+    own = invoice.kind == Invoice.Kind.INVOICE  # selam ve teşekkür yazısı iptal ve iade belgesine girmez
+    if own and design.intro_text:
+        story += [Spacer(1, 3 * mm), _text(design.intro_text, styles['base'])]
+    story += [Spacer(1, 4 * mm), _line_table(invoice, styles, design.accent_color), Spacer(1, 4 * mm),
+              _totals(invoice, styles), Spacer(1, 8 * mm), *_notes(invoice, styles)]
+    if own and design.closing_text:
+        story += [Spacer(1, 2 * mm), _text(design.closing_text, styles['base'])]
     buffer = io.BytesIO()
     # Çerçevenin 6 puntoluk iç boşluğu düşülür; yazılar tablolarla aynı hizada başlar
     document = SimpleDocTemplate(buffer, pagesize=A4, leftMargin=20 * mm - 6, rightMargin=20 * mm - 6,

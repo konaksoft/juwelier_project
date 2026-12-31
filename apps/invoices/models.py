@@ -2,7 +2,7 @@
 
 Kurallar UStG'den gelir: zorunlu içerik §14 (4), fark vergilendirmesi §25a, yatırım altını §25c,
 alıcının vergi sorumluluğu §13b, küçük işletme §19. Kesilmiş fatura değiştirilmez ve silinmez;
-hata ancak iptal faturası (Stornorechnung) ile düzeltilir.
+hata iptal faturası (Stornorechnung), kalemlerin bir kısmının iadesi iade faturası (Rechnungskorrektur) ile düzeltilir.
 """
 import uuid
 from collections import OrderedDict
@@ -71,6 +71,20 @@ class InvoiceSettings(models.Model):
             'Başka programdan geçiyorsanız kaldığınız numaranın bir fazlası. Yalnız yılın ilk faturasında kullanılır.'))
     payment_days = models.PositiveSmallIntegerField(_lazy('Ödeme süresi (gün)'), default=14)
 
+    # Görünüm: yalnız bundan sonra kesilecek faturaları etkiler, kesilmişlerin PDF'i saklıdır
+    class LogoSide(models.TextChoices):
+        LEFT = 'LEFT', _lazy('Solda')
+        RIGHT = 'RIGHT', _lazy('Sağda')
+
+    logo = models.BinaryField(null=True, blank=True)  # saydamsız PNG; yedeğe satırla birlikte girer
+    logo_side = models.CharField(_lazy('Logonun yeri'), max_length=5, choices=LogoSide.choices, default=LogoSide.LEFT)
+    show_name = models.BooleanField(_lazy('Logonun yanında firma unvanını da yaz'), default=True)
+    accent_color = models.CharField(_lazy('Vurgu rengi'), max_length=7, default='#333333')
+    intro_text = models.TextField(_lazy('Üst yazı'), max_length=1000, blank=True,
+                                  help_text=_lazy('Ürün tablosundan önce yazılır.'))
+    closing_text = models.TextField(_lazy('Alt yazı'), max_length=1000, blank=True,
+                                    help_text=_lazy('Ödeme bilgisinden sonra yazılır. Örnek: Vielen Dank für Ihren Einkauf.'))
+
     class Meta:
         db_table = 'InvoiceSettings'
 
@@ -96,6 +110,7 @@ class Invoice(models.Model):
     class Kind(models.TextChoices):
         INVOICE = 'INVOICE', _lazy('Fatura')
         CANCELLATION = 'CANCELLATION', _lazy('İptal faturası')
+        CORRECTION = 'CORRECTION', _lazy('İade faturası')
 
     class Status(models.TextChoices):
         DRAFT = 'DRAFT', _lazy('Taslak')
@@ -117,6 +132,8 @@ class Invoice(models.Model):
     number = models.CharField(max_length=40, null=True, blank=True)
     original = models.OneToOneField('self', on_delete=models.RESTRICT, null=True, blank=True,
                                     related_name='cancellation')
+    # İade faturasının düzelttiği fatura; bir faturanın birden çok iadesi olabilir
+    corrects = models.ForeignKey('self', on_delete=models.RESTRICT, null=True, blank=True, related_name='corrections')
     process_no = models.CharField(max_length=20, blank=True)
 
     issue_date = models.DateField(null=True, blank=True)
@@ -174,8 +191,18 @@ class Invoice(models.Model):
         return self.status == self.Status.DRAFT
 
     @property
+    def reference(self):
+        """Bu belgenin atıf yaptığı fatura."""
+        return self.original or self.corrects
+
+    @property
     def open_amount(self):
-        return self.total - self.paid_amount
+        amount = self.total - self.paid_amount
+        if self.kind == self.Kind.INVOICE and self.status == self.Status.ISSUED and self.number:
+            returned = sum((c.total for c in self.corrections.all()), Decimal('0'))
+            if returned:  # iade edilen kısım artık istenmez; fazla ödenen alacak sayılmaz
+                return max(amount + returned, Decimal('0.00'))
+        return amount
 
     def save(self, *args, **kwargs):
         if not self._state.adding:

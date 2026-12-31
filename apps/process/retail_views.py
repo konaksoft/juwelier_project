@@ -21,7 +21,8 @@ from apps.process.invoice_process import create_retail_bulk_invoice
 from apps.products.fx_rates import get_fx_average_costs
 from apps.products.models import Products
 from apps.customers.models import Customers, CustomerLedger
-from apps.process import profit_engine
+from apps.customers import payment_due
+from apps.process import old_account, profit_engine
 from apps.process.models import Process, Payment
 from apps.custody.models import CustomerCustodyLedger
 from apps.gold_purchases.models import GoldPurchases
@@ -500,7 +501,7 @@ def add_scrap_to_process(request):
 
     # FAZ 3: Has Altın fiyatını PriceService'den al (Fallback: Products tablosu)
     try:
-        hs_data = PriceService.get_price('GOLD_24K')
+        hs_data = PriceService.get_price('GOLD_24K', store=store)
         hs_buy_price_eur = _dec(hs_data.get('buy_tl', Decimal('0')))
     except Exception:
         hs_buy_price_eur = Decimal('0')
@@ -1109,7 +1110,7 @@ def add_process(request):
         process_no = record.process_no
     # FAZ 3: Has Altın fiyatını PriceService'den al
     try:
-        _hs_data = PriceService.get_price('GOLD_24K')
+        _hs_data = PriceService.get_price('GOLD_24K', store=store)
         hs_sale = _dec(_hs_data.get('sell_tl', Decimal('0')))
         hs_buy = _dec(_hs_data.get('buy_tl', Decimal('0')))
     except Exception:
@@ -1309,6 +1310,14 @@ def add_process(request):
             return JsonResponse({'error': True, 'error_msg': _kpt('Stokta olan tekil/barkodlu ürün için iade yapılamaz.')},
                                 status=400)
 
+    # Ürün kartındaki en düşük satış fiyatı; saat ve pırlantada has fiyatı olmadığı için uygulanmaz.
+    floor = (product.min_sale_price_hs or 0) * (piece or 1)
+    if operation_type == 'SALE' and _mat_type not in ('WATCH', 'DIAMOND') and floor and _dec(price_hs, '0.001') < floor:
+        return JsonResponse({'error': True, 'error_code': 'MIN_SALE_PRICE', 'error_msg': _kpt(
+            '%(product)s en az %(minimum)s has fiyatına satılabilir; girilen fiyat %(entered)s has.') % {
+                'product': product.barcode or product.name, 'minimum': f'{floor:.3f}',
+                'entered': f'{_dec(price_hs, "0.001"):.3f}'}}, status=400)
+
     # Almanya MwSt: satış satırında KDV net tutarın ÜSTÜNE eklenir
     # (örn. 1000 € → 1190 €). Döviz ve yatırım altını (§ 25c UStG) KDV'siz.
     vat_amount = Decimal('0.00')
@@ -1336,6 +1345,24 @@ def add_process(request):
         return JsonResponse({'result': True, 'message': _kpt('İşlem başarıyla kaydedildi.'), 'process_no': record.process_no})
     except Exception as e:
         return JsonResponse({'result': False, 'error': True, 'error_msg': error_text(e)}, status=500)
+
+
+def _has_sale_rate(store):
+    """Has altının satış kuru: canlı fiyat, yoksa ürün kartı, yoksa Kitco. Okunamazsa 0."""
+    rate = Decimal('0')
+    try:
+        live = (PriceService.get_price('GOLD_24K', store=store) or {}).get('sell_tl') or 0
+        if live and Decimal(live) > 0:
+            rate = Decimal(live)
+    except Exception:
+        rate = Decimal('0')
+    if rate <= 0:
+        gold = price_products(store).filter(name__icontains='Has Altın').only('sale_price_eur').first()
+        if gold:
+            rate = _dec(getattr(gold, 'sale_price_eur', 0), '0.01')
+    if rate <= 0:
+        rate = max(_get_kitco_eur_per_gram()[1], Decimal('0'))
+    return rate
 
 
 @login_required(login_url='login')
@@ -1399,7 +1426,7 @@ def complete_process(request):
             custody_flag = custody_flag or procs.filter(process_mileage='CUSTODY').exists() or is_custody
 
             if not customer_id:
-                if has_order_in or custody_flag or (is_manual or cash_status is None):
+                if has_order_in or custody_flag or cash_status is None:
                     return JsonResponse({'error': True, 'error_msg': _kpt('Bu işlem türü için müşteri zorunludur.')},
                                         status=400)
 
@@ -1419,6 +1446,19 @@ def complete_process(request):
             # Paranın yönünü sepet belirler; ekrandan gelen yön yalnız tutar eşitse kullanılır.
             is_output = (cash_status == 0) if cash_status is not None and not grand_total else (grand_total < 0)
 
+            # Eski hesabı kapat: el değiştirecek tutarı ve yönü sepet ile önceki bakiye birlikte belirler.
+            old = None
+            if _to_bool(request.POST.get('close_old')):
+                if not customer or not is_manual:
+                    return JsonResponse({'error': True, 'error_msg': _kpt('Eski hesabı kapatmak için müşteri seçin.')},
+                                        status=400)
+                old_account.check_lines(procs, custody_flag)
+                old = old_account.balance(customer)
+                if old is None or str(old[0]) != (request.POST.get('old_expected') or '').strip():
+                    return JsonResponse({'error': True, 'error_msg': _kpt(
+                        'Müşterinin bakiyesi değişti. Pencereyi kapatıp yeniden açın.')}, status=400)
+                is_output = grand_total + old[0] < 0
+
             # 4. LİMİT KONTROLLERİ
             manual_cash = _dec(request.POST.get('manual_cash', '0'))
             limit_channel = pos_mode if is_pos_flow else (request.POST.get('channel', 'CASH').upper())
@@ -1428,6 +1468,31 @@ def complete_process(request):
             limit_err = _check_legal_limits_retail(config, abs_total, is_output, limit_channel, is_pos_flow, pos_mode,
                                                    is_manual, manual_cash, customer, processes=procs)
             if limit_err: return JsonResponse({'error': True, 'error_msg': limit_err}, status=400)
+            if not customer and not is_pos_flow:
+                manual_card = _dec(request.POST.get('manual_card', '0'))
+                manual_transfer = _dec(request.POST.get('manual_transfer', '0'))
+                by_card = manual_card > 0 if is_manual else limit_channel == 'CARD'
+                by_transfer = manual_transfer > 0 if is_manual else limit_channel == 'TRANSFER'
+                # Eksik ödenen kısım cariye yazılır, müşterisiz olmaz
+                if is_manual and manual_cash + manual_card + manual_transfer < abs_total - Decimal('0.01'):
+                    return JsonResponse({'error': True, 'error_msg': _kpt(
+                        'Eksik kalan tutar müşterinin hesabına yazılır, önce müşteri seçin.')}, status=400)
+                if by_card and (not config or config.enforce_card_payment_customer):
+                    return JsonResponse({'error': True, 'error_msg': _kpt('Kart ödemesi için önce müşteri seçin.')}, status=400)
+                if by_transfer and (not config or config.enforce_transfer_payment_customer):
+                    return JsonResponse({'error': True, 'error_msg': _kpt('Havale ödemesi için önce müşteri seçin.')}, status=400)
+
+            # Cariye yazılacak borcun ödeme tarihi
+            due_date = None
+            owed = grand_total + (old[0] if old else 0) - manual_cash - _dec(
+                request.POST.get('manual_card', '0')) - _dec(request.POST.get('manual_transfer', '0'))
+            if customer and is_manual and not is_output and owed > Decimal('0.01') and payment_due.is_enabled(store):
+                try:
+                    due_date = payment_due.clean_date(request.POST.get('payment_due_date'))
+                except ValueError as exc:
+                    return JsonResponse({'error': True, 'error_msg': str(exc)}, status=400)
+                if not due_date and config.payment_due_required:
+                    return JsonResponse({'error': True, 'error_msg': _kpt('Ödeme tarihini girin.')}, status=400)
 
             # 5. POS İŞLEME
             pavo_inquiry_data = {}
@@ -1904,7 +1969,19 @@ def complete_process(request):
             # FAZ 18.6: POS komisyonu müşterinin cari bakiyesini ETKİLEMEMELİDİR.
             # paid_total komisyon dahil tutardır. Komisyon tutarını çıkararak
             # "net ödenen" ile karşılaştırıyoruz.
-            if customer:
+            if old:
+                _paid = paid_total - parse_commission(request.POST.get('commission_amount'), card_amt)
+                for _eur, _has, _rate in old_account.changes(
+                        old, grand_total, -_paid if is_output else _paid, _has_sale_rate(store)):
+                    CustomerLedger.objects.create(
+                        customer=customer, store=store, amount_hs=abs(_has), amount_eur=abs(_eur),
+                        transaction_type=CustomerLedger.DEBT if _eur > 0 else CustomerLedger.CREDIT,
+                        exchange_rate_eur=_rate, currency=CustomerLedger.CURRENCY_HS, process_no=process_no,
+                        description=f'{old_account.MARK} - {process_no}', requires_approval=False, is_approved=True,
+                        created_by=user, user_agent=(request.META.get('HTTP_USER_AGENT') or '')[:255],
+                        ip_address=(request.META.get('HTTP_X_FORWARDED_FOR', '').split(',')[0].strip()
+                                    or request.META.get('REMOTE_ADDR') or None))
+            elif customer:
                 _total_commission_retail = parse_commission(
                     request.POST.get('commission_amount'), card_amt)
 
@@ -1938,36 +2015,7 @@ def complete_process(request):
                     new_debt_hs = Decimal('0')
                     new_credit_hs = Decimal('0')
 
-                    # FAZ 33.2: SATIŞ kurunu Products tablosundan oku.
-                    # PriceService önce denenir (Redis + StorePriceCache);
-                    # boş dönerse Products('Has Altın') kaydı fallback
-                    # olarak kullanılır. Bu sıralama add_to_cart_retail
-                    # akışıyla simetriktir → cart-add ile complete-process
-                    # arası kur tutarlılığı korunur.
-                    sale_rate = Decimal('0')
-                    try:
-                        hs_data = PriceService.get_price('GOLD_24K')
-                        if hs_data:
-                            _sell_tl = hs_data.get('sell_tl') or 0
-                            if _sell_tl and Decimal(_sell_tl) > 0:
-                                sale_rate = Decimal(_sell_tl)
-                    except Exception:
-                        sale_rate = Decimal('0')
-                    if sale_rate <= 0:
-                        _hs_prod = (
-                            price_products(request.user.store)
-                            .filter(name__icontains='Has Altın')
-                            .only('sale_price_eur')
-                            .first()
-                        )
-                        if _hs_prod:
-                            sale_rate = _dec(getattr(_hs_prod, 'sale_price_eur', 0), '0.01')
-
-                    # Almanya/juwelier_project fallback: Kitco EUR/gram (ask)
-                    if sale_rate <= 0:
-                        _kitco_buy, _kitco_sale = _get_kitco_eur_per_gram()
-                        if _kitco_sale > 0:
-                            sale_rate = _kitco_sale
+                    sale_rate = _has_sale_rate(store)
 
                     if sale_rate <= 0:
                         # Kur okunamadı; netleştirme kaydı atlanır
@@ -2079,6 +2127,8 @@ def complete_process(request):
                     pass
             # 11. BİTİR VE BİLDİRİM
             procs.update(is_status='COMPLETED', date=timezone.now())
+            if due_date:
+                payment_due.add_entry(customer, store, user, 'DATE', due_date, process_no)
 
             if customer:
                 try:

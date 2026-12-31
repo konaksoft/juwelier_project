@@ -29,6 +29,7 @@ from django.conf import settings
 from django.http import HttpResponse
 from django.template import engines
 from django.utils import timezone
+from apps.reports.pages import PAGES, can_open_page
 from apps.roles.decorators import MENU_STORE, has_menu, role_required
 from django.template.loader import render_to_string
 from reportlab.pdfbase import pdfmetrics
@@ -64,7 +65,8 @@ def index_view(request):
     context = {
         'title': 'Çalışma Alanı',
         'categories': Categories.objects.filter(is_deleted=False),
-        'default_category': ziynet_category.id if ziynet_category else None
+        'default_category': ziynet_category.id if ziynet_category else None,
+        'can_see_assets': can_open_page(request.user, PAGES['assets']),
     }
 
     return render(request, 'management/dashboard/index.html', context)
@@ -288,7 +290,7 @@ def assets_v2_view(request):
     # Cache dışında tutulur ki fiyat her istekte güncel olsun.
     payload = dict(payload)
     try:
-        _hp = PriceService.get_price('GOLD_24K')
+        _hp = PriceService.get_price('GOLD_24K', store=request.user.store)
         payload['has_eur_per_gram'] = float(_hp.get('sell_tl') or 0)
         payload['has_price_source'] = _hp.get('source') or ''
     except Exception:
@@ -1903,7 +1905,7 @@ def api_inventory_value(request):
 
     # Anlık Has Altın kuru
     try:
-        has_price = PriceService.get_price('GOLD_24K')
+        has_price = PriceService.get_price('GOLD_24K', store=request.user.store)
         has_kur = has_price.get('sell_tl', Decimal('0'))
     except Exception:
         has_kur = Decimal('0')
@@ -2150,7 +2152,7 @@ def api_dashboard_kpi(request):
 
     # ── 3. Anlık stok değeri + Has kuru ──
     try:
-        has_price = PriceService.get_price('GOLD_24K')
+        has_price = PriceService.get_price('GOLD_24K', store=request.user.store)
         has_kur_sell = str(has_price.get('sell_tl', Decimal('0')))
         has_kur_buy = str(has_price.get('buy_tl', Decimal('0')))
     except Exception:

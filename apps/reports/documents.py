@@ -121,7 +121,7 @@ def invoices(ctx):
              'status': str(i.get_status_display()), 'live': i.kind == 'INVOICE' and i.status == 'ISSUED',
              'payment': str(i.get_payment_method_display()), 'due': i.due_date, 'net': i.total_net, 'vat': i.total_vat,
              'total': i.total, 'open': i.open_amount if i.kind == 'INVOICE' and i.status == 'ISSUED' else ZERO}
-            for i in issued(ctx).defer('pdf', 'xml').order_by('-issue_date', '-number')]
+            for i in issued(ctx).defer('pdf', 'xml').prefetch_related('corrections').order_by('-issue_date', '-number')]
     rows = ctx.narrow(rows, kind=_('Tür'), status=_('Durum'), payment=_('Ödeme Türü'))
     return Report(
         cards=[Card(_('Fatura Sayısı'), len(rows), 'int'), Card(_('Net Tutar'), total(rows, 'net')),

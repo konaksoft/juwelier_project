@@ -27,6 +27,7 @@ import logging
 from decimal import Decimal, InvalidOperation
 
 from django.contrib.auth.decorators import login_required
+from django.core.exceptions import ValidationError
 from django.db import transaction
 from django.db.models import Q, Count
 from django.http import JsonResponse
@@ -225,15 +226,26 @@ def transfer_get_all(request):
     if status:
         qs = qs.filter(status=status)
 
+    total_count = qs.count()
+    q = (request.GET.get('search[value]') or '').strip()
+    if q:
+        qs = qs.filter(
+            Q(transfer_no__icontains=q) | Q(notes_sender__icontains=q) | Q(notes_receiver__icontains=q)
+            | Q(source_store__title__icontains=q) | Q(destination_store__title__icontains=q)
+            | Q(pk__in=StoreTransferItem.objects.filter(
+                Q(product__name__icontains=q) | Q(product__barcode__icontains=q)).values('transfer_id')))
     qs = qs.order_by('-created_on')
 
-    draw = int(request.GET.get('draw', 1))
-    start = int(request.GET.get('start', 0))
-    length = int(request.GET.get('length', 25))
+    try:
+        draw = int(request.GET.get('draw', 1))
+        start = max(0, int(request.GET.get('start', 0)))
+        length = int(request.GET.get('length', 25))
+    except ValueError:
+        return _err(_("Geçersiz sayfa bilgisi."))
     if length < 0:
         length = 1000  # "Tümü" durumunda makul bir tavan
 
-    total_count = qs.count()
+    filtered_count = qs.count()
     rows = qs[start:start + length]
 
     data = [_serialize_transfer(t) for t in rows]
@@ -241,7 +253,7 @@ def transfer_get_all(request):
     return JsonResponse({
         'draw': draw,
         'recordsTotal': total_count,
-        'recordsFiltered': total_count,
+        'recordsFiltered': filtered_count,
         'data': data,
     })
 
@@ -309,10 +321,11 @@ def transfer_source_accounts(request):
     if currency:
         qs = qs.filter(currency=currency)
 
+    from apps.process.wholesale_engine import account_balance
     data = []
     for ba in qs:
         try:
-            balance = ba.get_balance(currency=ba.currency)
+            balance = account_balance(ba, ba.currency)
         except Exception:
             balance = Decimal('0')
         data.append({
@@ -381,6 +394,43 @@ def transfer_source_products(request):
     return JsonResponse({'result': True, 'products': data})
 
 
+@login_required
+@role_required('STORE_TRANSFERS_TRANSFER_CREATE_ACTION')
+@require_POST
+def transfer_stock_impact(request):
+    """Yazılmakta olan transferin iki şubedeki tahmini etkisi. Yalnız okur."""
+    from apps.store_transfers import impact
+    try:
+        body = json.loads(request.body.decode('utf-8') or '{}')
+        items = [i for i in body.get('items') or [] if isinstance(i, dict)]
+        target = Stores.objects.filter(
+            id=body.get('destination_store_id') or None, company_id=request.user.store.company_id,
+            company_id__isnull=False, is_active=True, is_deleted=False).first()
+    except (AttributeError, TypeError, ValueError, ValidationError):
+        return _err(_("Geçersiz istek gövdesi (JSON beklenir)."))
+    if target is None:
+        return JsonResponse({'result': True, 'rows': []})
+    return JsonResponse({'result': True, 'rows': impact.build(request.user.store, target, items)})
+
+
+@login_required
+@role_required('STORE_TRANSFERS_TRANSFER_DETAIL')
+@require_GET
+def transfer_print(request, transfer_id):
+    """Yazdırılabilir transfer fişi; yalnız gönderen veya alan şube görür."""
+    store_id = request.user.store_id
+    transfer = get_object_or_404(
+        StoreTransfer.objects.select_related(
+            'source_store', 'destination_store', 'initiated_by', 'dispatched_by', 'accepted_by', 'rejected_by',
+        ).filter(Q(source_store_id=store_id) | Q(destination_store_id=store_id), Q(pk=transfer_id)))
+    items = list(transfer.items.select_related('product', 'source_bank_account', 'destination_bank_account'))
+    return render(request, 'management/store_transfers/print.html', {
+        'transfer': transfer,
+        'cash_items': [i for i in items if i.item_type == StoreTransferItem.ItemType.CASH],
+        'stock_items': [i for i in items if i.item_type == StoreTransferItem.ItemType.STOCK],
+    })
+
+
 # ============================================================================
 # 4) CRUD AKSİYONLARI
 # ============================================================================
@@ -434,7 +484,7 @@ def transfer_create_action(request):
 
     items = body.get('items') or []
     if not items:
-        return _err("En az bir kalem girilmeli.")
+        return _err(_("En az bir kalem girilmeli."))
 
     # Stok kalem varsa ek yetki kontrolü (TRANSFER_STOCK_CREATE)
     # RoleDetail üzerinden doğrudan sorgulanır (apps/roles/utils benzeri yardımcıya
@@ -596,7 +646,7 @@ def transfer_reject_action(request, transfer_id):
 
     reason = (body.get('reason') or '').strip()
     if not reason:
-        return _err("Red sebebi zorunludur.")
+        return _err(_("Red sebebi zorunludur."))
 
     try:
         StoreTransferService.reject_transfer(

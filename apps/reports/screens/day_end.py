@@ -1,4 +1,6 @@
-"""Gün Sonu Mutabakat: günün fişleri, tahsilatı, kasaları ve sayımları (salt okuma).
+"""Gün Sonu Mutabakat: günün fişleri, tahsilatı, kasaları ve sayımları.
+
+Ekran yalnız okur; "Günü Kapat" ve "Yeniden Aç" tek yazma işlemidir ve işlem girişini engellemez.
 
 Satış ve alış toplamı Gün Sonu Raporu ile aynı satırlardan (`goods`), hesap bakiyeleri aynı hesaptan
 (`account_lines`) gelir.
@@ -6,21 +8,27 @@ Satış ve alış toplamı Gün Sonu Raporu ile aynı satırlardan (`goods`), he
 from datetime import datetime, timedelta
 from decimal import Decimal
 
+from django.contrib import messages
+from django.db import transaction
 from django.db.models import Count, Q, Sum
-from django.shortcuts import render
-from django.urls import path
+from django.shortcuts import redirect, render
+from django.urls import path, reverse
 from django.utils import timezone
 from django.utils.translation import gettext as _
 from django.utils.translation import gettext_lazy as _lazy
-from django.views.decorators.http import require_GET
+from django.views.decorators.http import require_GET, require_POST
 
 from apps.banking.models import BankTransaction, DailyCashClose
 from apps.customer_orders.models import CustomerOrderDelivery
 from apps.invoices.models import Invoice
+from apps.customers.models import CustomerLedger
 from apps.process.models import Process
+from apps.process.old_account import MARK
+from apps.roles.decorators import MENU_STORE, has_menu
 
 from ..cash import account_lines, book_moves, flows, payments
 from ..engine import ZERO, Context, dec
+from ..models import DayEndClosing
 from ..pages import page_required, pick_store, stores_of
 from ..profit import customer_name, goods, person, supplier_name
 from .staff import receipt_value
@@ -45,12 +53,12 @@ def receipt_payments(ctx, numbers):
     numbers = list(numbers)
     for start in range(0, len(numbers), 500):
         for payment in payments(ctx).filter(process_no__in=numbers[start:start + 500]).exclude(
-                payment_type__in=('COMMISSION', 'EXPENSE')).select_related('bank_account').distinct():
+                payment_type__in=('COMMISSION', 'EXPENSE', 'INCOME')).select_related('bank_account').distinct():
             result.setdefault(payment.process_no, []).append(payment)
     return result
 
 
-def receipt_state(ctx, rows, paid, invoices, delivered, booked, bank_feed):
+def receipt_state(ctx, rows, paid, invoices, delivered, booked, bank_feed, old_account=False):
     """Bir fişin tutarı, tahsilatı, belgesi ve durumu."""
     active = [row for row in rows if row.is_status != 'CANCELED']
     canceled = [row for row in rows if row.is_status == 'CANCELED' and row.pk in booked]
@@ -72,6 +80,8 @@ def receipt_state(ctx, rows, paid, invoices, delivered, booked, bank_feed):
     note = ''
     if active and not paid and all(row.pk in delivered for row in active):
         difference, note = ZERO, _('Sipariş teslimi: ödeme siparişte takip edilir')
+    elif active and old_account and abs(difference) > TOLERANCE:
+        difference, note = ZERO, _('Fark müşterinin eski hesabıyla kapandı')
     elif wholesale and abs(difference) > TOLERANCE:
         difference, note = ZERO, _('Kalan tutar tedarikçi carisinde')
     waiting = [p for p in paid if p.payment_type == 'TRANSFER' and not p.matched_bank_transaction_id
@@ -122,7 +132,11 @@ def receipts(ctx, start, end):
         process__in=[row.pk for row in rows], is_reversed=False).values_list('process_id', flat=True))
     booked = booked_ids(ctx.store, [row for row in rows if row.is_status == 'CANCELED'])
     bank_feed = BankTransaction.objects.filter(store=ctx.store).exists()
-    result = [receipt_state(ctx, lines, paid.get(number, []), invoices.get(number, []), delivered, booked, bank_feed)
+    on_account = set(CustomerLedger.objects.filter(
+        store=ctx.store, process_no__in=numbers, description__startswith=MARK,
+    ).values_list('process_no', flat=True))
+    result = [receipt_state(ctx, lines, paid.get(number, []), invoices.get(number, []), delivered, booked, bank_feed,
+                            number in on_account)
               for number, lines in groups.items()]
     return sorted(result, key=lambda receipt: (not receipt['open'], receipt['date']))
 
@@ -172,6 +186,55 @@ def build(ctx):
         'drafts': sum(1 for row in sales if row['draft']), 'uninvoiced': sum(1 for row in sales if not row['issued'])}
 
 
+def can_close(user, store):
+    """Günü yalnız kendi mağazasının yöneticisi kapatır ve açar."""
+    return store is not None and store.pk == user.store_id and has_menu(user, MENU_STORE)
+
+
+def frozen(figures):
+    """Kapatma anındaki rakamlar; sonradan gelen kayıtlar bunları değiştirmez."""
+    return {
+        'sale': str(figures['totals']['sale'][0]), 'purchase': str(figures['totals']['purchase'][0]),
+        'back': str(figures['totals']['back'][0]), 'receipts': len(figures['rows']),
+        'channels': {kind: str(line['net']) for kind, line in figures['channels'].items()},
+        'accounts': [{'account': line['account'], 'code': line['code'], 'close': str(line['close'])}
+                     for line in figures['accounts']],
+        **{key: figures[key] for key in ('closed', 'open_count', 'canceled', 'issued', 'uninvoiced', 'count_gap')}}
+
+
+@page_required('day_end')
+@require_POST
+def close(request):
+    store, today = request.user.store, timezone.localdate()
+    try:
+        day = datetime.strptime(request.POST.get('date') or '', '%Y-%m-%d').date()
+    except ValueError:
+        day = None
+    closing, note = request.POST.get('action') == 'close', (request.POST.get('note') or '').strip()[:500]
+    if not can_close(request.user, store):
+        messages.error(request, _('Bu işlem için yetkiniz yok.'))
+    elif day is None or day > today:
+        messages.error(request, _('Tarih geçersiz.'))
+    elif not closing and not note:
+        messages.error(request, _('Günü yeniden açmak için bir neden yazın.'))
+    else:
+        with transaction.atomic():
+            # Mağaza satırı kilitlenir: aynı günü iki kişi aynı anda kapatırsa ikincisi birincinin kaydını görür.
+            type(store).objects.select_for_update().get(pk=store.pk)
+            record = DayEndClosing.objects.filter(store=store, date=day).first()
+            if (record is not None and record.is_closed) == closing:
+                messages.warning(request, _('Bu gün zaten kapalı.') if closing else _('Bu gün zaten açık.'))
+            else:
+                record = record or DayEndClosing(store=store, date=day)
+                if closing:
+                    record.summary = frozen(build(Context(store, request.user, day, day)))
+                    record.open_count = record.summary['open_count']
+                record.record(closing, request.user, note)
+                record.save()
+                messages.success(request, _('Gün kapatıldı.') if closing else _('Gün yeniden açıldı.'))
+    return redirect(f"{reverse('reports:day_end')}?date={day or today:%Y-%m-%d}")
+
+
 @page_required('day_end')
 @require_GET
 def index(request):
@@ -187,10 +250,18 @@ def index(request):
         context['error'] = _('Kullanıcıya bağlı mağaza bulunamadı.')
     if 'error' not in context:
         ctx = Context(store, request.user, day, day)
-        context.update(build(ctx), day=day, symbol=ctx.symbol, code=ctx.currency, ready=True)
+        closing = DayEndClosing.objects.filter(store=store, date=day).first()
+        context.update(build(ctx), day=day, symbol=ctx.symbol, code=ctx.currency, ready=True, closing=closing,
+                       frozen={**closing.summary, **{key: dec(closing.summary.get(key)) for key in ('sale', 'purchase')},
+                               'channels': {kind: dec(value) for kind, value in closing.summary.get('channels', {}).items()}
+                               } if closing else {},
+                       history=[{**event, 'at': datetime.fromisoformat(event['at'])}
+                                for event in reversed(closing.history)] if closing else [],
+                       can_close=can_close(request.user, store))
     return render(request, 'management/reports/day_end.html', context)
 
 
 urlpatterns = [
     path('day-end/', index, name='day_end'),
+    path('day-end/close/', close, name='day_end_close'),
 ]

@@ -11,13 +11,15 @@ from django.db import transaction
 from django.db.models import Sum
 from django.http import Http404, JsonResponse
 from django.shortcuts import render, get_object_or_404
-from django.utils import timezone
+from django.utils import timezone, translation
 from django.views.decorators.http import require_GET, require_POST
 from django.db.models import Q
 
 # Modeller
 from apps.helpers.errors import error_text
-from apps.roles.decorators import MENU_OPERATIONS, menu_required
+from apps.process import ops_board
+from apps.roles.decorators import MENU_OPERATIONS, has_menu, menu_required
+from apps.settings.language import store_language
 from apps.stores.access import scope_to_store
 from apps.stores.models import Stores
 from apps.products.models import Products
@@ -597,6 +599,56 @@ def operations_index(request):
     return render(request, "management/transactions_board/operations_index.html")
 
 
+def _ops_period(request):
+    if (request.GET.get("scope") or "TODAY").upper() == "ALL":
+        return None, None
+    start, end = ops_board.period(request.GET.get("date_from"), request.GET.get("date_to"))
+    if start is None and end is None:
+        today = timezone.localdate().isoformat()
+        return ops_board.period(today, today)
+    return start, end
+
+
+def _ops_scope(request, store):
+    """Sekme dışındaki bütün süzgeçler; sekme sayıları da bundan çıkar."""
+    qs = ops_board.visible(Process.objects.filter(store=store))
+    start, end = _ops_period(request)
+    if start:
+        qs = qs.filter(date__gte=start)
+    if end:
+        qs = qs.filter(date__lt=end)
+    process_no = (request.GET.get("process_no") or "").strip()
+    if process_no:
+        qs = qs.filter(process_no=process_no)
+    return ops_board.narrow(ops_board.search(qs, request.GET.get("q")), request.GET)
+
+
+def _ops_kind(qs, kind):
+    if kind == "CANCELED":
+        return qs.filter(is_status="CANCELED")
+    if kind == "ALL":
+        return qs
+    return qs.filter(process_type="FAST_PROCESS" if kind == "FAST" else kind)
+
+
+@login_required
+@require_GET
+def ops_export(request):
+    """Süzülen işlemler: Excel dosyası ya da yazdırma sayfası."""
+    store = _current_store(request)
+    if not store:
+        raise Http404
+    rows = _ops_kind(_ops_scope(request, store), (request.GET.get("kind") or "ALL").upper())
+    with translation.override(store_language(request.user)):
+        if request.GET.get("format") != "print":
+            return ops_board.excel(rows, _kpt("İşlem Merkezi"), request.user)
+        head, body = ops_board.table(rows, request.user)
+        start, end = _ops_period(request)
+        return render(request, "management/transactions_board/operations_print.html", {
+            "store": store, "head": head, "rows": body, "start": start, "now": timezone.localtime(),
+            "end": end - timedelta(days=1) if end else None, "totals": ops_board.totals_json(rows, request.user)})
+
+
 @login_required
 @require_GET
 def ops_detail(request):
@@ -608,61 +660,22 @@ def ops_detail(request):
     if not store:
         return JsonResponse({"error_msg": _kpt("Mağaza bulunamadı.")}, status=400)
 
-    # --- Filtre Parametreleri ---
     kind = (request.GET.get("kind") or "ALL").upper()
-    scope = (request.GET.get("scope") or "TODAY").upper()
     process_no = (request.GET.get("process_no") or "").strip()
     supplier_id = (request.GET.get("supplier_id") or "").strip()
-
-    # --- Tarih Hesaplama ---
-    now = timezone.now()
-    start, end = None, None
-
-    if scope == "TODAY":
-        dfrom = request.GET.get("date_from")
-        dto = request.GET.get("date_to")
-        if dfrom:
-            y, m, d = [int(x) for x in dfrom.split("-")]
-            start = timezone.make_aware(datetime(y, m, d, 0, 0, 0))
-        else:
-            start = now.replace(hour=0, minute=0, second=0, microsecond=0)
-
-        if dto:
-            y, m, d = [int(x) for x in dto.split("-")]
-            end = timezone.make_aware(datetime(y, m, d, 23, 59, 59)) + timedelta(seconds=1)
-        else:
-            end = start + timedelta(days=1)
-
-    elif scope == "RANGE":
-        dfrom = request.GET.get("date_from")
-        dto = request.GET.get("date_to")
-        if dfrom:
-            y, m, d = [int(x) for x in dfrom.split("-")]
-            start = timezone.make_aware(datetime(y, m, d, 0, 0, 0))
-        if dto:
-            y, m, d = [int(x) for x in dto.split("-")]
-            end = timezone.make_aware(datetime(y, m, d, 23, 59, 59)) + timedelta(seconds=1)
+    start, end = _ops_period(request)
 
     # 1. PROCESS (Ürün Hareketleri) Sorgusu
     purchase_has = Decimal("0")
     sale_has = Decimal("0")
+    scoped = _ops_scope(request, store)
+    counts = ops_board.kind_counts(scoped)
+    procs = [] if kind in ("OB", "CONV", "TRANSFER") else list(
+        _ops_kind(scoped, kind).select_related("product", "bank_account", "customer", "supplier")
+        .order_by("-date", "-id")[:500])
+    sees_profit = ops_board.sees_profit(request.user)
+    paid = ops_board.payments_by_no(p.process_no for p in procs)
     proc_rows = []
-    procs = []
-
-    # Eğer OB veya CONV seçildiyse ürün tablosu getirme (sadece cari işlem getir)
-    if kind not in ["OB", "CONV"]:
-        qs = Process.objects.filter(store=store)
-        if start: qs = qs.filter(date__gte=start)
-        if end: qs = qs.filter(date__lt=end)
-        if process_no: qs = qs.filter(process_no=process_no)
-
-        if kind != "ALL":
-            if kind == "FAST":
-                qs = qs.filter(process_type="FAST_PROCESS")
-            else:
-                qs = qs.filter(process_type=kind)
-
-        procs = list(qs.select_related('product', 'bank_account').order_by("-date", "-id")[:500])
 
     # Process satırlarını hazırla
     for p in procs:
@@ -684,7 +697,7 @@ def ops_detail(request):
                 phs = Decimal(str(getattr(p.product, "product_hs", 0) or 0))
                 has_g = piece * phs
 
-        if has_g > 0:
+        if has_g > 0 and p.is_status != "CANCELED":
             if tx in {"PURCHASE", "STOCK_IN", "ORDER_IN"}:
                 purchase_has += has_g
             elif tx in {"SALE"}:
@@ -745,6 +758,11 @@ def ops_detail(request):
             "can_cancel": can,
             "disable_reason": reason,
             "is_status": str(getattr(p, "is_status", "") or ""),
+            "party": ops_board.party(p),
+            "payment": ", ".join(paid.get(p.process_no, {}).get("labels", [])),
+            "approval": paid.get(p.process_no, {}).get("pending", False),
+            **dict(zip(("cost", "profit"), (
+                None if v is None or not sees_profit else float(_q2(v)) for v in ops_board.row_profit(p)))),
         })
 
     cash_in, cash_out = _collect_payments_for_store(store, start, end)
@@ -752,11 +770,11 @@ def ops_detail(request):
     # 2. LEDGER (Cari/OB) Sorgusu
     bind_rows = []
     # YENİ: OB ve CONV türlerini de dahil et
-    show_bind = kind in {"ALL", "WHOLESALE", "OB", "CONV"}
+    # Ürün satırına özgü süzgeçler bağlama ve borç çevirmeye uygulanamaz.
+    narrowed = any(request.GET.get(k) for k in ("pay", "direction", "invoice", "approval"))
+    show_bind = kind in {"ALL", "WHOLESALE", "OB", "CONV"} and not narrowed
 
     if show_bind:
-        from django.db.models import Q
-
         # Temel Sorgu
         lq = SupplierLedger.objects.filter(supplier__store=store, is_active=True)
 
@@ -773,6 +791,9 @@ def ops_detail(request):
         if start: lq = lq.filter(created_on__gte=start)
         if end: lq = lq.filter(created_on__lt=end)
         if process_no: lq = lq.filter(process_no=process_no)
+        term = (request.GET.get("q") or "").strip()
+        if term:
+            lq = lq.filter(Q(process_no__icontains=term) | Q(supplier__company_name__icontains=term))
 
         grouped_ops = {}
         normals = []
@@ -863,7 +884,30 @@ def ops_detail(request):
                         "tooltip": "Veri yapısı okunamadı"
                     })
 
+    bound = SupplierLedger.objects.filter(supplier__store=store, is_active=True)
+    if start:
+        bound = bound.filter(created_on__gte=start)
+    if end:
+        bound = bound.filter(created_on__lt=end)
+    if supplier_id:
+        bound = bound.filter(supplier__id=supplier_id)
+    term = process_no or (request.GET.get("q") or "").strip()
+    if term:
+        bound = bound.filter(Q(process_no__icontains=term) | Q(supplier__company_name__icontains=term))
+    for key, prefix in (("OB", "OB"), ("CONV", "C")):
+        counts[key] = 0 if narrowed else bound.filter(
+            process_no__startswith=prefix).values("process_no").distinct().count()
+    transfer_list = []
+    if has_menu(request.user, "STORE_TRANSFERS_TRANSFER_INDEX"):
+        moved = ops_board.transfers(store, start, end, term)
+        counts["TRANSFER"] = 0 if narrowed else moved.count()
+        if kind == "TRANSFER" and not narrowed:
+            transfer_list = ops_board.transfer_rows(store, moved)
+
     return JsonResponse({
+        "counts": counts,
+        "transfers": transfer_list,
+        "totals": ops_board.totals_json(scoped, request.user),
         "stats": {
             "purchase_has": float(_q3(purchase_has)),
             "sale_has": float(_q3(sale_has)),

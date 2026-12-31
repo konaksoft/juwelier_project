@@ -1,0 +1,37 @@
+{# Müşteri ekleme penceresi ve müşteri kartındaki düzenleme formunun ortak alanları. `customer` yoksa boş gelir. #}
+{% load i18n kp_i18n %}
+<div class="row g-3 mb-4" data-customer-type>
+    <div class="col-sm-6"><label class="form-label">{% trans "Müşteri tipi" %}</label>
+        <select class="form-select" name="customer_type">
+            <option value="PERSON"{% if customer.customer_type != 'COMPANY' %} selected{% endif %}>{% trans "Bireysel" %}</option>
+            <option value="COMPANY"{% if customer.customer_type == 'COMPANY' %} selected{% endif %}>{% trans "Kurumsal" %}</option>
+        </select></div>
+    <div class="col-sm-6"><label class="form-label">{% trans "Müşteri temsilcisi" %}</label>
+        <select class="form-select" name="representative"><option value="">{% trans "Temsilci yok" %}</option>
+            {% for person in staff %}<option value="{{ person.pk }}"{% if person.pk == customer.representative_id %} selected{% endif %}>{{ person.get_full_name|default:person.username }}</option>{% endfor %}
+        </select></div>
+    <div class="col-sm-6" data-company-only hidden><label class="form-label">{% trans "İletişim kişisi" %}</label>
+        <input type="text" class="form-control" name="contact_name" maxlength="100" value="{{ customer.contact_name|default:'' }}"></div>
+    <div class="col-sm-6" data-company-only hidden><label class="form-label">{% trans "KDV numarası (USt-IdNr.)" %}</label>
+        <input type="text" class="form-control" name="vat_id" maxlength="20" placeholder="DE123456789" value="{{ customer.vat_id|default:'' }}"></div>
+</div>
+<script>
+(function () {
+    const box = document.currentScript.previousElementSibling, form = box.closest('form'), type = form.elements.customer_type;
+    function update() {
+        const company = type.value === 'COMPANY', first = form.elements.first_name, last = form.elements.last_name;
+        const label = input => form.querySelector(`label[for="${input.id}"]`) || input.closest('.row, .kp-fm-field').querySelector('label');
+        box.querySelectorAll('[data-company-only]').forEach(part => { part.hidden = !company; });
+        label(first).textContent = company ? "{% tjs 'Firma adı' %}" : "{% tjs 'Ad' %}";
+        last.required = !company;
+        if (company) last.value = '';
+        last.closest('.kp-fm-field, .row').hidden = company;
+        last.closest('.kp-fm-field, .row').style.display = company ? 'none' : '';
+    }
+    type.addEventListener('change', update);
+    form.addEventListener('reset', () => setTimeout(update));
+    // Alanlar bu parçadan sonra geldiği için form tamamlanınca ilk kez uygulanır
+    document.addEventListener('DOMContentLoaded', update);
+    form.kpUpdateType = update;
+})();
+</script>

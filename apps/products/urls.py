@@ -1,4 +1,5 @@
 from django.urls import path
+from apps.products import gallery
 from apps.products.views import *
 
 app_name = 'products'
@@ -31,6 +32,10 @@ urlpatterns = [
     # --- UAT V3 P2 (2026-04-29): Güvenli Silme (soft-delete) ---
     # GET  /<uuid>/deletion-check  -> ledger/stok varlığı kontrolü
     # POST /<uuid>/delete-single   -> tek ürün soft-delete
+    path('<uuid:product_id>/photos', gallery.photos, name='photos'),
+    path('<uuid:product_id>/photos/add', gallery.add_photos, name='photos_add'),
+    path('<uuid:product_id>/photos/<uuid:photo_id>/main', gallery.main_photo, name='photo_main'),
+    path('<uuid:product_id>/photos/<uuid:photo_id>/delete', gallery.delete_photo, name='photo_delete'),
     path('<uuid:product_id>/deletion-check', deletion_check, name='deletion_check'),
     path('<uuid:product_id>/delete-single', delete_single, name='delete_single'),
 ]

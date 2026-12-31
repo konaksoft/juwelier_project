@@ -224,7 +224,7 @@
     /* ---- Filtre şeridi: eşit genişlikli ızgara, dar ekranda alt alta ---- */
     .rpt-card .filter-strip {
         display: grid;
-        grid-template-columns: repeat(auto-fit, minmax(170px, 1fr));
+        grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
         gap: 12px;
         align-items: end;
     }
@@ -377,8 +377,8 @@
     <div class="card rpt-card mb-4"><div class="card-body p-4 p-md-5">
         <div class="d-flex justify-content-between align-items-center flex-wrap mb-4 gap-2">
             <div>
-                <h1 class="page-heading text-dark fw-bold fs-3 my-0"><i class="fa-solid fa-money-bill-trend-up text-info me-2"></i>{% trans "İşletme Giderleri" %}</h1>
-                <div class="text-muted fs-7 fw-semibold">{% trans "Elle girilen işletme giderleri: kira, maaş, fatura, masraf" %}
+                <h1 class="page-heading text-dark fw-bold fs-3 my-0"><i class="fa-solid fa-money-bill-trend-up text-info me-2"></i>{% if kind == 'all' %}{% trans "Gelir-Gider" %}{% elif kind == 'income' %}{% trans "İşletme Gelirleri" %}{% else %}{% trans "İşletme Giderleri" %}{% endif %}</h1>
+                <div class="text-muted fs-7 fw-semibold">{% if kind == 'expense' %}{% trans "Elle girilen işletme giderleri: kira, maaş, fatura, masraf" %}{% else %}{% trans "Elle girilen işletme gelirleri ve giderleri" %}{% endif %}
                     <span class="badge badge-light-primary ms-1"><i class="fa-solid fa-shop me-1"></i>{{ store.title }}</span></div>
             </div>
             {% if stores|length > 1 %}
@@ -391,14 +391,21 @@
             {% endif %}
             {% if own %}
             <div class="d-flex gap-2">
-                <a href="{% url 'bank-management:expense_quick' %}" class="btn btn-sm btn-light-primary fw-bold"><i class="fa-solid fa-pen-to-square me-1"></i> {% trans "Hızlı Giriş" %}</a>
-                <a href="{% url 'bank-management:expense_categories' %}" class="btn btn-sm btn-light fw-bold"><i class="fa-solid fa-tags me-1"></i> {% trans "Kategoriler" %}</a>
+                {% if kind != 'expense' %}<a href="{% url 'bank-management:income_quick' %}" class="btn btn-sm btn-light-success fw-bold"><i class="fa-solid fa-arrow-down me-1"></i> {% trans "Gelir Gir" %}</a>{% endif %}
+                {% if kind != 'income' %}<a href="{% url 'bank-management:expense_quick' %}" class="btn btn-sm btn-light-danger fw-bold"><i class="fa-solid fa-arrow-up me-1"></i> {% trans "Gider Gir" %}</a>{% endif %}
+                {% if kind != 'all' %}<a href="{% if kind == 'income' %}{% url 'bank-management:income_categories' %}{% else %}{% url 'bank-management:expense_categories' %}{% endif %}" class="btn btn-sm btn-light fw-bold"><i class="fa-solid fa-tags me-1"></i> {% trans "Kategoriler" %}</a>{% endif %}
             </div>
             {% endif %}
         </div>
+        <ul class="nav nav-pills gap-2 mb-4" id="kindTabs">
+            {% url 'reports:expenses' as here %}
+            <li class="nav-item"><a class="nav-link py-2 px-4 fw-bold {% if kind == 'all' %}active{% endif %}" href="{{ here }}?kind=all&store={{ store.pk }}">{% trans "Tümü" %}</a></li>
+            <li class="nav-item"><a class="nav-link py-2 px-4 fw-bold {% if kind == 'income' %}active{% endif %}" href="{{ here }}?kind=income&store={{ store.pk }}">{% trans "Gelirler" %}</a></li>
+            <li class="nav-item"><a class="nav-link py-2 px-4 fw-bold {% if kind == 'expense' %}active{% endif %}" href="{{ here }}?kind=expense&store={{ store.pk }}">{% trans "Giderler" %}</a></li>
+        </ul>
         <div class="alert alert-light-info d-flex align-items-center py-2 px-3 mb-3">
             <i class="fa-solid fa-circle-info text-info me-2"></i>
-            <span class="fs-8 text-muted">{% trans "Bu ekran yalnız elle girilen işletme giderlerini gösterir. POS/kart komisyonları buraya girmez." %}</span>
+            <span class="fs-8 text-muted">{% trans "Bu ekran yalnız elle girilen kayıtları gösterir. Satışlar ve POS/kart komisyonları buraya girmez." %}</span>
         </div>
         <div class="d-flex flex-wrap gap-2 mb-3" id="periodPresets">
             <button type="button" class="btn btn-sm fw-bold active" data-preset="this_month">{% trans "Bu Ay" %}</button>
@@ -426,7 +433,7 @@
                     <option value="">{% trans "Herkes" %}</option>
                     {% for u in users %}<option value="{{ u.id }}">{{ u.name }}</option>{% endfor %}
                 </select></div>
-            <div class="field d-flex gap-2">
+            <div class="field d-flex flex-wrap gap-2">
                 <button type="button" id="btnApply" class="btn btn-sm btn-primary fw-bold"><i class="fa-solid fa-filter me-1"></i> {% trans "Uygula" %}</button>
                 <button type="button" id="btnReset" class="btn btn-sm btn-light-secondary fw-bold">{% trans "Sıfırla" %}</button>
             </div>
@@ -438,12 +445,12 @@
     </div></div>
 
     <div class="row g-3 mb-4">
-        <div class="col-6 col-lg-3"><div class="kpi"><div class="kpi-label">{% trans "Toplam Gider" %}</div>
+        <div class="col-6 col-lg-3"><div class="kpi"><div class="kpi-label">{% if kind == 'all' %}{% trans "Fark (Gelir − Gider)" %}{% elif kind == 'income' %}{% trans "Toplam Gelir" %}{% else %}{% trans "Toplam Gider" %}{% endif %}</div>
             <div class="kpi-value" id="kpiTotal">—</div><div class="kpi-sub" id="kpiPeriod">—</div></div></div>
         <div class="col-6 col-lg-3"><div class="kpi"><div class="kpi-label"><i class="fa-solid fa-wallet text-success me-1"></i>{% trans "Nakit" %}</div>
-            <div class="kpi-value" id="kpiCash">—</div><div class="kpi-sub">{% trans "Nakit kasadan ödenen" %}</div></div></div>
+            <div class="kpi-value" id="kpiCash">—</div><div class="kpi-sub">{% if kind == 'expense' %}{% trans "Nakit kasadan ödenen" %}{% else %}{% trans "Nakit kasaya etkisi" %}{% endif %}</div></div></div>
         <div class="col-6 col-lg-3"><div class="kpi"><div class="kpi-label"><i class="fa-solid fa-building-columns text-primary me-1"></i>{% trans "Banka / POS" %}</div>
-            <div class="kpi-value" id="kpiBank">—</div><div class="kpi-sub">{% trans "Banka hesabından ödenen" %}</div></div></div>
+            <div class="kpi-value" id="kpiBank">—</div><div class="kpi-sub">{% if kind == 'expense' %}{% trans "Banka hesabından ödenen" %}{% else %}{% trans "Banka hesabına etkisi" %}{% endif %}</div></div></div>
         <div class="col-6 col-lg-3"><div class="kpi"><div class="kpi-label">{% trans "En Yüksek Kalem" %}</div>
             <div class="kpi-value fs-4 text-truncate" id="kpiTop">—</div><div class="kpi-tl fw-bold" id="kpiTopAmount">—</div></div></div>
     </div>
@@ -459,9 +466,9 @@
     </div></div>
     <div class="card rpt-card"><div class="card-body p-4 p-md-5">
         <div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-3">
-            <h3 class="fw-bold fs-5 my-0"><i class="fa-solid fa-list-ul text-primary me-2"></i>{% trans "Gider Detayı" %}</h3>
+            <h3 class="fw-bold fs-5 my-0"><i class="fa-solid fa-list-ul text-primary me-2"></i>{% trans "Kayıtlar" %}</h3>
             <div class="d-flex align-items-center flex-wrap gap-3">
-                <div><span class="text-muted fs-8 fw-semibold me-1">{% trans "Toplam Gider" %}:</span><b id="rptTotal">—</b></div>
+                <div><span class="text-muted fs-8 fw-semibold me-1">{% trans "Toplam" %}:</span><b id="rptTotal">—</b></div>
                 <span class="text-muted fs-8" id="rowsNote"></span>
             </div>
         </div>
@@ -469,13 +476,38 @@
             <thead><tr>
                 <th>{% trans "Tarih" %}</th><th>{% trans "Kategori" %}</th><th>{% trans "Açıklama" %}</th>
                 <th>{% trans "Kasa / Banka" %}</th><th>{% trans "Ödeme" %}</th><th class="text-end">{% trans "Tutar" %}</th>
-                <th>{% trans "Kaydeden" %}</th><th class="text-center">{% trans "Durum" %}</th>
+                <th>{% trans "Kaydeden" %}</th><th class="text-center">{% trans "Durum" %}</th>{% if own %}<th></th>{% endif %}
             </tr></thead>
             <tbody id="rptTbody"></tbody>
         </table></div>
     </div></div>
 {% endif %}
 </div></div></div>
+{% if store and own %}
+<div class="modal fade" id="editModal" tabindex="-1" aria-hidden="true"><div class="modal-dialog modal-dialog-centered">
+    <form class="modal-content" id="editForm">
+        <div class="modal-header"><h5 class="modal-title">{% trans "Kaydı Düzelt" %}</h5>
+            <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="{% trans "Kapat" %}"></button></div>
+        <div class="modal-body">
+            <input type="hidden" name="entry_id" id="editId">
+            <label class="form-label" for="editAccount">{% trans "Kasa" %}</label>
+            <select class="form-select form-select-solid mb-4" name="account_id" id="editAccount" required>
+                {% for a in accounts %}{% if a.is_active and not a.is_deleted %}<option value="{{ a.pk }}">{{ a.name }} [{{ a.currency }}]</option>{% endif %}{% endfor %}</select>
+            <label class="form-label" for="editCategory">{% trans "Kategori" %}</label>
+            <select class="form-select form-select-solid mb-4" name="category_id" id="editCategory">
+                <option value="">{% trans "Kategorisiz" %}</option>
+                {% for c in categories %}<option value="{{ c.id }}" data-kind="{{ c.kind }}">{{ c.name }}</option>{% endfor %}</select>
+            <label class="form-label" for="editAmount">{% trans "Tutar" %}</label>
+            <input type="number" step="0.01" min="0.01" class="form-control form-control-solid mb-4" name="amount" id="editAmount" required>
+            <label class="form-label" for="editNote">{% trans "Açıklama" %}</label>
+            <input type="text" maxlength="200" class="form-control form-control-solid" name="description" id="editNote">
+            <p class="text-muted fs-8 mt-4 mb-0">{% trans "Eski kayıt iptal edilir, düzeltilmiş hali aynı tarihle yeniden yazılır." %}</p>
+        </div>
+        <div class="modal-footer"><button type="button" class="btn btn-light" data-bs-dismiss="modal">{% trans "Vazgeç" %}</button>
+            <button type="submit" class="btn btn-primary">{% trans "Kaydet" %}</button></div>
+    </form>
+</div></div>
+{% endif %}
 {% endblock body %}
 
 {% block footer %}
@@ -483,7 +515,7 @@
 <script>
 (function () {
     'use strict';
-    var DATA_URL = "{% url 'reports:expenses_data' %}", STORE = '{{ store.pk }}', SYMBOL = '{{ symbol|escapejs }}';
+    var DATA_URL = "{% url 'reports:expenses_data' %}", STORE = '{{ store.pk }}', KIND = '{{ kind }}', OWN = {{ own|yesno:'true,false' }}, SYMBOL = '{{ symbol|escapejs }}';
     function $id(id) { return document.getElementById(id); }
     function text(id, value) { var el = $id(id); if (el) el.textContent = value; }
     function esc(s) {
@@ -509,8 +541,8 @@
         return !!span;
     }
     function empty(message) { return '<div class="empty-state">' + esc(message) + '</div>'; }
-    function width(v, max) { v = parseFloat(v) || 0; return max > 0 && v > 0 ? Math.max(2, Math.round(v / max * 100)) : 0; }
-    function top(rows) { return Math.max.apply(null, rows.map(function (r) { return parseFloat(r.total) || 0; })); }
+    function width(v, max) { v = Math.abs(parseFloat(v)) || 0; return max > 0 && v > 0 ? Math.max(2, Math.round(v / max * 100)) : 0; }
+    function top(rows) { return Math.max.apply(null, rows.map(function (r) { return Math.abs(parseFloat(r.total)) || 0; })); }
 
     function render(d) {
         text('kpiTotal', money(d.total)); text('rptTotal', money(d.total));
@@ -519,6 +551,7 @@
         var first = d.categories[0];
         text('kpiTop', first ? first.name : '—'); text('kpiTopAmount', first ? money(first.total) : '');
         text('kpiSecondary', d.count + ' {% tjs "kayıt" %} · {% tjs "ortalama" %} ' + money(d.average) + ' · {% tjs "iptal edilenler toplama girmez" %}'
+            + (KIND === 'all' ? ' · {% tjs "Gelir" %} ' + money(d.income) + ' · {% tjs "Gider" %} ' + money(d.expense) : '')
             + (parseFloat(d.loose) ? ' · {% tjs "kasası belli olmayan" %}: ' + money(d.loose) : ''));
 
         var max = top(d.categories);
@@ -526,7 +559,7 @@
             // Renk ve simge kullanıcı verisidir; yalnız beklenen biçimdeyse kullanılır.
             var color = /^#[0-9a-fA-F]{3,8}$/.test(r.color) ? r.color : '#64748b';
             var icon = /^bi-[a-z0-9-]+$/.test(r.icon) ? '<i class="bi ' + r.icon + '"></i>' : '';
-            return '<div class="cat-bar-row"><div class="cat-bar-name" style="color:' + color + '">' + icon + ' ' + esc(r.name) + '</div>'
+            return '<div class="cat-bar-row"><div class="cat-bar-name" style="color:' + color + '">' + icon + ' ' + (KIND === 'all' ? (r.income ? '↓ ' : '↑ ') : '') + esc(r.name) + '</div>'
                 + '<div class="cat-bar-track"><div class="cat-bar-fill" style="width:' + width(r.total, max) + '%;background:' + color + '"></div></div>'
                 + '<div class="cat-bar-amount">' + esc(money(r.total)) + '</div><div class="cat-bar-cnt">' + r.count + '</div></div>';
         }).join('') || empty('{% tjs "Bu aralıkta kategori verisi yok." %}');
@@ -541,22 +574,26 @@
         text('rowsNote', d.rows.length < d.all_rows
             ? d.rows.length + ' / ' + d.all_rows + ' {% tjs "kayıt gösteriliyor; toplam bütün kayıtları içerir" %}'
             : d.all_rows + ' {% tjs "kayıt" %}');
-        $id('rptTbody').innerHTML = d.rows.map(function (r) {
+        rows = d.rows;
+        $id('rptTbody').innerHTML = d.rows.map(function (r, i) {
             var pay = !r.kind ? '' : r.kind === 'CASH' ? '<span class="badge badge-light-success">{% tjs "Nakit" %}</span>'
                 : '<span class="badge badge-light-primary">' + (r.kind === 'POS' ? 'POS' : '{% tjs "Banka" %}') + '</span>';
             return '<tr' + (r.reversed ? ' class="opacity-50"' : '') + '><td class="text-nowrap">' + esc(r.date) + '</td><td>' + esc(r.category)
-                + '</td><td>' + esc(r.text || '—') + '</td><td>' + esc(r.account || '—') + '</td><td>' + pay
+                + '</td><td>' + esc(r.note || '—') + '</td><td>' + esc(r.account || '—') + '</td><td>' + pay
                 + '</td><td class="amount">' + esc(money(r.amount)) + '</td><td class="text-muted fs-8">' + esc(r.user)
                 + '</td><td class="text-center">' + (r.reversed ? '<span class="badge badge-light-danger">{% tjs "İptal" %}</span>'
-                    : '<span class="badge badge-light-success">{% tjs "Kayıtlı" %}</span>') + '</td></tr>';
-        }).join('') || '<tr><td colspan="8">' + empty('{% tjs "Bu kriterlerde gider kaydı bulunamadı." %}') + '</td></tr>';
+                    : '<span class="badge badge-light-success">{% tjs "Kayıtlı" %}</span>') + '</td>'
+                + (!OWN ? '' : '<td class="text-nowrap text-end">' + (r.reversed || !r.account_id ? '' :
+                    '<button type="button" class="btn btn-icon btn-sm btn-light me-1" data-edit="' + i + '" title="{% tjs "Düzenle" %}"><i class="fa-solid fa-pen"></i></button>'
+                    + '<button type="button" class="btn btn-icon btn-sm btn-light-danger" data-undo="' + i + '" title="{% tjs "İptal Et" %}"><i class="fa-solid fa-ban"></i></button>') + '</td>') + '</tr>';
+        }).join('') || '<tr><td colspan="9">' + empty('{% tjs "Bu kriterlerde kayıt bulunamadı." %}') + '</td></tr>';
     }
     function fail(message) {
         if (window.Swal) Swal.fire({icon: 'error', title: '{% tjs "Hata" %}', text: message}); else alert(message);
     }
-    var turn = 0;
+    var turn = 0, rows = [];
     function load() {
-        var p = new URLSearchParams({store: STORE, start: from.value, end: to.value}), mine = ++turn;
+        var p = new URLSearchParams({store: STORE, kind: KIND, start: from.value, end: to.value}), mine = ++turn;
         [['filterCategory', 'category'], ['filterAccount', 'account'], ['filterUser', 'user']].forEach(function (f) {
             if ($id(f[0]).value) p.set(f[1], $id(f[0]).value);
         });
@@ -569,6 +606,44 @@
             })
             .catch(function () { if (mine === turn) fail('{% tjs "Sunucuyla iletişim kurulamadı." %}'); });
     }
+    {% if own %}
+    var ACTIONS = {
+        true: {edit: "{% url 'bank-management:income_edit' %}", undo: "{% url 'bank-management:income_reverse' %}"},
+        false: {edit: "{% url 'bank-management:expense_edit' %}", undo: "{% url 'bank-management:expense_reverse' %}"}
+    };
+    function send(url, values) {
+        fetch(url, {method: 'POST', body: new URLSearchParams(values), headers: {'X-CSRFToken': '{{ csrf_token }}'}})
+            .then(function (r) { return r.json(); })
+            .then(function (d) {
+                if (!d.result) return fail(d.msg || '{% tjs "İşlem başarısız." %}');
+                Swal.fire({toast: true, position: 'top-end', icon: 'success', title: d.msg, showConfirmButton: false, timer: 2500});
+                load();
+            })
+            .catch(function () { fail('{% tjs "Sunucuyla iletişim kurulamadı." %}'); });
+    }
+    $id('rptTbody').addEventListener('click', function (e) {
+        var b = e.target.closest('[data-edit], [data-undo]');
+        if (!b) return;
+        var row = rows[b.dataset.edit || b.dataset.undo], url = ACTIONS[row.income];
+        if (b.dataset.undo) {
+            Swal.fire({icon: 'warning', title: '{% tjs "Kayıt iptal edilsin mi?" %}', text: row.category + ' · ' + money(row.amount),
+                showCancelButton: true, confirmButtonColor: '#d33', confirmButtonText: '{% tjs "İptal Et" %}', cancelButtonText: '{% tjs "Vazgeç" %}'})
+                .then(function (a) { if (a.isConfirmed) send(url.undo, {entry_id: row.id}); });
+            return;
+        }
+        $id('editId').value = row.id; $id('editAmount').value = row.raw; $id('editNote').value = row.note;
+        $id('editAccount').value = row.account_id;
+        $id('editCategory').querySelectorAll('[data-kind]').forEach(function (o) { o.hidden = o.disabled = (o.dataset.kind === 'INCOME') !== row.income; });
+        $id('editCategory').value = row.category_id || '';
+        $id('editForm').dataset.url = url.edit;
+        bootstrap.Modal.getOrCreateInstance($id('editModal')).show();
+    });
+    $id('editForm').addEventListener('submit', function (e) {
+        e.preventDefault();
+        bootstrap.Modal.getOrCreateInstance($id('editModal')).hide();
+        send(this.dataset.url, new FormData(this));
+    });
+    {% endif %}
     presets.addEventListener('click', function (e) {
         var b = e.target.closest('[data-preset]');
         if (b && preset(b.dataset.preset)) load();
@@ -581,7 +656,7 @@
         $id('filterReversed').checked = false;
         preset('this_month'); load();
     });
-    if ($id('rptStore')) $id('rptStore').addEventListener('change', function () { location.search = '?store=' + encodeURIComponent(this.value); });
+    if ($id('rptStore')) $id('rptStore').addEventListener('change', function () { location.search = '?kind=' + KIND + '&store=' + encodeURIComponent(this.value); });
     preset('this_month'); load();
 })();
 </script>

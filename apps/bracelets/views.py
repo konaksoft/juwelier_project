@@ -565,7 +565,7 @@ def bracelet_add(request):
     _stock_ref_type = 'bracelet_add'
 
     # B-Faz 2 — Her giriş için BENZERSİZ process_no
-    bp_process_no = generate_process_no()
+    bp_process_no = generate_process_no(store)
 
     # HAVUZ ARAMA: SADECE isim
     existing_pool = find_bracelet_pool_by_name(

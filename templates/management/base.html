@@ -42,7 +42,7 @@
     <!-- Tasarım sistemi katmanları (Türk versiyonundan, yalnız kp-* sınıfları ve :root değişkenleri) -->
     <link href="{% static 'management/css/colors.css' %}?v=20261211a" rel="stylesheet" type="text/css"/>
     <link href="{% static 'management/css/tokens.css' %}?v=20261211a" rel="stylesheet" type="text/css"/>
-    <link href="{% static 'management/css/components.css' %}?v=20261214b" rel="stylesheet" type="text/css"/>
+    <link href="{% static 'management/css/components.css' %}?v=20261231a" rel="stylesheet" type="text/css"/>
     <style>
         .notification-pulse {
             animation: pulse-animation 2s infinite;
@@ -907,6 +907,11 @@
             [data-bs-theme="light"] .kp-topbar-icon-btn.kp-ico-pos i { color: #3E6FE0; }
             [data-bs-theme="light"] .kp-topbar-icon-btn.kp-ico-pos-on i { color: #E0394A; }
         }
+        /* Telefonda üst çubuğa hepsi sığmaz: POS bağlantısı yalnız masaüstü tarayıcıda çalışır,
+           İşlem Özetleri ve Canlı Piyasa menüden de açılır. */
+        @media (max-width: 575.98px) {
+            .app-navbar-item:has(> .kp-ico-pos, > .kp-ico-pos-on, > .kp-ico-summary, > .kp-ico-market) { display: none !important; }
+        }
         .kp-topbar-avatar-fallback { object-fit: cover; }
     </style>
     {% include 'management/partials/escape_js.html' %}
@@ -997,6 +1002,19 @@
                     </div>
                     <!-- Fatura Portalı linki kaldırıldı — invoices app Juwelier Plus'ta yok -->
                     <div class="app-navbar-item d-none d-sm-flex me-2">{% include 'management/_partials/kp_lang_switch.html' %}</div>
+                    {% switchable_stores request.user as kp_stores %}
+                    {% if kp_stores|length > 1 %}
+                    <div class="app-navbar-item d-flex me-2"><div class="position-relative">
+                        <button type="button" class="btn btn-light btn-sm d-flex align-items-center gap-2" title="{% trans "Şube değiştir" %}" aria-haspopup="true"
+                                data-kt-menu-trigger="click" data-kt-menu-attach="parent" data-kt-menu-placement="bottom-end">
+                            <i class="fa-solid fa-store"></i><span class="d-none d-md-inline text-truncate" style="max-width: 9rem;">{{ request.user.store.title }}</span><i class="fa-solid fa-chevron-down fs-8"></i>
+                        </button>
+                        <div class="menu menu-sub menu-sub-dropdown menu-column menu-rounded menu-gray-800 menu-state-bg menu-state-color fw-semibold py-3 fs-7 w-250px kp-reports-dropdown" data-kt-menu="true" style="max-height: calc(100vh - 90px); overflow-y: auto;">
+                            {% for store in kp_stores %}<div class="menu-item px-3"><a href="#" class="menu-link px-3{% if store.pk == request.user.store_id %} active{% endif %}" data-kp-store="{{ store.pk }}">
+                                <span class="menu-title">{{ store.title }}</span>{% if store.pk == request.user.store_id %}<i class="fa-solid fa-check"></i>{% endif %}</a></div>{% endfor %}
+                        </div>
+                    </div></div>
+                    {% endif %}
                     {% if request.user|menu_allowed:'ABC1002D' %}
                     {% report_menu request.user as kp_report_pages %}
                     <div class="app-navbar-item d-flex me-2">
@@ -1045,6 +1063,7 @@
                             <i class="fa-solid fa-plug"></i>
                         </button>
                     </div>
+                    {% include 'management/_partials/topbar_tools.html' %}
 
                     <div class="app-navbar-item ms-2 ms-lg-6" id="kt_header_user_menu_toggle"
                          style="margin-right: 10px;">
@@ -1259,6 +1278,25 @@
             </script>
 
             {% block body %}{% endblock body %}
+
+            <script>
+                // Şube değiştirme. Diğer sekmeler de yenilenir; eski şubenin açık formu yeni şubeye kaydedilmesin.
+                document.addEventListener('click', function (event) {
+                    var target = event.target.closest('[data-kp-store]');
+                    if (!target) return;
+                    event.preventDefault();
+                    fetch('{% url 'stores:branch-switch' %}', {
+                        method: 'POST', headers: {'X-CSRFToken': '{{ csrf_token }}', 'X-Requested-With': 'XMLHttpRequest'},
+                        body: new URLSearchParams({store: target.dataset.kpStore})
+                    }).then(function (response) {
+                        if (!response.ok) { location.reload(); return; }
+                        try { localStorage.setItem('kpStore', target.dataset.kpStore + ':' + Date.now()); } catch (error) {}
+                        // Açık sayfa eski şubenin kaydı olabilir; yeni şubede ana sayfadan başlanır
+                        location.assign('{% if request.user|menu_allowed:'ABC1002D' %}{% url 'dashboard:index' %}{% else %}{% url 'accounts:profile' %}{% endif %}');
+                    });
+                });
+                window.addEventListener('storage', function (event) { if (event.key === 'kpStore') location.reload(); });
+            </script>
 
             <nav class="kp-mobile-bottom-nav">
                 {% if request.user.is_superuser %}
@@ -2372,8 +2410,12 @@
             ],
 
             cari: [
+                {icon: 'fa-tv', text: '{% tjs "Canlı Piyasa" %}', url: "{% url 'live_board:index' %}"},
                 {% if request.user|menu_allowed:'ABC1002D' %}
                     {icon: 'fa-chart-simple', text: '{% tjs "Raporlar" %}', url: "{% url 'reports:center' %}"},
+                {% endif %}
+                {% if request.user|menu_allowed:'ABC1002D' and request.user|menu_allowed:'ABC1017D' %}
+                    {icon: 'fa-scale-unbalanced', text: '{% tjs "Gelir-Gider" %}', url: "{% url 'reports:expenses' %}?kind=all"},
                 {% endif %}
                 {% if request.user|menu_allowed:'ABC1010D' %}
                     {icon: 'fa-list-check', text: '{% tjs "Özetler" %}', url: "{% url 'process:index' %}"},
@@ -2722,6 +2764,7 @@
 
 {% block footer %}
 {% endblock footer %}
+{% include 'management/_partials/topbar_tools_body.html' %}
 
 {# FAZ 40 — Global İşlem Röntgen Modalı (her sayfada erişilebilir) #}
 {% if request.user.is_authenticated %}

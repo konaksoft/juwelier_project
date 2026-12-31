@@ -24,7 +24,7 @@ from django.utils.translation import gettext_lazy as _lazy
 @role_required('WORKSHOPS_WORKSHOPS_VIEW')
 def workshops_view(request):
     context = {
-        'title': 'Atolyeler',
+        'title': 'Atölyeler',
     }
     return render(request, 'management/workshops/index.html', context)
 
@@ -155,7 +155,7 @@ def workshop_detail(request, record_id):
     workshop = get_object_or_404(Workshops, id=record_id, store=request.user.store)
 
     context = {
-        'title': 'Atolyeler',
+        'title': 'Atölyeler',
         'record': workshop,
 
     }

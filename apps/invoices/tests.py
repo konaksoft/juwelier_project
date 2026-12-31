@@ -5,12 +5,14 @@ from datetime import timedelta
 from decimal import Decimal as D
 
 from django.core.exceptions import ValidationError
+from django.core.files.uploadedfile import SimpleUploadedFile
 from django.db import connection
 from django.test.utils import CaptureQueriesContext
 from django.urls import reverse
 from django.utils import timezone
 from lxml import etree
 from openpyxl import load_workbook
+from PIL import Image
 from pypdf import PdfReader
 
 from apps.accounts.models import UserStoreAccess
@@ -28,7 +30,7 @@ from apps.stores.testing import TwoStoreTestCase
 BUYER = {'buyer_name': 'Erika Muster', 'buyer_street': 'Weg 1', 'buyer_postal_code': '50667', 'buyer_city': 'Köln'}
 
 
-class InvoiceTests(TwoStoreTestCase):
+class InvoiceBase(TwoStoreTestCase):
     permission_codes = ('PROCESS_GET_ALL',)
 
     def setUp(self):
@@ -70,6 +72,8 @@ class InvoiceTests(TwoStoreTestCase):
     def xml(self, invoice, path):
         return [n.text for n in etree.fromstring(invoice.xml.encode()).iterfind(f'.//{path}', NS)]
 
+
+class InvoiceTests(InvoiceBase):
     def test_exempt_coin_is_suggested_as_investment_gold(self):
         row = self.sale(amount='500', vat='0')
         product = row.product
@@ -306,6 +310,40 @@ class InvoiceTests(TwoStoreTestCase):
         printed = PdfReader(io.BytesIO(self.client.post(url, {'ids': ids, 'mode': 'print'}).content))
         self.assertEqual(len(printed.pages), 2)
 
+    def test_correction_returns_part_of_an_issued_invoice(self):
+        invoice = services.issue(self.free([(3, '33.35', 'STANDARD'), (1, '500', 'MARGIN')], paid_amount=D('100')).pk,
+                                 self.store_a)
+        url = reverse('invoices:correct', args=[invoice.pk])
+        page = reverse('invoices:detail', args=[invoice.pk])
+        menu = self.user.role.roledetail_set.filter(permission__code=MENU_STORE)
+        menu.update(status=False)
+        self.assertNotContains(self.client.get(page), 'invReturnModal')
+        self.client.post(url, {'quantity_1': '1', 'reason': 'Rückgabe'})
+        self.assertFalse(invoice.corrections.exists())  # mağaza yönetimi yetkisi yok
+        menu.update(status=True)
+        self.assertContains(self.client.get(page), 'invReturnModal')
+        for data in ({'quantity_1': '4', 'reason': 'x'}, {'quantity_1': '-1', 'reason': 'x'}, {'reason': 'x'},
+                     {'quantity_1': '1', 'reason': ' '}):
+            self.client.post(url, data)
+        self.assertFalse(invoice.corrections.exists())
+        self.client.post(url, {'quantity_1': '1', 'reason': 'Rückgabe'})
+        first = invoice.corrections.get()
+        self.assertEqual((first.total, first.note, first.number), (D('-33.35'), 'Rückgabe', f'RE-{self.year}-00002'))
+        self.assertEqual(self.xml(first, 'ram:IssuerAssignedID'), [invoice.number])
+        text = PdfReader(io.BytesIO(bytes(first.pdf))).pages[0].extract_text()
+        self.assertIn('Rechnungskorrektur', text)
+        self.assertIn(invoice.number, text)
+        with self.assertRaises(ValidationError):
+            services.cancel(invoice.pk, self.store_a, self.user)
+        services.correct(invoice.pk, self.store_a, self.user, {1: D('2'), 2: D('1')}, 'Rest')
+        with self.assertRaises(ValidationError):
+            services.correct(invoice.pk, self.store_a, self.user, {1: D('1')}, 'x')
+        invoice = Invoice.objects.get(pk=invoice.pk)
+        self.assertEqual((invoice.status, invoice.open_amount), ('ISSUED', 0))
+        self.assertEqual(sum(c.total for c in invoice.corrections.all()), -invoice.total)
+        self.assertContains(self.client.get(page), first.number)
+        self.assertEqual(self.client.get(reverse('invoices:index'), {'tab': 'issued'}).status_code, 200)
+
     def test_exports_follow_the_filter_and_net_off_cancellations(self):
         for name in ('Anna', 'Berta'):
             invoice = self.free([('2', '100', 'STANDARD')], buyer_name=name)
@@ -431,3 +469,59 @@ class InvoiceTests(TwoStoreTestCase):
         ok, _ = service.restore_backup(backup.pk, self.admin)
         self.assertFalse(ok)
         self.assertTrue(Invoice.objects.filter(pk=later.pk).exists())
+
+
+class DesignTests(InvoiceBase):
+    """Logo, renk ve yazılar yalnız bundan sonra kesilecek faturayı değiştirir."""
+    def form(self, **extra):
+        config = InvoiceSettings.objects.get(store=self.store_a)
+        return {**{name: getattr(config, name) or '' for name in (
+            'legal_name', 'street', 'postal_code', 'city', 'tax_number', 'vat_id', 'register_info', 'contact_name',
+            'phone', 'email', 'bank_name', 'iban', 'bic', 'number_prefix', 'first_number', 'payment_days', 'logo_side',
+            'accent_color', 'intro_text', 'closing_text')}, 'show_name': 'on', **extra}
+
+    def picture(self, mode='RGBA'):
+        output = io.BytesIO()
+        Image.new(mode, (1400, 300), (200, 30, 30, 90)[:len(mode)]).save(output, 'PNG')
+        return SimpleUploadedFile('logo.png', output.getvalue(), 'image/png')
+
+    def save(self, **extra):
+        return self.client.post(reverse('invoices:settings'), self.form(**extra))
+
+    def test_design_reaches_new_invoices_only(self):
+        self.sale()
+        old = services.issue(self.draft().pk, self.store_a)
+        before = bytes(old.pdf)
+        self.assertEqual(self.save(logo_file=self.picture(), accent_color='#AA2200', intro_text='Guten Tag',
+                                   closing_text='Vielen Dank').status_code, 302)
+        config = InvoiceSettings.objects.get(store=self.store_a)
+        with Image.open(io.BytesIO(bytes(config.logo))) as logo:
+            self.assertEqual((logo.mode, logo.width), ('RGB', 900))
+        self.sale(no='P2')
+        draft = services.draft_from_sale(self.store_a, 'P2', self.user)
+        Invoice.objects.filter(pk=draft.pk).update(**BUYER)
+        draft.refresh_from_db()
+        new = services.issue(draft.pk, self.store_a)
+        page = PdfReader(io.BytesIO(bytes(new.pdf))).pages[0]
+        text = page.extract_text()
+        self.assertIn('Guten Tag', text)
+        self.assertIn('Vielen Dank', text)
+        self.assertEqual(len(page.images), 1)
+        # PDF/A: saydamlık maskesi olmamalı
+        self.assertNotIn(b'/SMask', bytes(new.pdf))
+        old.refresh_from_db()
+        self.assertEqual(bytes(old.pdf), before)
+        self.assertEqual(self.save(remove_logo='on').status_code, 302)
+        self.assertIsNone(InvoiceSettings.objects.get(store=self.store_a).logo)
+
+    def test_sample_uses_unsaved_values_and_writes_nothing(self):
+        response = self.client.post(reverse('invoices:settings-sample'), self.form(intro_text='Probe', logo_file=self.picture('RGB')))
+        self.assertEqual(response['Content-Type'], 'application/pdf')
+        self.assertIn('Probe', PdfReader(io.BytesIO(response.content)).pages[0].extract_text())
+        self.assertFalse(Invoice.objects.exists())
+        self.assertIsNone(InvoiceSettings.objects.get(store=self.store_a).logo)
+
+    def test_bad_files_and_colors_are_refused(self):
+        self.assertEqual(self.save(logo_file=SimpleUploadedFile('x.png', b'<svg/>', 'image/png')).status_code, 200)
+        self.assertEqual(self.save(accent_color='red').status_code, 200)
+        self.assertIsNone(InvoiceSettings.objects.get(store=self.store_a).logo)

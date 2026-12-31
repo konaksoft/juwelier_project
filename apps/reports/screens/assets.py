@@ -423,7 +423,8 @@ def index(request):
     data = {'stores': stores_of(request.user), 'shown': store, 'now': timezone.localtime()}
     if store is not None:
         data.update(screen_data(StorePosition(store, request.user)))
-    return render(request, 'management/reports/assets.html', data)
+    page = '_assets_panel' if request.GET.get('panel') else 'assets'
+    return render(request, f'management/reports/{page}.html', data)
 
 
 @page_required('assets')

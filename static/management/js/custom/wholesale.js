@@ -730,7 +730,7 @@
         $id('hsdcReason').value = '';
         return modal('hsDebtCancelModal').show();
     }
-    const paper = (frame, id) => fetch(receiptUrl(cfg.urls.print, id), {credentials: 'same-origin'}).then(r => r.text()).then(page => {
+    const paper = (frame, id) => (frame.dataset.id = id) && fetch(receiptUrl(cfg.urls.print, id), {credentials: 'same-origin'}).then(r => r.text()).then(page => {
         const doc = frame.contentWindow.document;
         doc.open();
         doc.write(page.replace('</head>', '<style>.noprint,.no-print{display:none!important}body{padding:6px 2px}</style></head>'));
@@ -744,6 +744,8 @@
     };
     const tone = value => (value < 0 ? 'wtd-tone-debt' : value > 0 ? 'wtd-tone-credit' : 'wtd-tone-idle');
     const boundText = l => (l.bound ? `${_('Karşılığı')}: ${text(l.bound.amount, l.bound.currency)} (${_('kur')} ${fmt(l.bound.rate)})` : '');
+    /** Verdiğimiz malın kârı; yetki yoksa ya da maliyet bilinmiyorsa boş. */
+    const profitText = l => (l.profit ? `${l.profit.estimate ? _('Tahmini kâr') : _('Kâr')}: ${text(l.profit.amount, l.profit.unit)}` : '');
     const stockSign = l => (l.out ? '−' : '+');
     function detailTab(invoice) {
         [['wtdTabReceipt', 'wtdPaneReceipt', !invoice], ['wtdTabInvoice', 'wtdPaneInvoice', invoice]].forEach(([tab, pane, active]) => {
@@ -789,7 +791,7 @@
         const goods = r.lines.filter(l => !l.cash), table = (heads, rows) => `<div class="wtd-scroll"><table class="wtd-tbl"><thead><tr>${heads.map(([t, c]) => `<th class="${c}">${esc(t)}</th>`).join('')}</tr></thead><tbody>${rows}</tbody></table></div>`;
         const half = (list, out) => (list.length ? table([[_('Ürün'), ''], [_('Milyem'), 'r'], [_('Miktar'), 'r'], [_('Birim'), ''], [_('Birim Fiyat'), 'r'], [_('Toplam'), 'r']], list.map(l => {
             const [quantity, unit] = quantityOf(l), size = isPiece(l) ? l.piece : Number(l.gram);
-            return `<tr><td>${esc(l.name)}${[l.barcode, l.note, boundText(l), l.canceled ? _('İptal') : ''].filter(Boolean).map(t => `<div style="opacity:.7;font-size:.85em">${esc(t)}</div>`).join('')}</td><td class="r">${Number(l.mileage) ? fmt(l.mileage) : '—'}</td>
+            return `<tr><td>${esc(l.name)}${[l.barcode, l.note, boundText(l), profitText(l), l.canceled ? _('İptal') : ''].filter(Boolean).map(t => `<div style="opacity:.7;font-size:.85em">${esc(t)}</div>`).join('')}</td><td class="r">${Number(l.mileage) ? fmt(l.mileage) : '—'}</td>
                 <td class="r">${esc(quantity)}</td><td>${esc(unit)}</td><td class="r">${size ? fmt(Math.abs(l.effect) / size, l.effect_unit) : '—'}</td><td class="r strong ${out ? 'wtd-tone-credit' : 'wtd-tone-debt'}">${esc(text(Math.abs(l.effect), l.effect_unit))}</td></tr>`;
         }).join('')) + `<div class="wtd-tfoot ${out ? 'is-give' : 'is-recv'}"><span class="lbl">${out ? e_('Toplam Verilen') : e_('Toplam Alınan')}</span><span class="val">${esc(listText(total(list, l => [l.effect_unit, Math.abs(l.effect)])))}</span></div>`
             : `<div class="wtd-empty">${out ? e_('Bu işlemde verdiğimiz kalem yok.') : e_('Bu işlemde aldığımız kalem yok.')}</div>`);
@@ -848,6 +850,7 @@
         on('wtdTabReceipt', 'click', () => detailTab(false));
         on('wtdTabInvoice', 'click', () => detailTab(true));
         on('wtdBtnPrint', 'click', () => printFrame('wtdPaper'));
+        on('wtdBtnPrint80', 'click', () => window.open(`${receiptUrl(cfg.urls.print, $id('wtdPaper').dataset.id)}?w=80`, '_blank', 'noopener'));
         on('wstrBtnPrint', 'click', () => printFrame('wstrPaper'));
         on('wstrBtnWa', 'click', () => window.open(S.result.whatsapp, '_blank', 'noopener'));
         const again = async r => {
@@ -1462,7 +1465,7 @@
             return `<li class="ws-frow-group-title ${give ? 'is-give' : 'is-recv'}"><span>${icon(give ? 'fa-circle-arrow-up' : 'fa-circle-arrow-down')} ${give ? e_('VERDİĞİMİZ') : e_('ALDIĞIMIZ')}</span><span class="count">${esc(count(list.length))}</span></li>`
                 + list.map((l, i) => {
                     const [quantity, unit] = quantityOf(l), size = l.cash ? 0 : isPiece(l) ? l.piece : Number(l.gram);
-                    const sub = [l.cash ? l.label : '', l.type === 'SUPPLIER_RETURN' ? _('Tedarikçiye İade') : '', !l.cash && Number(l.mileage) ? `${_('Milyem')}: ${fmt(l.mileage)}` : '', Number(l.labor_hs) ? `${_('İşçilik')}: ${fmt(l.labor_hs, 'HS')}` : '', l.barcode, l.note].filter(Boolean).join(' · ');
+                    const sub = [l.cash ? l.label : '', l.type === 'SUPPLIER_RETURN' ? _('Tedarikçiye İade') : '', !l.cash && Number(l.mileage) ? `${_('Milyem')}: ${fmt(l.mileage)}` : '', Number(l.labor_hs) ? `${_('İşçilik')}: ${fmt(l.labor_hs, 'HS')}` : '', l.barcode, l.note, profitText(l)].filter(Boolean).join(' · ');
                     return `<li class="ws-frow ${give ? 'ws-frow-give' : 'ws-frow-recv'}" data-row-id="${l.id}"><span class="frow-cell frow-idx">${i + 1}</span><span class="frow-cell frow-name">${esc(l.name)}${sub ? `<span class="frow-sub">${esc(sub)}</span>` : ''}
                         ${l.bound ? `<span class="frow-sub" style="color:#7c3aed;font-weight:600;">${icon('fa-link')} ${esc(boundText(l))}</span>` : ''}</span><span class="frow-cell frow-num">${esc(quantity)} ${esc(unit)}</span>
                         <span class="frow-cell frow-num">${size ? fmt(Math.abs(l.effect) / size, l.effect_unit) : l.cash && Number(l.rate) && l.effect_unit !== l.cash_currency ? fmt(l.rate) : '—'}</span><span class="frow-cell frow-num frow-total">${esc(text(Math.abs(l.effect), l.effect_unit))}</span>

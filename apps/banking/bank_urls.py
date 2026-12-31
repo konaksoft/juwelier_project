@@ -3,6 +3,7 @@ from django.urls import path
 from apps.banking.bank_views import *
 # FAZ 61: Hızlı Gider Modülü endpoint'leri (yeni ayrı modül)
 from apps.banking import expense_views
+from apps.banking.cash_board import cash_board
 from apps.roles.decorators import MENU_CASH, menu_required
 
 # Kasa ekranları ve işlemleri, rolünde "Kasa Yönetimi" menüsü açık olanlara
@@ -14,6 +15,7 @@ urlpatterns = [
     # Ana liste
     path('', cash(bank_management_index), name='index'),
     path('get-all', cash(bank_management_get_all), name='get_all'),
+    path('board', cash(cash_board), name='board'),
 
     # Konsolide rapor (tum kasalarin genel durumu)
     path('consolidated', cash(bank_consolidated_report), name='consolidated'),
@@ -66,6 +68,21 @@ urlpatterns = [
 
     # İptal (REVERSAL)
     path('expense/reverse', cash(expense_views.expense_reverse), name='expense_reverse'),
+    path('expense/edit', cash(expense_views.expense_edit), name='expense_edit'),
+
+    # İşletme geliri: giderin aynası, aynı görünümler
+    path('income/quick/', cash(expense_views.expense_quick_index), {'income': True}, name='income_quick'),
+    path('income/categories/', cash(expense_views.expense_categories_index), {'income': True}, name='income_categories'),
+    path('income/bulk-save', cash(expense_views.expense_bulk_save), {'income': True}, name='income_bulk_save'),
+    path('income/categories/list', cash(expense_views.expense_categories_list), {'income': True}, name='income_categories_list'),
+    path('income/categories/options', cash(expense_views.expense_categories_options), {'income': True}, name='income_categories_options'),
+    path('income/categories/save', cash(expense_views.expense_categories_save), {'income': True}, name='income_categories_save'),
+    path('income/categories/toggle', cash(expense_views.expense_categories_toggle), {'income': True}, name='income_categories_toggle'),
+    path('income/categories/delete', cash(expense_views.expense_categories_delete), {'income': True}, name='income_categories_delete'),
+    path('income/reverse', cash(expense_views.expense_reverse), {'income': True}, name='income_reverse'),
+    path('income/edit', cash(expense_views.expense_edit), {'income': True}, name='income_edit'),
+    path('income/today-kpi', cash(expense_views.expense_today_kpi), {'income': True}, name='income_today_kpi'),
+
 
     # FAZ 65: Hızlı giriş üst KPI (today + month + top_category)
     path('expense/today-kpi', cash(expense_views.expense_today_kpi), name='expense_today_kpi'),

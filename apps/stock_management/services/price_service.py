@@ -115,8 +115,10 @@ class PriceService:
         cls,
         metal_type: str,
         provider_name: Optional[str] = None,
+        store=None,
     ) -> dict:
         """
+        Mağaza verilirse has altına onun marjı ya da elle girdiği kur uygulanır.
         _get_price_raw + Almanya için Kitco yedeği: GOLD_24K için sağlayıcı
         fiyatı yoksa KitcoPriceCache'ten mağaza para biriminde gram fiyatı.
         """
@@ -132,6 +134,10 @@ class PriceService:
                                  spread_eur=sell - buy, provider='kitco', source='kitco')
             except Exception as exc:
                 logger.warning(f"Kitco has fiyat yedegi basarisiz: {exc}")
+        if metal_type == 'GOLD_24K' and store is not None:
+            from apps.stores.gold_rate import store_gold_rate
+            buy, sell = store_gold_rate(store, price.get('buy_tl'), price.get('sell_tl'))
+            price = dict(price, buy_tl=buy, sell_tl=sell, spread_eur=sell - buy)
         return price
 
     @classmethod

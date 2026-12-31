@@ -1,0 +1,77 @@
+{% load i18n kp_i18n %}
+<!doctype html>
+{% get_current_language as KP_LC %}<html lang="{{ KP_LC }}">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="robots" content="noindex,nofollow">
+    <title>{% trans "Transfer Fişi" %} {{ transfer.transfer_no|default:"" }}</title>
+    <style>
+        * { box-sizing: border-box; }
+        body { margin: 0; background: #eef1f5; color: #1e293b; font: 12px/1.5 system-ui, 'Segoe UI', sans-serif; }
+        .slip { max-width: 900px; margin: 16px auto; background: #fff; border-radius: 12px; padding: 28px; }
+        header { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 16px; border-bottom: 2px solid #1e293b; padding-bottom: 12px; margin-bottom: 16px; }
+        h1 { font-size: 19px; margin: 0; }
+        h2 { font-size: 13px; margin: 20px 0 6px; }
+        .muted { color: #64748b; }
+        .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 16px; }
+        .grid h2 { margin-top: 0; }
+        .scroll { overflow-x: auto; }
+        table { width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums; }
+        tr { break-inside: avoid; }
+        th, td { text-align: left; padding: 6px 4px; border-bottom: 1px solid #e2e8f0; vertical-align: top; }
+        th { color: #64748b; font-weight: 600; }
+        .n { text-align: right; white-space: nowrap; }
+        .signs { display: grid; grid-template-columns: 1fr 1fr; gap: 48px; margin-top: 64px; }
+        .signs div { border-top: 1px solid #1e293b; padding-top: 6px; text-align: center; }
+        button { font: inherit; font-size: 13px; padding: 8px 16px; border-radius: 8px; border: 0; background: #1e293b; color: #fff; cursor: pointer; }
+        .bar { text-align: center; margin-top: 16px; }
+        @page { size: A4; margin: 12mm; }
+        @media print { body { background: #fff; } .slip { margin: 0; padding: 0; max-width: none; } .bar { display: none; } .scroll { overflow: visible; } }
+    </style>
+</head>
+<body>
+<div class="bar"><button type="button" onclick="window.print()">{% trans "Yazdır" %}</button></div>
+<main class="slip">
+    <header>
+        <div><h1>{% trans "Transfer Fişi" %}</h1><span class="muted">{% trans "Bu belge fatura değildir; şubeler arası aktarımı gösterir." %}</span></div>
+        <div class="n"><b>{{ transfer.transfer_no|default:"-" }}</b><br>{{ transfer.get_status_display }}</div>
+    </header>
+    <div class="grid">
+        <div><h2>{% trans "Gönderen Şube" %}</h2>
+            <b>{{ transfer.source_store.title|default:transfer.source_store.store_id }}</b>{% if transfer.source_store.branch_code %} ({{ transfer.source_store.branch_code }}){% endif %}<br>
+            {% trans "Başlatan" %}: {{ transfer.initiated_by.username|default:"-" }}<br>
+            {% trans "Yola Çıkaran" %}: {{ transfer.dispatched_by.username|default:"-" }}</div>
+        <div><h2>{% trans "Alan Şube" %}</h2>
+            <b>{{ transfer.destination_store.title|default:transfer.destination_store.store_id }}</b>{% if transfer.destination_store.branch_code %} ({{ transfer.destination_store.branch_code }}){% endif %}<br>
+            {% if transfer.rejected_by %}{% trans "Reddeden" %}: {{ transfer.rejected_by.username }}{% else %}{% trans "Kabul Eden" %}: {{ transfer.accepted_by.username|default:"-" }}{% endif %}</div>
+        <div><h2>{% trans "Tarih" %}</h2>
+            {% trans "Oluşturma" %}: {{ transfer.initiated_at|date:"d.m.Y H:i"|default:"-" }}<br>
+            {% trans "Yola Çıkış" %}: {{ transfer.dispatched_at|date:"d.m.Y H:i"|default:"-" }}<br>
+            {% trans "Tamamlandı" %}: {{ transfer.completed_at|date:"d.m.Y H:i"|default:"-" }}
+            {% if transfer.expected_arrival_date %}<br>{% trans "Tahmini Varış Tarihi" %}: {{ transfer.expected_arrival_date|date:"d.m.Y" }}{% endif %}</div>
+    </div>
+    {% if cash_items %}
+    <h2>{% trans "Nakit Kalemleri" %}</h2>
+    <div class="scroll"><table>
+        <thead><tr><th class="n">{% trans "Tutar" %}</th><th class="n">{% trans "Euro Karşılığı" %}</th><th>{% trans "Kaynak Kasa" %}</th><th>{% trans "Hedef Kasa" %}</th><th>{% trans "Durum" %}</th></tr></thead>
+        <tbody>{% for i in cash_items %}
+            <tr><td class="n">{{ i.amount|floatformat:"2g" }} {{ i.currency }}</td><td class="n">{{ i.amount_eur_equivalent|floatformat:"2g" }} €</td><td>{{ i.source_bank_account.name|default:"-" }}</td><td>{{ i.destination_bank_account.name|default:"-" }}</td>
+            <td>{{ i.get_item_status_display }}{% if i.rejection_reason %}<br><span class="muted">{{ i.rejection_reason }}</span>{% endif %}</td></tr>{% endfor %}</tbody>
+    </table></div>
+    {% endif %}
+    {% if stock_items %}
+    <h2>{% trans "Stok Kalemleri" %}</h2>
+    <div class="scroll"><table>
+        <thead><tr><th>{% trans "Ürün" %}</th><th>{% trans "Barkod" %}</th><th class="n">{% trans "Adet" %}</th><th class="n">{% trans "Gram" %}</th><th>{% trans "Durum" %}</th></tr></thead>
+        <tbody>{% for i in stock_items %}
+            <tr><td>{{ i.product.name|default:"-" }}</td><td>{{ i.product.barcode|default:"-" }}</td><td class="n">{{ i.quantity_pieces }}</td><td class="n">{{ i.quantity_gram|floatformat:"3g" }}</td>
+            <td>{{ i.get_item_status_display }}{% if i.rejection_reason %}<br><span class="muted">{{ i.rejection_reason }}</span>{% endif %}</td></tr>{% endfor %}</tbody>
+    </table></div>
+    {% endif %}
+    {% if transfer.notes_sender %}<h2>{% trans "Gönderen Notu" %}</h2>{{ transfer.notes_sender }}{% endif %}
+    {% if transfer.notes_receiver %}<h2>{% trans "Alan Şube Notu" %}</h2>{{ transfer.notes_receiver }}{% endif %}
+    <div class="signs"><div>{% trans "Teslim Eden" %}</div><div>{% trans "Teslim Alan" %}</div></div>
+</main>
+</body>
+</html>

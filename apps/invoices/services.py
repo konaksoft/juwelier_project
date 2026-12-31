@@ -24,6 +24,13 @@ VAT_PERCENT = (settings.VAT_RATE * 100).normalize()
 PAYMENT_METHODS = {'CASH': 'CASH', 'CREDIT_CARD': 'CARD', 'TRANSFER': 'TRANSFER'}
 
 
+def valid_iban(iban):
+    """Boşluksuz, büyük harfli IBAN'ın uzunluğu ve kontrol sayısı doğru mu?"""
+    if not 15 <= len(iban) <= 34 or not (iban.isascii() and iban.isalnum()):
+        return False
+    return int(''.join(str(int(char, 36)) for char in iban[4:] + iban[:4])) % 97 == 1
+
+
 def get_settings(store):
     """Mağazanın fatura bilgileri; ilk açılışta mağaza ve firma kaydından doldurulur."""
     found = InvoiceSettings.objects.filter(store=store).first()
@@ -83,7 +90,8 @@ def suggest_treatment(process, small_business):
 def customer_buyer(customer):
     return {
         'customer': customer, 'buyer_name': str(customer).strip()[:255],
-        'buyer_street': (customer.address or '')[:255],
+        'buyer_is_business': customer.customer_type == customer.CustomerType.COMPANY, 'buyer_vat_id': customer.vat_id,
+        'buyer_street': (customer.address or '')[:255], 'buyer_postal_code': customer.postal_code,
         'buyer_city': customer.city.name if customer.city else '', 'buyer_email': customer.email or ''}
 
 
@@ -274,18 +282,23 @@ def _mark_sale(invoice, number):
     Process.objects.filter(pk__in=ids, store=invoice.store).update(invoice_no=number)
 
 
+# İptal ve iade faturasının asıl faturadan aynen aldığı alanlar
+COPIED = ('process_no', 'delivery_date', 'customer', 'supplier', 'buyer_is_business', 'buyer_name', 'buyer_street',
+          'buyer_postal_code', 'buyer_city', 'buyer_country', 'buyer_vat_id', 'buyer_email', 'buyer_reference',
+          'seller', 'prices_include_vat', 'payment_method')
+
+
 @transaction.atomic
 def cancel(invoice_id, store, user):
     """İptal faturası keser: aynı kalemler eksi miktarla, asıl faturaya atıfla."""
     original = Invoice.objects.select_for_update().get(pk=invoice_id, store=store)
     if original.status != Invoice.Status.ISSUED or original.kind != Invoice.Kind.INVOICE:
         raise ValidationError(_('Yalnız kesilmiş ve iptal edilmemiş fatura iptal edilebilir.'))
-    copied = ('process_no', 'delivery_date', 'customer', 'supplier', 'buyer_is_business', 'buyer_name',
-              'buyer_street', 'buyer_postal_code', 'buyer_city', 'buyer_country', 'buyer_vat_id', 'buyer_email',
-              'buyer_reference', 'seller', 'prices_include_vat', 'payment_method')
+    if original.corrections.exists():
+        raise ValidationError(_('İade faturası kesilmiş fatura iptal edilemez; kalan kalemleri de iade faturasıyla düzeltin.'))
     storno = Invoice.objects.create(
         store=store, kind=Invoice.Kind.CANCELLATION, original=original, created_by=user,
-        **{name: getattr(original, name) for name in copied})
+        **{name: getattr(original, name) for name in COPIED})
     for line in original.lines.all():
         line.pk, line._state.adding, line.invoice = uuid.uuid4(), True, storno
         line.quantity, line.amount, line.net = -line.quantity, -line.amount, -line.net
@@ -298,6 +311,51 @@ def cancel(invoice_id, store, user):
     if original.process_no:
         _mark_sale(original, None)
     return storno
+
+
+def returnable(invoice):
+    """Faturanın kalemleri; ``left`` ve ``left_amount`` henüz iade edilmemiş miktar ve tutardır.
+
+    İade satırı asıl kalemin sıra numarasını taşır, eşleşme onunla kurulur.
+    """
+    lines = list(invoice.lines.all())
+    done = {row['position']: row for row in InvoiceLine.objects.filter(invoice__corrects=invoice).order_by().values(
+        'position').annotate(quantity=Sum('quantity'), amount=Sum('amount'))}
+    for line in lines:
+        back = done.get(line.position, {'quantity': 0, 'amount': 0})
+        line.left, line.left_amount = line.quantity + back['quantity'], line.amount + back['amount']
+    return lines
+
+
+@transaction.atomic
+def correct(invoice_id, store, user, quantities, reason):
+    """İade faturası keser: seçilen kalemler eksi miktarla. Para ve stok bu belgeyle hareket etmez."""
+    original = Invoice.objects.select_for_update().get(pk=invoice_id, store=store)
+    if original.status != Invoice.Status.ISSUED or original.kind != Invoice.Kind.INVOICE:
+        raise ValidationError(_('Yalnız kesilmiş ve iptal edilmemiş fatura için iade faturası kesilebilir.'))
+    if not reason.strip():
+        raise ValidationError(_('İade nedenini yazın.'))
+    lines = [(line, quantities.get(line.position) or Decimal('0')) for line in returnable(original)]
+    if any(quantity < 0 or quantity > line.left for line, quantity in lines):
+        raise ValidationError(_('İade miktarı kalemin kalan miktarından fazla olamaz.'))
+    lines = [(line, quantity) for line, quantity in lines if quantity]
+    if not lines:
+        raise ValidationError(_('İade edilecek en az bir kalem seçin.'))
+    correction = Invoice.objects.create(
+        store=store, kind=Invoice.Kind.CORRECTION, corrects=original, created_by=user, note=reason.strip(),
+        **{name: getattr(original, name) for name in COPIED})
+    for line, quantity in lines:
+        # Son iadede kuruş farkı kalmasın diye kalan tutarın tamamı alınır
+        amount = line.left_amount if quantity == line.left else money(line.amount * quantity / line.quantity)
+        with_vat = line.tax_treatment == TaxTreatment.STANDARD and original.prices_include_vat
+        net = money(amount / (1 + line.vat_rate / 100)) if with_vat else amount
+        InvoiceLine.objects.create(
+            invoice=correction, position=line.position, process_id=line.process_id, from_sale=line.from_sale,
+            description=line.description, quantity=-quantity, unit=line.unit, unit_price=line.unit_price,
+            amount=-amount, tax_treatment=line.tax_treatment, vat_rate=line.vat_rate, net=-net)
+    correction.recalculate()
+    _finalize(correction, get_settings(store))
+    return correction
 
 
 def user_store(user):

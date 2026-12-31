@@ -1,11 +1,25 @@
 # FILE: apps/stores/services.py
 from decimal import Decimal, ROUND_HALF_UP
-from django.utils.translation import gettext as _kpt
+from django.utils.translation import gettext as _kpt, override
 from django.db import transaction
 from apps.products.models import Products
 from apps.stores.access import price_products
 from apps.stores.models import StorePriceCache, Stores, StoreModule
 from apps.crm.packages.models import SaaSModule, PackagePermissionMatrix
+
+def open_default_accounts(store):
+    """Yeni mağazanın nakit, banka ve kart kasası; kasasız mağaza ödeme alamaz. Kasası olana dokunmaz."""
+    from apps.banking.models import BankAccount
+    from apps.settings.models import StoreConfiguration
+    if BankAccount.objects.filter(store=store).exists():
+        return
+    config = StoreConfiguration.objects.filter(store=store).first()
+    with override(config.language_code if config else None):
+        names = (('CASH', _kpt('Nakit Kasa')), ('BANK', _kpt('Banka Hesabı')), ('POS', _kpt('POS Kasası')))
+    for account_type, name in names:
+        BankAccount.objects.create(store=store, name=name, account_type=account_type,
+                                   currency=(config and config.primary_currency) or 'EUR')
+
 
 def round2(v: Decimal) -> Decimal:
     return (v or Decimal('0')).quantize(Decimal('0.01'), rounding=ROUND_HALF_UP)
@@ -17,7 +31,7 @@ def round3(v: Decimal) -> Decimal:
 def compute_store_has_tl(store, use_cache: bool = True):
     """
     Has Altın 24 Ayar ürününün global EUR alış/satış fiyatlarını döndürür.
-    Margin kaldırıldı (Almanya akışı Kitco spot fiyatını doğrudan kullanır).
+    Mağazanın marjı ya da elle girdiği has kuru uygulanmış döner.
     """
     has_prod = price_products(store).filter(name__iexact='Has Altın 24 Ayar').first()
     base_buy = Decimal(has_prod.buy_price_eur or 0) if has_prod else Decimal('0')
@@ -26,16 +40,19 @@ def compute_store_has_tl(store, use_cache: bool = True):
     if base_sale <= 0:
         from apps.live_board.services.kitco_price import kitco_gold_per_gram
         base_buy, base_sale = kitco_gold_per_gram('EUR')
+    from apps.stores.gold_rate import store_gold_rate
+    base_buy, base_sale = store_gold_rate(store, base_buy, base_sale)
     return round2(base_buy), round2(base_sale)
 
 def update_store_has_cache_for_all_stores():
     stores = Stores.objects.filter(is_deleted=False)
     for s in stores:
-        buy, sale = compute_store_has_tl(s, use_cache=False)
-        StorePriceCache.objects.update_or_create(
-            store=s,
-            defaults={'has_buy_eur': buy, 'has_sale_eur': sale}
-        )
+        update_store_has_cache(s)
+
+
+def update_store_has_cache(store):
+    buy, sale = compute_store_has_tl(store, use_cache=False)
+    StorePriceCache.objects.update_or_create(store=store, defaults={'has_buy_eur': buy, 'has_sale_eur': sale})
 
 
 # ─────────────────────────────────────────────────────────

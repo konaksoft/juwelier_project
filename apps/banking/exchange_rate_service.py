@@ -52,6 +52,12 @@ def get_current_has_rate(store=None) -> Optional[Decimal]:
     Returns:
         Decimal kur veya None (kaynak bulunamadıysa).
     """
+    if store is not None:
+        from apps.stores.gold_rate import manual_gold_rate
+        manual = manual_gold_rate(store)
+        if manual:
+            return manual[0]
+
     # 1) Mağaza özel cache (en güncel)
     if store is not None:
         try:
@@ -83,7 +89,7 @@ def get_current_has_rate(store=None) -> Optional[Decimal]:
     #    arasındaki "frontend kuru bulur ama backend bulamaz" yarışını kapatır.
     try:
         from apps.stock_management.services.price_service import PriceService
-        hs_data = PriceService.get_price('GOLD_24K')
+        hs_data = PriceService.get_price('GOLD_24K', store=store)
         if hs_data:
             buy_tl = hs_data.get('buy_tl') or 0
             if buy_tl and Decimal(buy_tl) > 0:

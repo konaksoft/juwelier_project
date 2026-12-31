@@ -9,8 +9,10 @@ from django.http import JsonResponse
 from django.contrib.auth.decorators import login_required
 
 from apps.live_board.models import LiveBoardSettings, KitcoPriceCache
+from apps.settings.currency import get_store_primary_currency
 from apps.settings.models import StoreConfiguration
 from apps.stores.models import Stores
+from apps.stores.services import compute_store_has_tl
 
 logger = logging.getLogger('live_board')
 
@@ -248,6 +250,10 @@ def api_get_live_kitco_data(request):
     )
 
     want_gram = (unit == KitcoPriceCache.Unit.GRAM)
+    store = getattr(request.user, 'store', None) if request.user.is_authenticated else None
+    for_store = bool(want_gram and store and request.GET.get('store') == '1'
+                     and currency == get_store_primary_currency(store))
+    store_rates = compute_store_has_tl(store) if for_store else (0, 0)
     data = []
     newest_db_update = None
     newest_source_time = None
@@ -283,6 +289,9 @@ def api_get_live_kitco_data(request):
                 row.source_timestamp.isoformat() if row.source_timestamp else None
             ),
         })
+        # İşlem ekranı mağazanın kendi has kurunu ister (marj ya da elle girilen kur)
+        if for_store and row.metal_type == KitcoPriceCache.MetalType.GOLD:
+            data[-1].update(bid_price=str(store_rates[0]), ask_price=str(store_rates[1]))
         if row.last_updated and (
             newest_db_update is None or row.last_updated > newest_db_update
         ):
@@ -291,6 +300,13 @@ def api_get_live_kitco_data(request):
             newest_source_time is None or row.source_timestamp > newest_source_time
         ):
             newest_source_time = row.source_timestamp
+
+    # Canlı kur gelmese de elle girilen kur ya da ürün fiyatı işlem ekranına gider
+    gold = KitcoPriceCache.MetalType.GOLD
+    if store_rates[1] > 0 and not any(item['metal_type'] == gold for item in data):
+        data.append({'metal_type': gold, 'metal_label': str(metal_labels[gold]), 'currency': currency,
+                     'unit': KitcoPriceCache.Unit.GRAM, 'bid_price': str(store_rates[0]),
+                     'ask_price': str(store_rates[1]), 'last_updated': None, 'source_timestamp': None})
 
     return JsonResponse({
         'status': 'success',

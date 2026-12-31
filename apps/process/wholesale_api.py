@@ -20,7 +20,7 @@ from django.views.decorators.http import require_GET, require_POST
 
 from apps.banking.models import BankAccount
 from apps.helpers.errors import error_text
-from apps.process import wholesale_engine as engine
+from apps.process import profit_engine, wholesale_engine as engine
 from apps.process.models import Process, WholesaleReceipt
 from apps.products.models import Products
 from apps.roles.decorators import (
@@ -193,6 +193,15 @@ def _slip_date(r):
     """Elle girilmiş belge tarihi (gg.aa.yyyy) ya da ''."""
     value = r.meta.get('slip_date')
     return datetime.strptime(value, '%Y-%m-%d').strftime('%d.%m.%Y') if value else ''
+
+
+def _code(supplier):
+    """Fişteki cari kodu (Türkiye sürümüyle aynı): ünvanın baş harfleri + kimlikten türeyen üç haneli sabit sayı."""
+    if supplier is None:
+        return ''
+    name = (supplier.company_name or '').replace('i', 'İ').upper()
+    initials = ''.join(word[0] for word in name.split() if word[0].isalnum())[:3] or 'TDR'
+    return f'{initials}{int(supplier.pk.hex[-4:], 16) % 999 + 1:03d}'
 
 
 def _brief(r):
@@ -415,12 +424,35 @@ def _line(p):
         'canceled': p.is_status == 'CANCELED' or p.is_deleted}
 
 
-def _detail(receipt):
+def _profit(p, draft):
+    """Verilen malın kârı {amount, unit, estimate}; maliyet bilinmiyorsa None. Taslakta bugünkü stok maliyetiyle tahmindir."""
+    if p.transaction_type != 'SALE' or p.bank_account_id or not p.product or p.is_status == 'CANCELED' or p.is_deleted:
+        return None
+    in_has = not p.ledger_currency
+    if draft:
+        cost = profit_engine.resolve_cost(p)
+        cost, price = (cost.hs, p.price_hs) if in_has else (cost.eur, p.amount)
+        value = None if cost is None else (price or Decimal('0')) - cost
+    else:
+        value = p.gross_profit_hs if in_has else p.gross_profit
+        if not (p.cost_amount_hs if in_has else p.cost_amount_eur):
+            value = None
+    if value is None:
+        return None
+    unit = 'HS' if in_has else get_store_primary_currency(p.store)
+    return {'amount': _num(engine.quant(value, unit)), 'unit': unit, 'estimate': draft}
+
+
+def _detail(receipt, user=None):
     draft = receipt.status == Status.DRAFT
     rows = engine.draft_rows(receipt) if draft else engine.receipt_rows(receipt).filter(supplier__isnull=False)
+    rows = list(rows)
     lines = [_line(p) for p in rows]
+    if user and has_menu(user, MENU_STORE):  # kârlılık raporuyla aynı yetki
+        for line, p in zip(lines, rows):
+            line['profit'] = _profit(p, draft)
     data = {**_brief(receipt), 'lines': lines, 'meta': receipt.meta, 'group': _group(receipt, lines),
-            'phone': (receipt.supplier.phone or '') if receipt.supplier else '',
+            'phone': (receipt.supplier.phone or '') if receipt.supplier else '', 'code': _code(receipt.supplier),
             'cancel_reason': receipt.cancel_reason,
             'canceled_at': timezone.localtime(receipt.canceled_at).strftime('%d.%m.%Y %H:%M') if receipt.canceled_at else ''}
     if draft:
@@ -468,7 +500,7 @@ def _invoice(user, receipt, lines):
 @require_GET
 def ws_receipt(request, pk):
     receipt = _receipt(request, pk)
-    data = _detail(receipt)
+    data = _detail(receipt, request.user)
     if receipt.status != Status.DRAFT:
         from apps.process.views import whatsapp_phone
         link = request.build_absolute_uri(reverse('process:ws-public', args=[
@@ -655,7 +687,7 @@ def ws_action(request, name):
         logging.getLogger('apps.process.wholesale').exception('wholesale action failed: %s', name)
         return JsonResponse({'result': False, 'error_msg': error_text(e)}, status=500)
     receipt = _receipt(request, receipt.pk)
-    payload = {'result': True, 'receipt': _detail(receipt)}
+    payload = {'result': True, 'receipt': _detail(receipt, request.user)}
     if name in REFRESH:
         payload['state'] = _state(request)
     return JsonResponse(payload)
@@ -682,7 +714,7 @@ def _slip(request, receipt, *, public=False):
                 for u, (b, a) in (receipt.meta.get('balances') or {}).items()]
     return render(request, 'management/process/wholesale_slip.html', {
         'receipt': detail, 'store': receipt.store, 'balances': balances, 'public': public,
-        'lines': lines, 'exchange': exchange})
+        'lines': lines, 'exchange': exchange, 'narrow': request.GET.get('w') == '80'})
 
 
 @_screen

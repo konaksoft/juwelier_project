@@ -1,0 +1,10 @@
+{% load i18n %}
+<div class="d-flex flex-wrap align-items-center gap-3 mt-4 pt-4 border-top" id="duePanel">
+    <span class="fw-semibold text-muted">{% trans "Ödeme tarihi" %}</span>
+    <span class="fw-bold">{{ due.date|date:"d.m.Y"|default:"—" }}</span>
+    {% if balance_type != 'zero' %}{% include 'management/customers/_due_badge.html' with status=due.status days=due.days %}{% endif %}
+    <button type="button" class="btn btn-sm btn-light-primary ms-auto" data-due-open="{% url 'customers:payment-due-save' customer.pk %}">{% trans "Arama ya da tarih gir" %}</button>
+</div>
+{% if due.history %}<details class="mt-3"><summary class="text-muted fs-7">{% trans "Takip geçmişi" %} ({{ due.history|length }})</summary>
+    <ul class="list-unstyled fs-7 mt-2 mb-0">{% for entry in due.history %}<li class="py-1"><span class="text-muted">{{ entry.created_on|date:"d.m.Y H:i" }}</span> · {{ entry.get_kind_display }}{% if entry.due_date %} · <b>{{ entry.due_date|date:"d.m.Y" }}</b>{% endif %}{% if entry.text %} · {{ entry.text }}{% endif %}{% if entry.created_by %} <span class="text-muted">({{ entry.created_by.first_name }} {{ entry.created_by.last_name }})</span>{% endif %}</li>{% endfor %}</ul>
+</details>{% endif %}

@@ -1,0 +1,77 @@
+{% load i18n l10n %}
+{% trans "Kart ödemesinde müşteri zorunlu" as t_card %}{% trans "Havale ödemesinde müşteri zorunlu" as t_transfer %}
+{% trans "Kartla ödenen satış, müşteri seçilmeden tamamlanamaz." as h_card %}{% trans "Havaleyle ödenen satış, müşteri seçilmeden tamamlanamaz." as h_transfer %}
+{% include 'management/stores/_setting_switch.html' with key="enforce_card_payment_customer" on=config.enforce_card_payment_customer title=t_card hint=h_card %}
+{% include 'management/stores/_setting_switch.html' with key="enforce_transfer_payment_customer" on=config.enforce_transfer_payment_customer title=t_transfer hint=h_transfer %}
+
+<div class="separator separator-dashed my-6"></div>
+<h5 class="fw-bold text-gray-800 mb-4"><i class="fa-solid fa-calendar-check me-2"></i> {% trans "Ödeme tarihi takibi" %}</h5>
+{% trans "Takibi aç" as t_due %}{% trans "Borç yazılırken ödeme tarihi sorulur; günü gelen ve geçen müşteriler aranacaklar listesinde görünür." as h_due %}
+{% include 'management/stores/_setting_switch.html' with key="payment_due_tracking" on=config.payment_due_tracking title=t_due hint=h_due %}
+{% trans "Borçlandırmada ödeme tarihi zorunlu" as t_req %}{% trans "Perakendede eksik kalan tutar, ödeme tarihi girilmeden cariye yazılamaz." as h_req %}
+{% include 'management/stores/_setting_switch.html' with key="payment_due_required" on=config.payment_due_required title=t_req hint=h_req %}
+<div class="row mb-5">
+    <span class="col-lg-4 fw-semibold text-muted">{% trans "Gün" %}</span>
+    <div class="col-lg-8 d-flex flex-wrap gap-5">
+        <label class="fs-7 text-muted">{% trans "Önerilen ödeme süresi (gün)" %}
+            <input type="number" min="0" max="365" class="form-control form-control-solid mw-150px store-setting-select" data-key="payment_due_days" value="{{ config.payment_due_days }}"></label>
+        <label class="fs-7 text-muted">{% trans "Kaç gün önce aransın" %}
+            <input type="number" min="0" max="30" class="form-control form-control-solid mw-150px store-setting-select" data-key="payment_reminder_days" value="{{ config.payment_reminder_days }}"></label>
+    </div>
+</div>
+
+<div class="separator separator-dashed my-6"></div>
+<h5 class="fw-bold text-gray-800 mb-4"><i class="fa-solid fa-tags me-2"></i> {% trans "Fiyat" %}</h5>
+
+<div class="row mb-5 align-items-center">
+    <label class="col-lg-4 fw-semibold text-muted" for="inpPriceMargin">{% trans "Fiyat Marjı (%)" %}</label>
+    <div class="col-lg-8">
+        <input type="number" step="0.01" min="-50" max="50" class="form-control form-control-solid mw-200px store-setting-select"
+               data-key="price_margin_percent" id="inpPriceMargin" value="{{ config.price_margin_percent|default:0|unlocalize }}">
+        <div class="text-muted fs-7 mt-2">{% trans "Has altının canlı satış fiyatına eklenir. Alış fiyatı ve işçilik değişmez." %}</div>
+    </div>
+</div>
+
+{% trans "Has kurunu elle gir" as t_manual %}{% trans "Açıkken canlı fiyat yerine aşağıdaki alış ve satış fiyatı kullanılır; marj eklenmez. İki fiyat da girilmediyse canlı fiyat geçerli kalır." as h_manual %}
+{% include 'management/stores/_setting_switch.html' with key="use_manual_has_rate" on=config.use_manual_has_rate title=t_manual hint=h_manual %}
+<div class="row mb-5">
+    <span class="col-lg-4 fw-semibold text-muted">{% trans "1 gram has altın" %} ({{ config.primary_currency|default:"EUR" }})</span>
+    <div class="col-lg-8 d-flex flex-wrap gap-5">
+        <label class="fs-7 text-muted">{% trans "Alış" %}
+            <input type="number" step="0.01" min="0" class="form-control form-control-solid mw-150px store-setting-select"
+                   data-key="manual_has_buy" value="{{ config.manual_has_buy|default_if_none:''|unlocalize }}"></label>
+        <label class="fs-7 text-muted">{% trans "Satış" %}
+            <input type="number" step="0.01" min="0" class="form-control form-control-solid mw-150px store-setting-select"
+                   data-key="manual_has_sale" value="{{ config.manual_has_sale|default_if_none:''|unlocalize }}"></label>
+    </div>
+</div>
+
+{% trans "Fiyat yuvarlama" as t_round %}{% trans "Perakende ekranında kendiliğinden gelen birim fiyat yuvarlanır. Elle yazılan fiyat ve döviz kurları değişmez." as h_round %}
+{% include 'management/stores/_setting_switch.html' with key="price_rounding_enabled" on=config.price_rounding_enabled title=t_round hint=h_round %}
+<div class="row mb-5">
+    <span class="col-lg-4 fw-semibold text-muted">{% trans "Yuvarlama kuralı" %}</span>
+    <div class="col-lg-8 d-flex flex-wrap gap-5">
+        <label class="fs-7 text-muted">{% trans "Yön" %}
+            <select class="form-select form-select-solid mw-200px store-setting-select" data-key="price_rounding_mode">
+                {% for value, label in config.PRICE_ROUNDING_MODES %}<option value="{{ value }}" {% if value == config.price_rounding_mode %}selected{% endif %}>{{ label }}</option>{% endfor %}
+            </select></label>
+        <label class="fs-7 text-muted">{% trans "Basamak" %} ({{ config.primary_currency|default:"EUR" }})
+            {% with now=config.price_rounding_step|stringformat:".2f" %}
+            <select class="form-select form-select-solid mw-150px store-setting-select" data-key="price_rounding_step">
+                {% for step in config.PRICE_ROUNDING_STEPS %}<option value="{{ step }}" {% if step == now %}selected{% endif %}>{{ step }}</option>{% endfor %}
+            </select>{% endwith %}</label>
+    </div>
+</div>
+
+<div class="separator separator-dashed my-6"></div>
+<h5 class="fw-bold text-gray-800 mb-4"><i class="fa-solid fa-hashtag me-2"></i> {% trans "İşlemler" %}</h5>
+<div class="row mb-5 align-items-center">
+    <label class="col-lg-4 fw-semibold text-muted" for="inpProcessPrefix">{% trans "İşlem numarası öneki" %}</label>
+    <div class="col-lg-8">
+        <input type="text" maxlength="5" autocomplete="off" class="form-control form-control-solid mw-200px text-uppercase store-setting-select"
+               data-key="process_no_prefix" id="inpProcessPrefix" value="{{ config.process_no_prefix }}" placeholder="KP">
+        <div class="text-muted fs-7 mt-2">{% trans "Önek girilirse yeni işlemler KP000001, KP000002 gibi sırayla numaralanır. Boşsa numara rastgele verilir. Eski işlemlerin ve faturaların numarası değişmez." %}</div>
+    </div>
+</div>
+{% trans "İşlem sonucu penceresi" as t_result %}{% trans "Satıştan sonra kasa, stok ve cari hareketlerini gösteren pencere açılır." as h_result %}
+{% include 'management/stores/_setting_switch.html' with key="show_transaction_result_modal" on=config.show_transaction_result_modal title=t_result hint=h_result %}

@@ -281,6 +281,7 @@ class Payment(models.Model):
         ('COMMISSION', _lazy('Komisyon')),
         ('ADJUSTMENT', _lazy('Bakiye Düzeltme / Açılış')),  # FAZ 19
         ('EXPENSE', _lazy('Manuel Gider')),                  # Hızlı/Manuel gider girişleri
+        ('INCOME', _lazy('Manuel Gelir')),                   # Elle girilen işletme gelirleri
     ]
 
     class ReconciliationStatus(models.TextChoices):

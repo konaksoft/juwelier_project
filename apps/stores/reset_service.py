@@ -193,6 +193,8 @@ def count_bucket_a(store):
         counts['DailyCashClose'] = _safe_count(
             DailyCashClose.objects.filter(store=store)
         )
+        from apps.reports.models import DayEndClosing
+        counts['DayEndClosing'] = _safe_count(DayEndClosing.objects.filter(store=store))
     except Exception:
         pass
 
@@ -511,8 +513,10 @@ def delete_bucket_a(store):
     # 5. Banking hareketleri & günlük kasa kapanışları
     try:
         from apps.banking.models import BankTransaction, DailyCashClose
+        from apps.reports.models import DayEndClosing
         BankTransaction.objects.filter(store=store).delete()
         DailyCashClose.objects.filter(store=store).delete()
+        DayEndClosing.objects.filter(store=store).delete()
     except Exception:
         pass
 

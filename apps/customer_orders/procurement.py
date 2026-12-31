@@ -101,7 +101,7 @@ def _receive(order, item, supply, audit):
     by_gram = item.unit == CustomerOrderItem.Unit.GRAM
     piece, gram = (0, quantity) if by_gram else (int(quantity), ZERO)
     process = Process.objects.create(
-        process_no=generate_process_no(), process_type='WHOLESALE', transaction_type='PURCHASE', is_status='COMPLETED',
+        process_no=generate_process_no(store), process_type='WHOLESALE', transaction_type='PURCHASE', is_status='COMPLETED',
         supplier=supply.supplier, product=product, store=store, employee=audit.get('actor'), piece=piece, gram=gram,
         unit_price=money(base / quantity), amount=base, price_hs=has, karat=item.karat,
         process_mileage=f'{(item.fineness or ZERO).normalize():f}', hs_rate_buy_eur=buy or None,

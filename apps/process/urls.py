@@ -14,6 +14,7 @@ urlpatterns = [
     path('product-breakdown', product_breakdown, name='product-breakdown'),
 
     path("ops/detail/", ops_detail, name="ops_detail"),
+    path("ops/export/", ops_export, name="ops_export"),
     path("ops/cancel-row/", cancel_row, name="cancel_row"),
     path("ops/cancel-group/", cancel_group, name="cancel_group"),
 
@@ -33,6 +34,7 @@ urlpatterns = [
     path('open-binding', open_binding, name='open-binding'),
     path('delete', delete, name='delete'),
     path('get-all', get_all, name='get-all'),
+    path('summary-export', summary_export, name='summary-export'),
     path('get-sales', get_sales, name='get-sales'),
     path('get-sales-wholesale', get_sales_wholesale, name='get-sales-wholesale'),
     path('get-parities', get_parities, name='get-parities'),

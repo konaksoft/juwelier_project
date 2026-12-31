@@ -1190,6 +1190,12 @@
                                                 </a>
                                             </div>
                                             <div class="menu-item px-3">
+                                                <a class="menu-link px-3" id="btnReportExcel" href="{% url 'gold-purchases:report_excel' %}" data-url="{% url 'gold-purchases:report_excel' %}">
+                                                    <span class="menu-icon"><i class="fa-solid fa-file-invoice text-success"></i></span>
+                                                    <span class="menu-title">{% trans "Süzülen Ürünlerin Raporu (Excel)" %}</span>
+                                                </a>
+                                            </div>
+                                            <div class="menu-item px-3">
                                                 <a class="menu-link px-3"
                                                    href="/gold-purchases/gold-purchases/export?format=excel">
                                                     <span class="menu-icon"><i class="fa-solid fa-file-excel text-success"></i></span>
@@ -1200,7 +1206,7 @@
                                                 <a href="#" class="menu-link px-3"
                                                    data-bs-toggle="modal" data-bs-target="#importExcelModal">
                                                     <span class="menu-icon"><i class="fa-solid fa-file-import text-primary"></i></span>
-                                                    <span class="menu-title">{% trans "Excel Import" %}</span>
+                                                    <span class="menu-title">{% trans "Excel ile Ürün Yükle" %}</span>
                                                 </a>
                                             </div>
                                             <div class="menu-item px-3">
@@ -1329,6 +1335,28 @@
 
                                                 <!-- Filtreler sağa yaslanır (TR düzeni); içerik ve id'ler aynı -->
                                                 <div class="ms-auto d-flex flex-wrap align-items-center gap-2">
+                                                    <select class="form-select form-select-sm w-auto" id="gp_status" aria-label="{% trans "Satış Durumu" %}">
+                                                        <option value="on_shelf">{% trans "Tezgahta" %}</option><option value="sold">{% trans "Satıldı" %}</option><option value="all">{% trans "Tezgahta ve satılan" %}</option>
+                                                    </select>
+                                                    <select class="form-select form-select-sm w-auto" id="gp_type" aria-label="{% trans "Takı Tipi" %}">
+                                                        <option value="">{% trans "Bütün takı tipleri" %}</option>
+                                                        {% for c in product_categories %}<option value="{{ c.name }}">{% trans c.name %}</option>{% endfor %}
+                                                    </select>
+                                                    <select class="form-select form-select-sm w-auto mw-200px" id="gp_supplier" aria-label="{% trans "Tedarikçi" %}">
+                                                        <option value="">{% trans "Bütün tedarikçiler" %}</option><option value="none">{% trans "Tedarikçisiz" %}</option>
+                                                        {% for s in suppliers %}<option value="{{ s.id }}">{{ s.company_name }}</option>{% endfor %}
+                                                    </select>
+                                                    <div class="dropdown">
+                                                        <button type="button" class="btn btn-sm btn-light" data-bs-toggle="dropdown" data-bs-auto-close="outside"><i class="fa-solid fa-table-columns me-1"></i> {% trans "Sütunlar" %}</button>
+                                                        <div class="dropdown-menu dropdown-menu-end p-4" id="gpColumns">
+                                                            <label class="form-check form-check-sm mb-2"><input class="form-check-input" type="checkbox" value="supplier" checked> {% trans "Tedarikçi" %}</label>
+                                                            <label class="form-check form-check-sm mb-2"><input class="form-check-input" type="checkbox" value="model_name" checked> {% trans "Model Adı" %}</label>
+                                                            <label class="form-check form-check-sm mb-2"><input class="form-check-input" type="checkbox" value="ring_size"> {% trans "Boy / Ölçü" %}</label>
+                                                            <label class="form-check form-check-sm mb-2"><input class="form-check-input" type="checkbox" value="buy_price" checked> {% trans "Maliyet" %}</label>
+                                                            <label class="form-check form-check-sm mb-2"><input class="form-check-input" type="checkbox" value="min_sale"> {% trans "En düşük satış (Has)" %}</label>
+                                                            <label class="form-check form-check-sm"><input class="form-check-input" type="checkbox" value="profit" checked> {% trans "Kar" %}</label>
+                                                        </div>
+                                                    </div>
                                                     <div class="position-relative">
                                                         <button type="button" class="btn btn-sm btn-light-primary"
                                                                 data-kt-menu-trigger="click" data-kt-menu-placement="bottom-end">
@@ -1359,21 +1387,10 @@
                                                         </button>
                                                     </div>
                                                 </div>
-                                                <div class="mb-8">
-                                                    <label class="form-label fw-semibold">{% trans "Satış Durumu" %}</label>
-                                                    <div class="btn-group w-100" role="group">
-                                                        <input type="radio" class="btn-check" name="gp_status"
-                                                               id="gp_status_all" value="all">
-                                                        <label class="btn btn-outline-primary fs-8" for="gp_status_all">{% trans "Tümü" %}</label>
-                                                        <input type="radio" class="btn-check" name="gp_status"
-                                                               id="gp_status_on" value="on_shelf" checked>
-                                                        <label class="btn btn-outline-primary fs-8" for="gp_status_on">{% trans "Tezgahta" %}</label>
-                                                        <input type="radio" class="btn-check" name="gp_status"
-                                                               id="gp_status_sold" value="sold">
-                                                        <label class="btn btn-outline-primary fs-8"
-                                                               for="gp_status_sold">{% trans "Satıldı" %}</label>
-                                                    </div>
-                                                </div>
+                                                <div class="mb-5"><label class="form-label fw-semibold" for="gp_model">{% trans "Model Adı" %}</label>
+                                                    <input type="text" class="form-control form-control-solid" id="gp_model" maxlength="100"></div>
+                                                <div class="mb-8"><label class="form-label fw-semibold" for="gp_size">{% trans "Boy / Ölçü" %}</label>
+                                                    <input type="text" class="form-control form-control-solid" id="gp_size" maxlength="10"></div>
                                                 <div class="d-flex justify-content-end">
                                                     <button type="reset" id="gp_filter_reset"
                                                             class="btn btn-sm btn-light btn-active-light-primary me-2"
@@ -1405,9 +1422,12 @@
                                                         <th>{% trans "Barkod" %}</th>
                                                         <th>{% trans "Tedarikçi" %}</th>
                                                         <th data-col-key="jewelry_type">{% trans "Takı Tipi" %}</th>
+                                                        <th data-col-key="model_name">{% trans "Model Adı" %}</th>
+                                                        <th data-col-key="ring_size">{% trans "Boy / Ölçü" %}</th>
                                                         <th data-col-key="gram">{% trans "Gram" %}</th>
                                                         <th data-col-key="buy_price">{% trans "Maliyet (Has)" %}</th>
                                                         <th data-col-key="sale_price">{% trans "Satış (Has)" %}</th>
+                                                        <th data-col-key="min_sale">{% trans "En düşük satış (Has)" %}</th>
                                                         <th data-col-key="profit">{% trans "Kar" %}</th>
                                                         <th>{% trans "Statü" %}</th>
                                                         <th>{% trans "Tarih" %}</th>
@@ -1472,37 +1492,25 @@
     <!-- EXCEL IMPORT MODALI                                             -->
     <!-- ═══════════════════════════════════════════════════════════════ -->
     <div class="modal fade" id="importExcelModal" tabindex="-1" aria-hidden="true">
-        <div class="modal-dialog modal-dialog-centered">
+        <div class="modal-dialog modal-dialog-centered modal-dialog-scrollable modal-xl">
             <div class="modal-content">
                 <div class="modal-header">
-                    <h5 class="modal-title fw-bold">
-                        <i class="fa-solid fa-file-import text-primary me-2"></i>{% trans "Excel Import" %}
-                    </h5>
+                    <h5 class="modal-title fw-bold"><i class="fa-solid fa-file-import text-primary me-2"></i>{% trans "Excel ile Ürün Yükle" %}</h5>
                     <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="{% trans "Kapat" %}"></button>
                 </div>
                 <div class="modal-body">
-                    <div class="mb-4">
-                        <p class="text-muted fs-7">
-                            {% trans "Yükleyeceğiniz Excel dosyasında en az şu sütunlar bulunmalıdır:" %}
-                            <strong>{% trans "Barkod" %}</strong>, <strong>{% trans "Tedarikçi" %}</strong>, <strong>{% trans "Ürün" %}</strong>.
-                            Opsiyonel: Gramaj, Milyem, İşçilik, Maliyet(Has), Satış(Has), Kar(%).
-                        </p>
-                    </div>
+                    <p class="text-muted fs-7">{% trans "Altın ürünleri açılış stoğu olarak ekler. Takı tipi, milyem ve gram zorunludur; barkod boşsa program verir. Maliyet boşsa milyem, işçilik ve gramdan hesaplanır." %}
+                        <a class="fw-bold" href="{% url 'gold-purchases:import_template' %}"><i class="fa-solid fa-download me-1"></i>{% trans "Örnek dosyayı indir" %}</a></p>
                     <form id="importExcelForm" enctype="multipart/form-data">
                         {% csrf_token %}
-                        <div class="mb-3">
-                            <label for="importFile" class="form-label fw-semibold">{% trans "Excel Dosyası (.xlsx)" %}</label>
-                            <input type="file" class="form-control" id="importFile" name="excel_file"
-                                   accept=".xlsx,.xls" required>
-                        </div>
+                        <label for="importFile" class="form-label fw-semibold">{% trans "Excel Dosyası (.xlsx)" %}</label>
+                        <input type="file" class="form-control" id="importFile" name="excel_file" accept=".xlsx" required>
                     </form>
-                    <div id="importResult" class="d-none mt-3"></div>
+                    <div id="importResult" class="d-none mt-4"></div>
                 </div>
                 <div class="modal-footer">
                     <button type="button" class="btn btn-light" data-bs-dismiss="modal">{% trans "Kapat" %}</button>
-                    <button type="button" class="btn btn-primary" id="btnStartImport">
-                        <i class="fa-solid fa-upload me-1"></i>{% trans "Yükle" %}
-                    </button>
+                    <button type="button" class="btn btn-primary" id="btnStartImport" disabled><i class="fa-solid fa-upload me-1"></i><span>{% trans "Yükle" %}</span></button>
                 </div>
             </div>
         </div>
@@ -1930,12 +1938,23 @@
                                                                                name="sale_price_hs" class="form-control"
                                                                                required><label for="sale_price_hs">{% trans "Satış (Has)" %}</label></div>
                                     </div>
+                                    <div class="col-12 col-md-6 col-xl-4">
+                                        <div class="form-floating mb-3"><input type="text" id="min_sale_price_hs" name="min_sale_price_hs" inputmode="decimal"
+                                                                               class="form-control" placeholder=" "><label for="min_sale_price_hs">{% trans "En düşük satış (Has)" %}</label>
+                                            <div class="form-text">{% trans "Doldurulursa ürün bu fiyatın altına satılamaz." %}</div></div>
+                                    </div>
 
                                     <div class="col-12"><div class="kp-fm-section-title">{% trans "Ek bilgiler" %}</div></div>
                                     <div class="col-12 col-md-6 col-xl-4">
                                         <div class="form-floating mb-3">
                                             <input type="text" id="ring_size" name="ring_size" class="form-control" placeholder=" ">
-                                            <label for="ring_size">{% trans "Alyans Numarası" %}</label>
+                                            <label for="ring_size">{% trans "Boy / Ölçü" %}</label>
+                                        </div>
+                                    </div>
+                                    <div class="col-12 col-md-6 col-xl-4">
+                                        <div class="form-floating mb-3">
+                                            <input type="text" id="model_name" name="model_name" class="form-control" maxlength="100" placeholder=" ">
+                                            <label for="model_name">{% trans "Model Adı" %}</label>
                                         </div>
                                     </div>
 
@@ -2281,6 +2300,13 @@
                                                            data-advanced-field="1"
                                                            tabindex="-1">
                                                     <label for="dia_name">{% trans "Ürün Adı" %}</label>
+                                                </div>
+                                            </div>
+                                            <div class="col-md-3">
+                                                <div class="form-floating mb-2">
+                                                    <input type="text" class="form-control" name="model_name" id="dia_model_name" maxlength="100"
+                                                           placeholder=" " data-advanced-field="1" tabindex="-1">
+                                                    <label for="dia_model_name">{% trans "Model Adı" %}</label>
                                                 </div>
                                             </div>
                                             <div class="col-md-3">
@@ -3160,64 +3186,67 @@
             $('#backupImportResult').addClass('d-none').html('');
         });
 
-        // Excel Import
-        $('#btnStartImport').on('click', function () {
-            var $btn = $(this);
-            var fileInput = $('#importFile')[0];
-            if (!fileInput.files.length) {
-                $('#importResult').removeClass('d-none').html(
-                    '<div class="alert alert-warning mb-0">{% tjs "Lütfen bir dosya seçiniz." %}</div>'
-                );
-                return;
+        // Excel ile ürün yükleme: dosya seçilince denetlenir, "Yükle" ile kaydedilir
+        (function () {
+            var $file = $('#importFile'), $button = $('#btnStartImport'), $result = $('#importResult');
+            var label = $button.find('span').text(), request = 0;
+
+            function show(html) { $result.removeClass('d-none').html(html); }
+            function note(kind, text) { return '<div class="alert alert-' + kind + ' mb-3">' + _escHtml(text) + '</div>'; }
+
+            function send(save) {
+                var data = new FormData($('#importExcelForm')[0]), mine = ++request;
+                if (save) data.append('save', '1');
+                $button.prop('disabled', true);
+                show('<div class="text-center py-5"><span class="spinner-border text-primary"></span></div>');
+                $.ajax({url: '{% url 'gold-purchases:import_excel' %}', type: 'POST', data: data, processData: false, contentType: false})
+                    .done(function (answer) { if (mine === request) (answer.saved ? saved : preview)(answer); })
+                    .fail(function (xhr) {
+                        if (mine === request) show(note('danger', (xhr.responseJSON || {}).error_msg || '{% tjs "Sunucu hatası." %}'));
+                    });
             }
-            var formData = new FormData($('#importExcelForm')[0]);
-            $btn.prop('disabled', true).html(
-                '<span class="spinner-border spinner-border-sm me-1"></span>{% tjs "Yükleniyor..." %}'
-            );
-            $('#importResult').addClass('d-none');
 
-            $.ajax({
-                url: '/gold-purchases/import-excel',
-                type: 'POST',
-                data: formData,
-                processData: false,
-                contentType: false,
-                success: function (resp) {
-                    if (resp.result) {
-                        var msg = '<div class="alert alert-success mb-0">' +
-                            '<i class="fa-solid fa-check-circle me-1"></i>{% tjs "Import başarılı!" %}<br>' +
-                            '{% tjs "Oluşturulan ürün:" %} <strong>' + (resp.products_created || 0) + '</strong><br>' +
-                            '{% tjs "Güncellenen ürün:" %} <strong>' + (resp.products_updated || 0) + '</strong><br>' +
-                            '{% tjs "Oluşturulan tedarikçi:" %} <strong>' + (resp.suppliers_created || 0) + '</strong><br>' +
-                            '{% tjs "Barkodlu kayıt:" %} <strong>' + (resp.gold_purchases_created || 0) + '</strong>' +
-                            '</div>';
-                        $('#importResult').removeClass('d-none').html(msg);
-                        if (typeof dt !== 'undefined') dt.ajax.reload();
-                        refreshHeaderStats();
-                    } else {
-                        $('#importResult').removeClass('d-none').html(
-                            '<div class="alert alert-danger mb-0">' + (resp.error_msg || '{% tjs "Bilinmeyen hata" %}') + '</div>'
-                        );
-                    }
-                },
-                error: function (xhr) {
-                    var errMsg = '{% tjs "Sunucu hatası." %}';
-                    try { errMsg = JSON.parse(xhr.responseText).error_msg || errMsg; } catch (e) {}
-                    $('#importResult').removeClass('d-none').html(
-                        '<div class="alert alert-danger mb-0">' + errMsg + '</div>'
-                    );
-                },
-                complete: function () {
-                    $btn.prop('disabled', false).html('<i class="fa-solid fa-upload me-1"></i>{% tjs "Yükle" %}');
-                }
+            function saved(answer) {
+                $file.val('');
+                show(note('success', '{% tjs "Yüklenen ürün:" %} ' + answer.created
+                    + (answer.skipped ? ' · {% tjs "Atlanan satır:" %} ' + answer.skipped : '')
+                    + (answer.suppliers ? ' · {% tjs "Yeni tedarikçi:" %} ' + answer.suppliers : '')));
+                $button.find('span').text(label);
+                if (typeof dt !== 'undefined') dt.ajax.reload();
+                refreshHeaderStats();
+            }
+
+            function preview(answer) {
+                var html = '';
+                if (answer.bad) html += note('warning', '{% tjs "Hatalı satırlar yüklenmez:" %} ' + answer.bad);
+                if (answer.new_suppliers.length) html += note('info', '{% tjs "Yeni açılacak tedarikçiler:" %} ' + answer.new_suppliers.join(', '));
+                html += '<div class="fw-bold mb-2">{% tjs "Yüklenecek ürün:" %} ' + answer.good + ' · ' + _fmtTR(answer.gram, 3) + ' g</div>'
+                    + '<div class="table-responsive"><table class="table table-row-dashed align-middle gy-2 fs-7"><thead><tr class="fw-bold text-muted">'
+                    + ['{% tjs "Satır" %}', '{% tjs "Barkod" %}', '{% tjs "Takı Tipi" %}', '{% tjs "Milyem" %}', '{% tjs "Gram" %}', '{% tjs "Maliyet (Has)" %}', '{% tjs "Tedarikçi" %}', '{% tjs "Durum" %}']
+                        .map(function (text) { return '<th>' + text + '</th>'; }).join('') + '</tr></thead><tbody>'
+                    + answer.rows.map(function (row) {
+                        return '<tr>' + [row.row, row.barcode || '{% tjs "otomatik" %}', row.type, row.mileage && Number(row.mileage), row.gram && _fmtTR(row.gram, 3), row.cost && _fmtTR(row.cost, 3), row.supplier]
+                            .map(function (value) { return '<td>' + _escHtml(value) + '</td>'; }).join('')
+                            + '<td class="' + (row.errors.length ? 'text-danger' : 'text-success') + '">' + (row.errors.length ? _escHtml(row.errors.join(' ')) : '{% tjs "Hazır" %}') + '</td></tr>';
+                    }).join('') + '</tbody></table></div>';
+                if (answer.good + answer.bad > answer.rows.length) html += '<div class="text-muted fs-7">{% tjs "Listede ilk 200 satır gösterilir." %}</div>';
+                show(html);
+                $button.prop('disabled', !answer.good).find('span').text(label + ' (' + answer.good + ')');
+            }
+
+            $file.on('change', function () {
+                request++;
+                $button.prop('disabled', true).find('span').text(label);
+                if (this.files.length) send(false); else $result.addClass('d-none').empty();
             });
-        });
-
-        // Modal kapandığında formu sıfırla
-        $('#importExcelModal').on('hidden.bs.modal', function () {
-            $('#importExcelForm')[0].reset();
-            $('#importResult').addClass('d-none').html('');
-        });
+            $button.on('click', function () { send(true); });
+            $('#importExcelModal').on('hidden.bs.modal', function () {
+                request++;
+                $('#importExcelForm')[0].reset();
+                $result.addClass('d-none').empty();
+                $button.prop('disabled', true).find('span').text(label);
+            });
+        })();
 
         // ═══════════════════════════════════════════════════════════════
         // DETAYLI RAPOR (2026-09-01) — FİLTRELER BACKEND'DE
@@ -3597,18 +3626,18 @@
                 } else if (mat === 'WATCH') {
                     labels = {
                         'jewelry_type': '{% tjs "Takı Tipi" %}',
-                        'gram':        'Gram',
-                        'buy_price':   'Maliyet',
-                        'sale_price':  'Satış',
+                        'gram':        '{% tjs "Gram" %}',
+                        'buy_price':   '{% tjs "Maliyet" %}',
+                        'sale_price':  '{% tjs "Satış" %}',
                         'profit':      '{% tjs "Kar (%)" %}'
                     };
                 } else {
                     labels = {
                         'jewelry_type': '{% tjs "Takı Tipi" %}',
-                        'gram':        'Gram',
+                        'gram':        '{% tjs "Gram" %}',
                         'buy_price':   '{% tjs "Maliyet (Has)" %}',
                         'sale_price':  '{% tjs "Satış (Has)" %}',
-                        'profit':      'Kar'
+                        'profit':      '{% tjs "Kar" %}'
                     };
                 }
                 Object.keys(labels).forEach(function (k) {
@@ -3649,16 +3678,43 @@
                 }
             });
 
+            // Liste ile Excel raporu aynı süzgeçleri kullanır
+            var gpGoldRate = '';
+            function gpFilters() {
+                return {gold_rate: gpGoldRate || '', date_from: $('#gp_date_from').val(), date_to: $('#gp_date_to').val(),
+                    status_filter: $('#gp_status').val(), label_status: currentLabelStatus, material_type: window.currentMaterialFilter || '',
+                    jewelry_type: $('#gp_type').val(), supplier: $('#gp_supplier').val(), model: $('#gp_model').val(), size: $('#gp_size').val()};
+            }
+            $('#btnReportExcel').on('click', function () { this.href = this.dataset.url + '?' + $.param(gpFilters()); });
+            $('#gp_status, #gp_type, #gp_supplier').on('change', function () { dt.ajax.reload(); });
+
+            // Sütun seçimi bu tarayıcıda saklanır
+            function applyColumns() {
+                $('#gpColumns input').each(function () { dt.column(this.value + ':name').visible(this.checked, false); });
+                window._kpSwapDtHeaders(window.currentMaterialFilter);
+            }
+            try {
+                var savedColumns = JSON.parse(localStorage.getItem('gpColumns'));
+                if (savedColumns) $('#gpColumns input').each(function () { if (this.value in savedColumns) this.checked = savedColumns[this.value]; });
+            } catch (e) { /* bozuk kayıt: varsayılan sütunlar */ }
+            $('#gpColumns').on('change', 'input', function () {
+                var chosen = {};
+                $('#gpColumns input').each(function () { chosen[this.value] = this.checked; });
+                try { localStorage.setItem('gpColumns', JSON.stringify(chosen)); } catch (e) { /* gizli pencere */ }
+                applyColumns();
+            });
+
             var KTDatatablesServerSide = function () {
                 var initDatatable = function (goldRate, skipLoader = false) {
                     dt = $("#kt_datatable_example_1").DataTable({
-                        order: [[10, 'desc']],
+                        order: [[13, 'desc']],
                         searchDelay: 500,
                         dom: '<\'top d-flex justify-content-end\'f>rt<\'bottom d-flex justify-content-between align-items-center mb-4\'l p><\'clear\'>',
                         info: false, paging: true, pageLength: 25,
-                        lengthMenu: [[-1, 10, 25, 50], ['Tümü', 10, 25, 50]],
+                        lengthMenu: [[-1, 10, 25, 50], ['{% tjs "Tümü" %}', 10, 25, 50]],
                         processing: true, serverSide: true, stateSave: true,
                         initComplete: function () {
+                            applyColumns();
                             var filterDiv = $('#kt_datatable_example_1_filter');
                             filterDiv.appendTo('#dataTableSearch').addClass('mb-0');
                             var searchInput = filterDiv.find('input');
@@ -3682,16 +3738,11 @@
                         ajax: {
                             url: "/gold-purchases/get-all", type: "GET", kpSkipLoader: skipLoader,
                             data: function (d) {
-                                if (goldRate) d.gold_rate = goldRate;
-                                d.date_from = $('#gp_date_from').val();
-                                d.date_to = $('#gp_date_to').val();
-                                d.status_filter = $('input[name="gp_status"]:checked').val();
-                                d.label_status = currentLabelStatus; // YENİ PARAMETRE
-                                // FAZ E UI FIX v2 (2026-04-23): material_type filter
-                                // Boş string → tüm tipler (eski davranış = regression yok)
-                                if (window.currentMaterialFilter) {
-                                    d.material_type = window.currentMaterialFilter;
-                                }
+                                gpGoldRate = goldRate;
+                                Object.assign(d, gpFilters());
+                                // Sütun ayrıntıları adrese yazılınca istek sunucunun satır sınırını aşar; yalnız sıralanan sütun gider
+                                if (d.order.length) d.order_by = d.columns[d.order[0].column].data;
+                                delete d.columns;
                             }
                         },
                         columns: [
@@ -3704,13 +3755,13 @@
                                 data: "product__image",
                                 orderable: false,
                                 className: "text-center",
-                                render: function (d) {
-                                    return '<img src="/media/' + (d ? d : 'Products/user.png') + '" style="max-width: 50px; max-height: 50px;">';
+                                render: function (d, t, r) {
+                                    return '<button type="button" class="btn p-0 btn-photos" data-product="' + r.product__id + '" data-barcode="' + kpEscape(r.product__barcode || '') + '" title="{% tjs "Fotoğraflar" %}"><img src="/media/' + kpEscape(d ? d : 'Products/user.png') + '" alt="" style="max-width: 50px; max-height: 50px;"></button>';
                                 }
                             },
                             {data: "product__barcode", render: kpText},
                             {
-                                data: "supplier__company_name", render: function (d) {
+                                data: "supplier__company_name", name: "supplier", render: function (d) {
                                     return kpEscape(d || '-');
                                 }
                             },
@@ -3719,6 +3770,13 @@
                                     return kpEscape(d || '-');
                                 }
                             },
+                            {
+                                data: "product__model_name", name: "model_name", render: function (d, t, r) {
+                                    var watch = [r.product__watch_detail__brand, r.product__watch_detail__model_name].filter(Boolean).join(' ');
+                                    return kpEscape(d || watch || '-');
+                                }
+                            },
+                            {data: "product__ring_size", name: "ring_size", render: function (d) { return kpEscape(d || '-'); }},
                             {
                                 /* Gram (GOLD) ↔ Toplam Karat (DIAMOND) */
                                 data: "product__gram", className: "text-end", render: function (d, t, r) {
@@ -3732,7 +3790,7 @@
                             },
                             {
                                 /* Maliyet (Has) GOLD ↔ Renk/Berraklık özet DIAMOND */
-                                data: "product__buy_price_hs", className: "text-end", render: function (d, t, r) {
+                                data: "product__buy_price_hs", name: "buy_price", className: "text-end", render: function (d, t, r) {
                                     if (r.product__material_type === 'WATCH') {
                                         /* Saat: maliyet mağaza para biriminde (Türkiye sürümündeki gibi) */
                                         var wc = r['product__buy_price_eur'];
@@ -3771,7 +3829,11 @@
                                 }
                             },
                             {
-                                data: "product__profit", render: function (d, t, r) {
+                                data: "product__min_sale_price_hs", name: "min_sale", className: "text-end",
+                                render: function (d) { return d ? parseFloat(d).toFixed(3) : '-'; }
+                            },
+                            {
+                                data: "product__profit", name: "profit", render: function (d, t, r) {
                                     if (r.product__material_type === 'DIAMOND' || r.product__material_type === 'WATCH') {
                                         return d ? '%' + parseFloat(d).toFixed(2) : '-';
                                     }
@@ -3832,7 +3894,7 @@
                                 if (d.result) {
                                 window.location.reload();
                                     refreshHeaderStats();
-                                    Swal.fire('{% tjs "Başarılı" %}', 'Silindi', 'success');
+                                    Swal.fire('{% tjs "Başarılı" %}', '{% tjs "Silindi" %}', 'success');
                                 } else {
                                     Swal.fire('{% tjs "Hata" %}', d.error_msg || '{% tjs "Bir hata oluştu" %}', 'error');
                                 }
@@ -3852,7 +3914,7 @@
                             if (d.result) {
                                 window.location.reload();
                                 refreshHeaderStats();
-                                Swal.fire('{% tjs "Başarılı" %}', 'Güncellendi', 'success');
+                                Swal.fire('{% tjs "Başarılı" %}', '{% tjs "Güncellendi" %}', 'success');
                             }
                         });
                     });
@@ -3997,6 +4059,8 @@
                 $("#sale_price_hs").val(cleanDecimal(d.sale_price_hs));
                 $("#profit").val(cleanDecimal(d.profit));
                 $("#ring_size").val(d.ring_size || '');
+                $('#model_name').val(d.model_name || '');
+                $('#min_sale_price_hs').val(cleanDecimal(d.min_sale_price_hs));
 
                 // Resim preview — CSS background-image
                 var imgUrl = d.image || '/static/management/media/svg/files/blank-image.svg';
@@ -4239,7 +4303,7 @@
                 return;
             }
             let fd = new FormData(this);
-            ['gram', 'product_mileage', 'labor_mileage', 'piece_labor', 'buy_price_hs', 'sale_price_hs', 'profit', 'melt_loss_gram'].forEach(n => {
+            ['gram', 'product_mileage', 'labor_mileage', 'piece_labor', 'buy_price_hs', 'sale_price_hs', 'min_sale_price_hs', 'profit', 'melt_loss_gram'].forEach(n => {
                 let el = document.getElementById(n);
                 if (el) fd.set(n, window.normalizeLocaleNumber(el.value));
             });
@@ -4305,7 +4369,8 @@
         });
         $('#gp_alltime, #gp_filter_reset').click(function () {
             $('#gp_date_from, #gp_date_to').val('');
-            $('#gp_status_on').prop('checked', true);
+            $('#gp_status').val('on_shelf');
+            $('#gp_type, #gp_supplier, #gp_model, #gp_size').val('');
             dt.ajax.reload();
         });
         $('#gp_filter_apply').click(function () {
@@ -6027,6 +6092,7 @@
             _mmVal(form, '#dia_sale_price', _mmToTr(dia.sale_price));
             _mmVal(form, '#dia_sale_price_eur', d.sale_price_eur || '0');
             _mmVal(form, '#dia_name', d.name || '');
+            _mmVal(form, '#dia_model_name', d.model_name || '');
             _mmSelect(form, '#dia_mount_metal', dia.mount_metal || 'GOLD_YELLOW');
             _mmVal(form, '#dia_supplier_ref', dia.supplier_ref || '');
 
@@ -6904,4 +6970,5 @@
         }
     })();
     </script>
+{% include 'management/gold_purchases/_photos.html' %}
 {% endblock footer %}

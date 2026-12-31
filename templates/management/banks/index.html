@@ -690,6 +690,17 @@
         .kp-cash-page table.kpc-table tbody td:first-child { padding-left: 16px !important; }
         .kp-cash-page table.kpc-table thead th:last-child,
         .kp-cash-page table.kpc-table tbody td:last-child { padding-right: 16px !important; }
+        .kp-cash-page .kpc-panels { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 3fr); gap: 10px; margin-bottom: 12px; }
+        .kp-cash-page .kpc-panel { padding: 12px; min-width: 0; }
+        .kp-cash-page .kpc-panel h2 { font-size: 13px; font-weight: 700; margin: 0 0 6px; color: var(--kpc-text); }
+        .kp-cash-page .kpc-recent { max-height: 132px; overflow: auto; }
+        .kp-cash-page .kpc-mini { width: 100%; font-size: 12px; font-variant-numeric: tabular-nums; }
+        .kp-cash-page .kpc-mini th { color: var(--kpc-muted); font-weight: 600; text-align: right; }
+        .kp-cash-page .kpc-mini td { padding: 4px 6px 4px 0; border-top: 1px solid var(--kpc-border-2); }
+        .kp-cash-page .kpc-mini td.n { text-align: right; white-space: nowrap; font-weight: 600; }
+        .kp-cash-page .kpc-mini .pos { color: var(--kpc-green); }
+        .kp-cash-page .kpc-mini .neg { color: var(--kpc-red); }
+        @media (max-width: 991.98px) { .kp-cash-page .kpc-panels { grid-template-columns: minmax(0, 1fr); } }
         @media (max-width: 1279.98px) { .kp-cash-page .kpc-summary { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
         @media (max-width: 767.98px) { .kp-cash-page .kpc-summary { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
     </style>
@@ -716,6 +727,11 @@
                             <i class="fa-solid fa-pen-to-square"></i>
                             <span class="kpc-btn-label">{% trans "Hızlı Gider" %}</span>
                         </a>
+                        <a href="{% url 'bank-management:income_quick' %}" class="kpc-btn"
+                           title="{% trans "Hızlı gelir girişi" %}">
+                            <i class="fa-solid fa-arrow-down"></i>
+                            <span class="kpc-btn-label">{% trans "Hızlı Gelir" %}</span>
+                        </a>
                         <button type="button" id="btnConsolidated" class="kpc-btn"
                                 title="{% trans "Tüm kasaların genel durumu" %}">
                             <i class="fa-solid fa-chart-pie"></i>
@@ -727,6 +743,13 @@
                             <i class="fa-solid fa-right-left"></i>
                             <span class="kpc-btn-label">{% trans "Kasa Arası Transfer" %}</span>
                         </button>
+                        {% if can_transfer %}
+                        <a href="{% url 'store_transfers:index' %}?yeni=1" class="kpc-btn"
+                           title="{% trans "Bu şubenin kasasından başka bir şubeye para gönder" %}">
+                            <i class="fa-solid fa-shop"></i>
+                            <span class="kpc-btn-label">{% trans "Şubeye Transfer" %}</span>
+                        </a>
+                        {% endif %}
                         <button type="button" id="btnNewAccount" class="kpc-btn kpc-btn--primary"
                                 data-bs-toggle="modal" data-bs-target="#modalBankAccounts"
                                 title="{% trans "Yeni kasa ekle" %}">
@@ -779,6 +802,24 @@
                     </div>
                 </div>
 
+                <!-- =============== BUGÜN + SON HAREKETLER =============== -->
+                <div class="kpc-panels">
+                    <div class="kpc-card kpc-panel">
+                        <h2>{% trans "Bugünkü Hareket" %}</h2>
+                        <table class="kpc-mini">
+                            <thead><tr><th></th><th>{% trans "Giriş" %}</th><th>{% trans "Çıkış" %}</th><th>{% trans "Net" %}</th></tr></thead>
+                            <tbody id="kpcToday"></tbody>
+                        </table>
+                    </div>
+                    <div class="kpc-card kpc-panel">
+                        <div class="d-flex align-items-center justify-content-between gap-2">
+                            <h2>{% trans "Son Hareketler" %}</h2>
+                            <button type="button" class="kpc-btn" id="kpcRecentAll">{% trans "Daha Fazla" %}</button>
+                        </div>
+                        <div class="kpc-recent"><table class="kpc-mini"><tbody id="kpcRecent"></tbody></table></div>
+                    </div>
+                </div>
+
                 <!-- =============== KASA LİSTESİ =============== -->
                 <div class="kpc-table-card">
                     <div class="kpc-toolbar">
@@ -791,6 +832,8 @@
                             </button>
                             <button type="button" class="btn kpc-chip" data-type="CASH">{% trans "Nakit Kasalar" %}
                             </button>
+                            <button type="button" class="btn kpc-chip" data-type="FX">{% trans "Döviz Kasaları" %}
+                            </button>
                             <button type="button" class="btn kpc-chip" data-type="PENDING">
                                 <i class="fa-solid fa-hourglass-half"></i> {% trans "Onay Bekleyenler" %}
                                 <span class="badge bg-danger" id="pendingBadgeTab"
@@ -798,6 +841,12 @@
                             </button>
                         </div>
                         <div class="kpc-tools-right">
+                            <select id="statusFilter" class="form-select form-select-sm form-select-solid" style="width:auto;"
+                                    aria-label="{% trans "Durum" %}">
+                                <option value="">{% trans "Aktif ve pasif" %}</option>
+                                <option value="active">{% trans "Aktif" %}</option>
+                                <option value="passive">{% trans "Pasif" %}</option>
+                            </select>
                             <div class="kpc-search">
                                 <i class="fa-solid fa-magnifying-glass"></i>
                                 <input type="text" id="searchInput"
@@ -819,6 +868,8 @@
                                     <th>{% trans "Tip" %}</th>
                                     <th>{% trans "IBAN" %}</th>
                                     <th class="text-end">{% trans "Bakiye" %}</th>
+                                    <th class="text-end">{% trans "Bugün" %}</th>
+                                    <th>{% trans "Son Hareket" %}</th>
                                     <th class="text-center">{% trans "Durum" %}</th>
                                     <th class="text-center" style="width:100px;">{% trans "İşlem" %}</th>
                                 </tr>
@@ -1203,6 +1254,12 @@
 
         var activeTypeFilter = 'ALL';
 
+        function signed(num, cur) {
+            return '<span class="text-nowrap ' + (num > 0 ? 'balance-positive' : (num < 0 ? 'balance-negative' : 'balance-zero')) + '">' +
+                (num > 0 ? '+' : '') + num.toLocaleString((window.KP_LANG === 'en' ? 'en-GB' : 'tr-TR'),
+                    {minimumFractionDigits: 2, maximumFractionDigits: 2}) + ' ' + kpEscape(cur) + '</span>';
+        }
+
         var dtBanks = $('#tableBanks').DataTable({
             dom: "rt<'bottom d-flex justify-content-between align-items-center mb-4'l p><'clear'>",
             info: false,
@@ -1218,9 +1275,8 @@
             ajax: {
                 url: URLS.getAll,
                 data: function (d) {
-                    if (activeTypeFilter !== 'ALL') {
-                        d.account_type = activeTypeFilter;
-                    }
+                    d.chip = activeTypeFilter;
+                    d.status = $('#statusFilter').val();
                     d.active_only = 'false';
                 }
             },
@@ -1276,6 +1332,24 @@
                     }
                 },
                 {
+                    data: null,
+                    orderable: false,
+                    className: 'text-end',
+                    render: function (data, type, row) {
+                        if (row.currency === 'FX') return '<span class="text-muted">-</span>';
+                        var i = parseFloat(row.today_in) || 0, o = parseFloat(row.today_out) || 0;
+                        if (!i && !o) return '<span class="text-muted">-</span>';
+                        return signed(i - o, row.currency);
+                    }
+                },
+                {
+                    data: 'last_movement',
+                    orderable: false,
+                    render: function (data) {
+                        return '<span class="text-muted small text-nowrap">' + (data || '-') + '</span>';
+                    }
+                },
+                {
                     data: 'is_active',
                     className: 'text-center',
                     render: function (data) {
@@ -1318,6 +1392,33 @@
             el.textContent = kpcFmtEur(v);
             el.classList.toggle('neg', (parseFloat(v) || 0) < 0);
         }
+        // Bugünkü hareket, son hareketler ve sekme sayıları
+        var recentAll = false;
+        function loadBoard() {
+            $.get("{% url 'bank-management:board' %}", recentAll ? {all: 1} : {}, function (res) {
+                if (!res.result) return;
+                var names = {CASH: '{% tjs "Nakit Kasalar" %}', BANK: '{% tjs "Banka Hesapları" %}', POS: '{% tjs "POS Kasaları" %}'};
+                $('#kpcToday').html(Object.keys(names).map(function (k) {
+                    var t = res.today[k];
+                    return '<tr><td>' + names[k] + '</td><td class="n pos">' + kpcFmtEur(t['in']) + '</td><td class="n neg">' +
+                        kpcFmtEur(t.out) + '</td><td class="n ' + (parseFloat(t.net) < 0 ? 'neg' : '') + '">' + kpcFmtEur(t.net) + '</td></tr>';
+                }).join(''));
+                $('#kpcRecent').html(res.recent.map(function (r) {
+                    return '<tr><td class="text-muted text-nowrap">' + r.date + '</td><td><a href="' + DETAIL_BASE + r.account_id + '/">' +
+                        kpEscape(r.account) + '</a></td><td>' + kpEscape(r.type) + '</td><td>' + kpEscape(r.process_no) +
+                        '</td><td class="n">' + signed(parseFloat(r.change) || 0, r.currency) + '</td></tr>';
+                }).join('') || '<tr><td class="text-muted">{% tjs "Henüz hareket yok." %}</td></tr>');
+                $('#kpcRecentAll').toggle(!recentAll && res.recent.length === 8);
+                $.each(res.counts, function (k, n) {
+                    var chip = $('#typeFilterBtns [data-type="' + k + '"]');
+                    if (!chip.find('.kpc-n').length) chip.append(' <span class="kpc-n opacity-75"></span>');
+                    chip.find('.kpc-n').text(n);
+                });
+            });
+        }
+        $('#kpcRecentAll').on('click', function () { recentAll = true; loadBoard(); });
+        $('#statusFilter').on('change', function () { dtBanks.ajax.reload(); });
+
         var _kpcSumTimer = null;
         function loadCashSummary() {
             fetch(URLS.consolidated, {credentials: 'same-origin'})
@@ -1354,7 +1455,7 @@
         // Kasa kaydı / silme / transfer sonrası tablo yenilenince özet de tazelenir
         $('#tableBanks').on('xhr.dt', function () {
             clearTimeout(_kpcSumTimer);
-            _kpcSumTimer = setTimeout(loadCashSummary, 300);
+            _kpcSumTimer = setTimeout(function () { loadCashSummary(); loadBoard(); }, 300);
         });
 
         // Satira tiklaninca detay sayfasina git (butonlar disinda)

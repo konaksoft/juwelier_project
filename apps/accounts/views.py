@@ -2,6 +2,7 @@ import secrets
 from datetime import datetime
 
 from django import forms
+from apps.accounts.store_context import COOKIE
 from apps.helpers.image_resize import clean_image_upload
 from apps.helpers.uploads import InvalidUpload
 from django.contrib import messages
@@ -475,7 +476,9 @@ def login_view(request):
 @login_required()
 def logout_view(request):
     logout(request)
-    return redirect('login')
+    response = redirect('login')
+    response.delete_cookie(COOKIE)
+    return response
 
 
 @login_required(login_url='login')

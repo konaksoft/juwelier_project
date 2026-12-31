@@ -5,6 +5,7 @@ from django.contrib.auth import logout
 from django.http import JsonResponse
 from django.shortcuts import redirect, render
 
+from apps.accounts.store_context import enter_chosen_store
 from apps.roles.sections import section_allows
 from apps.stores.models import Stores
 
@@ -54,6 +55,7 @@ class AccountAccessMiddleware:
         self.get_response = get_response
 
     def __call__(self, request):
+        enter_chosen_store(request)
         return self.get_response(request)
 
     def process_view(self, request, view_func, view_args, view_kwargs):

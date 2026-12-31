@@ -13,6 +13,7 @@ from django.contrib.auth.decorators import login_required
 from django.core import signing
 from django.core.cache import cache
 from django.core.exceptions import ValidationError
+from django.db import transaction
 from django.db.models import Max, Q, Sum, OuterRef, Subquery, F
 from django.http import Http404, HttpResponse, JsonResponse
 from django.shortcuts import redirect, render
@@ -38,6 +39,7 @@ from apps.stock_management.models import StockSnapshot, StockLedger
 from apps.stock_management.services.price_service import PriceService
 
 # Eski import: from apps.inventories.models import Inventories, InventoryMovement  # KALDIRILDI
+from apps.process import ops_board
 from apps.process.models import Process, Payment
 from apps.products.models import Products
 from apps.roles.decorators import MENU_STORE, has_menu, role_required
@@ -67,7 +69,19 @@ except Exception:
 
 # --- YARDIMCI FONKSİYONLAR ---
 
-def generate_process_no():
+def generate_process_no(store=None):
+    """Mağaza önek seçtiyse sıradaki numara (KP000123), seçmediyse rastgele P numarası."""
+    from apps.settings.models import StoreConfiguration
+    if store is not None:
+        with transaction.atomic():
+            config = (StoreConfiguration.objects.select_for_update()
+                      .filter(store=store).exclude(process_no_prefix='').first())
+            if config:
+                number = config.process_no_next
+                while Process.objects.filter(process_no=f'{config.process_no_prefix}{number:06d}').exists():
+                    number += 1
+                StoreConfiguration.objects.filter(pk=config.pk).update(process_no_next=number + 1)
+                return f'{config.process_no_prefix}{number:06d}'
     return 'P' + ''.join(random.choices('0123456789', k=10))
 
 
@@ -89,7 +103,7 @@ def own_process_no_or_new(process_no, user):
         if user.store_id and WholesaleReceipt.objects.filter(
                 store_id=user.store_id, process_no=process_no, status=WholesaleReceipt.Status.DRAFT).exists():
             return process_no
-    return generate_process_no()
+    return generate_process_no(user.store)
 
 
 def parse_commission(raw, card_amount):
@@ -218,7 +232,7 @@ def update_product_stock(product, transaction_type, quantity_pieces, quantity_we
     # Has Altin TL kuru (islem anindaki kur)
     hs_rate_eur = Decimal('0.0000')
     try:
-        hs_data = PriceService.get_price('GOLD_24K')
+        hs_data = PriceService.get_price('GOLD_24K', store=store)
         if transaction_type == 'ENTRY':
             hs_rate_eur = hs_data.get('buy_tl', Decimal('0'))
         else:
@@ -396,41 +410,22 @@ def process_index(request):
     })
 
 
-@login_required(login_url="login")
-def get_all(request):
-    from django.urls import reverse
-    from django.db.models import Max, Q
-    from datetime import datetime, date
+def _summary_rows(request):
+    """İşlem Özetleri süzgeçleri uygulanmış satırlar; durum sekmesi hariç."""
     from decimal import Decimal
-
-    from apps.invoices.models import Invoice
-
-    draw = int(request.GET.get("draw", "1"))
-    length = int(request.GET.get("length", "25"))
-    start = int(request.GET.get("start", "0"))
-
-    search_value = request.GET.get("search[value]", "").strip()
-    order_idx = request.GET.get("order[0][column]", None)
-    order_dir = request.GET.get("order[0][dir]", "desc")
-    order_col = request.GET.get(f"columns[{order_idx}][data]", "") if order_idx is not None else ""
-
     date_from = request.GET.get("date_from", "").strip()
     date_to = request.GET.get("date_to", "").strip()
     customer_filter = request.GET.get("customer_filter", "all")
     employee_filter = request.GET.get("employee_filter", "").strip()
     transaction_type_filter = request.GET.get("transaction_type", "all")
     process_kind = request.GET.get("process_kind", "all").strip().lower()
-    # FAZ: Yeni filtreler — Ürün tipi ve Ayar (milyem)
+    # Ürün tipi ve ayar (milyem)
     product_kind = request.GET.get("product_kind", "all").strip().lower()
     mileage_filter = request.GET.get("mileage", "").strip()
 
     user_store_id = request.user.store_id
 
-    base_queryset = Process.objects.filter(
-        is_deleted=False,
-        store_id=user_store_id,
-        is_status="COMPLETED"
-    )
+    base_queryset = ops_board.visible(Process.objects.filter(store_id=user_store_id))
 
     if process_kind != "all":
         kind_map = {"fast": "FAST_PROCESS", "retail": "RETAIL", "wholesale": "WHOLESALE"}
@@ -485,12 +480,43 @@ def get_all(request):
     elif customer_filter == "without_customer":
         base_queryset = base_queryset.filter(customer__isnull=True)
 
-    if search_value:
-        base_queryset = base_queryset.filter(
-            Q(process_no__icontains=search_value) |
-            Q(customer__first_name__icontains=search_value) |
-            Q(customer__last_name__icontains=search_value)
-        )
+    base_queryset = ops_board.narrow(base_queryset, request.GET)
+    return ops_board.search(base_queryset, request.GET.get("search[value]") or request.GET.get("q"))
+
+
+def _status_tab(request):
+    return ops_board.STATUS_TABS.get(request.GET.get("status") or "COMPLETED", ("COMPLETED",))
+
+
+@login_required(login_url="login")
+@role_required('PROCESS_PROCESS_INDEX')
+@in_store_language
+def summary_export(request):
+    """Süzülen işlemlerin Excel dosyası."""
+    rows = _summary_rows(request).filter(is_status__in=_status_tab(request))
+    return ops_board.excel(rows, _("İşlem Özetleri"), request.user)
+
+
+@login_required(login_url="login")
+def get_all(request):
+    from django.urls import reverse
+    from django.db.models import Max, Q
+    from datetime import datetime, date
+    from decimal import Decimal
+
+    from apps.invoices.models import Invoice
+
+    draw = int(request.GET.get("draw", "1"))
+    length = int(request.GET.get("length", "25"))
+    start = int(request.GET.get("start", "0"))
+
+    order_idx = request.GET.get("order[0][column]", None)
+    order_dir = request.GET.get("order[0][dir]", "desc")
+    order_col = request.GET.get(f"columns[{order_idx}][data]", "") if order_idx is not None else ""
+
+    user_store_id = request.user.store_id
+    everything = _summary_rows(request)
+    base_queryset = everything.filter(is_status__in=_status_tab(request))
 
     grouped = base_queryset.values("process_no").annotate(last_date=Max("date"))
 
@@ -531,6 +557,11 @@ def get_all(request):
         pays_by_pno[_pay.process_no].append(_pay)
 
     data = []
+    sees_profit = ops_board.sees_profit(request.user)
+
+    def receipt_profit(lines):
+        known = [v for _cost, v in map(ops_board.row_profit, lines) if v is not None]
+        return sum(known) if known else None
 
     for pno in process_nos:
         procs = procs_by_pno[pno]
@@ -604,6 +635,8 @@ def get_all(request):
             "total_amount": total_tl,
 
             "transaction_type": tx_type,
+            "status": first_proc.is_status if first_proc else "",
+            "profit": receipt_profit(procs) if sees_profit else None,
 
             "invoice_url": invoice_url,
             "invoice_no": invoice_no,
@@ -615,6 +648,9 @@ def get_all(request):
         "draw": draw,
         "recordsTotal": total_count,
         "recordsFiltered": total_count,
+        "counts": {tab: everything.filter(is_status__in=statuses).values("process_no").distinct().count()
+                   for tab, statuses in ops_board.STATUS_TABS.items()},
+        "totals": ops_board.totals_json(everything, request.user),
         "data": data
     })
 
@@ -1627,7 +1663,7 @@ def process_detail_modal_json(request, process_no):
     """
     try:
         qs = (_visible_processes(request.user)
-              .filter(process_no=process_no, is_deleted=False)
+              .filter(Q(is_deleted=False) | Q(is_status='CANCELED'), process_no=process_no)
               .select_related('customer', 'product', 'product__category', 'employee', 'store')
               .order_by('date'))
 
@@ -1701,6 +1737,7 @@ def process_detail_modal_json(request, process_no):
             'store_name': store_name,
             'customer_name': customer_name,
             'items': items,
+            'movements': ops_board.movements(process_no, list(qs)),
         }
         return JsonResponse(payload)
 

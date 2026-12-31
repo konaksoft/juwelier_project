@@ -86,7 +86,7 @@ def rates(store):
     base = get_store_primary_currency(store)
     out = {base: {'buy': Decimal('1'), 'sell': Decimal('1')}}
     from apps.stock_management.services.price_service import PriceService
-    gold = PriceService.get_price('GOLD_24K')
+    gold = PriceService.get_price('GOLD_24K', store=store)
     out['HS'] = {'buy': Decimal(str(gold.get('buy_tl') or 0)), 'sell': Decimal(str(gold.get('sell_tl') or 0))}
     for code in axes(store):
         if code not in out:
@@ -185,10 +185,10 @@ def ensure_receipt(ledger_row):
 
 def new_receipt(*, store, user, supplier, kind, status=Status.DRAFT, note='', request_key=None, **extra):
     from apps.process.views import generate_process_no
-    number = generate_process_no()
+    number = generate_process_no(store)
     while (WholesaleReceipt.objects.filter(process_no=number).exists()
            or Process.objects.filter(process_no=number).exists()):
-        number = generate_process_no()
+        number = generate_process_no(store)
     return WholesaleReceipt.objects.create(
         process_no=number, store=store, supplier=supplier, employee=user, kind=kind, status=status,
         note=(note or '')[:255], request_key=(request_key or None) and str(request_key)[:64], **extra)

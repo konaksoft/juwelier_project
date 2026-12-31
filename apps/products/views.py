@@ -296,7 +296,7 @@ def product_cost(request, product_id):
         try:
             adjust_cost(store=store, product=product, unit_cost=unit_cost, user=request.user,
                         reason=request.POST.get('reason'), note=request.POST.get('note'),
-                        hs_rate=Decimal(str(PriceService.get_price('GOLD_24K').get('buy_tl') or 0)))
+                        hs_rate=Decimal(str(PriceService.get_price('GOLD_24K', store=request.user.store).get('buy_tl') or 0)))
         except CostAdjustmentError as exc:
             return JsonResponse({'status': 'error', 'message': str(exc)}, status=400)
     return JsonResponse(_cost_payload(store, product))
@@ -589,7 +589,9 @@ def get_all(request):
     # FAZ 19.1: Döviz ürünleri (USDTRY, EURTRY vb.) listede GÖRÜNMELİDİR.
     # Fiyatları güncellenmeli ve patronlar kurları görebilmelidir.
     # Stok düzenleme koruması update_inventory_ajax/bulk_ajax içinde yapılır (UI'da readonly).
-    queryset = Products.objects.filter(is_deleted=False, is_active=True)
+    queryset = Products.objects.filter(is_deleted=False)
+    if request.GET.get('passive') != '1':
+        queryset = queryset.filter(is_active=True)
 
     if user_store:
         queryset = queryset.filter(Q(store=user_store) | Q(store__isnull=True))
@@ -662,7 +664,7 @@ def get_all(request):
         'inv_use_custom_int', 'inv_buy_hs', 'inv_sale_hs', 'inv_labor',
         'chamber_buy_hs', 'chamber_sale_hs', 'chamber_labor',
         'store_order', 'store_hidden', 'currency', 'gram', 'product_mileage', 'is_vat_exempt', 'wac_hs',
-        'barcode', 'is_scrap', 'material_type',
+        'barcode', 'is_scrap', 'material_type', 'is_active',
         'store',  # is_global: mağazası olmayan (sistem) ürün etiketi için
     ))
 
@@ -740,6 +742,7 @@ def get_all(request):
             'fx_currency': fx_code or '',
             'rate_source': fx_rate.source if fx_rate else '',
             'is_hidden': row['store_hidden'],
+            'is_active': bool(row['is_active']),
             'gram': float(row['gram'] or 0),
             'product_mileage': float(row['product_mileage'] or 0),
             'is_vat_exempt': row['is_vat_exempt'],
@@ -1280,7 +1283,7 @@ def get_has_gold_prices(request):
     """
     # 1. PriceService (Redis cache → DB fallback)
     try:
-        hs_data = PriceService.get_price('GOLD_24K')
+        hs_data = PriceService.get_price('GOLD_24K', store=request.user.store)
         buy_hs_tl = float(hs_data.get('buy_tl', 0))
         sale_hs_tl = float(hs_data.get('sell_tl', 0))
         if buy_hs_tl > 0 and sale_hs_tl > 0:

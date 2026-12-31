@@ -25,6 +25,19 @@
         button { font: inherit; padding: 8px 20px; border: 0; border-radius: 8px; background: #1e293b; color: #fff; cursor: pointer; }
         .actions { text-align: center; margin: 0 0 32px; }
         @media (max-width: 600px) { .slip { margin: 0; border-radius: 0; padding: 20px; } header { flex-direction: column; gap: 8px; } .meta { text-align: left; } }
+        .actions a { display: inline-block; margin: 0 4px; padding: 8px 14px; color: #1e293b; }
+        {% if narrow %}
+        @page { size: 80mm auto; margin: 3mm; }
+        body { font-size: 12px; line-height: 1.35; color: #000; }
+        .slip { width: 74mm; margin: 12px auto; border-radius: 0; padding: 2mm; }
+        header { flex-direction: column; gap: 4px; padding-bottom: 6px; border-bottom: 1px dashed #000; }
+        .meta { text-align: left; } h1 { font-size: 15px; } h2 { font-size: 12px; margin: 10px 0 2px; } .muted { color: #333; }
+        th, td { padding: 3px 2px; border-bottom: 1px dashed #999; }
+        .lines thead { display: none; }
+        .lines tr { display: flex; flex-wrap: wrap; justify-content: space-between; border-bottom: 1px dashed #999; }
+        .lines td { border: 0; } .lines td:first-child { width: 100%; } .lines td:empty { display: none; }
+        .lines td[data-k]::before { content: attr(data-k) ": "; } .lines td:last-child { font-weight: 700; margin-left: auto; }
+        {% endif %}
         @media print { body { background: #fff; } .slip { margin: 0; padding: 0; max-width: none; } .actions { display: none; } }
     </style>
 </head>
@@ -34,6 +47,7 @@
         <div>
             <h1>{{ store.title|default:"" }}</h1>
             <div>{{ receipt.supplier }}{% if receipt.target %} – {{ receipt.target }}{% endif %}</div>
+            {% if receipt.code %}<div class="muted">{% trans "Cari Kodu" %}: {{ receipt.code }}</div>{% endif %}
         </div>
         <div class="meta">
             <strong>{{ receipt.kind_label }}</strong><br>
@@ -47,7 +61,7 @@
     {% if lines %}
         <h2>{% trans "Satırlar" %}</h2>
         <div class="scroll">
-        <table>
+        <table class="lines">
             <thead><tr>
                 <th>{% trans "Açıklama" %}</th><th class="n">{% trans "Adet" %}</th><th class="n">{% trans "Gram" %}</th>
                 <th class="n">{% trans "Milyem" %}</th><th class="n">{% trans "Tutar" %}</th>
@@ -56,9 +70,9 @@
             {% for l in lines %}
                 <tr>
                     <td>{{ l.name }}<br><span class="muted">{{ l.label }}{% if l.note %} · {{ l.note }}{% endif %}</span></td>
-                    <td class="n">{% if not l.cash and l.piece %}{{ l.piece }}{% endif %}</td>
-                    <td class="n">{% if not l.cash and l.gram != '0' %}{{ l.gram|kp_plain }}{% endif %}</td>
-                    <td class="n">{% if not l.cash and l.mileage != '0' %}{{ l.mileage|kp_plain }}{% endif %}</td>
+                    <td class="n" data-k="{% trans "Adet" %}">{% if not l.cash and l.piece %}{{ l.piece }}{% endif %}</td>
+                    <td class="n" data-k="{% trans "Gram" %}">{% if not l.cash and l.gram != '0' %}{{ l.gram|kp_plain }}{% endif %}</td>
+                    <td class="n" data-k="{% trans "Milyem" %}">{% if not l.cash and l.mileage != '0' %}{{ l.mileage|kp_plain }}{% endif %}</td>
                     <td class="n">{% if l.cash %}{{ l.cash_text }}{% if l.cash_currency != l.effect_unit %}<br><span class="muted">{{ l.effect_text }}</span>{% endif %}{% else %}{{ l.effect_text }}{% endif %}</td>
                 </tr>
             {% endfor %}
@@ -88,6 +102,6 @@
     {% if receipt.note %}<h2>{% trans "Not" %}</h2><p>{{ receipt.note }}</p>{% endif %}
     {% if not public %}<p class="muted">{{ receipt.employee }}</p>{% endif %}
 </main>
-<div class="actions"><button type="button" onclick="window.print()">{% trans "Yazdır" %}</button></div>
+<div class="actions no-print"><button type="button" onclick="window.print()">{% trans "Yazdır" %}</button> {% if narrow %}<a href="?">A4</a>{% else %}<a href="?w=80">80 mm</a>{% endif %}</div>
 </body>
 </html>

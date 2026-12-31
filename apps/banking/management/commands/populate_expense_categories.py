@@ -94,7 +94,7 @@ class Command(BaseCommand):
             for preset in SYSTEM_PRESETS:
                 # İdempotent: aynı (store, name) için yeniden eklemez.
                 exists = ExpenseCategory.objects.filter(
-                    store=store, name=preset['name']
+                    store=store, kind='EXPENSE', name=preset['name']
                 ).exists()
 
                 if exists:

@@ -96,6 +96,36 @@
     {% if error %}<div class="alert alert-warning">{{ error }}</div>{% endif %}
     {% if ready %}
 
+    <div class="card mb-4" id="dayEndState"><div class="card-body py-4 d-flex justify-content-between align-items-center flex-wrap gap-3">
+        <div>
+            {% if closing.is_closed %}<span class="badge badge-light-success fs-7"><i class="fa-solid fa-lock text-success me-1"></i>{% trans "Gün kapatıldı" %}</span>
+                {% if closing.open_count %}<span class="text-warning fw-semibold fs-8 ms-1">{% blocktrans with n=closing.open_count %}{{ n }} açık fişle kapatıldı{% endblocktrans %}</span>{% endif %}
+            {% elif closing %}<span class="badge badge-light-warning fs-7"><i class="fa-solid fa-lock-open text-warning me-1"></i>{% trans "Gün yeniden açıldı" %}</span>
+            {% else %}<span class="badge badge-light fs-7">{% trans "Gün henüz kapatılmadı" %}</span>{% endif %}
+            {% for event in history %}<div class="text-muted fs-8 mt-1">{% if event.closed %}{% trans "Kapatan" %}{% else %}{% trans "Yeniden açan" %}{% endif %}: {{ event.user }} · {{ event.at|date:"d.m.Y H:i" }}{% if event.note %} · {{ event.note }}{% endif %}</div>{% endfor %}
+            {% if closing.is_closed %}<div class="fs-8 mt-2">{% trans "Kapatma anında" %}: {% trans "Satış" %} {{ frozen.sale|floatformat:"2g" }} {{ symbol }} · {% trans "Alış" %} {{ frozen.purchase|floatformat:"2g" }} {{ symbol }} · {% trans "Nakit" %} {{ frozen.channels.CASH|floatformat:"2g" }} {{ symbol }}</div>{% endif %}
+        </div>
+        {% if can_close %}<button type="button" class="btn btn-sm {% if closing.is_closed %}btn-light-warning{% else %}btn-success{% endif %}" data-bs-toggle="modal" data-bs-target="#dayEndModal">
+            {% if closing.is_closed %}{% trans "Yeniden Aç" %}{% else %}{% trans "Günü Kapat" %}{% endif %}</button>{% endif %}
+    </div></div>
+    {% if can_close %}
+    <div class="modal fade" id="dayEndModal" tabindex="-1" aria-hidden="true"><div class="modal-dialog modal-dialog-centered">
+        <form class="modal-content" method="post" action="{% url 'reports:day_end_close' %}">{% csrf_token %}
+            <input type="hidden" name="date" value="{{ day|date:'Y-m-d' }}">
+            <input type="hidden" name="action" value="{% if closing.is_closed %}reopen{% else %}close{% endif %}">
+            <div class="modal-header"><h5 class="modal-title">{% if closing.is_closed %}{% trans "Günü yeniden aç" %}{% else %}{% trans "Günü Kapat" %}{% endif %} · {{ day|date:"d.m.Y" }}</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="{% trans "Kapat" %}"></button></div>
+            <div class="modal-body">
+                {% if not closing.is_closed %}<p>{% if open_count %}{% blocktrans %}{{ open_count }} açık fiş var; bunlar sonraki günlere devreder.{% endblocktrans %}{% else %}{% trans "Açık fiş yok." %}{% endif %}
+                    {% trans "Günün rakamları bu haliyle saklanır. Kapatmak yeni işlem girmeyi engellemez." %}</p>{% endif %}
+                <label class="form-label" for="dayEndNote">{% if closing.is_closed %}{% trans "Neden açılıyor?" %}{% else %}{% trans "Not (isteğe bağlı)" %}{% endif %}</label>
+                <textarea class="form-control form-control-solid" rows="3" maxlength="500" name="note" id="dayEndNote" {% if closing.is_closed %}required{% endif %}></textarea>
+            </div>
+            <div class="modal-footer"><button type="button" class="btn btn-light" data-bs-dismiss="modal">{% trans "Vazgeç" %}</button>
+                <button type="submit" class="btn {% if closing.is_closed %}btn-warning{% else %}btn-success{% endif %}">{% if closing.is_closed %}{% trans "Yeniden Aç" %}{% else %}{% trans "Günü Kapat" %}{% endif %}</button></div>
+        </form></div></div>
+    {% endif %}
+
     {% if rows %}
     <div class="de-progress">
         <div class="d-flex justify-content-between align-items-baseline flex-wrap gap-2">

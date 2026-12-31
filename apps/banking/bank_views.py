@@ -34,7 +34,8 @@ from django.utils import timezone
 from django.utils.html import escape
 
 from apps.helpers.spreadsheets import csv_text, plain_cells
-from apps.banking.models import BankAccount
+from apps.banking.book import book_entries, book_sums, with_book
+from apps.banking.models import BankAccount, CashboxLedger
 from apps.banking.services import (
     FX_SENTINEL_MAP,
     FX_SENTINEL_REVERSE_MAP,
@@ -250,10 +251,11 @@ def get_bank_balance_qs(store, since=None):
     _amt = _multicurrency_amount_expr(primary_cur=_primary_cur)
     _period = Q(payments__date__date__gte=since) if since else Q()
 
-    return BankAccount.objects.filter(
+    # Sipariş ödemesi ve şube transferi Payment oluşturmaz; bakiyeye kasa defterinden katılır.
+    return with_book(BankAccount.objects.filter(
         store=store, is_deleted=False,
-    ).annotate(
-        total_in=Coalesce(
+    ), store, since).annotate(
+        total_in=F('book_in') + Coalesce(
             Sum(
                 Case(
                     When(
@@ -269,7 +271,7 @@ def get_bank_balance_qs(store, since=None):
             _ZERO,
             output_field=DecimalField(max_digits=15, decimal_places=2),
         ),
-        total_out=Coalesce(
+        total_out=F('book_out') + Coalesce(
             Sum(
                 Case(
                     When(
@@ -386,6 +388,10 @@ def get_account_summary(account):
             ),
         )
 
+    book_in, book_out = book_sums([account.pk], account.store)
+    for key, value in (('total_in', book_in), ('total_in_net', book_in), ('total_out', book_out), ('total_out_net', book_out)):
+        agg[key] += value
+
     agg['balance'] = agg['total_in'] - agg['total_out']
     agg['balance_net'] = agg['total_in_net'] - agg['total_out_net']
     agg['is_foreign'] = is_foreign
@@ -410,8 +416,10 @@ def get_account_summary(account):
 @login_required(login_url='login')
 def bank_management_index(request):
     """Kasa Yonetimi ana sayfa — hesap listesi + bakiye DataTable."""
+    from apps.roles.decorators import has_menu
     return render(request, 'management/banks/index.html', {
         'title': 'Kasa Yonetimi',
+        'can_transfer': has_menu(request.user, 'STORE_TRANSFERS_TRANSFER_INDEX'),
     })
 
 
@@ -487,7 +495,10 @@ def bank_consolidated_report(request):
             ),
         )
 
-        balance_net = agg['total_in_net'] - agg['total_out_net']
+        book_in, book_out = book_sums(type_qs, store)
+        agg['total_in'] += book_in
+        agg['total_out'] += book_out
+        balance_net = agg['total_in_net'] - agg['total_out_net'] + book_in - book_out
         account_count = type_qs.count()
 
         type_summary[acc_type] = {
@@ -523,6 +534,9 @@ def bank_consolidated_report(request):
             t_out=Coalesce(Sum(Coalesce(F('currency_amount'), F('amount')), filter=Q(is_output=True)),
                            Value(Decimal('0')), output_field=DecimalField())
         )
+        book_in, book_out = book_sums([acc.pk], store)
+        agg['t_in'] += book_in
+        agg['t_out'] += book_out
         fx_summary[code]['in'] += agg['t_in']
         fx_summary[code]['out'] += agg['t_out']
         fx_summary[code]['net'] += (agg['t_in'] - agg['t_out'])
@@ -593,7 +607,8 @@ def bank_management_get_all(request):
     # Tip filtresi (opsiyonel)
     type_filter = request.GET.get('account_type', '').strip().upper()
 
-    qs = get_bank_balance_qs(store)
+    # Yoldaki parayı tutan ara hesap kasa değildir
+    qs = get_bank_balance_qs(store).filter(is_inter_branch_transit_account=False)
 
     # Aktiflik filtresi
     active_only = request.GET.get('active_only', 'true').lower()
@@ -604,6 +619,12 @@ def bank_management_get_all(request):
     valid_types = {c[0] for c in BankAccount.AccountType.choices}
     if type_filter and type_filter in valid_types:
         qs = qs.filter(account_type=type_filter)
+
+    from apps.banking import cash_board
+    primary_currency = _get_store_primary_currency(store, default='TRY')
+    qs = cash_board.chip(qs, request.GET.get('chip', ''), primary_currency)
+    if request.GET.get('status') in ('active', 'passive'):
+        qs = qs.filter(is_active=request.GET['status'] == 'active')
 
     total_records = qs.count()
 
@@ -623,16 +644,17 @@ def bank_management_get_all(request):
         1: 'bank_name',
         2: 'account_type',
         3: 'iban',
-        4: 'total_in',  # annotated field
-        5: 'is_active',
+        4: 'balance_order',
+        7: 'is_active',
     }
     order_col = column_map.get(order_col_idx, 'name')
     if order_dir == 'desc':
         order_col = f'-{order_col}'
 
-    qs = qs.order_by(order_col)
+    qs = qs.annotate(balance_order=F('total_in') - F('total_out')).order_by(order_col, 'pk')
     if length != -1:
         qs = qs[start:start + length]
+    today, last = cash_board.today_net(store), cash_board.last_dates(store)
 
     # Tip gorsel etiketleri
     type_labels = dict(BankAccount.AccountType.choices)
@@ -655,6 +677,9 @@ def bank_management_get_all(request):
             'total_out': str(total_out),
             'balance': str(balance),
             'balance_is_negative': balance < 0,  # FAZ 16: Negatif bakiye UI bayrağı
+            'today_in': str(today[acc.pk][0]) if acc.pk in today else '0',
+            'today_out': str(today[acc.pk][1]) if acc.pk in today else '0',
+            'last_movement': timezone.localtime(last[acc.pk]).strftime('%d.%m.%Y %H:%M') if acc.pk in last else '',
             'is_active': acc.is_active,
             'reconciliation_tolerance': str(acc.reconciliation_tolerance),
             'fx_breakdown': _get_fx_breakdown(acc) if acc.currency == 'FX' else None,
@@ -775,14 +800,22 @@ def bank_management_payments(request, account_id):
     if recon_status:
         qs = qs.filter(reconciliation_status=recon_status)
 
+    # --- Yön filtresi ---
+    if request.GET.get('direction') in ('IN', 'OUT'):
+        qs = qs.filter(is_output=request.GET['direction'] == 'OUT')
+
     # --- Arama ---
     if search_value:
+        from apps.process.models import Process
+        named = Process.objects.filter(store=store)
+        for word in search_value.split():
+            named = named.filter(Q(customer__first_name__icontains=word) | Q(customer__last_name__icontains=word))
         qs = qs.filter(
             Q(process_no__icontains=search_value) |
-            Q(reference__icontains=search_value)
+            Q(reference__icontains=search_value) |
+            Q(notes__icontains=search_value) |
+            Q(process_group__in=named.values('process_group'))
         )
-
-    filtered_count = qs.count()
 
     # --- Siralama ---
     column_map = {
@@ -792,22 +825,29 @@ def bank_management_payments(request, account_id):
         3: 'amount',
         4: 'net_amount',
         5: 'is_output',
-        6: 'reconciliation_status',
+        8: 'reconciliation_status',
     }
     order_col = column_map.get(order_col_idx, 'date')
-    if order_dir == 'desc':
-        order_col = f'-{order_col}'
 
-    qs = qs.select_related('process_group', 'performed_by').order_by(order_col)
-    if length != -1:
-        qs = qs[start:start + length]
+    # Sipariş ödemesi ve şube transferi yalnız kasa defterindedir; aynı listede gösterilir.
+    from apps.banking import cash_board
+    book = cash_board.book_rows(account, request.GET, date_from, date_to, search_value)
+    filtered_count = qs.count() + len(book)
+    total_records += book_entries(store).filter(cashbox=account).count()
+    page = cash_board.merged_page(
+        qs.select_related('process_group', 'performed_by'), book, order_col, order_dir == 'desc', start, length)
+    balances = cash_board.running(account, page)
+    primary_currency = _get_store_primary_currency(store, default='TRY')
 
     # Odeme tipi etiketleri
     type_labels = dict(Payment.PAYMENT_TYPE_CHOICES)
     recon_labels = dict(Payment.ReconciliationStatus.choices)
 
     data = []
-    for p in qs:
+    for p in page:
+        if isinstance(p, CashboxLedger):
+            data.append(cash_board.book_row(p, balances))
+            continue
         # Musteri bilgisini process_group uzerinden al
         customer_name = '-'
         if p.process_group_id:
@@ -816,7 +856,7 @@ def bank_management_payments(request, account_id):
                 customer_name = f"{proc.customer.first_name} {proc.customer.last_name}".strip()
 
         # FAZ 17: Döviz kasaları için currency_amount ve exchange_rate bilgisi
-        _is_foreign = (account.currency and account.currency != 'TRY')
+        _is_foreign = (account.currency and account.currency != primary_currency)
         _display_amount = str(p.currency_amount) if (_is_foreign and p.currency_amount) else str(p.amount)
         _display_net = str(p.currency_amount) if (_is_foreign and p.currency_amount) else (
             str(p.net_amount) if p.net_amount else str(p.amount))
@@ -835,6 +875,9 @@ def bank_management_payments(request, account_id):
             'commission_rate': str(p.commission_rate_applied) if p.commission_rate_applied else '',
             'currency_amount': str(p.currency_amount) if p.currency_amount else None,
             'exchange_rate': str(p.exchange_rate) if p.exchange_rate else None,
+            'before': str(balances[p.pk][0]) if p.pk in balances else None,
+            'after': str(balances[p.pk][1]) if p.pk in balances else None,
+            'is_approved': p.is_approved,
             'is_output': p.is_output,
             'direction': 'OUT' if p.is_output else 'IN',
             'reconciliation_status': p.reconciliation_status,
@@ -935,13 +978,28 @@ def bank_management_export(request, account_id):
             output_field=DecimalField(max_digits=15, decimal_places=2),
         ),
     )
+    from apps.banking import cash_board
+    book = cash_board.book_rows(account, {}, date_from, date_to)
+    for entry in book:
+        side = 'total_in' if entry.is_inflow else 'total_out'
+        summary[side] += entry.amount
+        summary[f'{side}_net'] += entry.amount
     summary['balance'] = summary['total_in'] - summary['total_out']
     summary['balance_net'] = summary['total_in_net'] - summary['total_out_net']
 
     # Satir verileri
     type_labels = dict(Payment.PAYMENT_TYPE_CHOICES)
     rows = []
-    for p in qs:
+    for p in cash_board.merged_page(qs, book, 'date', True, 0, -1):
+        if isinstance(p, CashboxLedger):
+            row = cash_board.book_row(p, {})
+            rows.append({
+                'date': row['date'], 'process_no': row['process_no'],
+                'payment_type_display': row['payment_type_display'], 'amount': p.amount, 'net_amount': p.amount,
+                'commission_amount': Decimal('0'), 'direction': 'Giris' if p.is_inflow else 'Cikis',
+                'customer_name': '-', 'currency': p.currency,
+            })
+            continue
         customer_name = '-'
         if p.process_group_id:
             proc = p.process_group.process_items.select_related('customer').first()
@@ -1632,7 +1690,7 @@ def manual_expense(request):
     if category_id:
         from apps.banking.models import ExpenseCategory
         expense_category = ExpenseCategory.objects.filter(
-            id=category_id, store=store, is_active=True,
+            id=category_id, store=store, is_active=True, kind=ExpenseCategory.Kind.EXPENSE,
         ).first()
         if not expense_category:
             return JsonResponse({

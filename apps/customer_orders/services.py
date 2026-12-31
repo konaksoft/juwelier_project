@@ -722,7 +722,7 @@ def deliver(*, order_id, store, lines, audit, cash=None, to_ledger=False, reques
     if len({str(line.item_id) for line in lines}) != len(lines):
         raise OrderError(_('Aynı ürün satırı iki kez gönderildi.'))
     rates = tuple(Decimal(value or 0) for value in compute_store_has_tl(store))
-    process_no = generate_process_no()
+    process_no = generate_process_no(store)
     delivered = [_deliver_line(order, line, process_no, audit, rates) for line in lines]
     _refresh_order(order)
     _log(order, Action.DELIVERED, audit, ', '.join(delivered), request_key)

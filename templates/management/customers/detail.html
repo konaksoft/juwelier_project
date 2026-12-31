@@ -531,7 +531,7 @@
                                         <i class="fa-solid fa-envelope"></i>{% if customer.email %}{{ customer.email }}{% else %}{% trans "E-posta yok" %}{% endif %}
                                     </span>
                                     <span class="kp-cd__meta-item {% if not customer.identification_number %}kp-cd__meta-item--empty{% endif %}">
-                                        <i class="fa-solid fa-id-card"></i>{% if customer.identification_number %}{{ customer.identification_number }}{% else %}{% trans "T.C. / Kimlik No yok" %}{% endif %}
+                                        <i class="fa-solid fa-id-card"></i>{% if customer.identification_number %}{{ customer.identification_number }}{% else %}{% trans "Kimlik No yok" %}{% endif %}
                                     </span>
                                 </div>
                             </div>
@@ -556,6 +556,17 @@
                                 <i class="fa-solid fa-circle-info text-muted fs-7 ms-1" data-bs-toggle="tooltip"
                                    title="{% trans "Bakiye has (HS) üzerinden tutulur; Euro karşılığı bilgi amaçlıdır." %}"></i></h2>
                             <div class="kp-cd__bal-acts">
+                                <a href="{% url 'customers:cari-statement' customer.id %}" target="_blank" rel="noopener"
+                                   class="kp-cd__btn kp-cd__btn--quiet" title="{% trans "Cari ekstreyi aç ve yazdır" %}">
+                                    <i class="fa-solid fa-file-lines"></i> {% trans "Ekstre" %}
+                                </a>
+                                {% if balance_type != 'zero' %}
+                                    <button type="button" class="kp-cd__btn kp-cd__btn--quiet"
+                                            data-bs-toggle="modal" data-bs-target="#cvModal"
+                                            title="{% trans "Bakiyeyi başka müşteriye aktar" %}">
+                                        <i class="fa-solid fa-right-left"></i> {% trans "Müşteriye Aktar" %}
+                                    </button>
+                                {% endif %}
                                 <button type="button" class="kp-cd__btn kp-cd__btn--quiet"
                                         data-bs-toggle="modal"
                                         data-bs-target="#productPaymentModal"
@@ -625,6 +636,8 @@
                                     </div>
                             {% endif %}
                         </div>
+
+                        {% if due %}<div class="px-5 px-md-9 pb-5">{% include 'management/customers/_due_panel.html' %}</div>{% endif %}
 
                         <!-- FAZ 22.3 — Bakiye Mutabakat Banner'ı (canonical vs statik alan kontrolü) -->
                         <div class="px-5 px-md-9 pb-5" id="reconcileBannerRow" style="display:none;">
@@ -738,13 +751,25 @@
                                         </div>
                                         <div>
                                             <div class="kp-cd__fact">
-                                                <div class="kp-cd__fact-k">{% trans "T.C. / Kimlik No" %}</div>
+                                                <div class="kp-cd__fact-k">{% trans "Kimlik No" %}</div>
                                                 <div class="kp-cd__fact-v">{{ customer.identification_number|default:"-" }}</div>
                                             </div>
                                             <div class="kp-cd__fact">
                                                 <div class="kp-cd__fact-k">{% trans "Cinsiyet" %}</div>
                                                 <div class="kp-cd__fact-v"><span id="disp_gender">{{ customer.gender|default:"-" }}</span></div>
                                             </div>
+                                            {% if customer.customer_type == 'COMPANY' %}
+                                            <div class="kp-cd__fact">
+                                                <div class="kp-cd__fact-k">{% trans "Müşteri tipi" %}</div>
+                                                <div class="kp-cd__fact-v">{% trans "Kurumsal" %}{% if customer.contact_name %} · {{ customer.contact_name }}{% endif %}{% if customer.vat_id %} · {{ customer.vat_id }}{% endif %}</div>
+                                            </div>
+                                            {% endif %}
+                                            {% if customer.representative %}
+                                            <div class="kp-cd__fact">
+                                                <div class="kp-cd__fact-k">{% trans "Müşteri temsilcisi" %}</div>
+                                                <div class="kp-cd__fact-v">{{ customer.representative.get_full_name|default:customer.representative.username }}</div>
+                                            </div>
+                                            {% endif %}
                                             {% if customer.address %}
                                             <div class="kp-cd__fact row">
                                                 <div class="kp-cd__fact-k">{% trans "Adres" %}</div>
@@ -883,6 +908,7 @@
                                         <input type="hidden" id="record_id" name="record_id" value="{{ customer.id }}"/>
 
                                         <div class="card-body">
+                                            {% include 'management/customers/_type_fields.html' %}
                                             <div class="kp-cd__form-grid">
                                             <div class="row mb-6">
                                                 <label class="col-lg-4 col-form-label required fw-semibold fs-6">{% trans "Ad" %}</label>
@@ -909,15 +935,13 @@
                                             </div>
 
                                             <div class="row mb-6">
-                                                <label class="col-lg-4 col-form-label fw-semibold fs-6">{% trans "T.C. / Kimlik No" %}</label>
+                                                <label class="col-lg-4 col-form-label fw-semibold fs-6">{% trans "Kimlik No" %}</label>
                                                 <div class="col-lg-8 fv-row">
                                                     <input type="text" name="identification_number"
                                                            class="form-control"
                                                            placeholder="{% trans "Kimlik No" %}"
                                                            value="{{ customer.identification_number|default_if_none:'' }}"
-                                                           pattern="\d{11}" maxlength="11">
-                                                    <div class="invalid-feedback">{% trans "Kimlik numarası 11 haneli olmalıdır." %}
-                                                    </div>
+                                                           maxlength="30">
                                                 </div>
                                             </div>
 
@@ -939,8 +963,7 @@
                                                     <input type="email" name="email"
                                                            class="form-control"
                                                            placeholder="{% trans "E-Posta" %}"
-                                                           value="{{ customer.email|default_if_none:'' }}"
-                                                           required>
+                                                           value="{{ customer.email|default_if_none:'' }}">
                                                     <div class="invalid-feedback">{% trans "Lütfen geçerli bir e-posta giriniz." %}
                                                     </div>
                                                 </div>
@@ -964,6 +987,14 @@
                                                         </option>
                                                     </select>
                                                     <div class="invalid-feedback">{% trans "Lütfen cinsiyet seçiniz." %}</div>
+                                                </div>
+                                            </div>
+
+                                            <div class="row mb-6">
+                                                <label class="col-lg-4 col-form-label fw-semibold fs-6">{% trans "Posta kodu" %}</label>
+                                                <div class="col-lg-8 fv-row">
+                                                    <input type="text" name="postal_code" class="form-control" maxlength="10"
+                                                           value="{{ customer.postal_code }}">
                                                 </div>
                                             </div>
 
@@ -1488,6 +1519,8 @@
             </div>
         </div>
     </div>
+    {% if balance_type != 'zero' %}{% include 'management/customers/_virman_modal.html' %}{% endif %}
+    {% if due %}{% include 'management/customers/_due_modal.html' %}{% endif %}
     <!-- FAZ 22 — Profesyonel Cari Tahsilat / Ödeme Modalı (Akıllı Komuta Merkezi) -->
     <div class="modal fade kp-cd-modal" id="debtCollectionModal" tabindex="-1" aria-hidden="true"
          data-customer-id="{{ customer.id }}">
@@ -3527,7 +3560,7 @@
                 previewTimer: null,
                 lastPreview: null,
                 // FAZ 38 — Mağaza tercihleri (cari_balance response'tan)
-                debtCurrencyMode: 'HS',           // 'HS' | 'TL'
+                debtCurrencyMode: 'HS',           // 'HS' | 'EUR'
                 allowOverpaymentDefault: false,
                 _storePrefsApplied: false         // tek seferlik uygulama flag'i
             };
@@ -3670,9 +3703,9 @@
                 if (state._storePrefsApplied) return;
                 state._storePrefsApplied = true;
 
-                // 1) Para birimi varsayılanı: TL modu → "TL", HS modu → "HS"
-                if ($currencySelect && state.debtCurrencyMode === 'TL') {
-                    $currencySelect.value = 'TL';
+                // 1) Para birimi varsayılanı: Euro modu → ana para, HS modu → "HS"
+                if ($currencySelect && state.debtCurrencyMode === 'EUR') {
+                    $currencySelect.value = 'TL';  // seçenek 'TL' mağazanın ana parasıdır
                     $currencySelect.dispatchEvent(new Event('change'));
                 } else if ($currencySelect && state.debtCurrencyMode === 'HS') {
                     $currencySelect.value = 'HS';

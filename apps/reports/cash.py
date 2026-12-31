@@ -3,16 +3,16 @@
 
 Her hesap kendi para biriminde gösterilir; ana para birimi toplamına döviz hesapları karışmaz.
 """
-from django.db.models import Count, Exists, OuterRef, Q, Sum
+from django.db.models import Count, Q, Sum
 from django.utils.translation import gettext as _
 from django.utils.translation import gettext_lazy as _lazy
 
+from apps.banking import book
 from apps.banking.bank_views import _extract_fx_code_from_reference
 from apps.banking.models import BankAccount, CashboxLedger, DailyCashClose, IncomeExpenseLedger
 from apps.banking.services import get_currency_code_from_product
 from apps.process.models import Payment, Process
 from apps.roles.decorators import MENU_BANK, MENU_CASH
-from apps.store_transfers.models import StoreTransfer
 
 from .engine import MAX_ROWS, ZERO, Card, Column, Report, Table, dec, format_number, ratio, report
 from .profit import goods, net_amount, person, total
@@ -58,9 +58,7 @@ class BookMove:
 
 def book_entries(ctx):
     """Payment oluşturmayan para hareketleri: sipariş ödemeleri ve şubeler arası transferler."""
-    return CashboxLedger.objects.filter(cashbox__store=ctx.store, cashbox__is_deleted=False).filter(
-        Q(pk__in=CashboxLedger.objects.filter(customer_order_payments__isnull=False).values('pk'))
-        | Exists(StoreTransfer.objects.filter(transfer_no=OuterRef('process_no')))).select_related('cashbox', 'created_by')
+    return book.book_entries(ctx.store).select_related('cashbox', 'created_by')
 
 
 def book_moves(ctx):

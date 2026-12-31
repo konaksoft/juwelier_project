@@ -19,11 +19,14 @@
                     {% if invoice.buyer_is_business and not invoice.is_draft %}<button type="button" data-doc="xml"><i class="fa-solid fa-file-code"></i>{% trans "XRechnung İndir" %}</button>{% endif %}
                     {% if invoice.process_no and own %}<a href="{% url 'process:detail' invoice.process_no %}"><i class="fa-solid fa-receipt"></i>{% trans "Satışı Aç" %}</a>{% endif %}
                     {% include 'management/invoices/_menu.html' %}
+                    {% if returnable %}<button type="button" data-bs-toggle="modal" data-bs-target="#invReturnModal"><i class="fa-solid fa-rotate-left"></i>{% trans "İade Faturası Kes" %}</button>{% endif %}
                     {% if can_cancel %}<button type="button" class="is-danger" data-doc="cancel"><i class="fa-solid fa-ban"></i>{% trans "Faturayı İptal Et" %}</button>{% endif %}</div></div>
         </div>
     </div>
     {% if sale_cancelled %}<div class="alert alert-danger">{% trans "Bu faturanın satışı iptal edilmiş ya da değişmiş. Faturayı da iptal edin." %}</div>{% endif %}
     {% if invoice.original %}<div class="alert alert-warning">{% trans "İptal edilen fatura" %}: <a class="fw-bold" href="{% url 'invoices:detail' invoice.original_id %}">{{ invoice.original.number }}</a></div>{% endif %}
+    {% if invoice.corrects %}<div class="alert alert-warning">{% trans "Düzeltilen fatura" %}: <a class="fw-bold" href="{% url 'invoices:detail' invoice.corrects_id %}">{{ invoice.corrects.number }}</a></div>{% endif %}
+    {% for c in corrections %}<div class="alert alert-warning">{% trans "İade faturası" %}: <a class="fw-bold" href="{% url 'invoices:detail' c.pk %}">{{ c.number }}</a> · {{ c.total|eur }}</div>{% endfor %}
     {% if cancellation %}<div class="alert alert-warning">{% trans "İptal faturası" %}: <a class="fw-bold" href="{% url 'invoices:detail' cancellation.pk %}">{{ cancellation.number }}</a></div>{% endif %}
 
     <div class="sf-card inv-paper">
@@ -63,5 +66,20 @@
     </div>
 </div></div>
 {% include 'management/invoices/_preview_modal.html' %}
+{% if returnable %}
+<div class="modal fade" id="invReturnModal" tabindex="-1" aria-hidden="true"><div class="modal-dialog modal-dialog-centered modal-lg">
+    <form class="modal-content" method="post" action="{% url 'invoices:correct' invoice.pk %}">{% csrf_token %}
+        <div class="modal-header"><h5 class="modal-title">{% trans "İade Faturası Kes" %} · {{ invoice.number }}</h5><button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="{% trans "Kapat" %}"></button></div>
+        <div class="modal-body">
+            <p class="text-muted fs-7">{% trans "İade edilen miktarı yazın. Kesilen belge sonradan değiştirilemez. Para iadesi ve stok girişi bu belgeyle yapılmaz; onları işlem ekranından girin." %}</p>
+            <div class="table-responsive"><table class="table align-middle"><thead><tr class="text-muted fs-8"><th>{% trans "Ürün / Hizmet Açıklaması" %}</th><th class="text-end">{% trans "Kalan miktar" %}</th><th class="text-end">{% trans "Kalan tutar" %}</th><th style="width:150px">{% trans "İade miktarı" %}</th></tr></thead>
+                <tbody>{% for line in returnable %}<tr><td>{{ line.description }}</td><td class="text-end">{{ line.left|plain_number }} {{ line.get_unit_display }}</td><td class="text-end">{{ line.left_amount|eur }}</td>
+                    <td><input type="number" class="form-control form-control-sm text-end" name="quantity_{{ line.position }}" min="0" max="{{ line.left|stringformat:"s" }}" step="{% if line.unit == 'C62' %}1{% else %}0.001{% endif %}" placeholder="0" aria-label="{% trans "İade miktarı" %}: {{ line.description }}"></td></tr>{% endfor %}</tbody></table></div>
+            <label class="form-label" for="invReturnReason">{% trans "İade nedeni (belgede yazar)" %}</label>
+            <input type="text" class="form-control" id="invReturnReason" name="reason" maxlength="250" required>
+        </div>
+        <div class="modal-footer"><button type="button" class="btn btn-light" data-bs-dismiss="modal">{% trans "Vazgeç" %}</button><button type="submit" class="btn btn-primary">{% trans "İade Faturası Kes" %}</button></div>
+    </form></div></div>
+{% endif %}
 {% endblock body %}
 {% block footer %}{% include 'management/invoices/_config.html' %}{% endblock footer %}

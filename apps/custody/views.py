@@ -443,7 +443,7 @@ def add_custody(request):
         else:
             # YENİ EMANET — TL raporlama için anlık piyasa kuru çek
             try:
-                hs_data = PriceService.get_price('GOLD_24K')
+                hs_data = PriceService.get_price('GOLD_24K', store=request.user.store)
                 current_has_buy_eur = Decimal(str(hs_data.get('buy_tl', '0')))
             except Exception:
                 current_has_buy_eur = Decimal('0')
@@ -706,7 +706,7 @@ def change_status(request):
 
     # Anlık kur (raporlama)
     try:
-        hs_data = PriceService.get_price('GOLD_24K')
+        hs_data = PriceService.get_price('GOLD_24K', store=request.user.store)
         current_has_buy_eur = Decimal(str(hs_data.get('buy_tl', '0')))
     except Exception:
         current_has_buy_eur = Decimal('0')
@@ -797,7 +797,7 @@ def _toggle_full_delivery(request, r, delivery_note=''):
 
     # Anlık kur (raporlama için)
     try:
-        hs_data = PriceService.get_price('GOLD_24K')
+        hs_data = PriceService.get_price('GOLD_24K', store=request.user.store)
         current_has_buy_eur = Decimal(str(hs_data.get('buy_tl', '0')))
     except Exception:
         current_has_buy_eur = Decimal('0')
@@ -1689,7 +1689,7 @@ def custody_settlement(request):
 
         # CUSTODY OUT yaz (ortak)
         try:
-            hs_data = PriceService.get_price('GOLD_24K')
+            hs_data = PriceService.get_price('GOLD_24K', store=request.user.store)
             current_rate = Decimal(str(hs_data.get('buy_tl', '0')))
         except Exception:
             current_rate = Decimal('0')

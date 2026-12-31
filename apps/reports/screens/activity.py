@@ -236,7 +236,7 @@ class Activity:
                 continue
             if is_transfer(payment):
                 kind = _('Kasalar arası aktarma')
-            elif payment.payment_type in ('EXPENSE', 'ADJUSTMENT', 'COMMISSION'):
+            elif payment.payment_type in ('EXPENSE', 'INCOME', 'ADJUSTMENT', 'COMMISSION'):
                 kind = str(payment.get_payment_type_display())
             else:
                 kind = getattr(payment, 'label', '') or (_('Verilen ödeme') if payment.is_output else _('Alınan ödeme'))
@@ -291,7 +291,7 @@ class Activity:
                 'when': f'{at:%d.%m.%Y %H:%M}', 'product': product_name(process)}, process.employee, process.process_no or '',
                 process.date)
         loose = [m for m in self.moves if not m['lines'] and not m['payment'].process_no and (
-            m['payment'].payment_type == 'ADJUSTMENT' or (m['bucket'] == 'cash' and m['payment'].payment_type != 'EXPENSE'))]
+            m['payment'].payment_type == 'ADJUSTMENT' or (m['bucket'] == 'cash' and m['payment'].payment_type not in ('EXPENSE', 'INCOME')))]
         for move in loose[:PAGE]:
             payment = move['payment']
             unit = self.ctx.symbol if move['code'] == self.ctx.currency else move['code']

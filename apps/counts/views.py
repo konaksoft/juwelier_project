@@ -5,8 +5,8 @@ from decimal import Decimal
 
 from django.contrib.auth.decorators import login_required
 from django.db import transaction
-from django.db.models import Sum, Count, Q, DecimalField, Value
-from django.db.models.functions import Coalesce, Lower
+from django.db.models import Count, Q
+from django.db.models.functions import Lower
 from django.http import HttpResponse, JsonResponse
 from django.shortcuts import get_object_or_404
 from django.shortcuts import render
@@ -17,6 +17,7 @@ from xhtml2pdf import pisa
 
 from apps.helpers.errors import error_text
 from apps.stores.access import scope_products, scope_to_store
+from apps.counts import reporting
 from apps.counts.models import InventoryCountSession, InventoryCountItem
 from apps.definitions.categories.models import Categories
 from apps.gold_purchases.models import GoldPurchases
@@ -296,15 +297,18 @@ def start_or_continue_session(request):
             },
         })
 
-    new_session = InventoryCountSession.objects.create(
-        store=user_store,
-        created_by=request.user,
-        start_time=timezone.now(),
-        is_closed=False,
-        scope_type=scope_type,
-        scope_filter=scope_filter,
-        scope_label=scope_label,
-    )
+    with transaction.atomic():
+        new_session = InventoryCountSession.objects.create(
+            store=user_store,
+            created_by=request.user,
+            start_time=timezone.now(),
+            is_closed=False,
+            scope_type=scope_type,
+            scope_filter=scope_filter,
+            scope_label=scope_label,
+        )
+        # Önceki sayımın işaretleri yeni sayıma taşınmaz; o sayımın raporu kendi kaydında durur
+        reporting.target(new_session).update(count_is_status=0)
     return JsonResponse({
         'result': True,
         'session_id': str(new_session.id),
@@ -313,6 +317,12 @@ def start_or_continue_session(request):
         'scope_label': new_session.scope_label or '',
         'message': _kpt('Yeni sayım oturumu başlatıldı.')
     })
+
+
+def _close(session, user, *, was_reset=False):
+    reporting.freeze(session, was_reset=was_reset)
+    session.is_closed, session.end_time, session.closed_by = True, timezone.now(), user
+    session.save()
 
 
 @require_http_methods(["POST"])
@@ -326,9 +336,7 @@ def close_session(request):
     try:
         if session.is_closed:
             return JsonResponse({'error': True, 'error_msg': _kpt('Sayım oturumu zaten kapatılmış.')})
-        session.is_closed = True
-        session.end_time = timezone.now()
-        session.save()
+        _close(session, request.user)
         return JsonResponse({'result': True, 'message': _kpt('Sayım oturumu kapatıldı.')})
     except Exception as e:
         return JsonResponse({'error': True, 'error_msg': error_text(e)})
@@ -819,7 +827,7 @@ def _group_rows_by_category(rows):
     """
     groups = defaultdict(list)
     for r in rows:
-        cat = r.get('category') or 'Kategori Belirtilmemiş'
+        cat = r.get('category') or _kpt('Kategori Belirtilmemiş')
         groups[cat].append(r)
 
     result = []
@@ -845,54 +853,9 @@ def preview_report(request, session_id):
     session = get_object_or_404(scope_to_store(InventoryCountSession.objects.all(), request.user), id=session_id)
 
     store = session.store
-    scope_q = _build_scope_q_for_gold_purchases(session.scope_type, session.scope_filter)
-
-    base_qs = GoldPurchases.objects.filter(
-        product__store=store,
-        is_deleted=False,
-        product__is_deleted=False,
-        product__is_active=True,
-    ).exclude(_sold_q_for_gold_purchases()).filter(scope_q).select_related("product", "product__category")
-
-    DEC_FIELD = DecimalField(max_digits=18, decimal_places=3)
-    ZERO = Value(Decimal("0.000"), output_field=DEC_FIELD)
-
-    summary = base_qs.aggregate(
-        total_qty=Count('id'),
-        found_qty=Count('id', filter=Q(count_is_status=1)),
-        missing_qty=Count('id', filter=Q(count_is_status=0)),
-        error_qty=Count('id', filter=Q(count_is_status=2)),
-
-        total_gram=Coalesce(Sum('product__gram', output_field=DEC_FIELD), ZERO),
-        found_gram=Coalesce(Sum('product__gram', filter=Q(count_is_status=1), output_field=DEC_FIELD), ZERO),
-        missing_gram=Coalesce(Sum('product__gram', filter=Q(count_is_status=0), output_field=DEC_FIELD), ZERO),
-
-        total_has=Coalesce(Sum('product__buy_price_hs', output_field=DEC_FIELD), ZERO),
-        found_has=Coalesce(Sum('product__buy_price_hs', filter=Q(count_is_status=1), output_field=DEC_FIELD), ZERO),
-        missing_has=Coalesce(Sum('product__buy_price_hs', filter=Q(count_is_status=0), output_field=DEC_FIELD), ZERO),
-    )
-
-    all_items = base_qs.order_by('product__category__name', 'product__barcode')
-
-    found_rows = []
-    missing_rows = []
-    error_rows = []
-
-    for item in all_items:
-        row = {
-            'barcode': item.product.barcode or '-',
-            'name': item.product.jewelry_type or item.product.name or '-',
-            'gram': str(item.product.gram) if item.product.gram else '0.000',
-            'has': str(item.product.buy_price_hs) if item.product.buy_price_hs else '0.000',
-            'category': item.product.category.name if item.product.category else '',
-        }
-
-        if item.count_is_status == 1:
-            found_rows.append(row)
-        elif item.count_is_status == 2:
-            error_rows.append(row)
-        else:
-            missing_rows.append(row)
+    rows = reporting.rows_of(session)
+    summary = reporting.summary_of(rows)
+    missing_rows, error_rows, found_rows = rows['missing'], rows['error'], rows['found']
 
     summary_json = {}
     for k, v in summary.items():
@@ -916,59 +879,16 @@ def download_inventory_pdf(request, session_id):
     session = get_object_or_404(scope_to_store(InventoryCountSession.objects.all(), request.user), id=session_id)
 
     store = session.store
-    scope_q = _build_scope_q_for_gold_purchases(session.scope_type, session.scope_filter)
-
-    base_qs = GoldPurchases.objects.filter(
-        product__store=store,
-        is_deleted=False,
-        product__is_deleted=False,
-        product__is_active=True,
-    ).exclude(_sold_q_for_gold_purchases()).filter(scope_q).select_related("product", "product__category")
-
-    DEC_FIELD = DecimalField(max_digits=18, decimal_places=3)
-    ZERO = Value(Decimal("0.000"), output_field=DEC_FIELD)
-
-    summary = base_qs.aggregate(
-        total_qty=Count('id'),
-        found_qty=Count('id', filter=Q(count_is_status=1)),
-        missing_qty=Count('id', filter=Q(count_is_status=0)),
-        error_qty=Count('id', filter=Q(count_is_status=2)),
-
-        total_gram=Coalesce(Sum('product__gram', output_field=DEC_FIELD), ZERO),
-        found_gram=Coalesce(Sum('product__gram', filter=Q(count_is_status=1), output_field=DEC_FIELD), ZERO),
-        missing_gram=Coalesce(Sum('product__gram', filter=Q(count_is_status=0), output_field=DEC_FIELD), ZERO),
-
-        total_has=Coalesce(Sum('product__buy_price_hs', output_field=DEC_FIELD), ZERO),
-        found_has=Coalesce(Sum('product__buy_price_hs', filter=Q(count_is_status=1), output_field=DEC_FIELD), ZERO),
-        missing_has=Coalesce(Sum('product__buy_price_hs', filter=Q(count_is_status=0), output_field=DEC_FIELD), ZERO),
-    )
-
-    all_items = base_qs.order_by('product__category__name', 'product__barcode')
-
-    found_rows = []
-    missing_rows = []
-    error_rows = []
-
-    for item in all_items:
-        row = {
-            'barcode': item.product.barcode or '-',
-            'name': item.product.jewelry_type or item.product.name or '-',
-            'gram': item.product.gram,
-            'has': item.product.buy_price_hs,
-            'category': item.product.category.name if item.product.category else 'Kategori Belirtilmemiş',
-        }
-
-        if item.count_is_status == 1:
-            found_rows.append(row)
-        elif item.count_is_status == 2:
-            error_rows.append(row)
-        else:
-            missing_rows.append(row)
+    rows = {name: [{**row, 'gram': Decimal(row['gram']), 'has': Decimal(row['has'])} for row in part]
+            for name, part in reporting.rows_of(session).items()}
+    summary = reporting.summary_of(rows)
+    missing_rows, error_rows, found_rows = rows['missing'], rows['error'], rows['found']
 
     context = {
         'company_name': store.title or "Kuyum Plus",
         'report_date': timezone.localtime(timezone.now()).strftime("%d.%m.%Y %H:%M"),
-        'session_info': f"Başlangıç: {timezone.localtime(session.start_time).strftime('%d.%m.%Y %H:%M')}",
+        'session_info': _kpt('Başlangıç: %(date)s') % {
+            'date': timezone.localtime(session.start_time).strftime('%d.%m.%Y %H:%M')},
         'report_no': f"CNT-{session.id}",
         'authorized': request.user.get_full_name() or request.user.username,
         'store_id': store.store_id or str(store.id),
@@ -1011,9 +931,7 @@ def reset_session(request):
     session = InventoryCountSession.objects.filter(store=user_store, is_closed=False).first()
     if session:
         scope_q = _build_scope_q_for_gold_purchases(session.scope_type, session.scope_filter)
-        session.is_closed = True
-        session.end_time = timezone.now()
-        session.save()
+        _close(session, request.user, was_reset=True)
     else:
         scope_q = Q()  # tüm mağaza
 

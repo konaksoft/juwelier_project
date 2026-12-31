@@ -61,6 +61,7 @@ from django.db import transaction
 from django.utils import timezone
 
 from apps.store_transfers.models import StoreTransfer, StoreTransferItem
+from apps.process.wholesale_engine import account_balance
 from apps.banking.models import BankAccount, CashboxLedger
 from apps.stores.models import Stores
 from apps.products.models import Products
@@ -143,8 +144,8 @@ def _require_same_company(source: Stores, destination: Stores) -> None:
         raise TransferError("Transfer yalnız aynı şirketin şubeleri arasında yapılabilir.")
 
 
-def _resolve_destination_account(store: Stores, currency: str) -> BankAccount:
-    """Hedef şubede currency-eşleşen ilk standart CASH/BANK hesabını döner.
+def _resolve_destination_account(store: Stores, currency: str, account_type: str = '') -> BankAccount:
+    """Hedef şubede currency-eşleşen standart hesabı döner; önce kaynakla aynı tür (nakit kasadan nakit kasaya).
 
     Transit hesaplar elenir. Bulunamazsa hata fırlatılır.
     """
@@ -159,13 +160,27 @@ def _resolve_destination_account(store: Stores, currency: str) -> BankAccount:
         )
         .order_by('account_type', 'created_on')
     )
-    account = qs.first()
+    account = qs.filter(account_type=account_type).first() or qs.first()
     if account is None:
         raise TransferError(
             f"Hedef şube ({store}) için {currency} para biriminde aktif kasa hesabı bulunamadı. "
             "Önce hedef şubede bu currency için bir kasa tanımlayın."
         )
     return account
+
+
+def match_destination_product(source_product: Products, destination_store: Stores):
+    """Hedef şubedeki eşleşik kart ya da None: önce barkod, sonra isim+tip+milyem (saat/pırlantada yalnız barkod)."""
+    cards = Products.objects.filter(store=destination_store, is_deleted=False)
+    if source_product.barcode:
+        match = cards.filter(barcode=source_product.barcode).first()
+        if match:
+            return match
+    if source_product.material_type in ('WATCH', 'DIAMOND'):
+        return None
+    return cards.filter(
+        name=source_product.name, material_type=source_product.material_type,
+        product_mileage=source_product.product_mileage).first()
 
 
 def _resolve_destination_product(source_product: Products, destination_store: Stores) -> Products:
@@ -188,53 +203,14 @@ def _resolve_destination_product(source_product: Products, destination_store: St
     DiamondStone gibi 4C alanlarının yanlışlıkla kopyalanması bilanço
     bozar.
     """
+    match = match_destination_product(source_product, destination_store)
+    if match:
+        return match
     if source_product.material_type in ('WATCH', 'DIAMOND'):
-        # Yalnızca aynı barkod eşleşmesi kabul edilir; kopyalama yapılmaz.
-        if source_product.barcode:
-            existing = (
-                Products.objects
-                .filter(
-                    store=destination_store,
-                    barcode=source_product.barcode,
-                    is_deleted=False,
-                )
-                .first()
-            )
-            if existing:
-                return existing
         raise TransferError(
             f"WATCH/DIAMOND tipi ürünler ({source_product.name}) için hedef şubede "
             "aynı barkodlu kayıt bulunmalı. Lütfen önce hedefte ürünü tanımlayın."
         )
-
-    # 1. Barkod eşleşmesi
-    if source_product.barcode:
-        match = (
-            Products.objects
-            .filter(
-                store=destination_store,
-                barcode=source_product.barcode,
-                is_deleted=False,
-            )
-            .first()
-        )
-        if match:
-            return match
-
-    # 2. İsim + tip + milyem + gram eşleşmesi (gramajlı altın için)
-    name_match = (
-        Products.objects
-        .filter(
-            store=destination_store,
-            name=source_product.name,
-            material_type=source_product.material_type,
-            product_mileage=source_product.product_mileage,
-            is_deleted=False,
-        )
-        .first()
-    )
-    if name_match:
-        return name_match
 
     # 3. Yeni kayıt: kaynaktan klonla
     from apps.process.profit_engine import by_gram
@@ -619,7 +595,8 @@ class StoreTransferService:
             raise TransferError("Kaynak kasa kaynak şubeye ait değil.")
 
         # Bakiye kontrolü
-        balance = sba.get_balance(currency=item.currency)
+        # Satış parası yalnız Payment'tadır; ölçü Kasa Yönetimi'ndeki bakiyedir, tek başına defter değil.
+        balance = account_balance(sba, item.currency)
         if balance < item.amount:
             raise TransferError(
                 f"Kaynak kasa bakiyesi yetersiz ({sba.name}): "
@@ -804,6 +781,7 @@ class StoreTransferService:
         if item.destination_bank_account_id is None:
             dest_account = _resolve_destination_account(
                 transfer.destination_store, item.currency,
+                getattr(item.source_bank_account, 'account_type', ''),
             )
         else:
             dest_account = item.destination_bank_account
@@ -833,7 +811,7 @@ class StoreTransferService:
         )
 
         # 2. Hedef kasaya TRANSFER_IN
-        dest_bal = dest_account.get_balance(currency=currency)
+        dest_bal = account_balance(dest_account, currency)
         dest_entry = CashboxLedger.objects.create(
             cashbox=dest_account,
             store=transfer.destination_store,
@@ -875,6 +853,8 @@ class StoreTransferService:
             dest_product = item.product
         else:
             dest_product = _resolve_destination_product(item.product, transfer.destination_store)
+            from apps.store_transfers.impact import ensure_list_row
+            ensure_list_row(item.product, transfer.source_store, dest_product, transfer.destination_store, user)
 
         qty_gram = item.quantity_gram or Decimal('0')
         qty_pieces = item.quantity_pieces or 0
@@ -999,7 +979,7 @@ class StoreTransferService:
         # REVERSAL bakiyede çıkış sayıldığı için iade TRANSFER_IN yazılır.
         if original_source is None:
             raise TransferError("Kaynak kasa kaybolmuş; reversal yazılamaz.")
-        src_bal = original_source.get_balance(currency=currency)
+        src_bal = account_balance(original_source, currency)
         CashboxLedger.objects.create(
             cashbox=original_source,
             store=transfer.source_store,

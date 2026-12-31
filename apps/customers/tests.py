@@ -213,3 +213,18 @@ class CollectionCurrencyTests(TwoStoreTestCase):
         self.assertTrue(response['result'], response)
         self.assertEqual(register.get_balance(), Decimal('-300'))
         self.assertEqual(_get_process_ledger_balance(self.customer, 'S1'), (0, 0))
+
+
+class IdentificationNumberTests(TwoStoreTestCase):
+    permission_codes = ('CUSTOMERS_ADD_CUSTOMER', 'CUSTOMERS_CUSTOMERS_VIEW')
+
+    def _add(self, number, phone):
+        return self.client.post(reverse('customers:add'), {
+            'first_name': 'Anna', 'last_name': 'Schmidt', 'phone': phone,
+            'identification_number': number}).json()
+
+    def test_german_id_number_is_accepted_and_kept_unique(self):
+        # Alman kimlik numarası harf içerir; mağazanın ülkesi varsayılan (Türkiye) olsa da kaydedilir.
+        self.assertFalse(self._add('L01X00T471', '+4915112345678').get('error'))
+        self.assertTrue(Customers.objects.filter(identification_number='L01X00T471').exists())
+        self.assertTrue(self._add('L01X00T471', '+4915112345679').get('error'))

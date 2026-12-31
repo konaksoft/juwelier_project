@@ -839,7 +839,7 @@ def get_parities(request):
     hs_buy_tl = 0
     hs_sale_tl = 0
     try:
-        _hs_data = PriceService.get_price('GOLD_24K')
+        _hs_data = PriceService.get_price('GOLD_24K', store=request.user.store)
         hs_buy_tl = _hs_data.get('buy_tl', 0)
         hs_sale_tl = _hs_data.get('sell_tl', 0)
     except Exception:
@@ -1413,7 +1413,7 @@ def supplier_cash_payment(request):
         return JsonResponse({'error': True, 'error_msg': _kpt('%(currency)s kasası bulunamadı.') % {'currency': currency}})
 
     # 1. Cari kaydı — Tedarikçiye ödeme (borç azaltma)
-    process_no = generate_process_no()
+    process_no = generate_process_no(store)
     book_supplier_tx(
         supplier=supplier,
         transaction_type='EXIT',  # Tedarikçiye ödeme = EXIT (biz ödüyoruz)

@@ -36,7 +36,7 @@ from apps.stores.models import *
 from apps.helpers.attempts import VERIFY_LIMIT, VERIFY_LIMIT_MESSAGE, clear_attempts, try_attempt
 from apps.stores.access import can_view_all_stores, scope_to_store
 from apps.stores.models import Stores, StoreModule
-from apps.stores.services import sync_store_modules, get_store_effective_permission_ids
+from apps.stores.services import open_default_accounts, sync_store_modules, get_store_effective_permission_ids
 from apps.crm.packages.models import SaaSModule
 from apps.suppliers.models import Suppliers
 from apps.whatsapp.models import *
@@ -301,6 +301,7 @@ def add_store(request):
         )
 
         _add_protected_products_to_inventory(store)
+        open_default_accounts(store)
 
         # Modül ataması (paketsiz ise bu tek yetki kaynağı olur)
         if extra_module_ids:

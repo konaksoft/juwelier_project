@@ -1,4 +1,5 @@
 from django.urls import path
+from apps.gold_purchases.listing import report_excel
 from apps.gold_purchases.views import *
 
 app_name = 'gold-purchases'
@@ -33,11 +34,13 @@ urlpatterns = [
     path('category-report', gold_purchases_category_report, name='category_report'),
 
     # --- FAZ 10: Kategori + Ayar Bazlı Detaylı Rapor ---
+    path('report-excel', report_excel, name='report_excel'),
     path('detailed-report', get_barcoded_products_report, name='detailed_report'),
     path('export-detailed-report-pdf', export_detailed_report_pdf, name='export_detailed_report_pdf'),
 
     # --- GÖREV 5: Excel Import ---
     path('import-excel', gold_purchases_import_excel, name='import_excel'),
+    path('import-template', gold_purchases_import_template, name='import_template'),
 
     # --- GÖREV 6: ZIP Tam Yedekleme ---
     path('backup-export', backup_export, name='backup_export'),

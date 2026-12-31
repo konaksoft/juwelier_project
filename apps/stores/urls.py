@@ -1,4 +1,5 @@
 from django.urls import path
+from apps.stores import branches
 from apps.stores.views import *
 
 app_name = 'stores'
@@ -52,6 +53,18 @@ urlpatterns = [
     path("esurec-provision", esurec_provision_store, name="esurec_provision"),
     path("esurec-test", esurec_test_connection, name="esurec_test"),
     path("esurec-deactivate", esurec_deactivate_store, name="esurec_deactivate"),
+
+    # Şube yönetimi
+    path('branches/', branches.index, name='branches'),
+    path('branches/switch/', branches.switch, name='branch-switch'),
+    path('branches/of/<uuid:main_id>/', branches.index, name='branches-of'),
+    path('branches/of/<uuid:main_id>/add/', branches.add, name='branch-add'),
+    path('branches/of/<uuid:main_id>/attach/', branches.attach, name='branch-attach'),
+    path('branches/<uuid:branch_id>/', branches.detail, name='branch'),
+    path('branches/<uuid:branch_id>/edit/', branches.edit, name='branch-edit'),
+    path('branches/<uuid:branch_id>/toggle/', branches.toggle, name='branch-toggle'),
+    path('branches/<uuid:branch_id>/detach/', branches.detach, name='branch-detach'),
+    path('branches/<uuid:branch_id>/access/', branches.access, name='branch-access'),
 
     # ─── FAZ 4-5: Mağaza Rol Yönetimi ───
     path("roles/", store_roles_list, name="store-roles-list"),

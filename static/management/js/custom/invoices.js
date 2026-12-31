@@ -243,11 +243,13 @@
         $$('[data-draft-only]').forEach(button => button.hidden = state.tab !== 'draft');
     }
 
+    // İptal ve iade faturasının taslağı olmaz
+    const issuedOnly = kind => kind === 'CANCELLATION' || kind === 'CORRECTION';
     const setTab = tab => {
         state.tab = tab;
         // Öteki sekmeye ait süzgeç bu sekmeyi hep boş gösterirdi
         if (state.status && (state.status === 'DRAFT') !== (tab === 'draft')) state.status = '';
-        if (tab === 'draft' && state.kind === 'CANCELLATION') state.kind = '';
+        if (tab === 'draft' && issuedOnly(state.kind)) state.kind = '';
         load();
     };
     const clear = () => {
@@ -265,7 +267,7 @@
     $$('[data-filter]').forEach(select => select.addEventListener('change', () => {
         state[select.dataset.filter] = select.value;
         if (state.status) state.tab = state.status === 'DRAFT' ? 'draft' : 'issued';
-        if (state.kind === 'CANCELLATION') {
+        if (issuedOnly(state.kind)) {
             state.tab = 'issued';
             if (state.status === 'DRAFT') state.status = '';
         }
