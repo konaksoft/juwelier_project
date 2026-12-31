@@ -6,6 +6,7 @@ from apps.contact_forms.views import *
 from apps.dashboard.views import index_view as portal_index
 from apps.helpers.media_access import media_file
 from apps.kuyumplus.views import index_view as theme_index
+from apps.reports.screens.whatsapp import public_report
 from apps.settings.language import set_language as kp_set_language
 
 urlpatterns = [
@@ -20,6 +21,8 @@ urlpatterns = [
     path('suppliers/', include('apps.suppliers.urls'), name='suppliers'),
     path('dashboard/', include('apps.dashboard.urls'), name='dashboard'),
     path('reports/', include('apps.reports.urls'), name='reports'),
+    # Bu adres Meta'daki onaylı WhatsApp şablonunun düğmesinde yazılıdır; değişirse şablon da değişmelidir.
+    path('bericht/<str:token>', public_report, name='whatsapp-report'),
     path('kuyumplus/', include('apps.kuyumplus.urls'), name='kuyumplus'),
     path('locations/', include('apps.definitions.locations.urls'), name='locations'),
     path('categories/', include('apps.definitions.categories.urls'), name='categories'),

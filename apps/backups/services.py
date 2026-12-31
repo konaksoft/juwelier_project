@@ -59,7 +59,7 @@ from apps.stores.models import (
 from apps.banking.models import (
     BankAccount, BankTransaction, CashboxLedger, IncomeExpenseLedger,
 )
-from apps.reports.models import StaffBonusPayment, StaffBonusRate
+from apps.reports.models import StaffBonusPayment, StaffBonusRate, WhatsAppReportSchedule
 from apps.settings.models import StoreConfiguration, StoreLabelSettings
 from apps.products.models import ProductImage, Products, StoreProductSetting
 
@@ -423,8 +423,8 @@ class BackupService:
 
         ie_ledger_qs = IncomeExpenseLedger.objects.filter(store__in=self.store_ids)
         sections['08_ledgers'].extend(_ordered_self_ref(ie_ledger_qs))
-        for bonus in (StaffBonusRate, StaffBonusPayment):
-            sections['08_ledgers'].extend(bonus.objects.filter(store__in=self.store_ids))
+        for model in (StaffBonusRate, StaffBonusPayment, WhatsAppReportSchedule):
+            sections['08_ledgers'].extend(model.objects.filter(store__in=self.store_ids))
 
         sections['08_ledgers'].extend(list(_filter_active(
             CustomerCustodyLedger.objects.filter(store__in=self.store_ids)
@@ -982,6 +982,7 @@ class BackupService:
         # ── Adım 2: Diğer Append-Only Ledger'lar ─────────────────────────────
         StaffBonusPayment.objects.filter(store__in=stores_qs).delete()
         StaffBonusRate.objects.filter(store__in=stores_qs).delete()
+        WhatsAppReportSchedule.objects.filter(store__in=stores_qs).delete()
         _delete_self_ref_safely(IncomeExpenseLedger, store__in=stores_qs)
         CustomerMoney.objects.filter(store__in=stores_qs).delete()
         WorkshopBatch.objects.filter(store__in=stores_qs).delete()
@@ -1081,7 +1082,7 @@ class BackupService:
             Products, ProductImage, Bracelets, GoldPurchases, StockSnapshot, StockLedger, StoreProductSetting, CostAdjustment,
             ProcessGroup, Process, Payment,
             BankTransaction, CustomerLedger, CustomerFollowUp, CustomerMoney, SupplierLedger, CashboxLedger, IncomeExpenseLedger,
-            StaffBonusRate, StaffBonusPayment, CustomerCustodyLedger, Repairs, WorkshopBatch, WorkshopBatchItem, WorkshopBatchReturn, WholesaleReceipt,
+            StaffBonusRate, StaffBonusPayment, WhatsAppReportSchedule, CustomerCustodyLedger, Repairs, WorkshopBatch, WorkshopBatchItem, WorkshopBatchReturn, WholesaleReceipt,
             CustomerOrder, CustomerOrderItem, CustomerOrderDelivery, CustomerOrderPayment, CustomerOrderEvent,
             CustomerOrderProcurement,
             InvoiceSettings, InvoiceCounter, Invoice, InvoiceLine,

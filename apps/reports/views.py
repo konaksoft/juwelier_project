@@ -22,6 +22,7 @@ from .overview import allowed, overview
 from .pages import PAGES, can_open_page, page_required, pick_store, stores_of
 from .profit import customer_name, person, supplier_name
 from .registry import CATEGORIES, REGISTRY, Group, Link
+from .screens.whatsapp import can_edit as can_edit_whatsapp
 
 XLSX = 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'
 PDF_ROWS = 3000
@@ -60,10 +61,10 @@ def center(request):
         rows = [row for row in (resolve(user, item) for item in category.rows) if row]
         if rows:
             categories.append({'info': category, 'rows': rows})
-    stores = stores_of(user)
+    stores, store = stores_of(user), pick_store(request)
     return render(request, 'management/reports/center.html', {
-        'categories': categories, 'today': timezone.localdate(), 'stores': stores, 'store': pick_store(request),
-        'can': allowed(user), 'open_assets': can_open_page(user, PAGES['assets'])})
+        'categories': categories, 'today': timezone.localdate(), 'stores': stores, 'store': store,
+        'whatsapp_store': user.store_id if can_edit_whatsapp(user, user.store) else None, 'can': allowed(user), 'open_assets': can_open_page(user, PAGES['assets'])})
 
 
 @page_required('center')

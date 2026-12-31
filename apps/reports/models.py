@@ -85,3 +85,50 @@ class StaffBonusPayment(models.Model):
         verbose_name = _('Personel Prim Ödemesi')
         verbose_name_plural = _('Personel Prim Ödemeleri')
         ordering = ['-created_on']
+
+
+class WhatsAppReportSchedule(models.Model):
+    """Mağazanın her gün WhatsApp ile giden raporu. Rapor, ayarı son kaydeden kişinin yetkisiyle üretilir."""
+
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    store = models.OneToOneField('stores.Stores', on_delete=models.CASCADE, related_name='whatsapp_report',
+                                 verbose_name=_('Mağaza'))
+    is_active = models.BooleanField(_('Aktif'), default=False)
+    report = models.CharField(_('Rapor'), max_length=40)
+    send_at = models.TimeField(_('Gönderim saati'))
+    phone = models.CharField(_('Telefon'), max_length=20)
+    recipient = models.CharField(_('Alıcı'), max_length=80, blank=True, default='')
+    with_summary = models.BooleanField(_('Özeti mesaja yaz'), default=True)
+    sent_day = models.DateField(_('Son gönderilen gün'), null=True, blank=True)
+    sent_at = models.DateTimeField(_('Son gönderim'), null=True, blank=True)
+    error = models.CharField(_('Son hata'), max_length=500, blank=True, default='')
+    user = models.ForeignKey('accounts.Users', on_delete=models.SET_NULL, null=True, related_name='+')
+    updated_on = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        db_table = 'KP_WhatsAppReportSchedules'
+        verbose_name = _('WhatsApp Rapor Ayarı')
+        verbose_name_plural = _('WhatsApp Rapor Ayarları')
+
+
+class WhatsAppReportLog(models.Model):
+    """Her gönderim denemesi. Telefon numarası kısaltılmış yazılır."""
+
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    store = models.ForeignKey('stores.Stores', on_delete=models.CASCADE, related_name='whatsapp_report_logs',
+                              verbose_name=_('Mağaza'))
+    report = models.CharField(_('Rapor'), max_length=40)
+    day = models.DateField(_('Gün'))
+    phone = models.CharField(_('Telefon'), max_length=20)
+    is_test = models.BooleanField(_('Deneme'), default=False)
+    is_sent = models.BooleanField(_('Gönderildi'), default=False)
+    text = models.TextField(_('Mesaj'), blank=True, default='')
+    error = models.CharField(_('Hata'), max_length=500, blank=True, default='')
+    user = models.ForeignKey('accounts.Users', on_delete=models.SET_NULL, null=True, related_name='+')
+    created_on = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        db_table = 'KP_WhatsAppReportLogs'
+        verbose_name = _('WhatsApp Rapor Gönderimi')
+        verbose_name_plural = _('WhatsApp Rapor Gönderimleri')
+        ordering = ['-created_on']

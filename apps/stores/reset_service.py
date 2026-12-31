@@ -518,10 +518,11 @@ def delete_bucket_a(store):
     # 5. Banking hareketleri & günlük kasa kapanışları
     try:
         from apps.banking.models import BankTransaction, DailyCashClose
-        from apps.reports.models import DayEndClosing
+        from apps.reports.models import DayEndClosing, WhatsAppReportLog
         BankTransaction.objects.filter(store=store).delete()
         DailyCashClose.objects.filter(store=store).delete()
         DayEndClosing.objects.filter(store=store).delete()
+        WhatsAppReportLog.objects.filter(store=store).delete()
     except Exception:
         pass
 

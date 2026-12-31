@@ -38,6 +38,7 @@ META_ACCESS_TOKEN = os.getenv("META_ACCESS_TOKEN", "")
 META_WABA_ID = os.getenv("META_WABA_ID", "")
 META_GRAPH_VERSION = os.getenv("META_GRAPH_VERSION", "")
 
+META_REPORT_TEMPLATE = os.getenv("META_REPORT_TEMPLATE", "tagesbericht_v1")  # günlük rapor şablonu
 META_DEFAULT_TEST_TO = os.getenv("META_DEFAULT_TEST_TO", "+905511196049")  # + ile E.164
 META_DEFAULT_TEMPLATE_NAME = os.getenv("META_DEFAULT_TEMPLATE_NAME", "hello_world")
 META_DEFAULT_TEMPLATE_LANG = os.getenv("META_DEFAULT_TEMPLATE_LANG", "tr_TR")  # örn: en_US ya da tr_TR
@@ -211,6 +212,14 @@ CELERY_BEAT_SCHEDULE = {
         'task': 'stores.expire_demo_stores',
         'schedule': crontab(minute=20),  # Her saatin 20'sinde
         'options': {'queue': 'juwelier_default'},
+    },
+
+    # ==== Günlük WhatsApp raporu ====
+    # Mağazanın seçtiği saatten sonraki 30 dakika içinde, günde bir kez gönderilir.
+    'reports-whatsapp-every-5-minutes': {
+        'task': 'reports.send_whatsapp_reports',
+        'schedule': crontab(minute='*/5'),
+        'options': {'queue': 'juwelier_default', 'expires': 240},
     },
 
     # ==== FAZ E — Yedekleme Otomasyonu ====

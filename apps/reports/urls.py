@@ -3,7 +3,7 @@ from django.urls import path
 from apps.roles.decorators import MENU_DASHBOARD, menu_required
 
 from .screens import (
-    activity, assets, balance, branches, daily_stock, day_end, expenses, patron, staff, supplier_cost,
+    activity, assets, balance, branches, daily_stock, day_end, expenses, patron, staff, supplier_cost, whatsapp,
 )
 from .views import center, party_list, run, summary
 
@@ -17,6 +17,6 @@ urlpatterns = [
     path('parties/<str:picker>/', reports(party_list), name='parties'),
     *assets.urlpatterns, *daily_stock.urlpatterns, *staff.urlpatterns, *patron.urlpatterns, *balance.urlpatterns,
     *activity.urlpatterns, *branches.urlpatterns, *day_end.urlpatterns, *expenses.urlpatterns,
-    *supplier_cost.urlpatterns,
+    *supplier_cost.urlpatterns, *whatsapp.urlpatterns,
     path('run/<slug:key>/<str:output>/', reports(run), name='run'),
 ]
