@@ -27,7 +27,7 @@ from PIL import Image, ImageOps
 from apps.activity_logs.views import write_log
 from apps.banking.exchange_rate_service import get_current_has_rate
 from apps.customers.models import Customers
-from apps.invoices import documents, listing, services
+from apps.invoices import documents, listing, overview, services
 from apps.invoices.einvoice import build_xrechnung
 from apps.invoices.models import TAX_NOTES, Invoice, InvoiceLine, InvoiceSettings, TaxTreatment
 from apps.reports.engine import present, write_excel, write_pdf
@@ -92,6 +92,18 @@ def index(request, store):
         'stores': stores if len(stores) > 1 else [], 'statuses': Invoice.Status.choices, 'kinds': Invoice.Kind.choices,
         'payment_methods': Invoice.PaymentMethod.choices, 'page_sizes': listing.PAGE_SIZES,
         'settings_missing': not InvoiceSettings.objects.filter(store=store).exists()})
+
+
+@require_GET
+@invoice_view
+def overview_page(request, store):
+    stores = list(listing.visible_stores(request.user))
+    try:
+        found = overview.build(request.user, request.GET)
+    except ValidationError as error:
+        found = {'error': ' '.join(error.messages)}
+    return render(request, 'management/invoices/overview.html', {
+        'stores': stores if len(stores) > 1 else [], 'presets': overview.PRESETS, **found})
 
 
 @require_GET

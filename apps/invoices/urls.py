@@ -6,6 +6,7 @@ app_name = 'invoices'
 
 urlpatterns = [
     path('index', views.index, name='index'),
+    path('overview', views.overview_page, name='overview'),
     path('data', views.data, name='data'),
     path('export/<str:what>.<str:output>', views.export, name='export'),
     path('action/<str:name>', views.action, name='action'),

@@ -96,6 +96,23 @@ class InvoiceTests(InvoiceBase):
         self.assertEqual(row.invoice_no, invoice.number)
         self.assertEqual(services.draft_from_sale(self.store_a, 'P1', self.user).pk, invoice.pk)
 
+    def test_overview_counts_only_valid_invoices(self):
+        paid, open_one, wrong = (self.free([(1, n, 'STANDARD')], buyer_name=f'Kunde {n}') for n in (100, 200, 400))
+        Invoice.objects.filter(pk=paid.pk).update(paid_amount=D('100'))
+        for invoice in (paid, open_one, wrong):
+            services.issue(invoice.pk, self.store_a)
+        services.cancel(wrong.pk, self.store_a, self.user)
+        Invoice.objects.filter(pk=open_one.pk).update(due_date=timezone.localdate() - timedelta(days=1))
+        url = reverse('invoices:overview')
+        page = self.client.get(url).context
+        self.assertEqual((page['sums']['total'], page['sums']['count']), (D('300'), 2))
+        self.assertEqual((page['open_total'], page['late_total'], page['open_count']), (D('200'), D('200'), 1))
+        self.assertEqual((len(page['bars']), page['bars'][-1]['total']), (30, D('300')))
+        self.assertIn(len(self.client.get(url, {'days': '365'}).context['bars']), (12, 13))
+        for bad in ({'from': 'x', 'to': 'y'}, {'from': '2026-05-02', 'to': '2026-05-01'}, {'store': 'x'}):
+            self.assertContains(self.client.get(url, bad), 'alert-warning')
+        self.assertEqual(self.client.get(url, {'store': self.store_b.pk}).context['sums']['total'], 0)
+
     def test_total_always_equals_what_the_customer_paid(self):
         for cents in range(1, 400, 7):
             amounts = [D(cents) / 100, D(cents * 3 + 1) / 100]

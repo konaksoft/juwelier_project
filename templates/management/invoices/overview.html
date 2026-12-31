@@ -1,0 +1,48 @@
+{% extends 'management/base.html' %}
+{% load i18n warehouse_tags %}
+{% block header %}{% include 'management/counts/_head.html' %}
+<style>
+    .io-bars { display: flex; align-items: flex-end; gap: 2px; height: 180px; border-bottom: 1px solid var(--bs-border-color); }
+    .io-bars > div { flex: 1 1 0; min-width: 1px; height: 100%; display: flex; align-items: flex-end; }
+    .io-bars i { display: block; width: 100%; background: #c99a2e; border-radius: 3px 3px 0 0; }
+    .io-bars > div:hover { background: var(--bs-gray-100); }
+    .io-axis { display: flex; justify-content: space-between; color: var(--bs-gray-600); font-size: .75rem; margin-top: .35rem; }
+    .io-share { margin-bottom: .75rem; } .io-share div { display: flex; justify-content: space-between; gap: 1rem; font-variant-numeric: tabular-nums; }
+    .io-share i { display: block; height: 6px; border-radius: 3px; background: #c99a2e; margin-top: .25rem; min-width: 2px; }
+</style>{% endblock header %}
+{% block body %}
+<div class="app-main flex-column flex-row-fluid px-3 px-md-5" id="kt_app_main">
+    <div class="ct-head"><div><h1>{% trans "Fatura Özeti" %}</h1><div class="ct-sub"><a href="{% url 'invoices:index' %}">{% trans "Fatura Yönetimi" %}</a>{% if start %} · {{ start|date:"d.m.Y" }} – {{ end|date:"d.m.Y" }}{% endif %}</div></div>
+        <form method="get" class="ct-acts align-items-center">
+            {% if stores %}<select class="form-select form-select-sm w-auto" name="store" aria-label="{% trans "Mağaza" %}" onchange="this.form.submit()"><option value="">{% trans "Tüm Yetkili Şubeler" %}</option>{% for s in stores %}<option value="{{ s.pk }}"{% if s.pk|stringformat:"s" == request.GET.store %} selected{% endif %}>{{ s.title }}</option>{% endfor %}</select>{% endif %}
+            {% for n in presets %}<button class="btn btn-sm btn-light" name="days" value="{{ n }}" onclick="this.form.querySelectorAll('[type=date]').forEach(i => { i.disabled = true; })">{{ n }} {% trans "gün" %}</button>{% endfor %}
+            <input type="date" class="form-control form-control-sm w-auto" name="from" value="{{ start|date:"Y-m-d" }}" aria-label="{% trans "Başlangıç" %}">
+            <input type="date" class="form-control form-control-sm w-auto" name="to" value="{{ end|date:"Y-m-d" }}" aria-label="{% trans "Bitiş" %}">
+            <button class="btn btn-sm btn-primary">{% trans "Uygula" %}</button>
+        </form></div>
+    {% if error %}<div class="alert alert-warning">{{ error }}</div>{% else %}
+    <div class="ct-kpis">
+        <div class="ct-kpi"><span>{% trans "Kesilen Faturalar" %}</span><b>{{ sums.count }}</b></div>
+        <div class="ct-kpi"><span>{% trans "Net" %}</span><b>{{ sums.net|num }} €</b></div>
+        <div class="ct-kpi"><span>{% trans "KDV" %}</span><b>{{ sums.vat|num }} €</b></div>
+        <div class="ct-kpi"><span>{% trans "Toplam" %}</span><b>{{ sums.total|num }} €</b></div>
+        <div class="ct-kpi"><span>{% trans "Açık tutar" %} ({{ open_count }})</span><b>{{ open_total|num }} €</b></div>
+        <div class="ct-kpi"><span>{% trans "Vadesi geçen" %}</span><b{% if late_total %} class="text-danger"{% endif %}>{{ late_total|num }} €</b></div>
+        <div class="ct-kpi"><span>{% trans "Taslak Faturalar" %}</span><b>{{ drafts }}</b></div>
+    </div>
+    <div class="ct-card"><h2>{% trans "Kesilen fatura tutarı" %}</h2>
+        <div class="io-bars" role="img" aria-label="{% trans "Kesilen fatura tutarı" %}: {{ sums.total|num }} €">{% for b in bars %}<div title="{{ b.label }}: {{ b.total|num }} €"><i style="height:{{ b.height }}%"></i></div>{% endfor %}</div>
+        <div class="io-axis"><span>{{ bars.0.label }}</span><span>{% with last=bars|last %}{{ last.label }}{% endwith %}</span></div></div>
+    <div class="row g-4 mb-4">
+        <div class="col-md-6"><div class="ct-card h-100 mb-0"><h2>{% trans "Ödeme türüne göre" %}</h2>{% for g in by_method %}<div class="io-share"><div><span>{{ g.label }} ({{ g.count }})</span><b>{{ g.total|num }} €</b></div><i style="width:{{ g.width }}%"></i></div>{% empty %}<p class="text-muted mb-0">{% trans "Bu dönemde fatura yok." %}</p>{% endfor %}</div></div>
+        <div class="col-md-6"><div class="ct-card h-100 mb-0"><h2>{% trans "Belge tipine göre" %}</h2>{% for g in by_kind %}<div class="io-share"><div><span>{{ g.label }} ({{ g.count }})</span><b>{{ g.total|num }} €</b></div><i style="width:{{ g.width }}%"></i></div>{% empty %}<p class="text-muted mb-0">{% trans "Bu dönemde fatura yok." %}</p>{% endfor %}</div></div>
+    </div>
+    <div class="ct-card"><h2>{% trans "Ödenmemiş faturalar" %}</h2><div class="table-responsive"><table class="table table-row-dashed align-middle gy-2 mb-0">
+        <thead><tr class="fw-bold text-muted fs-8 text-uppercase"><th>{% trans "Fatura No" %}</th><th>{% trans "Müşteri" %}</th><th>{% trans "Vade" %}</th><th class="ct-num">{% trans "Açık tutar" %}</th></tr></thead>
+        <tbody>{% for i in waiting %}<tr><td><a href="{% url 'invoices:detail' i.pk %}">{{ i.number }}</a></td><td>{{ i.buyer_name|default:"-" }}</td><td{% if i.late %} class="text-danger fw-bold"{% endif %}>{{ i.due_date|date:"d.m.Y"|default:"-" }}</td><td class="ct-num">{{ i.open_amount|num }} €</td></tr>{% empty %}<tr><td colspan="4" class="text-muted">{% trans "Ödenmemiş fatura yok." %}</td></tr>{% endfor %}</tbody></table></div></div>
+    <div class="ct-card"><h2>{% trans "Son faturalar" %}</h2><div class="table-responsive"><table class="table table-row-dashed align-middle gy-2 mb-0">
+        <thead><tr class="fw-bold text-muted fs-8 text-uppercase"><th>{% trans "Fatura No" %}</th><th>{% trans "Tarih" %}</th><th>{% trans "Müşteri" %}</th><th>{% trans "Durum" %}</th><th class="ct-num">{% trans "Toplam" %}</th></tr></thead>
+        <tbody>{% for i in latest %}<tr><td><a href="{% url 'invoices:detail' i.pk %}">{{ i.number }}</a></td><td>{{ i.issue_date|date:"d.m.Y" }}</td><td>{{ i.buyer_name|default:"-" }}</td><td>{% if i.kind == "INVOICE" %}{{ i.get_status_display }}{% else %}{{ i.get_kind_display }}{% endif %}</td><td class="ct-num">{{ i.total|num }} €</td></tr>{% empty %}<tr><td colspan="5" class="text-muted">{% trans "Bu dönemde fatura yok." %}</td></tr>{% endfor %}</tbody></table></div></div>
+    {% endif %}
+</div>
+{% endblock body %}
