@@ -36,6 +36,8 @@ class Repairs(models.Model):
     product_description = models.TextField(blank=True, null=True)
     price = models.DecimalField(max_digits=10, decimal_places=2)
     gram = models.DecimalField(max_digits=10, decimal_places=3, default=Decimal('0.000'), blank=True, null=True)
+    # `gram` atölyeye giden, bu alan geri tartılan gramdır; boşsa henüz tartılmadı.
+    incoming_gram = models.DecimalField(max_digits=10, decimal_places=3, null=True, blank=True)
     store = models.ForeignKey(Stores, on_delete=models.CASCADE, null=True, blank=True)
     received_by = models.ForeignKey(Users, on_delete=models.SET_NULL, null=True, blank=True,
                                     related_name='repairs_received')

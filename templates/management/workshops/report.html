@@ -1,0 +1,25 @@
+{% extends 'management/base.html' %}
+{% load i18n %}
+{% block header %}{% include 'management/counts/_head.html' %}<style>@media print { #kt_app_header, #kt_app_sidebar, .ct-acts { display: none !important; } }</style>{% endblock header %}
+{% block body %}
+<div class="app-main flex-column flex-row-fluid px-3 px-md-5" id="kt_app_main">
+    <div class="ct-head">
+        <div><h1>{% trans "Atölye Toplu Rapor" %}</h1><div class="ct-sub">{% trans "Şu anda atölyelerde duran tamir ürünleri." %}</div></div>
+        <div class="ct-acts">{% for key, label in periods %}<a class="btn btn-sm {% if key == period %}btn-primary{% else %}btn-light{% endif %}" href="?period={{ key }}">{{ label }}</a>{% endfor %}
+            <button type="button" class="btn btn-sm btn-light" onclick="window.print()"><i class="fa-solid fa-print me-1"></i>{% trans "Yazdır" %}</button></div>
+    </div>
+    <div class="ct-kpis">
+        <div class="ct-kpi"><span>{% trans "Atölye" %}</span><b>{{ groups|length }}</b></div>
+        <div class="ct-kpi"><span>{% trans "Bekleyen ürün" %}</span><b>{{ count }}</b></div>
+        <div class="ct-kpi"><span>{% trans "Toplam Gram" %}</span><b>{{ gram|floatformat:"3g" }}</b></div>
+        <div class="ct-kpi"><span>{% trans "En uzun bekleme (gün)" %}</span><b>{{ longest|default_if_none:"–" }}</b></div>
+    </div>
+    {% for group in groups %}<div class="ct-card">
+        <div class="d-flex flex-wrap justify-content-between gap-2 mb-2"><h2 class="mb-0">{% if group.workshop %}<a class="text-gray-800" href="{% url 'workshops:detail' group.workshop.pk %}">{{ group.workshop.company_name }}</a>{% else %}{% trans "Atölye seçilmemiş" %}{% endif %}</h2><span class="text-muted">{{ group.rows|length }} · {{ group.gram|floatformat:"3g" }} gr</span></div>
+        <div class="table-responsive"><table class="table table-row-dashed align-middle gy-2 mb-0">
+            <thead><tr class="fw-bold text-muted fs-8 text-uppercase"><th>{% trans "Tamir No" %}</th><th>{% trans "Müşteri" %}</th><th>{% trans "Ürün Türü" %}</th><th>{% trans "Açıklama" %}</th><th class="ct-num">{% trans "Gram" %}</th><th>{% trans "Gönderildi" %}</th><th class="ct-num">{% trans "Gün" %}</th></tr></thead>
+            <tbody>{% for row in group.rows %}<tr><td class="fw-bold">{{ row.tracking_code|default:"–" }}</td><td>{{ row.customer }}</td><td>{{ row.types|default:"–" }}</td><td>{{ row.product_description|default:"" }}</td><td class="ct-num">{{ row.gram|floatformat:"3g" }}</td><td>{{ row.moved_to_workshop_at|date:"d.m.Y"|default:"–" }}</td><td class="ct-num">{{ row.days|default_if_none:"–" }}</td></tr>{% endfor %}</tbody>
+        </table></div>
+    </div>{% empty %}<div class="ct-card text-center text-muted py-8">{% trans "Atölyelerde bekleyen ürün yok." %}</div>{% endfor %}
+</div>
+{% endblock body %}

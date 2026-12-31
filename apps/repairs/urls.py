@@ -1,10 +1,13 @@
 from django.urls import path
+from apps.repairs import reports
 from apps.repairs.views import *
 
 app_name = 'repairs'
 
 urlpatterns = [
     path('index', repair_index, name='index'),
+    path('gram-report/', reports.gram_report, name='gram-report'),
+    path('gram-report/excel/', reports.gram_report_excel, name='gram-report-excel'),
     path('add', repair_add, name='add'),
     path('get-all', get_all, name='get_all'),
     path('get-workshop-product', get_workshop_product, name='get-workshop-product'),

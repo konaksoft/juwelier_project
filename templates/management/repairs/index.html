@@ -215,6 +215,7 @@
                                                 <span class="value" id="waCreditBalance">-</span>
                                             </span>
                                         </div>
+                                        <a href="{% url 'repairs:gram-report' %}" class="btn btn-light-primary toolbar-btn-size"><i class="fa-solid fa-scale-balanced"></i><span class="d-none d-lg-inline ms-1">{% trans "Gram Raporu" %}</span></a>
                                         <button type="button" class="btn btn-light-primary toolbar-btn-size"
                                                 data-kt-menu-trigger="click"
                                                 data-kt-menu-placement="bottom-end">
@@ -432,6 +433,13 @@
                                             <label for="gram" class="form-label kp-fm-required">{% trans "Toplam Gram" %}</label>
                                             <div class="input-group">
                                                 <input type="text" step="1" class="form-control kp-fm-num" id="gram" name="gram" required>
+                                                <span class="input-group-text">gr</span>
+                                            </div>
+                                        </div>
+                                        <div class="kp-fm-field">
+                                            <label for="incoming_gram" class="form-label">{% trans "Atölyeden gelen gram" %}</label>
+                                            <div class="input-group">
+                                                <input type="text" inputmode="decimal" class="form-control kp-fm-num" id="incoming_gram" name="incoming_gram">
                                                 <span class="input-group-text">gr</span>
                                             </div>
                                         </div>
@@ -1029,7 +1037,7 @@
             let tbody = document.querySelector('#repairDetailsTable tbody');
             tbody.innerHTML = '';
             let row = document.createElement('tr');
-            let gramCell = document.createElement('td'); gramCell.textContent = data.gram || '0.000';
+            let gramCell = document.createElement('td'); gramCell.textContent = (data.gram || '0.000') + (data.incoming_gram ? ` → ${data.incoming_gram}` : '');
             let priceCell = document.createElement('td'); priceCell.textContent = (parseFloat(data.price) || 0).toFixed(2) + ' €';
             let createdCell = document.createElement('td'); createdCell.textContent = data.created_at || '';
             row.appendChild(gramCell); row.appendChild(priceCell); row.appendChild(createdCell);
@@ -1444,6 +1452,7 @@
                     $('#record_id').val(data.repair.id);
                     $('#tracking_code').val(data.repair.tracking_code);
                     $('#gram').val(data.repair.gram);
+                    $('#incoming_gram').val(data.repair.incoming_gram);
                     $('#price').val(data.repair.price);
 
                     let pt = data.repair.product_type || '';
