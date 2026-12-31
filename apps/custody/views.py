@@ -33,6 +33,7 @@ from apps.helpers.errors import error_text
 from apps.stores.access import scope_products, scope_to_store
 from apps.roles.decorators import role_required
 from apps.settings.currency import get_store_primary_currency
+from apps.custody.listing import narrowed, scoped
 from apps.custody.models import CustomerCustodyLedger
 from apps.customers.models import Customers
 from apps.products.models import Products
@@ -947,24 +948,8 @@ def custody_get_all(request):
     length = int(request.GET.get('length', 10))
     start = int(request.GET.get('start', 0))
 
-    ctype = request.GET.get('custody_type', '')
-    is_returned = request.GET.get('is_returned', '')
-    date_from = request.GET.get('date_from')
-    date_to = request.GET.get('date_to')
-    search_txt = request.GET.get('search[value]', '')
-    show_inactive = request.GET.get('show_inactive', 'false').lower() == 'true'
-
-    qs = (CustomerCustodyLedger.objects
-          .filter(store=request.user.store)
-          .select_related('customer', 'product', 'created_by', 'parent'))
-
-    # FAZ 22: varsayılan olarak iptal edilmiş kayıtlar gizlenir.
-    if not show_inactive:
-        qs = qs.filter(is_active=True, is_deleted=False)
-
-    customer_id = request.GET.get("customer_id")
-    if customer_id:
-        qs = qs.filter(customer_id=customer_id)
+    by_receipt = request.GET.get('view') == 'receipt'
+    qs = scoped(request.user.store, request.GET)
 
     # TR düzeni: sekme sayaçları "Emanette (n)" — arama/sekme filtresinden ÖNCEKİ
     # (mağaza + iptal/pasif + müşteri kapsamlı) kümeden tek sorguda sayılır.
@@ -977,27 +962,7 @@ def custody_get_all(request):
         ALL=Count('id'),
     )
 
-    if ctype:
-        # B-7: Birden çok tip desteği (virgülle ayrılmış)
-        types = [t.strip() for t in ctype.split(',') if t.strip()]
-        if len(types) == 1:
-            qs = qs.filter(custody_type=types[0])
-        else:
-            qs = qs.filter(custody_type__in=types)
-    if is_returned != '':
-        qs = qs.filter(is_returned=(is_returned.lower() == 'true'))
-    if date_from:
-        qs = qs.filter(created_on__date__gte=parse_date(date_from))
-    if date_to:
-        qs = qs.filter(created_on__date__lte=parse_date(date_to))
-    if search_txt:
-        qs = qs.filter(
-            Q(customer__first_name__icontains=search_txt) |
-            Q(customer__last_name__icontains=search_txt) |
-            Q(process_no__icontains=search_txt) |
-            Q(description__icontains=search_txt) |
-            Q(product__name__icontains=search_txt)
-        )
+    qs = narrowed(qs, request.GET, request.GET.get('search[value]'))
 
     total = qs.count()
     columns = [None, "customer__first_name", "process_no", "created_by__first_name", "product__name",
@@ -1009,7 +974,9 @@ def custody_get_all(request):
         order_by_field = "created_on"
     order_by = f"-{order_by_field}" if order_dir == 'desc' else order_by_field
 
-    qs = qs.order_by(order_by)[start:start + length] if length != -1 else qs.order_by(order_by)
+    # Fişe göre: aynı fişin satırları yan yana, en yeni fiş üstte
+    qs = qs.order_by('-process_no', 'created_on', 'pk') if by_receipt else qs.order_by(order_by)
+    qs = qs[start:start + length] if length != -1 else qs
 
     data = []
     for r in qs:

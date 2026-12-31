@@ -1004,6 +1004,7 @@
            DE'de para emaneti KPI'ı yok → 4 KPI kartı. Tablo DE kolonlarıyla
            (DataTables kolonları değişmez); yalnız başlık/hücre görünümü TR'ye yaklaştırıldı. */
         .emanet-management-page .emn-kpis { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+        .emanet-management-page #custody_table tr.emn-group td { background: #f5f3fb; color: #334155; padding: .55rem .75rem; }
         .emanet-management-page .emn-toolbar #dataTableSearch .dataTables_filter,
         .emanet-management-page .emn-toolbar #dataTableSearch .dataTables_filter input { width: 100%; }
         .emanet-management-page .emn-toolbar #dataTableSearch .dataTables_filter label {
@@ -1178,6 +1179,9 @@
                          class="menu menu-sub menu-sub-dropdown menu-column menu-rounded menu-gray-600 menu-state-bg-light-primary fw-semibold fs-7 w-200px py-4"
                          data-kt-menu="true">
                         <div class="menu-item px-3">
+                            <a href="{% url 'custody:report' %}" class="menu-link px-3 fw-bold" data-emn-report>{% trans "Ayrıntılı Rapor" %}</a>
+                        </div>
+                        <div class="menu-item px-3">
                             <a href="#" class="menu-link px-3" data-kt-export="copy">{% trans "Panoya Kopyala" %}</a>
                         </div>
                         <div class="menu-item px-3">
@@ -1264,6 +1268,18 @@
                     <div class="emn-field emn-field--search">
                         <i class="fa-solid fa-magnifying-glass emn-field__icon"></i>
                         <div class="emn-field__body" id="dataTableSearch"></div>
+                    </div>
+
+                    <div class="d-flex flex-wrap gap-2 align-items-center" id="emnFilters">
+                        <input type="date" class="form-control form-control-sm w-auto" data-filter="date_from" aria-label="{% trans "Başlangıç" %}" title="{% trans "Başlangıç" %}">
+                        <input type="date" class="form-control form-control-sm w-auto" data-filter="date_to" aria-label="{% trans "Bitiş" %}" title="{% trans "Bitiş" %}">
+                        <select class="form-select form-select-sm w-auto" data-filter="kind" aria-label="{% trans "Emanet Türü" %}"><option value="">{% trans "Bütün türler" %}</option><option value="coin">{% trans "Ziynet" %}</option><option value="scrap">{% trans "Hurda" %}</option><option value="bracelet">{% trans "Bilezik" %}</option></select>
+                        <select class="form-select form-select-sm w-auto" data-filter="state" aria-label="{% trans "Kalan" %}"><option value="">{% trans "Kalanı olan ve olmayan" %}</option><option value="open">{% trans "Kalanı olanlar" %}</option><option value="partial">{% trans "Kısmen teslim edilenler" %}</option><option value="closed">{% trans "Tamamı çıkanlar" %}</option></select>
+                        <button type="button" class="emn-btn emn-btn--ghost d-none" id="emnClear"><i class="fa-solid fa-rotate-left"></i> {% trans "Temizle" %}</button>
+                    </div>
+                    <div class="emn-seg" role="group" aria-label="{% trans "Görünüm" %}">
+                        <button type="button" class="emn-seg__btn active" data-view="list"><i class="fa-solid fa-list"></i> {% trans "Liste" %}</button>
+                        <button type="button" class="emn-seg__btn" data-view="receipt"><i class="fa-solid fa-layer-group"></i> {% trans "Fişe Göre" %}</button>
                     </div>
 
                     <label class="form-check form-switch form-check-sm emn-switch" for="showInactiveChk">
@@ -1854,6 +1870,8 @@
 
             let activeTab = 'IN';
             let tbl;
+            let byReceipt = false;
+            const emnFilters = () => Object.fromEntries([...document.querySelectorAll('#emnFilters [data-filter]')].map(el => [el.dataset.filter, el.value]).filter(pair => pair[1]));
 
             // FAZ 24 — KPI'lar artık /custody/store-summary tek endpoint'inden gelir.
             function loadCustodyKpis() {
@@ -1954,14 +1972,15 @@
                 }
             }
 
-            const initDatatable = (tabType, skipLoader = false) => {
-
-                $('#dataTableSearch').empty();
-
             // Sayı biçimleri (TR düzeni hücreleri için)
             function _emnNum(v) { const n = parseFloat(String(v == null ? '0' : v).replace(',', '.')); return isFinite(n) ? n : 0; }
             function _emnGr(v) { return _emnNum(v).toLocaleString((window.KP_LANG === 'en' ? 'en-GB' : 'tr-TR'), {minimumFractionDigits: 3, maximumFractionDigits: 3}); }
             function _emnHs(v) { return _emnNum(v).toLocaleString((window.KP_LANG === 'en' ? 'en-GB' : 'tr-TR'), {minimumFractionDigits: 3, maximumFractionDigits: 3}); }
+
+            const initDatatable = (tabType, skipLoader = false) => {
+
+                $('#dataTableSearch').empty();
+
                 tbl = $("#custody_table").DataTable({
                     destroy: true,
                     dom: '<\'top d-flex justify-content-end\'f>' +
@@ -2001,6 +2020,7 @@
                                 $(this).text('(' + (v == null ? 0 : v) + ')');
                             });
                         }
+                        if (byReceipt) groupByReceipt(this.api());
                     },
                     language: {url: '/static/management/plugins/custom/datatables/TR.json'},
                     ajax: {
@@ -2022,6 +2042,8 @@
                             } else if (tabType === 'ALL') {
                                 // Tüm tipler — filtre gönderme
                             }
+                            Object.assign(d, emnFilters());
+                            if (byReceipt) d.view = 'receipt';
                             // İptal/Pasif kayıtlar
                             const showInactive = document.getElementById('showInactiveChk');
                             if (showInactive && showInactive.checked) {
@@ -2118,6 +2140,7 @@
                                 if (row.custody_type === 'REVERSAL') return "<span class='emn-status emn-status--void'>{% tjs "İptal" %}</span>";
                                 if (row.custody_type === 'OFFSET') return "<span class='emn-status emn-status--offset'>{% tjs "Mahsuplaştı" %}</span>";
                                 if (row.is_returned) return "<span class='emn-status emn-status--done'>{% tjs "Teslim Edildi" %}</span>";
+                                if (row.custody_type === 'IN' && _emnNum(row.remaining_amount_hs) <= 0.0005) return "<span class='emn-status emn-status--done'>{% tjs "Tamamı çıktı" %}</span>";
                                 return "<span class='emn-status emn-status--held'>{% tjs "Emanette" %}</span>";
                             }
                         },
@@ -2191,6 +2214,39 @@
                     initDatatable(activeTab, true);
                 });
             }
+
+            // Fişe Göre: aynı fişin satırlarının üstüne tek başlık
+            function groupByReceipt(api) {
+                const groups = new Map();
+                api.rows({page: 'current'}).every(function () {
+                    const row = this.data(), key = row.process_no;
+                    const g = groups.get(key) || groups.set(key, {node: this.node(), row, count: 0, left: 0}).get(key);
+                    g.count += 1;
+                    if (row.custody_type === 'IN' && row.is_active && !row.is_deleted && !row.is_returned) g.left += _emnNum(row.remaining_amount_hs);
+                });
+                groups.forEach((g, key) => $(g.node).before(`<tr class="emn-group"><td colspan="8"><b>${kpEscape(key)}</b> · ${kpEscape(g.row.customer_full)}
+                    <span class="text-muted ms-2">{% tjs "Hareket" %}: ${g.count}</span> <span class="ms-2">{% tjs "Güncel Kalan" %}: <b>${_emnHs(g.left)} HS</b></span></td></tr>`));
+            }
+            $('#emnFilters').on('change', '[data-filter]', () => {
+                $('#emnClear').toggleClass('d-none', !Object.keys(emnFilters()).length);
+                initDatatable(activeTab, true);
+            });
+            $('#emnClear').on('click', () => $('#emnFilters [data-filter]').val('').first().trigger('change'));
+            $('.emn-seg').on('click', '[data-view]', function () {
+                $('.emn-seg [data-view]').removeClass('active');
+                $(this).addClass('active');
+                byReceipt = this.dataset.view === 'receipt';
+                initDatatable(activeTab, true);
+            });
+            // Rapor, ekrandaki süzgeçlerle açılır
+            $(document).on('click', '[data-emn-report]', function () {
+                const params = new URLSearchParams(emnFilters());
+                const q = $('#custody_table_filter input').val();
+                if (q) params.set('q', q);
+                if (activeTab !== 'ALL') params.set('custody_type', activeTab);
+                if ($('#showInactiveChk').is(':checked')) params.set('show_inactive', 'true');
+                this.href = `{% url 'custody:report' %}?${params}`;
+            });
 
             // FAZ 22 — İptal/Pasif checkbox tetikleme
             $(document).on('change', '#showInactiveChk', function () {

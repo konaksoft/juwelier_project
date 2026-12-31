@@ -1,5 +1,6 @@
 from django.urls import path
 
+from apps.custody import listing
 from apps.custody.views import (
     custody_index,
     custody_get_all,
@@ -23,6 +24,8 @@ app_name = 'custody'
 urlpatterns = [
     path('', custody_index, name='index'),
     path('get-all', custody_get_all, name='get_all'),
+    path('report', listing.report, name='report'),
+    path('report/excel', listing.excel, name='report_excel'),
     path('add', add_custody, name='add'),
     path('delete', delete, name='delete'),
     path('change-status', change_status, name='change_status'),

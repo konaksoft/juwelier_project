@@ -1,0 +1,39 @@
+{% extends 'management/base.html' %}
+{% load i18n %}
+{% block header %}{% include 'management/counts/_head.html' %}
+<style>@media print { .no-print, #kt_app_header, #kt_app_sidebar { display: none !important; } #kt_app_wrapper, #kt_app_main { margin: 0 !important; padding: 0 !important; } .ct-card, .ct-kpi { break-inside: avoid; } }</style>{% endblock header %}
+{% block body %}
+<div class="app-main flex-column flex-row-fluid px-3 px-md-5" id="kt_app_main">
+    <div class="ct-head">
+        <div><h1>{% trans "Emanet Raporu" %}</h1><div class="ct-sub">{% now "d.m.Y H:i" %}{% if chosen.date_from or chosen.date_to %} · {{ chosen.date_from|default:"…" }} – {{ chosen.date_to|default:"…" }}{% endif %}</div></div>
+        <div class="ct-acts no-print"><a class="btn btn-light" href="{% url 'custody:index' %}">{% trans "Emanet Yönetimi" %}</a>
+            <a class="btn btn-light-success" href="{% url 'custody:report_excel' %}?{{ export }}"><i class="fa-solid fa-file-excel me-1"></i>Excel</a>
+            <button type="button" class="btn btn-primary" onclick="window.print()"><i class="fa-solid fa-print me-1"></i>{% trans "Yazdır" %}</button></div>
+    </div>
+    <form class="ct-card no-print d-flex flex-wrap gap-2" method="get">
+        <input type="hidden" name="show_inactive" value="{{ chosen.show_inactive }}"><input type="hidden" name="customer_id" value="{{ chosen.customer_id }}">
+        <input type="search" class="form-control w-auto flex-grow-1" name="q" value="{{ chosen.q }}" maxlength="100" placeholder="{% trans 'Müşteri, ürün veya işlem no ara' %}" aria-label="{% trans 'Ara' %}">
+        <input type="date" class="form-control w-auto" name="date_from" value="{{ chosen.date_from }}" aria-label="{% trans 'Başlangıç' %}"><input type="date" class="form-control w-auto" name="date_to" value="{{ chosen.date_to }}" aria-label="{% trans 'Bitiş' %}">
+        <select class="form-select w-auto" name="custody_type" aria-label="{% trans 'Hareket' %}"><option value="">{% trans "Bütün hareketler" %}</option>{% for code, label in types %}<option value="{{ code }}" {% if chosen.custody_type == code %}selected{% endif %}>{{ label }}</option>{% endfor %}</select>
+        <select class="form-select w-auto" name="kind" aria-label="{% trans 'Emanet Türü' %}"><option value="">{% trans "Bütün türler" %}</option><option value="coin" {% if chosen.kind == 'coin' %}selected{% endif %}>{% trans "Ziynet" %}</option><option value="scrap" {% if chosen.kind == 'scrap' %}selected{% endif %}>{% trans "Hurda" %}</option><option value="bracelet" {% if chosen.kind == 'bracelet' %}selected{% endif %}>{% trans "Bilezik" %}</option></select>
+        <select class="form-select w-auto" name="state" aria-label="{% trans 'Kalan' %}"><option value="">{% trans "Kalanı olan ve olmayan" %}</option><option value="open" {% if chosen.state == 'open' %}selected{% endif %}>{% trans "Kalanı olanlar" %}</option><option value="partial" {% if chosen.state == 'partial' %}selected{% endif %}>{% trans "Kısmen teslim edilenler" %}</option><option value="closed" {% if chosen.state == 'closed' %}selected{% endif %}>{% trans "Tamamı çıkanlar" %}</option></select>
+        <button class="btn btn-primary">{% trans "Göster" %}</button>
+    </form>
+    <div class="ct-kpis">
+        <div class="ct-kpi"><span>{% trans "Emanette kalan has" %}</span><b>{{ totals.left|floatformat:"3g" }}</b></div>
+        <div class="ct-kpi"><span>{% trans "€ Karşılığı (Bugün)" %}</span><b>{{ value|floatformat:"2g" }}</b></div>
+        <div class="ct-kpi"><span>{% trans "Alınan has" %}</span><b>{{ totals.IN|floatformat:"3g" }}</b></div>
+        <div class="ct-kpi"><span>{% trans "Teslim edilen has" %}</span><b>{{ totals.OUT|floatformat:"3g" }}</b></div>
+        <div class="ct-kpi"><span>{% trans "Mahsup edilen has" %}</span><b>{{ totals.OFFSET|floatformat:"3g" }}</b></div>
+        <div class="ct-kpi"><span>{% trans "Stoğa geçen has" %}</span><b>{{ totals.STOCK|floatformat:"3g" }}</b></div>
+    </div>
+    {% if totals.customers %}<div class="ct-card"><h2>{% trans "Müşteriye göre kalan" %}</h2><div class="table-responsive"><table class="table table-row-dashed align-middle gy-2 mb-0">
+        <thead><tr class="fw-bold text-muted fs-8 text-uppercase"><th>{% trans "Müşteri" %}</th><th class="ct-num">{% trans "Emanet" %}</th><th class="ct-num">{% trans "Kalan gram" %}</th><th class="ct-num">{% trans "Kalan has" %}</th></tr></thead>
+        <tbody>{% for line in totals.customers %}<tr><td><a class="text-gray-800 fw-bold" href="{% url 'customers:detail' line.customer.pk %}">{{ line.customer }}</a></td><td class="ct-num">{{ line.count }}</td><td class="ct-num">{{ line.gram|floatformat:"3g" }}</td><td class="ct-num fw-bold">{{ line.left|floatformat:"3g" }}</td></tr>{% endfor %}</tbody></table></div></div>{% endif %}
+    <div class="ct-card"><h2>{% trans "Hareketler" %} ({{ totals.count }})</h2><div class="table-responsive"><table class="table table-row-dashed align-middle gy-2 mb-0">
+        <thead><tr class="fw-bold text-muted fs-8 text-uppercase"><th>{% trans "Tarih" %}</th><th>{% trans "Fiş No" %}</th><th>{% trans "Müşteri" %}</th><th>{% trans "Hareket" %}</th><th>{% trans "Ürün" %}</th><th class="ct-num">{% trans "Adet" %}</th><th class="ct-num">{% trans "Gram" %}</th><th class="ct-num">{% trans "Has" %}</th><th class="ct-num">{% trans "Kalan has" %}</th><th>{% trans "Personel" %}</th></tr></thead>
+        <tbody>{% for row in rows %}<tr class="{% if not row.is_active or row.is_deleted %}text-muted text-decoration-line-through{% endif %}"><td class="text-nowrap">{{ row.created_on|date:"d.m.Y H:i" }}</td><td>{{ row.process_no }}</td><td>{{ row.customer }}</td><td>{{ row.movement }}</td><td>{{ row.product.name|default:"–" }}</td><td class="ct-num">{{ row.quantity_piece|default:"–" }}</td><td class="ct-num">{{ row.quantity_gram|floatformat:"3g" }}</td><td class="ct-num">{{ row.amount_hs|floatformat:"3g" }}</td><td class="ct-num fw-bold">{% if row.is_in %}{{ row.left_hs|floatformat:"3g" }}{% else %}–{% endif %}</td><td>{% firstof row.created_by.get_full_name row.created_by.username "–" %}</td></tr>
+        {% empty %}<tr><td colspan="10" class="text-center text-muted py-8">{% trans "Bu seçimde emanet yok." %}</td></tr>{% endfor %}</tbody></table></div>
+        {% if totals.count > limit %}<div class="text-muted fs-7 mt-3">{% trans "Yalnız en yeni 1000 kayıt gösteriliyor; Excel hepsini içerir." %}</div>{% endif %}</div>
+</div>
+{% endblock body %}
