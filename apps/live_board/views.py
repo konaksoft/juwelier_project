@@ -6,9 +6,12 @@ from django.shortcuts import render, redirect
 from apps.helpers.image_resize import clean_image_upload
 from apps.helpers.uploads import InvalidUpload
 from django.http import JsonResponse
+from django.urls import reverse
+from django.utils.translation import gettext as _
 from django.contrib.auth.decorators import login_required
 
 from apps.live_board.models import LiveBoardSettings, KitcoPriceCache
+from apps.live_board.prices import board_items, public_url
 from apps.settings.currency import get_store_primary_currency
 from apps.settings.models import StoreConfiguration
 from apps.stores.models import Stores
@@ -39,14 +42,18 @@ def _get_store_and_config(request):
 
 @login_required(login_url='login')
 def index_view(request):
-    current_store, config = _get_store_and_config(request)
+    current_store, _config = _get_store_and_config(request)
+    return render_board(request, current_store)
 
+
+def render_board(request, current_store, token=None):
+    """Ekran; `token` varsa herkese açık bağlantıdan açılmıştır ve ayar düğmesi yoktur."""
     display_name = ''
     custom_logo_url = ''
 
     lb_settings = None
     if current_store:
-        lb_settings, _ = LiveBoardSettings.objects.get_or_create(store=current_store)
+        lb_settings, _created = LiveBoardSettings.objects.get_or_create(store=current_store)
 
     if lb_settings and lb_settings.custom_board_name:
         display_name = lb_settings.custom_board_name
@@ -59,12 +66,15 @@ def index_view(request):
         custom_logo_url = lb_settings.custom_board_logo.url
 
     context = {
-        'title': 'Canli Piyasalar',
+        'title': _('Canlı Piyasalar'),
+        'lb': lb_settings,
+        'has_prices': bool(lb_settings and (lb_settings.show_gold or lb_settings.show_coins or lb_settings.show_fx)),
+        'data_url': reverse('live_board:public_data', args=[token]) if token else reverse('live_board:prices'),
+        'is_public': bool(token),
         'store': current_store,
         'store_display_name': display_name,
         'custom_logo_url': custom_logo_url,
         'store_id': str(current_store.id) if current_store else '',
-        'is_superuser': request.user.is_superuser,
         # Görünürlük ayarları
         'show_custom_name': lb_settings.show_custom_name if lb_settings else True,
         'show_custom_logo': lb_settings.show_custom_logo if lb_settings else True,
@@ -88,13 +98,16 @@ def board_settings_view(request):
     if not current_store:
         return redirect('live_board:index')
 
-    lb_settings, _ = LiveBoardSettings.objects.get_or_create(store=current_store)
+    lb_settings, _created = LiveBoardSettings.objects.get_or_create(store=current_store)
 
-    active_mode = 'API Modu'
-    active_mode_desc = 'Fiyatlar otomatik olarak Kitco spot verisinden çekilmektedir.'
+    active_mode = _('Canlı kur')
+    active_mode_desc = _('Fiyatlar otomatik olarak Kitco spot verisinden çekilmektedir.')
 
     context = {
-        'title': 'Canli Ekran Ayarlari',
+        'title': _('Canlı Ekran Ayarları'),
+        'items': board_items(current_store),
+        'section_names': {'gold': _('Altın'), 'coin': _('Sarrafiye'), 'fx': _('Döviz')},
+        'public_link': public_url(request, lb_settings),
         'store': current_store,
         'is_superuser': request.user.is_superuser,
         'lb_settings': lb_settings,
@@ -129,9 +142,9 @@ def live_board_settings_api(request):
     current_store, config = _get_store_and_config(request)
 
     if not current_store:
-        return JsonResponse({'status': 'error', 'message': 'Magaza bulunamadi.'}, status=404)
+        return JsonResponse({'status': 'error', 'message': _('Mağaza bulunamadı.')}, status=404)
 
-    lb_settings, _ = LiveBoardSettings.objects.get_or_create(store=current_store)
+    lb_settings, _created = LiveBoardSettings.objects.get_or_create(store=current_store)
 
     if request.method == 'GET':
         return JsonResponse({
@@ -173,7 +186,7 @@ def live_board_settings_api(request):
         try:
             body = json.loads(request.body)
         except (json.JSONDecodeError, ValueError):
-            return JsonResponse({'status': 'error', 'message': 'Gecersiz JSON formati.'}, status=400)
+            return JsonResponse({'status': 'error', 'message': _('Ayarlar okunamadı.')}, status=400)
 
         if 'custom_board_name' in body:
             lb_settings.custom_board_name = str(body['custom_board_name']).strip()
@@ -200,7 +213,7 @@ def live_board_settings_api(request):
 
     return JsonResponse({
         'status': 'success',
-        'message': 'Ayarlar basariyla kaydedildi.',
+        'message': _('Ayarlar kaydedildi.'),
     })
 
 
