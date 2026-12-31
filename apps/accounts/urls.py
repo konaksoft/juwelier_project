@@ -1,4 +1,5 @@
 from django.urls import path
+from apps.accounts.own_password import change_own_password
 from apps.accounts.views import *
 
 app_name = 'accounts'
@@ -11,6 +12,7 @@ urlpatterns = [
     path('detail/<int:user_id>/', employee_detail_view, name='detail'),
 
     path('profile', profile_view, name='profile'),
+    path('change-own-password', change_own_password, name='change-own-password'),
     path('login', login_view, name='login'),
     path('logout', logout_view, name='logout'),
 

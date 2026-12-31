@@ -476,25 +476,6 @@
                                                         </div>
                                                     </div>
 
-                                                    <div class="row">
-                                                        <div class="col-md-6">
-                                                            <div class="form-floating mb-3">
-                                                                <input type="password" class="form-control"
-                                                                       id="password" name="password" autocomplete="off"
-                                                                       placeholder="{% trans "Lütfen Giriniz" %}"/>
-                                                                <label for="password">{% trans "Şifre" %}</label>
-                                                            </div>
-                                                        </div>
-                                                        <div class="col-md-6">
-                                                            <div class="form-floating mb-3">
-                                                                <input type="password" class="form-control"
-                                                                       id="password-again" autocomplete="off"
-                                                                       placeholder="{% trans "Lütfen Giriniz" %}"/>
-                                                                <label for="password-again">{% trans "Şifre(Tekrar)" %}</label>
-                                                                <p id="message"></p>
-                                                            </div>
-                                                        </div>
-                                                    </div>
                                                     <div class="card mb-5 mb-xl-10">
                                                         <div class="card-header border-0 cursor-pointer" role="button"
                                                              data-bs-toggle="collapse"
@@ -546,6 +527,18 @@
                                                             </div>
                                                         </div>
                                                     </div>
+                                                </form>
+                                                <form id="ownPassword" class="border-top mt-8 pt-6" method="post" action="{% url 'accounts:change-own-password' %}">
+                                                    {% csrf_token %}
+                                                    <h3 class="fw-bold text-dark mb-4">{% trans "Şifremi Değiştir" %}</h3>
+                                                    <div class="row g-3 align-items-end">
+                                                        <div class="col-md-3"><label class="form-label" for="pwCurrent">{% trans "Mevcut şifre" %}</label><input type="password" class="form-control" id="pwCurrent" name="current" autocomplete="current-password" required></div>
+                                                        <div class="col-md-3"><label class="form-label" for="pwNew">{% trans "Yeni şifre" %}</label><input type="password" class="form-control" id="pwNew" name="new" autocomplete="new-password" minlength="8" required></div>
+                                                        <div class="col-md-3"><label class="form-label" for="pwAgain">{% trans "Yeni şifre (tekrar)" %}</label><input type="password" class="form-control" id="pwAgain" name="again" autocomplete="new-password" minlength="8" required></div>
+                                                        <div class="col-md-3"><button type="submit" class="btn btn-primary w-100">{% trans "Şifreyi Değiştir" %}</button></div>
+                                                    </div>
+                                                    <div class="mt-3" id="pwMessage" role="status"></div>
+                                                    <div class="text-muted fs-7 mt-2">{% trans "Şifre değişince bu hesabın diğer cihazlardaki oturumları kapanır." %}</div>
                                                 </form>
                                             </div>
                                         </div>
@@ -940,13 +933,6 @@
         };
 
         $(document).ready(function () {
-            $('#password, #password-again').on('keyup', function () {
-                if ($('#password').val() === $('#password-again').val()) {
-                    $('#message').html('{% tjs "Şifreler Eşit" %}').css('color', 'green');
-                } else {
-                    $('#message').html('{% tjs "Şifreler eşit değil" %}').css('color', 'red');
-                }
-            });
 
             $('#btnSave').click(function () {
                 $(this).prop("disabled", true);
@@ -992,6 +978,23 @@
                     }
                 });
             });
+        });
+
+        document.getElementById('ownPassword').addEventListener('submit', async event => {
+            event.preventDefault();
+            const form = event.target, button = form.querySelector('button'), message = document.getElementById('pwMessage');
+            button.disabled = true;
+            let text = '{% tjs "Şifre değiştirilemedi. Tekrar deneyin." %}', ok = false;
+            try {
+                const response = await fetch(form.action, {method: 'POST', body: new FormData(form), headers: {'X-Requested-With': 'XMLHttpRequest'}});
+                const data = await response.json();
+                ok = data.result === true;
+                text = ok ? '{% tjs "Şifreniz değiştirildi." %}' : data.error_msg || text;
+            } catch (problem) { /* genel uyarı gösterilir */ }
+            if (ok) form.reset();
+            message.className = `mt-3 fw-semibold ${ok ? 'text-success' : 'text-danger'}`;
+            message.textContent = text;
+            button.disabled = false;
         });
     </script>
 {% endblock footer %}
