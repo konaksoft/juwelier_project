@@ -1,0 +1,1301 @@
+{% load i18n %}
+<div class="modal fade ws-skin26 ws-root" id="wholesaleWorkspaceModal" style="--t-add: '{% trans "Soldan ürün ekleyin." %}'; --t-has: '{% trans "HAS" %}'; --t-state: '{% trans "Fiş Durumu" %}'; --t-close: '{% trans "Kapat" %} ✕'; --t-blank: '{% trans "Fiş henüz boş" %}'; --t-nobal: '{% trans "Açık bakiye yok" %}';" data-theme="light" data-op="mal-aldik" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-fullscreen">
+        <div class="modal-content d-flex flex-column">
+            <div class="modal-header">
+                <div class="ws-brand" aria-hidden="true">
+                    <span class="ws-brand-k">Kuyum</span><span class="ws-brand-p">Plus</span>
+                </div>
+                <div class="d-flex align-items-center gap-3 flex-wrap" style="flex:1 1 auto;min-width:0;">
+                    <div class="ws-fis-date-wrap" title="{% trans "Fişin üzerindeki tarih. Stok, kasa ve cari kaydı bugünün tarihiyle yazılır." %}">
+                        <label for="wsFisDate"><i class="fa-solid fa-calendar-days"></i> {% trans "Fiş Tarihi" %}</label>
+                        <input type="date" id="wsFisDate">
+                    </div>
+                    <div>
+                        <span id="wsHeaderSupplier">{% trans "Tedarikçi seçilmedi" %}</span>
+                    </div>
+                    <div id="wsHeaderChips"></div>
+                </div>
+                <div class="ws-userbox">
+                    <span class="ws-userbox-av"><i class="fa-solid fa-user"></i></span>
+                    <span class="ws-userbox-txt">
+                        <span class="ws-userbox-name">{{ request.user.get_full_name|default:request.user.username }}</span>
+                        <span class="ws-userbox-role">{{ request.user.store.title|default:"" }}</span>
+                    </span>
+                </div>
+                <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal" aria-label="{% trans "Kapat" %}"></button>
+            </div>
+            <div class="modal-body">
+                <div class="ws-stephead" id="wsStepHead">
+                    <span class="ws-stephead-badge" id="wsStepHeadBadge">1</span>
+                    <span class="ws-stephead-icon" id="wsStepHeadIcon"><i class="fa-solid fa-circle-arrow-down"></i></span>
+                    <span class="ws-stephead-txt">
+                        <span class="ws-stephead-title" id="wsStepHeadTitle">{% trans "Mal Aldık" %}</span>
+                        <span class="ws-stephead-sub" id="wsStepHeadSub">{% trans "Tedarikçiden mal (ürün/bilezik) aldık" %}</span>
+                    </span>
+                    <span class="ws-wizard" id="wsWizard" role="list">
+                        <button type="button" class="ws-wz-step is-active" data-wz="1" data-wz-target="wsPanelLeft" role="listitem">
+                            <span class="ws-wz-num">1</span><span class="ws-wz-lbl">{% trans "Ürün Bilgileri" %}</span>
+                        </button>
+                        <button type="button" class="ws-wz-step" data-wz="2" data-wz-target="wsPanelMiddle" role="listitem">
+                            <span class="ws-wz-num">2</span><span class="ws-wz-lbl">{% trans "Fiş Satırları" %}</span>
+                        </button>
+                        <button type="button" class="ws-wz-step" data-wz="3" data-wz-target="wsIspCtaWrap" role="listitem">
+                            <span class="ws-wz-num">3</span><span class="ws-wz-lbl">{% trans "Ödeme" %}</span>
+                        </button>
+                        <button type="button" class="ws-wz-step" data-wz="4" data-wz-target="wsPanelRight" role="listitem">
+                            <span class="ws-wz-num">4</span><span class="ws-wz-lbl">{% trans "Özet" %}</span>
+                        </button>
+                    </span>
+                </div>
+                <div class="ws-optype-bar" id="wsOpTypeBar">
+                    <button type="button" class="ws-optype-btn active" data-optype="mal-aldik" title="{% trans "Tedarikçiden ürün/altın aldık" %}">
+                        <i class="fa-solid fa-circle-arrow-down"></i>
+                        <span class="ws-ot-txt">
+                            <span class="ws-ot-main">{% trans "Mal Aldık" %}</span>
+                            <span class="ws-ot-sub">{% trans "Stok artar, borç oluşur" %}</span>
+                        </span>
+                    </button>
+                    <button type="button" class="ws-optype-btn" data-optype="mal-verdik" title="{% trans "Tedarikçiye ürün/altın verdik" %}">
+                        <i class="fa-solid fa-circle-arrow-up"></i>
+                        <span class="ws-ot-txt">
+                            <span class="ws-ot-main">{% trans "Mal Verdik" %}</span>
+                            <span class="ws-ot-sub">{% trans "Stok azalır, alacak oluşur" %}</span>
+                        </span>
+                    </button>
+                    <button type="button" class="ws-optype-btn" data-optype="hurda-bilezik" title="{% trans "Ürün veya bilezik girişi" %}">
+                        <i class="fas fa-layer-group"></i>
+                        <span class="ws-ot-txt">
+                            <span class="ws-ot-main">{% trans "Ürün / Bilezik" %}</span>
+                            <span class="ws-ot-sub">{% trans "Ürün veya bilezik girişi" %}</span>
+                        </span>
+                    </button>
+                    <button type="button" class="ws-optype-btn" data-optype="nakit-doviz" title="{% trans "Nakit veya döviz ödeme/tahsilat" %}">
+                        <i class="fa-solid fa-coins"></i>
+                        <span class="ws-ot-txt">
+                            <span class="ws-ot-main">{% trans "Nakit / Döviz" %}</span>
+                            <span class="ws-ot-sub">{% trans "Tahsilat veya ödeme" %}</span>
+                        </span>
+                    </button>
+                    <button type="button" class="ws-optype-btn" data-optype="cari-islemler" title="{% trans "Bakiye Bağla, Açılış Carisi, Cari Düzeltme" %}">
+                        <i class="fa-solid fa-book"></i>
+                        <span class="ws-ot-txt">
+                            <span class="ws-ot-main">{% trans "Cari İşlemler" %}</span>
+                            <span class="ws-ot-sub">{% trans "Cari borç/alacak işlemleri" %}</span>
+                        </span>
+                    </button>
+                </div>
+                <div class="ws-body-grid row g-2 g-xl-3">
+                    <div class="ws-panel col-12 col-lg-6 col-xl-4 order-1" id="wsPanelLeft">
+                        <div class="ws-left-products" id="wsLeftProductsWrap">
+                            <div class="ws-panel-title ws-left-title">{% trans "Ürün Seçimi" %}</div>
+                            <div id="wsCategoryMount" class="ws-cat-col">
+                                <div class="retail-card"><h5 class="retail-h5"><i class="fa-solid fa-list"></i> {% trans "Kategoriler" %}</h5>
+                                    <ul id="categoryToptanList" class="product-max"></ul>
+                                </div>
+                            </div>
+                            <div id="wsProductMount" class="ws-prod-col">
+                                <div class="retail-card h-100">
+                                    <div class="row mb-2">
+                                        <div class="col-md-7 col-7">
+                                            <h5 class="retail-h5"><i class="fa-solid fa-gem"></i> {% trans "Ürünler" %}</h5>
+                                        </div>
+                                        <div class="col-md-5 col-5">
+                                            <input type="text" id="productToptanSearch" placeholder="{% trans "Ürün adı, kod veya barkod ara…" %}" class="form-control" autocomplete="off" spellcheck="false">
+                                            <label class="ws-stockfilter" for="wsOnlyInStock">
+                                                <input type="checkbox" id="wsOnlyInStock">
+                                                <span>{% trans "Sadece stokta olanlar" %}</span>
+                                            </label>
+                                            <div id="wsProductFilterEmpty" class="ws-filter-empty" style="display:none;">
+                                                {% trans "Süzgece uyan ürün yok." %}
+                                            </div>
+                                        </div>
+                                    </div>
+                                    <div class="row">
+                                        <ul id="productToptanList" class="productList product-max"></ul>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                        <div id="wsCustomerScrapPoolEntry" class="ws-cspool-entry" style="display:none;">
+                            <div class="ws-cspool-selected">
+                                <i class="fa-solid fa-circle-check"></i>
+                                <span>{% trans "Seçili Havuz" %}: <b id="wsCsPoolSelLabel">—</b></span>
+                                <a href="#" id="wsCsPoolClear" class="ws-cspool-clear">{% trans "değiştir" %}</a>
+                            </div>
+                            <div class="ws-cspool-fields">
+                                <div class="ws-cspool-field">
+                                    <label for="wsCsPoolGram">{% trans "Gram" %}</label>
+                                    <input type="text" inputmode="decimal" id="wsCsPoolGram" placeholder="0,000" autocomplete="off">
+                                </div>
+                                <div class="ws-cspool-field">
+                                    <label for="wsCsPoolMileage">{% trans "Milyem" %}</label>
+                                    <input type="text" inputmode="decimal" id="wsCsPoolMileage" placeholder="585" autocomplete="off">
+                                </div>
+                                <div class="ws-cspool-field">
+                                    <label for="wsCsPoolHas">{% trans "Has (oto)" %}</label>
+                                    <input type="text" id="wsCsPoolHas" readonly placeholder="0,00" tabindex="-1">
+                                </div>
+                            </div>
+                            <div class="ws-cspool-meta" id="wsCsPoolMeta"></div>
+                            <button type="button" id="wsCsPoolAddBtn" class="ws-cspool-add">
+                                <i class="fa-solid fa-plus"></i> {% trans "Satır Ekle" %}
+                            </button>
+                        </div>
+                        <div id="wsSupplierScrapEntry" class="ws-cspool-entry" style="display:none;">
+                            <div class="ws-cspool-selected">
+                                <i class="fa-solid fa-circle-check"></i>
+                                <span>{% trans "Toptancıdan" %} <b>{% trans "Hurda Alımı" %}</b></span>
+                            </div>
+                            <div class="ws-cspool-fields">
+                                <div class="ws-cspool-field">
+                                    <label for="wsSsKarat">{% trans "Altın Ayarı" %}</label>
+                                    <select id="wsSsKarat" class="form-select form-select-sm">
+                                        {% include "management/transactions_board/_wholesale_karats.html" %}
+                                    </select>
+                                </div>
+                                <div class="ws-cspool-field">
+                                    <label for="wsSsGram">{% trans "Gram" %}</label>
+                                    <input type="text" inputmode="decimal" id="wsSsGram" placeholder="0,000" autocomplete="off">
+                                </div>
+                                <div class="ws-cspool-field">
+                                    <label for="wsSsMileage">{% trans "Milyem" %}</label>
+                                    <input type="text" inputmode="decimal" id="wsSsMileage" value="585" autocomplete="off">
+                                </div>
+                                <div class="ws-cspool-field">
+                                    <label for="wsSsHas">{% trans "Has (oto)" %}</label>
+                                    <input type="text" id="wsSsHas" readonly placeholder="0,00" tabindex="-1">
+                                </div>
+                                <div class="ws-cspool-field">
+                                    <label for="wsSsAmount">{% trans "Alış Tutarı" %} ({{ ws_base }})</label>
+                                    <input type="text" id="wsSsAmount" inputmode="decimal" placeholder="{% trans "İsteğe bağlı" %}" autocomplete="off">
+                                </div>
+                            </div>
+                            <div class="ws-cspool-meta" id="wsSsMeta">
+                                {% trans "Has = Gram × Milyem / 1000 — değer sunucuda yeniden hesaplanır. Alış tutarı yazılırsa borç HAS yerine bu tutarla cariye işlenir." %}
+                            </div>
+                            <button type="button" id="wsSsAddBtn" class="ws-cspool-add">
+                                <i class="fa-solid fa-plus"></i> {% trans "Satıra Ekle" %}
+                            </button>
+                        </div>
+                        <div class="ws-panel-title mt-3" id="wsLeftFormTitle">{% trans "Satır Girişi" %}</div>
+                        <div id="wsLeftFormHint" class="ws-left-form-hint">
+                            <i class="fa-solid fa-circle-info"></i>
+                            <span>{% trans "Listeden ürün seçin, sonra adet/fiyat girin." %}</span>
+                        </div>
+                        <div id="wsLeftPanelMount">
+                            <div class="retail-card summary process-form" style="margin-top: 0;">
+                                <form id="add-form" autocomplete="off">
+                                    <div id="wsSelectedProductCard" class="ws-selected-product-card">
+                                        <div class="ws-spc-label">{% trans "Seçili Ürün" %}</div>
+                                        <h5 class="retail-h5 mb-0 ws-spc-name" id="toptan_title">
+                                            <i class="fa-solid fa-circle-arrow-up"></i> {% trans "Önce ürün seçin" %}
+                                        </h5>
+                                        <div class="ws-spc-meta" id="wsSpcMeta" aria-hidden="true"></div>
+                                    </div>
+                                    <div id="action-buttons-wrapper" class="ws-action-bar">
+                                        <div class="ws-aux-buttons">
+                                            <button type="button" id="btnOpenBind" class="btn-footer action-btn-link" title="{% trans "Tedarikçinin açık cari bakiyesini farklı bir para birimiyle kapatır" %}" style="flex:0 0 auto;width:auto;">
+                                                <i class="fa-solid fa-link"></i>
+                                                <span class="ws-bind-label">{% trans "Cari bakiyesine bağla" %}</span>
+                                                <span class="ws-bind-sub" id="wsBindSub"></span>
+                                            </button>
+                                        </div>
+                                    </div>
+                                    <div class="ws-row-type-tabs mb-2">
+                                        <button type="button" class="ws-row-type-btn active" data-row-type="piece">
+                                            <i class="fa-solid fa-box"></i> {% trans "Adetli (Stoklu)" %}
+                                        </button>
+                                        <button type="button" class="ws-row-type-btn" data-row-type="gram">
+                                            <i class="fa-solid fa-ruler"></i> {% trans "Gram / Milyem" %}
+                                        </button>
+                                        <button type="button" class="ws-row-type-btn" data-row-type="workmanship">
+                                            <i class="fa-solid fa-screwdriver-wrench"></i> {% trans "İşçilikli" %}
+                                        </button>
+                                    </div>
+                                    <div class="row" id="wholesaleInputs">
+                                        <div class="col-4 col-md-3 mb-3" id="grpQty">
+                                            <div class="form-floating">
+                                                <input id="qty" name="qty" class="form-control" placeholder=" " autocomplete="off" spellcheck="false" inputmode="decimal">
+                                                <label for="qty">{% trans "Adet" %}</label>
+                                            </div>
+                                        </div>
+                                        <div class="col-4 col-md-3 mb-3 d-none" id="grpWeight">
+                                            <div class="form-floating">
+                                                <input id="weight" name="weight" class="form-control" placeholder=" " autocomplete="off" spellcheck="false" inputmode="decimal">
+                                                <label for="weight">{% trans "Gram" %}</label>
+                                            </div>
+                                        </div>
+                                        <div class="col-4 col-md-3 mb-3 d-none" id="grpMileage">
+                                            <div class="form-floating">
+                                                <input id="product_mileage" name="product_mileage" class="form-control" placeholder=" " autocomplete="off" spellcheck="false" inputmode="decimal">
+                                                <label for="product_mileage">{% trans "Milyem" %}</label>
+                                            </div>
+                                        </div>
+                                        <div class="col-4 col-md-3 mb-3" id="grpUnitHas">
+                                            <div class="form-floating">
+                                                <input id="price_hs" name="price_hs" class="form-control" placeholder=" " autocomplete="off" spellcheck="false" inputmode="decimal">
+                                                <label for="price_hs">{% trans "Birim HAS" %}</label>
+                                            </div>
+                                        </div>
+                                        <div class="col-4 col-md-3 mb-3" id="grpTotalHas">
+                                            <div class="form-floating">
+                                                <input id="total_has" class="form-control" placeholder=" " autocomplete="off" spellcheck="false" inputmode="decimal">
+                                                <label for="total_has">{% trans "Toplam HAS" %}</label>
+                                            </div>
+                                        </div>
+                                        <div class="col-12 mb-2 d-none" id="grpWmHint">
+                                            <div id="workmanship_mode_hint" class="ws-wm-hint">
+                                                <i class="fa-solid fa-screwdriver-wrench"></i>
+                                                <span>{% trans "İşçilikli mod: metal hası gram × milyem, işçilik ayrıca hesaplanır. Toplam Has = Metal + İşçilik." %}</span>
+                                            </div>
+                                        </div>
+                                        <div class="col-12 col-md-6 mb-3 d-none" id="grpWmType">
+                                            <div class="form-floating">
+                                                <select id="workmanship_type" name="workmanship_type" class="form-select">
+                                                    <option value="HAS_PER_PIECE">{% trans "Has / Adet" %}</option>
+                                                    <option value="HAS_PER_GRAM">{% trans "Has / Gram" %}</option>
+                                                    <option value="TL_PER_PIECE">{{ ws_base }} {% trans "/ Adet" %}</option>
+                                                    <option value="TL_PER_GRAM">{{ ws_base }} {% trans "/ Gram" %}</option>
+                                                    <option value="MILEAGE">{% trans "İşçilik milyemi" %}</option>
+                                                </select>
+                                                <label for="workmanship_type">{% trans "İşçilik Tipi" %}</label>
+                                            </div>
+                                        </div>
+                                        <div class="col-6 col-md-3 mb-3 d-none" id="grpWmQty">
+                                            <div class="form-floating">
+                                                <input id="workmanship_quantity" name="workmanship_quantity" class="form-control" placeholder=" " autocomplete="off" spellcheck="false" inputmode="decimal">
+                                                <label for="workmanship_quantity">{% trans "Adet / Miktar" %}</label>
+                                            </div>
+                                        </div>
+                                        <div class="col-6 col-md-3 mb-3 d-none" id="grpWmUnit">
+                                            <div class="form-floating">
+                                                <input id="workmanship_unit_value" name="workmanship_unit_value" class="form-control" placeholder=" " autocomplete="off" spellcheck="false" inputmode="decimal">
+                                                <label for="workmanship_unit_value">{% trans "İşçilik Birimi" %}</label>
+                                            </div>
+                                        </div>
+                                        <div class="col-6 col-md-3 mb-3 d-none" id="grpMetalHas">
+                                            <div class="form-floating">
+                                                <input id="metal_has_preview" name="metal_has" class="form-control" placeholder=" " readonly autocomplete="off" spellcheck="false" inputmode="decimal">
+                                                <label for="metal_has_preview">{% trans "Metal Hası" %}</label>
+                                            </div>
+                                        </div>
+                                        <div class="col-6 col-md-3 mb-3 d-none" id="grpWmHas">
+                                            <div class="form-floating">
+                                                <input id="workmanship_total_hs" name="workmanship_total_hs" class="form-control" placeholder=" " readonly autocomplete="off" spellcheck="false" inputmode="decimal">
+                                                <label for="workmanship_total_hs">{% trans "İşçilik Hası" %}</label>
+                                            </div>
+                                        </div>
+                                        <div class="col-6 col-md-3 mb-3" id="grpPriceCur">
+                                            <div class="form-floating">
+                                                <select id="price_currency" class="form-select"></select>
+                                                <label for="price_currency">{% trans "Fiyat birimi" %}</label>
+                                            </div>
+                                        </div>
+                                        <div class="col-6 col-md-3 mb-3 d-none" id="grpPrice">
+                                            <div class="form-floating">
+                                                <input id="line_price" class="form-control" placeholder=" " autocomplete="off" inputmode="decimal">
+                                                <label for="line_price">{% trans "Toplam fiyat" %}</label>
+                                            </div>
+                                        </div>
+                                        <div class="col-12 mb-3">
+                                            <input id="line_note" class="form-control form-control-sm" maxlength="255" placeholder="{% trans "Satır notu (opsiyonel)" %}" autocomplete="off">
+                                        </div>
+                                    </div>
+                                    <div id="wsRowCalcLine" class="ws-rowcalc" style="display:none;"></div>
+                                    <div class="footer-buttons mt-4">
+                                        <button id="btnComplete" type="button" class="btn-footer">
+                                            <i class="fa-solid fa-circle-plus"></i> {% trans "Satıra Ekle" %}
+                                            <span class="ws-kbd">{% trans "&crarr; Enter" %}</span>
+                                        </button>
+                                    </div>
+                                </form>
+                            </div>
+                        </div>
+                        <div id="wsOpHurdaPanel" class="ws-op-panel ws-op-hurda-inline" style="display:none;">
+                            <div class="ws-hurda-header">
+                                <strong class="ws-hurda-title">
+                                    <i class="fa-solid fa-layer-group"></i> {% trans "Ürün Oluştur" %}
+                                </strong>
+                            </div>
+                            <div class="ws-seg" id="ueTypeSeg" role="group" aria-label="{% trans "Ürün tipi" %}">
+                                <button type="button" class="ws-seg-btn is-active" data-ue-type="hurda" aria-pressed="true">{% trans "Ürün" %}</button>
+                                <button type="button" class="ws-seg-btn" data-ue-type="bilezik" aria-pressed="false">{% trans "Bilezik" %}</button>
+                            </div>
+                            <div class="ws-seg-native">
+                                <label for="ue_entry_type" class="form-label">{% trans "Ürün Tipi" %}</label>
+                                <select class="form-select form-select-sm" id="ue_entry_type">
+                                    <option value="hurda" selected>{% trans "Ürün" %}</option>
+                                    <option value="bilezik">{% trans "Bilezik" %}</option>
+                                </select>
+                            </div>
+                            <div id="ue_scrap_fields">
+                                <div class="row g-2 mb-2 ws-uo-row">
+                                    <div class="col-12 col-md-5">
+                                        <label for="ue_scrap_name" class="form-label">{% trans "Altın Ayarı" %}</label>
+                                        <select class="form-select form-select-sm" id="ue_scrap_name">
+                                            <option value="" selected disabled>{% trans "Seçiniz" %}</option>
+                                            {% include "management/transactions_board/_wholesale_karats.html" %}
+                                        </select>
+                                    </div>
+                                    <div class="col-6 col-md-3">
+                                        <label for="ue_scrap_mileage" class="form-label">{% trans "Milyem" %}</label>
+                                        <input type="text" inputmode="decimal" class="form-control form-control-sm" id="ue_scrap_mileage">
+                                    </div>
+                                    <div class="col-6 col-md-4">
+                                        <label for="ue_scrap_iscilik" class="form-label">
+                                            {% trans "İşçilik Milyemi" %} <span class="ws-lbl-opt">({% trans "ops." %})</span>
+                                        </label>
+                                        <input type="text" inputmode="decimal" class="form-control form-control-sm" id="ue_scrap_iscilik" placeholder="">
+                                    </div>
+                                    <div class="col-12">
+                                        <label for="ue_scrap_gram" class="form-label">{% trans "Gram" %}</label>
+                                        <div class="ws-uo-suffix">
+                                            <input type="text" inputmode="decimal" class="form-control form-control-sm" id="ue_scrap_gram">
+                                            <span class="ws-uo-suffix-tag">gr</span>
+                                        </div>
+                                    </div>
+                                </div>
+                                <div class="ws-hurda-formula-note">
+                                    <i class="fa-solid fa-circle-info"></i>
+                                    <span>{% trans "HAS = Gram × (Milyem + İşçilik Milyemi) / 1000" %}</span>
+                                    <span class="ws-formula-more" title="{% trans "İşçilik milyemi opsiyoneldir; girilirse milyeme eklenir." %}">?</span>
+                                </div>
+                                <div class="row g-2 mb-2 align-items-center">
+                                    <div class="col-12">
+                                        <div class="form-check form-switch">
+                                            <input class="form-check-input" type="checkbox" id="ue_scrap_qty_toggle">
+                                            <label class="form-check-label small" for="ue_scrap_qty_toggle">{% trans "Adetli ürün girişi (adet × gram + adet × işçilik hası)" %}</label>
+                                        </div>
+                                    </div>
+                                </div>
+                                <div id="ue_scrap_qty_fields" class="d-none">
+                                    <div class="row g-2 mb-2">
+                                        <div class="col-12">
+                                            <div class="d-flex gap-3 align-items-center flex-wrap">
+                                                <span class="small text-muted">{% trans "Gram giriş yöntemi" %}:</span>
+                                                <div class="form-check mb-0">
+                                                    <input class="form-check-input" type="radio" name="ue_scrap_gram_mode" id="ue_gram_mode_per_piece" value="per_piece" checked>
+                                                    <label class="form-check-label small" for="ue_gram_mode_per_piece">{% trans "Adet Bazlı" %}</label>
+                                                </div>
+                                                <div class="form-check mb-0">
+                                                    <input class="form-check-input" type="radio" name="ue_scrap_gram_mode" id="ue_gram_mode_total" value="total">
+                                                    <label class="form-check-label small" for="ue_gram_mode_total">{% trans "Toplam Gram" %}</label>
+                                                </div>
+                                            </div>
+                                        </div>
+                                    </div>
+                                    <div class="row g-2 mb-2">
+                                        <div class="col-6 col-md-3">
+                                            <label for="ue_scrap_qty_count" class="form-label">{% trans "Adet Sayısı" %}</label>
+                                            <input type="text" inputmode="decimal" class="form-control form-control-sm" id="ue_scrap_qty_count" placeholder="0">
+                                        </div>
+                                        <div class="col-6 col-md-3" id="ue_scrap_unit_gram_wrap">
+                                            <label for="ue_scrap_unit_gram" class="form-label">{% trans "Adet Başı Gram" %}</label>
+                                            <input type="text" inputmode="decimal" class="form-control form-control-sm" id="ue_scrap_unit_gram" placeholder="0,000">
+                                        </div>
+                                        <div class="col-6 col-md-3 d-none" id="ue_scrap_total_gram_wrap">
+                                            <label for="ue_scrap_total_gram" class="form-label">{% trans "Toplam Gram" %}</label>
+                                            <input type="text" inputmode="decimal" class="form-control form-control-sm" id="ue_scrap_total_gram" placeholder="0,000">
+                                        </div>
+                                        <div class="col-6 col-md-3 d-none" id="ue_scrap_avg_gram_wrap">
+                                            <label class="form-label">{% trans "Ort. Adet Başı Gram" %}</label>
+                                            <input type="text" class="form-control form-control-sm bg-light" id="ue_scrap_avg_gram" readonly value="—">
+                                        </div>
+                                        <div class="col-6 col-md-3">
+                                            <label for="ue_scrap_qty_wm_unit" class="form-label">
+                                                {% trans "Adet Başı İşçilik Hası" %} <span class="text-muted small">({% trans "isteğe bağlı" %})</span>
+                                            </label>
+                                            <input type="text" inputmode="decimal" class="form-control form-control-sm" id="ue_scrap_qty_wm_unit" placeholder="0,000">
+                                        </div>
+                                    </div>
+                                    <div class="row g-2 mb-2">
+                                        <div class="col-6 col-md-3">
+                                            <label class="form-label">{% trans "Metal Hası" %}</label>
+                                            <input type="text" class="form-control form-control-sm bg-light" id="ue_scrap_qty_metal" readonly value="0,00">
+                                        </div>
+                                        <div class="col-6 col-md-3">
+                                            <label class="form-label">{% trans "Toplam İşçilik Hası" %}</label>
+                                            <input type="text" class="form-control form-control-sm bg-light" id="ue_scrap_qty_isc" readonly value="0,00">
+                                        </div>
+                                    </div>
+                                    <div class="ws-hurda-formula-note">
+                                        <i class="fa-solid fa-circle-info me-1"></i>
+                                        <span id="ue_scrap_qty_formula_note">{% trans "Adet Bazlı: Toplam Gram = Adet × Adet Başı Gram · Metal Has = Toplam Gram × Milyem / 1000 · İşçilik Has = Adet × Adet Başı İşçilik Hası · Toplam Has = Metal + İşçilik. Adetli açıkken Gram ve İşçilik Milyemi devre dışıdır." %}</span>
+                                    </div>
+                                </div>
+                            </div>
+                            <div id="ue_bracelet_fields" class="d-none">
+                                <div class="row g-2 mb-2 ws-uo-row">
+                                    <div class="col-12">
+                                        <label for="ue_bracelet_name" class="form-label">{% trans "Ürün Adı" %}</label>
+                                        <div class="ws-uo-suffix is-lead">
+                                            <input type="text" class="form-control form-control-sm" id="ue_bracelet_name" placeholder="{% trans "Ürün adı (örn: Adana Burma, Çeyrek Altın…)" %}">
+                                            <span class="ws-uo-suffix-ico"><i class="fa-solid fa-magnifying-glass"></i></span>
+                                        </div>
+                                    </div>
+                                    <div class="col-12 col-md-5">
+                                        <label for="ue_bracelet_rate" class="form-label">{% trans "Ayar" %}</label>
+                                        <select class="form-select form-select-sm" id="ue_bracelet_rate">
+                                            <option value="" selected disabled>{% trans "Ayar" %}</option>
+                                            {% include "management/transactions_board/_wholesale_karats.html" %}
+                                        </select>
+                                    </div>
+                                    <div class="col-6 col-md-3">
+                                        <label for="ue_bracelet_mileage" class="form-label">{% trans "Milyem" %}</label>
+                                        <input type="text" inputmode="decimal" class="form-control form-control-sm" id="ue_bracelet_mileage">
+                                    </div>
+                                    <div class="col-6 col-md-4">
+                                        <label for="ue_bracelet_iscilik" class="form-label">
+                                            {% trans "İşçilik Milyemi" %} <span class="ws-lbl-opt">({% trans "ops." %})</span>
+                                        </label>
+                                        <input type="text" inputmode="decimal" class="form-control form-control-sm" id="ue_bracelet_iscilik" placeholder="">
+                                    </div>
+                                    <div class="col-12">
+                                        <label for="ue_bracelet_gram" class="form-label">{% trans "Gram" %}</label>
+                                        <div class="ws-uo-suffix">
+                                            <input type="text" inputmode="decimal" class="form-control form-control-sm" id="ue_bracelet_gram">
+                                            <span class="ws-uo-suffix-tag">gr</span>
+                                        </div>
+                                    </div>
+                                </div>
+                                <div class="ws-hurda-formula-note">
+                                    <i class="fa-solid fa-circle-info"></i>
+                                    <span>{% trans "HAS = Gram × (Milyem + İşçilik Milyemi) / 1000" %}</span>
+                                    <span class="ws-formula-more" title="{% trans "Bilezikte işçilik milyemi ürün milyemine eklenir (gram bazlı). Adetli stoklu ürünlerle karıştırmayın." %}">?</span>
+                                </div>
+                                <div class="row g-2 mb-2 align-items-center">
+                                    <div class="col-12">
+                                        <div class="form-check form-switch">
+                                            <input class="form-check-input" type="checkbox" id="ue_bracelet_wm_toggle">
+                                            <label class="form-check-label small" for="ue_bracelet_wm_toggle">{% trans "Adetli İşçilik (adet × adet başı has)" %}</label>
+                                        </div>
+                                    </div>
+                                </div>
+                                <div id="ue_bracelet_wm_fields" class="d-none">
+                                    <div class="row g-2 mb-2">
+                                        <div class="col-6 col-md-3">
+                                            <label for="ue_bracelet_wm_qty" class="form-label">{% trans "Adet" %}</label>
+                                            <input type="text" inputmode="decimal" class="form-control form-control-sm" id="ue_bracelet_wm_qty" placeholder="0">
+                                        </div>
+                                        <div class="col-6 col-md-3">
+                                            <label for="ue_bracelet_wm_unit" class="form-label">{% trans "Adet Başı İşçilik Hası" %}</label>
+                                            <input type="text" inputmode="decimal" class="form-control form-control-sm" id="ue_bracelet_wm_unit" placeholder="0,000">
+                                        </div>
+                                        <div class="col-6 col-md-3">
+                                            <label for="ue_bracelet_wm_metal" class="form-label">{% trans "Metal Hası" %}</label>
+                                            <input type="text" class="form-control form-control-sm" id="ue_bracelet_wm_metal" readonly value="0,00">
+                                        </div>
+                                        <div class="col-6 col-md-3">
+                                            <label for="ue_bracelet_wm_total_isc" class="form-label">{% trans "Toplam İşçilik Hası" %}</label>
+                                            <input type="text" class="form-control form-control-sm" id="ue_bracelet_wm_total_isc" readonly value="0,00">
+                                        </div>
+                                    </div>
+                                    <div class="ws-hurda-formula-note">
+                                        <i class="fa-solid fa-circle-info me-1"></i>
+                                        {% trans 'Toplam Has = Metal Hası + (Adet × Adet Başı İşçilik Hası). Adetli işçilik açıkken işçilik milyemi devre dışıdır; "Hesaplanan Has" toplam hası gösterir.' %}
+                                    </div>
+                                </div>
+                            </div>
+                            <div class="ws-calcprev" id="ueCalcPreview">
+                                <div class="ws-calcprev-ttl">{% trans "Hesap Önizleme" %}</div>
+                                <div class="ws-calcprev-expr" id="ueCalcExpr">{% trans "Ayar ve gram girin" %}</div>
+                                <div class="ws-calcprev-val">
+                                    <strong id="ue_calc_has">0,00</strong><span class="ws-calcprev-unit">{% trans "HAS" %}</span>
+                                </div>
+                                <div class="ws-calcprev-meta" id="ueCalcMeta"></div>
+                            </div>
+                            <div class="ws-uo-note">
+                                <label class="form-label" for="ue_scrap_item_note">
+                                    {% trans "Açıklama" %} <span class="ws-lbl-opt">({% trans "opsiyonel" %})</span>
+                                </label>
+                                <div id="ue_scrap_note_wrap">
+                                    <textarea class="form-control form-control-sm" id="ue_scrap_item_note" maxlength="200" rows="2" placeholder="{% trans "Not ekleyebilirsiniz…" %}"></textarea>
+                                </div>
+                                <div id="ue_bracelet_note_wrap" class="d-none">
+                                    <textarea class="form-control form-control-sm" id="ue_bracelet_item_note" maxlength="200" rows="2" placeholder="{% trans "Not ekleyebilirsiniz…" %}"></textarea>
+                                </div>
+                            </div>
+                            <div class="ws-hurda-has-bar">
+                                <button type="button" id="btnUnifiedAddRow" class="btn ws-hurda-add-btn">
+                                    <i class="fas fa-plus"></i> {% trans "Kalemi Listeye Ekle" %}
+                                    <span class="ws-kbd">{% trans "&crarr; Enter" %}</span>
+                                </button>
+                            </div>
+                        </div>
+                        <div id="wsOpCashPanel" class="ws-op-panel ws-op-cash-form-panel" style="display:none;">
+                            <div class="ws-cash-form-head">
+                                <strong class="ws-cash-form-title">
+                                    <i class="fa-solid fa-coins me-1"></i> {% trans "Nakit / Döviz İşlemi" %}
+                                </strong>
+                                <div class="ws-cash-form-sub small mt-1">
+                                    {% trans "Tedarikçiden tahsilat aldığınızı veya tedarikçiye ödeme yaptığınızı buradan kaydedin." %}
+                                </div>
+                            </div>
+                            <div class="ws-cash-form-body mt-2">
+                                <div class="ws-cash-dir-row">
+                                    <button type="button" id="wsCashDirRecv" class="ws-cash-dir-btn ws-cash-dir-recv active" data-dir="recv">
+                                        <i class="fa-solid fa-circle-arrow-down"></i>
+                                        <span>{% trans "Tedarikçiden Tahsilat Aldık" %}</span>
+                                    </button>
+                                    <button type="button" id="wsCashDirGive" class="ws-cash-dir-btn ws-cash-dir-give" data-dir="give">
+                                        <i class="fa-solid fa-circle-arrow-up"></i>
+                                        <span>{% trans "Tedarikçiye Ödeme Yaptık" %}</span>
+                                    </button>
+                                </div>
+                                <div class="row g-2 mt-2">
+                                    <div class="col-12">
+                                        <label for="wsCashAccount" class="form-label small mb-1">{% trans "Kasa Seç" %}</label>
+                                        <select id="wsCashAccount" class="form-select form-select-sm">
+                                            <option value="">— {% trans "Kasa yükleniyor" %} —</option>
+                                        </select>
+                                        <div id="wsCashAccountInfo" class="small mt-1 text-muted" style="display:none;"></div>
+                                    </div>
+                                    <div class="col-6">
+                                        <label for="wsCashAmount" id="wsCashAmountLabel" class="form-label small mb-1">{% trans "Tutar" %}</label>
+                                        <input type="text" id="wsCashAmount" class="form-control form-control-sm" inputmode="decimal" autocomplete="off" placeholder="0,00">
+                                    </div>
+                                    <div class="col-6">
+                                        <label for="wsCashCurrencyDisplay" class="form-label small mb-1">{% trans "Para Birimi" %}</label>
+                                        <select id="wsCashCurrencyDisplay" class="form-select form-select-sm" disabled></select>
+                                    </div>
+                                    <div class="col-12">
+                                        <label for="wsCashNote" class="form-label small mb-1">
+                                            {% trans "Açıklama" %} <span class="text-muted">({% trans "opsiyonel" %})</span>
+                                        </label>
+                                        <input type="text" id="wsCashNote" class="form-control form-control-sm" maxlength="160" placeholder="{% trans "Örn. Mart kapanış ödemesi" %}">
+                                    </div>
+                                </div>
+                                <div id="wsCollectWrap" class="ws-collect-wrap mt-3" style="display:none;">
+                                    <div class="form-check">
+                                        <input class="form-check-input" type="checkbox" id="wsCollectNow">
+                                        <label class="form-check-label small fw-semibold" for="wsCollectNow" id="wsCollectLabel">
+                                            {% trans "Karşılığını şimdi tahsil et" %}
+                                        </label>
+                                    </div>
+                                    <div id="wsCollectBody" class="ws-collect-body mt-2" style="display:none;">
+                                        <div class="row g-2">
+                                            <div class="col-12">
+                                                <label for="wsCollectAccount" class="form-label small mb-1">{% trans "Tahsilat Kasası" %}</label>
+                                                <select id="wsCollectAccount" class="form-select form-select-sm">
+                                                    <option value="">— {% trans "Kasa seçin" %} —</option>
+                                                </select>
+                                            </div>
+                                            <div class="col-6">
+                                                <label for="wsCollectPayCur" class="form-label small mb-1">{% trans "Para Birimi" %}</label>
+                                                <select id="wsCollectPayCur" class="form-select form-select-sm" disabled>
+                                                    <option value="">—</option>
+                                                </select>
+                                            </div>
+                                            <div class="col-6">
+                                                <label for="wsCollectDebtRate" id="wsCollectDebtRateLabel" class="form-label small mb-1">{% trans "Verilen Kuru" %} ({{ ws_base }})</label>
+                                                <input type="text" id="wsCollectDebtRate" class="form-control form-control-sm" inputmode="decimal" autocomplete="off" placeholder="0,0000">
+                                            </div>
+                                            <div class="col-6" id="wsCollectPayRateCol" style="display:none;">
+                                                <label for="wsCollectPayRate" class="form-label small mb-1">{% trans "Tahsilat Kuru" %} ({{ ws_base }})</label>
+                                                <input type="text" id="wsCollectPayRate" class="form-control form-control-sm" inputmode="decimal" autocomplete="off" placeholder="0,0000">
+                                            </div>
+                                            <div class="col-6">
+                                                <label for="wsCollectPayAmount" class="form-label small mb-1">{% trans "Tahsil Edilecek Tutar" %}</label>
+                                                <input type="text" id="wsCollectPayAmount" class="form-control form-control-sm" inputmode="decimal" autocomplete="off" placeholder="0,00">
+                                            </div>
+                                        </div>
+                                        <div id="wsCollectPreview" class="ws-collect-preview small mt-2 text-muted"></div>
+                                    </div>
+                                </div>
+                                <div class="ws-cash-form-actions mt-3">
+                                    <button type="button" id="wsBtnCashAddRow" class="btn btn-submit ws-cash-submit-btn w-100" disabled>
+                                        <i class="fa-solid fa-circle-plus me-1"></i> {% trans "Fişe Satır Ekle" %}
+                                    </button>
+                                </div>
+                            </div>
+                        </div>
+                        <div id="wsOpBindPanel" class="ws-op-panel ws-op-bind-panel" style="display:none;">
+                            <div class="ws-cari-info small mb-2">
+                                <i class="fa-solid fa-circle-info me-1"></i>
+                                {% trans "Bu bölüm stok hareketi oluşturmaz. Yalnızca tedarikçi carisine etki eden kayıtlar oluşturur." %}
+                            </div>
+                            <div class="ws-cari-bagla-title">
+                                <i class="fa-solid fa-link me-1"></i> {% trans "Açıkta Bağlama" %}
+                            </div>
+                            <div id="wsCariSubBagla" class="ws-cari-sub-panel">
+                                <form id="openBindForm" class="ws-bind-form">
+                                    <div class="ws-bind-sub small mb-2">
+                                        {% trans "Cari açık bakiyeleri farklı değerler arasında eşleştirin." %}
+                                    </div>
+                                    <div class="ob-fixed" id="ob_fixed">
+                                        <div class="ob-fixed-lbl" id="ob_fixed_label">{% trans "Hangi değer sabit kalsın?" %}</div>
+                                        <div class="ob-fixed-seg" role="group" aria-labelledby="ob_fixed_label">
+                                            <button type="button" class="ob-fixed-btn" data-ob-fixed="qty" aria-pressed="false"><i class="fa-solid fa-lock me-1"></i>{% trans "Miktar" %}</button>
+                                            <button type="button" class="ob-fixed-btn" data-ob-fixed="rate" aria-pressed="false"><i class="fa-solid fa-lock me-1"></i>{% trans "Birim Fiyat" %}</button>
+                                            <button type="button" class="ob-fixed-btn" data-ob-fixed="total" aria-pressed="false"><i class="fa-solid fa-lock me-1"></i>{% trans "Tutar" %}</button>
+                                        </div>
+                                        <div class="ob-fixed-hint" id="ob_fixed_hint" aria-live="polite"></div>
+                                    </div>
+                                    <div class="row g-2">
+                                        <div class="col-12 col-md-6">
+                                            <div class="ob-side ob-side-in">
+                                                <div class="ob-side-head">
+                                                    <span class="ob-side-badge" id="ob_from_side_label"><i class="fa-solid fa-right-left"></i> {% trans "Bağlanan Değer" %}</span>
+                                                </div>
+                                                <label class="form-label small mb-1" id="ob_from_cur_label">{% trans "Para Birimi" %}</label>
+                                                <select id="ob_from_cur" name="ob_from_cur" class="form-select form-select-sm mb-2"></select>
+                                                <label class="form-label small mb-1" for="ob_from_amount" id="ob_from_amount_label">{% trans "Miktar" %}</label>
+                                                <input id="ob_from_amount" name="ob_from_amount" class="form-control form-control-sm" inputmode="decimal" placeholder="0,00">
+                                                <div class="ob-unit-hint small text-muted mt-1" id="ob_from_hint"></div>
+                                            </div>
+                                        </div>
+                                        <div class="col-12 col-md-6">
+                                            <div class="ob-side ob-side-out">
+                                                <div class="ob-side-head">
+                                                    <span class="ob-side-badge" id="ob_to_side_label"><i class="fa-solid fa-right-left"></i> {% trans "Karşılık Değer" %}</span>
+                                                </div>
+                                                <label class="form-label small mb-1" id="ob_to_cur_label">{% trans "Para Birimi" %}</label>
+                                                <select id="ob_to_cur" name="ob_to_cur" class="form-select form-select-sm mb-2"></select>
+                                                <div class="row g-2">
+                                                    <div class="col-6">
+                                                        <div class="d-flex align-items-center justify-content-between gap-1">
+                                                            <label class="form-label small mb-1" for="ob_to_rate" id="ob_to_rate_label">{% trans "Birim Fiyat" %}</label>
+                                                            <span class="small text-muted mb-1 text-nowrap" id="ob_rate_mode" data-mode="live">
+                                                                <span id="ob_rate_mode_text">{% trans "canlı kur" %}</span>
+                                                            </span>
+                                                        </div>
+                                                        <input id="ob_to_rate" name="to_rate" class="form-control form-control-sm" inputmode="decimal" placeholder="0,00">
+                                                    </div>
+                                                    <div class="col-6">
+                                                        <label class="form-label small mb-1" for="ob_to_amount" id="ob_to_amount_label">{% trans "Tutar" %}</label>
+                                                        <input id="ob_to_amount" name="ob_to_amount" class="form-control form-control-sm" inputmode="decimal" placeholder="0,00">
+                                                    </div>
+                                                </div>
+                                                <div class="row g-2 mt-1" id="ob_gold_opts">
+                                                    <div class="col-6">
+                                                        <select id="ob_unit" class="form-select form-select-sm" aria-label="{% trans "Kur birimi" %}"><option value="g">{% trans "Gram fiyatı" %}</option><option value="kg">{% trans "Kilo fiyatı" %}</option></select>
+                                                    </div>
+                                                    <div class="col-6 d-flex align-items-center">
+                                                        <div class="form-check mb-0">
+                                                            <input class="form-check-input" type="checkbox" id="ob_factor" checked>
+                                                            <label class="form-check-label small" for="ob_factor">{% trans "0,995 katsayısı" %}</label>
+                                                        </div>
+                                                    </div>
+                                                </div>
+                                                <div class="ob-unit-hint small text-muted mt-1" id="ob_to_hint"></div>
+                                            </div>
+                                        </div>
+                                    </div>
+                                    <div id="ob_effect" class="ob-effect mt-2" style="display:none;">
+                                        <div class="ob-effect-row"><span class="ob-effect-lbl">{% trans "Verilen" %}</span><span class="ob-effect-val" id="ob_eff_given">—</span></div>
+                                        <div class="ob-effect-row"><span class="ob-effect-lbl">{% trans "Ham HAS" %}</span><span class="ob-effect-val" id="ob_eff_gross">—</span></div>
+                                        <div class="ob-effect-row"><span class="ob-effect-lbl">{% trans "Parite Katsayısı" %}</span><span class="ob-effect-val" id="ob_eff_coef">—</span></div>
+                                        <div class="ob-effect-row ob-effect-net"><span class="ob-effect-lbl" id="ob_eff_net_lbl">{% trans "Net HAS" %}</span><span class="ob-effect-val" id="ob_eff_net">—</span></div>
+                                        <div class="ob-effect-sep" id="ob_eff_balance_wrap" style="display:none;"></div>
+                                    </div>
+                                    <div id="ob_rate_warn" class="small text-danger mt-2" style="display:none;"></div>
+                                    <div class="mt-2">
+                                        <label class="form-label small mb-1">
+                                            {% trans "Açıklama" %} <span class="text-muted">({% trans "opsiyonel" %})</span>
+                                        </label>
+                                        <textarea id="ob_description" name="description" rows="2" class="form-control form-control-sm" placeholder="{% trans "İsteğe bağlı not" %}"></textarea>
+                                    </div>
+                                    <div class="ws-bind-actions mt-2">
+                                        <span class="ws-bind-hint small text-muted">
+                                            <i class="fa-solid fa-circle-info me-1"></i> {% trans "Cari açık bakiyeler arasında bağlama yapar." %}
+                                        </span>
+                                        <button id="btnSaveOpenBind" type="submit" class="btn btn-sm ws-bind-submit fw-bold">
+                                            <i class="fa-solid fa-link me-1"></i> {% trans "Bağla" %}
+                                        </button>
+                                    </div>
+                                </form>
+                            </div>
+                            <div class="ws-cari-bagla-title ws-conv-bagla-title mt-3">
+                                <i class="fa-solid fa-right-left me-1"></i> {% trans "Borç / Alacak Çevir" %}
+                            </div>
+                            <div id="wsConvCard" class="ws-cari-sub-panel ws-conv-card">
+                                <div class="ws-conv-desc small mb-2">
+                                    {% trans "Mevcut cari borç veya alacak bakiyesini HAS, EUR, USD gibi farklı değerlere çevirir. Stok veya kasa hareketi oluşturmaz; yalnızca tedarikçi cari bakiyesini dönüştürür." %}
+                                </div>
+                                <div id="wsConvStatus" class="ws-conv-status small mb-2 ws-conv-status-muted">
+                                    <i class="fa-solid fa-user-slash"></i> {% trans "Önce tedarikçi seçin." %}
+                                </div>
+                                <div id="wsConvBalanceList" class="ws-conv-balance-list"></div>
+                                <div class="ws-conv-actions mt-2">
+                                    <span class="ws-conv-hint small text-muted">
+                                        <i class="fa-solid fa-circle-info me-1"></i>
+                                        {% trans "Sağ paneldeki bakiye kartına tıklayarak da çevirebilirsiniz." %}
+                                    </span>
+                                    <button id="wsConvBtn" type="button" class="btn btn-sm ws-conv-submit fw-bold" disabled>
+                                        <i class="fa-solid fa-right-left me-1"></i> {% trans "Borç Çevir" %}
+                                    </button>
+                                </div>
+                            </div>
+                            <div class="ws-cari-bagla-title ws-convpay-bagla-title mt-3">
+                                <i class="fa-solid fa-money-bill-transfer me-1"></i> {% trans "Borç Çevir + Öde" %}
+                            </div>
+                            <div id="wsConvPayCard" class="ws-cari-sub-panel ws-conv-card">
+                                <div class="ws-conv-desc small mb-2">
+                                    {% trans "Borcunuzu seçilen kur üzerinden istediğiniz para biriminin kasasından öder. Ara cari borç oluşturmaz; stok hareketi oluşturmaz." %}
+                                </div>
+                                <div id="wsConvPayStatus" class="ws-conv-status small mb-2 ws-conv-status-muted">
+                                    <i class="fa-solid fa-user-slash"></i> {% trans "Önce tedarikçi seçin." %}
+                                </div>
+                                <div class="ws-conv-actions mt-2">
+                                    <span class="ws-conv-hint small text-muted">
+                                        <i class="fa-solid fa-circle-info me-1"></i>
+                                        {% trans "Borcu çevirip kasadan ödeme tek işlemde, güvenli yapılır." %}
+                                    </span>
+                                    <button id="wsConvPayBtn" type="button" class="btn btn-sm ws-convpay-submit fw-bold" disabled>
+                                        <i class="fa-solid fa-money-bill-transfer me-1"></i> {% trans "Çevir ve Öde" %}
+                                    </button>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="ws-panel col-12 col-lg-6 col-xl-5 order-2" id="wsPanelMiddle">
+                        <div class="ws-stage-card" id="wsHurdaStageWrap" style="display:none;">
+                            <div class="ws-panel-title ws-stage-title">
+                                <span><i class="fa-solid fa-layer-group"></i> {% trans "Hazırlanan Kalemler" %}</span>
+                                <span class="ws-count-chip" id="ueStageCount">{% trans "0 kalem" %}</span>
+                            </div>
+                            <div class="ws-hurda-pending-wrap">
+                                <table class="table table-sm table-borderless mb-0 ws-hurda-pending-table">
+                                    <thead>
+                                        <tr>
+                                            <th class="c-idx">#</th>
+                                            <th class="c-tip">{% trans "Tip" %}</th>
+                                            <th class="c-name">{% trans "Ürün" %}</th>
+                                            <th class="c-ayar">{% trans "Ayar" %}</th>
+                                            <th class="c-num">{% trans "Gram" %}</th>
+                                            <th class="c-num">{% trans "Milyem" %}</th>
+                                            <th class="c-num">{% trans "İşçilik" %}</th>
+                                            <th class="c-num c-has">{% trans "HAS" %}</th>
+                                            <th class="c-act">{% trans "İşlem" %}</th>
+                                        </tr>
+                                    </thead>
+                                    <tbody id="ue_pending_rows">
+                                        <tr id="ue_empty_row">
+                                            <td colspan="9" class="text-center text-muted small py-2">
+                                                {% trans "Liste boş — soldan kalem ekleyin." %}
+                                            </td>
+                                        </tr>
+                                    </tbody>
+                                </table>
+                            </div>
+                            <div class="ws-hurda-totals">
+                                <span class="ws-tot-cell"><span class="lbl">{% trans "Toplam Gram" %}</span><strong id="ue_total_gram">0,00</strong><span class="unit">gr</span></span>
+                                <span class="ws-tot-cell"><span class="lbl">{% trans "Metal HAS" %}</span><strong id="ue_total_metal_has">0,00</strong></span>
+                                <span class="ws-tot-cell"><span class="lbl">{% trans "İşçilik HAS" %}</span><strong id="ue_total_iscilik_has">0,00</strong></span>
+                                <span class="ws-tot-cell is-grand"><span class="lbl">{% trans "Toplam HAS" %}</span><strong id="ue_total_has">0,00</strong><span class="unit">{% trans "HAS" %}</span></span>
+                            </div>
+                            <div class="ws-hurda-actions">
+                                <button type="button" id="btnUnifiedSaveAll" class="btn btn-submit ws-hurda-save-btn w-100" disabled>
+                                    <i class="fas fa-arrow-right-circle"></i>
+                                    <span id="ueSaveAllLbl">{% trans "Listeyi Fişe Aktar" %}</span>
+                                    <i class="fa-solid fa-arrow-right ws-hurda-save-arrow"></i>
+                                </button>
+                            </div>
+                        </div>
+                        <div class="ws-rows-card">
+                            <div class="ws-panel-title">
+                                {% trans "Fiş Satırları" %}
+                                <span class="ws-count-chip" id="wsRowsCount">{% trans "0 kalem" %}</span>
+                            </div>
+                            <ul id="sessionStepsList" class="ws-frow-table"></ul>
+                            <div id="sessionStepsEmpty" class="ws-step-empty ws-step-empty-compact">
+                                <div class="ws-step-empty-title">{% trans "Henüz fiş satırı yok." %}</div>
+                            </div>
+                        </div>
+                        <div class="ws-totals-card" id="wsTotalsCard">
+                            <div class="ws-panel-title ws-totals-title">
+                                <i class="fa-solid fa-calculator"></i> {% trans "Fiş Toplamları" %}
+                            </div>
+                            <div id="wsReconSummary" class="ws-recon-summary ws-recon-summary-future" style="display:none;">
+                                <div class="ws-recon-cell is-recv">
+                                    <span class="lbl">{% trans "Aldığımız" %}</span>
+                                    <span class="val" id="wsReconRecv">0,00</span>
+                                    <div class="sub" id="wsReconRecvSub">{% trans "0 kalem" %}</div>
+                                </div>
+                                <div class="ws-recon-cell is-give">
+                                    <span class="lbl">{% trans "Verdiğimiz" %}</span>
+                                    <span class="val" id="wsReconGive">0,00</span>
+                                    <div class="sub" id="wsReconGiveSub">{% trans "0 kalem" %}</div>
+                                </div>
+                                <div class="ws-recon-cell is-net">
+                                    <span class="lbl">{% trans "Net Etki" %}</span>
+                                    <span class="val" id="wsReconNet">0,00</span>
+                                    <div class="sub" id="wsReconNetSub">—</div>
+                                </div>
+                            </div>
+                            <div class="ws-totals-ph" id="wsTotalsPlaceholder">
+                                <div class="ws-recon-cell is-recv">
+                                    <span class="lbl">{% trans "Aldığımız" %}</span>
+                                    <span class="val">0,00</span>
+                                    <div class="sub">{% trans "0 kalem" %}</div>
+                                </div>
+                                <div class="ws-recon-cell is-give">
+                                    <span class="lbl">{% trans "Verdiğimiz" %}</span>
+                                    <span class="val">0,00</span>
+                                    <div class="sub">{% trans "0 kalem" %}</div>
+                                </div>
+                                <div class="ws-recon-cell is-net">
+                                    <span class="lbl">{% trans "Net Etki" %}</span>
+                                    <span class="val">0,00</span>
+                                    <div class="sub">—</div>
+                                </div>
+                            </div>
+                            <div id="wsReconFxGrid" class="ws-recon-fx-grid" style="display:none;"></div>
+                            <div id="wsReconResultLine" class="ws-recon-result-line is-neutral is-prominent" style="display:none;">
+                                <i class="fa-solid fa-bullseye"></i>
+                                <span id="wsReconResultText">{% trans "Bakiye dengede" %}</span>
+                            </div>
+                            <div class="ws-totals-foot">
+                                <span class="ws-totals-foot-count" id="wsTotalsFootCount">{% trans "0 kalem" %}</span>
+                                <button type="button" class="ws-totals-foot-link" id="wsTotalsDetailsBtn">
+                                    {% trans "Detayları Gör" %} <i class="fa-solid fa-chevron-down"></i>
+                                </button>
+                            </div>
+                        </div>
+                        <div class="ws-pay-state" id="wsPayState" data-state="none" style="display:none;">
+                            <span class="ws-pay-state-dot"></span>
+                            <span class="ws-pay-state-txt" id="wsPayStateTxt">{% trans "Ödeme eklenmedi" %}</span>
+                            <span class="ws-pay-state-hint" id="wsPayStateHint">{% trans "Fiş tutarı cari bakiyeye bırakılacak." %}</span>
+                        </div>
+                        <div id="wsIspCtaWrap" class="mt-2" style="display:none;">
+                            <button id="wsIspCta" type="button" class="ws-isp-cta" aria-expanded="false" aria-controls="wsIspCard">
+                                <span class="ws-isp-cta-icon"><i class="fa-solid fa-hand-holding-dollar"></i></span>
+                                <span class="ws-isp-cta-text">
+                                    <span class="ws-isp-cta-main">{% trans "Ödeme Yap" %}</span>
+                                    <span class="ws-isp-cta-sub">{% trans "Bu fiş tamamlanmadan kısmi veya tam ödeme ekleyin." %}</span>
+                                </span>
+                                <i class="fa-solid fa-chevron-down ws-isp-cta-caret"></i>
+                            </button>
+                        </div>
+                        <div id="wsIspCard" class="ws-cari-sub-panel ws-conv-card mt-2" style="display:none;">
+                            <div class="ws-cari-bagla-title ws-convpay-bagla-title" style="margin-top:0;">
+                                <i class="fa-solid fa-right-left me-1"></i> {% trans "Fiş İçinde Ödeme" %}
+                            </div>
+                            <div class="ws-conv-desc small mb-2">
+                                {% trans "Bu ödeme fiş tamamlanmadan taslağa eklenir ve fiş tamamlandığında ürün satırlarıyla birlikte işlenir. Kalan tutar tedarikçi carisine yansır; ara cari borç oluşturmaz, stok hareketi oluşturmaz." %}
+                            </div>
+                            <div id="wsIspStatus" class="ws-conv-status small mb-2 ws-conv-status-muted">
+                                <i class="fa-solid fa-user-slash"></i> {% trans "Önce tedarikçi seçin." %}
+                            </div>
+                            <div id="wsIspSummary" class="small mb-2 p-2 rounded" style="display:none;background:#f8fafc;border:1px solid #e2e8f0;"></div>
+                            <div id="wsIspForm" style="display:none;">
+                                <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(120px,1fr));gap:.5rem;">
+                                    <div>
+                                        <label class="form-label small mb-1">{% trans "Kaynak" %}</label>
+                                        <select id="wsIspAxis" class="form-select form-select-sm"></select>
+                                    </div>
+                                    <div>
+                                        <label class="form-label small mb-1"><span id="wsIspHsLbl">{% trans "Kapatılacak HAS" %}</span></label>
+                                        <input id="wsIspHs" type="text" inputmode="decimal" class="form-control form-control-sm" placeholder="0,000">
+                                        <div class="form-text small text-muted mt-1" style="line-height:1.2;">
+                                            {% trans "Elle girebilir ya da boş bırakıp Kur + Tutar yazarak hesaplatabilirsiniz." %}
+                                        </div>
+                                    </div>
+                                    <div>
+                                        <label class="form-label small mb-1">{% trans "Ödeme Birimi" %}</label>
+                                        <select id="wsIspPayCur" class="form-select form-select-sm">
+                                        </select>
+                                    </div>
+                                    <div>
+                                        <label class="form-label small mb-1">{% trans "Kur / Parite" %}</label>
+                                        <input id="wsIspRate" type="text" inputmode="decimal" class="form-control form-control-sm" placeholder="0,00">
+                                    </div>
+                                    <div>
+                                        <label class="form-label small mb-1">{% trans "Ödeme Tutarı" %}</label>
+                                        <input id="wsIspPayAmt" type="text" inputmode="decimal" class="form-control form-control-sm" placeholder="0,00">
+                                        <div class="form-text small text-muted mt-1" style="line-height:1.2;">
+                                            {% trans "Otomatik hesaplandı. İsterseniz değiştirebilirsiniz: kapatılacak miktar buna göre güncellenir." %}
+                                        </div>
+                                    </div>
+                                    <div>
+                                        <label class="form-label small mb-1">{% trans "Kasa" %}</label>
+                                        <select id="wsIspCashbox" class="form-select form-select-sm">
+                                            <option value="">— {% trans "Kasa seçin" %} —</option>
+                                        </select>
+                                    </div>
+                                </div>
+                                <div class="ws-conv-actions mt-2">
+                                    <span id="wsIspHint" class="ws-conv-hint small text-muted"></span>
+                                    <button id="wsIspAddBtn" type="button" class="btn btn-sm ws-convpay-submit fw-bold" disabled>
+                                        <i class="fa-solid fa-plus me-1"></i> {% trans "İşlem İçi Ödeme Ekle" %}
+                                    </button>
+                                </div>
+                            </div>
+                            <div id="wsIspListWrap" class="mt-2" style="display:none;">
+                                <div class="small fw-bold text-muted mb-1">{% trans "Eklenen Ödemeler" %}</div>
+                                <ul id="wsIspList" class="list-unstyled mb-0"></ul>
+                            </div>
+                        </div>
+                        <div id="wsKrsCard" class="ws-cari-sub-panel ws-conv-card mt-2" style="display:none;">
+                            <div class="ws-cari-bagla-title ws-convpay-bagla-title" style="margin-top:0;">
+                                <i class="fa-solid fa-scale-balanced me-1"></i> {% trans "Ürün Karşılığı Bağlama" %}
+                            </div>
+                            <div class="ws-conv-desc small mb-2">
+                                {% trans "Ürünlerin HAS karşılığını seçtiğiniz para birimiyle bağlayın. Stok, kasa ve cari hareketi oluşmaz; yalnızca kullanılan kur ve karşılık fişte saklanır." %}
+                            </div>
+                            <div id="wsKrsRowInfo" class="small mb-2 p-2 rounded" style="background:#f8fafc;border:1px solid #e2e8f0;"></div>
+                            <div class="mb-2">
+                                <label class="form-label small mb-1">{% trans "Kapsam" %}</label>
+                                <select id="wsKrsScope" class="form-select form-select-sm">
+                                    <option value="row">{% trans "Yalnız bu satır (parçalı)" %}</option>
+                                    <option value="all">{% trans "Tüm uygun satırlar — fiş toplamı (toplu)" %}</option>
+                                </select>
+                            </div>
+                            <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:.5rem;">
+                                <div>
+                                    <label class="form-label small mb-1">{% trans "Bağlanan HAS" %}</label>
+                                    <input id="wsKrsHs" type="text" inputmode="decimal" class="form-control form-control-sm" placeholder="0,00">
+                                    <div class="form-text small">{% trans "Bir bölümünü de bağlayabilirsiniz." %}</div>
+                                </div>
+                                <div>
+                                    <label class="form-label small mb-1">{% trans "HAS Kuru" %}</label>
+                                    <input id="wsKrsRate" type="text" inputmode="decimal" class="form-control form-control-sm" placeholder="0,00">
+                                    <div class="form-text small">
+                                        {% trans "Anlık" %}: <span id="wsKrsLiveRate">—</span>
+                                        <a href="#" id="wsKrsUseLive" style="color:#4f46e5;">{% trans "kullan" %}</a>
+                                    </div>
+                                </div>
+                                <div>
+                                    <label class="form-label small mb-1">{% trans "Toplam Tutar" %}</label>
+                                    <input id="wsKrsTl" type="text" inputmode="decimal" class="form-control form-control-sm" placeholder="0,00">
+                                    <div class="form-text small">{% trans "Kur ↔ Toplam iki yönlü hesaplanır." %}</div>
+                                </div>
+                                <div>
+                                    <label class="form-label small mb-1" for="wsKrsCur">{% trans "Para Birimi" %}</label>
+                                    <select id="wsKrsCur" class="form-select form-select-sm"></select>
+                                </div>
+                            </div>
+                            <div id="wsKrsPreview" class="small mt-2 p-2 rounded" style="display:none;background:#f8fafc;border:1px solid #e2e8f0;"></div>
+                            <div class="ws-conv-actions mt-2">
+                                <button id="wsKrsCancelBtn" type="button" class="btn btn-sm btn-light">
+                                    {% trans "Vazgeç" %}
+                                </button>
+                                <button id="wsKrsClearBtn" type="button" class="btn btn-sm btn-outline-danger" style="display:none;">
+                                    <i class="fa-solid fa-link-slash me-1"></i> {% trans "Karşılığı Kaldır" %}
+                                </button>
+                                <button id="wsKrsSaveBtn" type="button" class="btn btn-sm ws-convpay-submit fw-bold" disabled>
+                                    <i class="fa-solid fa-link me-1"></i> {% trans "Karşılığı Bağla" %}
+                                </button>
+                            </div>
+                        </div>
+                        <div id="sessionStepsFooter" class="ws-effect-strip mt-2 small" style="display:none;">
+                            <span class="text-muted">{% trans "Fiş Tamamlanırsa Cari Etki" %}: </span>
+                            <span id="sessionStepsRemaining" class="fw-bold">—</span>
+                        </div>
+                    </div>
+                    <div class="ws-panel col-12 col-lg-12 col-xl-3 order-3" id="wsPanelRight">
+                        <div class="ws-tab-pane active" id="wsTabReconPane">
+                            <div id="wsStatusBanner" class="ws-status-banner is-neutral" style="display:none;"></div>
+                            <div class="ws-cari-card" id="wsCariCard">
+                                <div class="ws-cari-card-head">
+                                    <span class="ws-cari-card-title">{% trans "Cari ve İşlem Sonucu" %}</span>
+                                </div>
+                                <div class="ws-cari-idrow">
+                                    <span class="ws-cari-ava"><i class="fa-solid fa-address-card"></i></span>
+                                    <span class="ws-cari-idtxt">
+                                        <span class="ws-cari-card-name" id="wsCariCardName">{% trans "Tedarikçi seçilmedi" %}</span>
+                                        <span class="ws-cari-card-type">{% trans "Cari Türü" %}: <b>{% trans "Tedarikçi" %}</b></span>
+                                    </span>
+                                    <button type="button" class="ws-cari-card-edit" id="wsCariCardEdit" title="{% trans "Cari İşlemler sekmesine geç (bakiye bağlama / borç çevirme)" %}">
+                                        <i class="fa-solid fa-pen-to-square"></i> {% trans "Cari İşlemler" %}
+                                    </button>
+                                </div>
+                                <div class="ws-cari-balances" id="wsCariBalances">
+                                    <div class="ws-cari-bal-empty">{% trans "Tedarikçi seçildiğinde açık bakiyeler listelenir." %}</div>
+                                </div>
+                                <div class="ws-balmath" id="wsBalMath">
+                                    <div class="ws-balmath-ttl" id="wsBalMathTtl">{% trans "Cari Bakiyesi (HAS)" %}</div>
+                                    <div class="ws-balmath-grid">
+                                        <span class="bm-cell">
+                                            <span class="lbl" id="wsBalPreLbl">{% trans "Mevcut Bakiye" %}</span>
+                                            <span class="val" id="wsBalPre">—</span>
+                                        </span>
+                                        <span class="bm-op" id="wsBalOp">+</span>
+                                        <span class="bm-cell">
+                                            <span class="lbl">{% trans "Bu Fişin Etkisi" %}</span>
+                                            <span class="val" id="wsBalDelta">0,00</span>
+                                        </span>
+                                        <span class="bm-op">=</span>
+                                        <span class="bm-cell is-result">
+                                            <span class="lbl" id="wsBalNewLbl">{% trans "Yeni Bakiye" %}</span>
+                                            <span class="val" id="wsBalNew">—</span>
+                                        </span>
+                                    </div>
+                                </div>
+                            </div>
+                            <div class="ws-result-card" id="wsResultCard">
+                                <div class="ws-recon-section-title ws-recon-sec-2">
+                                    <i class="fa-solid fa-circle-arrow-right"></i> {% trans "İşlem Sonucu" %}
+                                </div>
+                                <div id="wsReconEmptyState" class="ws-recon-empty ws-recon-empty-compact">
+                                    <div class="ws-recon-empty-title">{% trans "Soldan ürün/kalem ekleyince burada anlık etki görünür." %}</div>
+                                </div>
+                                <div id="wsRowImpact" class="ws-row-impact" style="display:none;">
+                                    <div class="ws-result-row is-stock">
+                                        <span class="ws-result-ico"><i class="fa-solid fa-boxes-stacked"></i></span>
+                                        <span class="ws-result-txt">
+                                            <span class="k">{% trans "Stok Etkisi" %}</span>
+                                            <span class="v" id="wsStockEffectDir">—</span>
+                                        </span>
+                                        <span class="ws-result-mid" id="wsStockEffectFlow"></span>
+                                        <span class="ws-result-delta" id="wsStockEffectDelta">—</span>
+                                    </div>
+                                </div>
+                                <div class="ws-result-row" id="wsCariEffectRow" style="display:none;">
+                                    <span class="ws-result-ico"><i class="fa-solid fa-user"></i></span>
+                                    <span class="ws-result-txt">
+                                        <span class="k">{% trans "Cari Etkisi" %}</span>
+                                        <span class="v" id="wsCariEffectVal">—</span>
+                                    </span>
+                                    <span class="ws-result-delta" id="wsCariEffectDelta">—</span>
+                                </div>
+                            </div>
+                            <div id="hsDebtPayCard" class="ws-hsdebt-card is-idle">
+                                <div class="ws-hsdebt-head">
+                                    <i class="fa-solid fa-money-bill-transfer"></i>
+                                    <span class="ws-hsdebt-title">{% trans "Borç Ödeme" %}</span>
+                                    <span id="hsDebtPayActiveAmount" class="ws-hsdebt-pill"></span>
+                                </div>
+                                <div class="ws-hsdebt-desc" id="hsDebtPayDesc">
+                                    {% trans "Ödenecek cari borcunuz bulunmuyor." %}
+                                </div>
+                                <button type="button" id="btnHsDebtPay" class="ws-hsdebt-btn"
+                                        disabled aria-disabled="true">
+                                    {% trans "Borcu Kasadan Öde" %}
+                                    <i class="fa-solid fa-chevron-right ws-hsdebt-arrow"></i>
+                                </button>
+                            </div>
+                            <div id="supCollectCard" class="ws-hsdebt-card is-idle" style="display:none;">
+                                <div class="ws-hsdebt-head">
+                                    <i class="fa-solid fa-hand-holding-dollar"></i>
+                                    <span class="ws-hsdebt-title">{% trans "Alacak Tahsilatı" %}</span>
+                                    <span id="supCollectActiveAmount" class="ws-hsdebt-pill"></span>
+                                </div>
+                                <div class="ws-hsdebt-desc" id="supCollectDesc">
+                                    {% trans "Tahsil edilecek cari alacağınız bulunmuyor." %}
+                                </div>
+                                <button type="button" id="btnSupCollect" class="ws-hsdebt-btn"
+                                        disabled aria-disabled="true">
+                                    {% trans "Alacağı Kasaya Tahsil Et" %}
+                                    <i class="fa-solid fa-chevron-right ws-hsdebt-arrow"></i>
+                                </button>
+                            </div>
+                            <details class="ws-accgrp" id="wsDetayGrp">
+                                <summary class="ws-accgrp-sum">
+                                    <span class="ws-accgrp-ico"><i class="fa-solid fa-file-lines"></i></span>
+                                    <span class="ws-accgrp-txt">
+                                        <span class="t">{% trans "Detaylar" %}</span>
+                                        <span class="s">{% trans "Cari etki detayı, hesaplama, fiş özeti" %}</span>
+                                    </span>
+                                </summary>
+                                <div class="ws-accgrp-body">
+                                    <details class="ws-acc">
+                                        <summary><i class="fa-solid fa-table"></i> {% trans "Cari Etki Detayı" %}</summary>
+                                        <div class="ws-acc-body">
+                                            <div id="wsReconMount"></div>
+                                        </div>
+                                    </details>
+                                    <details class="ws-acc" id="wsFisPreviewAcc">
+                                        <summary><i class="fa-solid fa-receipt"></i> {% trans "Fiş Özeti" %}</summary>
+                                        <div class="ws-acc-body">
+                                            <div id="wsFisPreviewEmpty" class="text-center text-muted small py-2" style="display:none;">
+                                                {% trans "Henüz fişe satır eklenmedi." %}
+                                            </div>
+                                            <div id="wsFisPreviewCard" class="ws-fis-preview" style="display:none;">
+                                                <div class="fp-head">
+                                                    <div>
+                                                        <div class="fp-company" id="fpCompanyName">—</div>
+                                                        <div class="small text-muted" id="fpFisDate">—</div>
+                                                    </div>
+                                                    <div class="fp-meta">
+                                                        <span class="fp-procno" id="fpProcNo">—</span>
+                                                        <div class="mt-1" id="fpStoreName"></div>
+                                                    </div>
+                                                </div>
+                                                <div class="fp-section-title is-recv">
+                                                    <i class="fa-solid fa-circle-arrow-down"></i> {% trans "Aldığımız" %}
+                                                </div>
+                                                <div id="fpRecvRows"></div>
+                                                <div class="fp-subtotal is-recv">
+                                                    <span>{% trans "Toplam Aldığımız" %}</span>
+                                                    <span id="fpRecvSubtotal">{% trans "0,00 HAS" %}</span>
+                                                </div>
+                                                <div class="fp-section-title is-give">
+                                                    <i class="fa-solid fa-circle-arrow-up"></i> {% trans "Verdiğimiz" %}
+                                                </div>
+                                                <div id="fpGiveRows"></div>
+                                                <div class="fp-subtotal is-give">
+                                                    <span>{% trans "Toplam Verdiğimiz" %}</span>
+                                                    <span id="fpGiveSubtotal">{% trans "0,00 HAS" %}</span>
+                                                </div>
+                                                <div class="fp-net is-neutral" id="fpNetBox">
+                                                    <span><i class="fa-solid fa-bullseye me-1"></i> <span id="fpNetLabel">{% trans "Net Fark" %}</span></span>
+                                                    <span id="fpNetValue">{% trans "0,00 HAS" %}</span>
+                                                </div>
+                                                <div class="fp-disclaimer">
+                                                    <i class="fa-solid fa-circle-info"></i>
+                                                    {% trans 'Bu yalnızca önizlemedir. Resmi fiş, "Fişi Tamamla" sonrası kayıt edildiğinde oluşur.' %}
+                                                </div>
+                                            </div>
+                                        </div>
+                                    </details>
+                                </div>
+                            </details>
+                        </div>
+                        <div class="ws-tab-pane" id="wsTabHistPane">
+                            <details class="ws-accgrp" id="wsGecmisGrp">
+                                <summary class="ws-accgrp-sum">
+                                    <span class="ws-accgrp-ico"><i class="fa-solid fa-clock-rotate-left"></i></span>
+                                    <span class="ws-accgrp-txt">
+                                        <span class="t">{% trans "Geçmiş" %}</span>
+                                        <span class="s">{% trans "Fiş geçmişi, tedarikçi işlem geçmişi" %}</span>
+                                    </span>
+                                </summary>
+                                <div class="ws-accgrp-body">
+                                    <details class="ws-acc" id="wsHistAcc">
+                                        <summary><i class="fa-solid fa-receipt"></i> {% trans "Fiş Geçmişi" %}</summary>
+                                        <div class="ws-acc-body">
+                                            <div class="wsh-filters">
+                                                <div class="wsh-frow">
+                                                    <input type="date" id="wshDateFrom" class="form-control form-control-sm" title="{% trans "Başlangıç tarihi" %}">
+                                                    <input type="date" id="wshDateTo" class="form-control form-control-sm" title="{% trans "Bitiş tarihi" %}">
+                                                </div>
+                                                <div class="wsh-frow">
+                                                    <select id="wshStatus" class="form-select form-select-sm" title="{% trans "Durum" %}">
+                                                        <option value="">{% trans "Tüm Durumlar" %}</option>
+                                                        <option value="COMPLETED">{% trans "Tamamlandı" %}</option>
+                                                        <option value="DRAFT">{% trans "Taslak — Tamamlanmadı" %}</option>
+                                                        <option value="PARTIAL">{% trans "Kısmi İptal" %}</option>
+                                                        <option value="CANCELED">{% trans "İptal Edildi" %}</option>
+                                                    </select>
+                                                    <select id="wshDirection" class="form-select form-select-sm" title="{% trans "Yön" %}">
+                                                        <option value="">{% trans "Tüm Yönler" %}</option>
+                                                        <option value="IN">{% trans "Mal Aldık" %}</option>
+                                                        <option value="OUT">{% trans "Mal Verdik" %}</option>
+                                                        <option value="MIXED">{% trans "Karma" %}</option>
+                                                    </select>
+                                                </div>
+                                                <div class="wsh-frow">
+                                                    <input type="text" id="wshSearch" class="form-control form-control-sm" placeholder="{% trans "Fiş no / ürün / tedarikçi ara…" %}">
+                                                    <label class="wsh-check" title="{% trans "Yalnızca bu tedarikçinin fişleri" %}">
+                                                        <input type="checkbox" id="wshOnlySupplier" checked> {% trans "Bu tedarikçi" %}
+                                                    </label>
+                                                </div>
+                                            </div>
+                                            <div id="wshLoading" class="text-center py-4" style="display:none;">
+                                                <span class="spinner-border spinner-border-sm"></span>
+                                                <span class="ms-2 text-muted small">{% trans "Fişler yükleniyor…" %}</span>
+                                            </div>
+                                            <div id="wshDraftsSec" style="display:none;">
+                                                <div class="wsh-secttl wsh-secttl-draft">
+                                                    <i class="fa-solid fa-triangle-exclamation"></i>
+                                                    {% trans "Açık Taslaklar" %} <span id="wshDraftsCount" class="wsh-secbadge"></span>
+                                                </div>
+                                                <div id="wshDrafts"></div>
+                                            </div>
+                                            <div id="wshDoneSec" style="display:none;">
+                                                <div class="wsh-secttl">
+                                                    <i class="fa-solid fa-receipt"></i> {% trans "Tamamlanmış Fişler" %}
+                                                </div>
+                                                <div id="wshList"></div>
+                                                <div id="wshPager" class="wsh-pager" style="display:none;">
+                                                    <button type="button" class="btn btn-sm btn-light" id="wshPrev">
+                                                        <i class="fa-solid fa-chevron-left"></i>
+                                                    </button>
+                                                    <span class="wsh-pageinfo" id="wshPageInfo"></span>
+                                                    <button type="button" class="btn btn-sm btn-light" id="wshNext">
+                                                        <i class="fa-solid fa-chevron-right"></i>
+                                                    </button>
+                                                </div>
+                                            </div>
+                                            <div id="wshEmpty" class="text-center text-muted py-4 small" style="display:none;"></div>
+                                        </div>
+                                    </details>
+                                    <details class="ws-acc" id="wsSupplierHistoryAcc">
+                                        <summary><i class="fa-solid fa-clock-rotate-left"></i> {% trans "Tedarikçi Geçmişi" %}</summary>
+                                        <div class="ws-acc-body">
+                                            <div id="wsFisLoading" class="text-center py-4" style="display:none;">
+                                                <div class="spinner-border text-warning" role="status"></div>
+                                                <div class="text-muted small mt-2">{% trans "Fiş verisi yükleniyor..." %}</div>
+                                            </div>
+                                            <div id="wsFisContent" style="display:none;">
+                                                <div class="d-flex justify-content-between align-items-start mb-2 flex-wrap gap-2">
+                                                    <div>
+                                                        <div class="fw-bold" id="wsFisCompanyName"></div>
+                                                        <div class="small text-muted" id="wsFisContactInfo"></div>
+                                                    </div>
+                                                    <div class="text-end">
+                                                        <span class="badge" id="wsFisFisNo" style="background:#334155;color:#fff;letter-spacing:.5px;"></span>
+                                                        <div class="small text-muted mt-1" id="wsFisTarih"></div>
+                                                        <span class="badge mt-1" id="wsFisAccountBadge"></span>
+                                                    </div>
+                                                </div>
+                                                <div id="wsFisPendingSection" style="display:none;">
+                                                    <div class="ws-panel-title mt-2">
+                                                        <i class="fa-solid fa-hourglass-half text-warning"></i> {% trans "Onay Bekleyen Sepet" %}
+                                                        <span class="badge bg-warning text-dark ms-1" id="wsFisPendingBadge" style="font-size:.65rem;">{% trans "TASLAK" %}</span>
+                                                    </div>
+                                                    <div id="wsFisPendingTotals"></div>
+                                                </div>
+                                                <div class="ws-panel-title mt-2">
+                                                    <i class="fa-solid fa-wallet"></i> {% trans "Güncel Bakiye" %}
+                                                </div>
+                                                <div id="wsFisBalances"></div>
+                                                <div class="text-center text-muted small py-2" id="wsFisNoBalance" style="display:none;">
+                                                    {% trans "Bakiye kaydı bulunmuyor." %}
+                                                </div>
+                                                <div class="ws-panel-title mt-2">
+                                                    <i class="fa-solid fa-clock-rotate-left"></i> {% trans "Son Hareketler" %}
+                                                </div>
+                                                <div id="wsFisMovements"></div>
+                                                <div class="text-center text-muted small py-2" id="wsFisNoMovements" style="display:none;">
+                                                    {% trans "Henüz hareket kaydı yok." %}
+                                                </div>
+                                            </div>
+                                            <div id="wsFisEmpty" class="text-center text-muted small py-4">
+                                                {% trans "Tedarikçi geçmişini görmek için bu paneli açın." %}
+                                            </div>
+                                        </div>
+                                    </details>
+                                </div>
+                            </details>
+                        </div>
+                    </div>
+                </div>
+            </div>
+            <div class="ws-drawer-backdrop" id="wsDrawerBackdrop" hidden></div>
+            <div class="modal-footer ws-footer-compact d-flex flex-wrap gap-2 align-items-center justify-content-between">
+                <div class="ws-footer-left d-flex gap-2 align-items-center">
+                    <button type="button" class="btn btn-sm btn-secondary ws-cancel-btn" data-bs-dismiss="modal" title="{% trans "Modalı kapatır — açık fiş taslağı silinmez" %}">
+                        <i class="fa-solid fa-xmark me-1"></i> {% trans "Vazgeç" %}
+                    </button>
+                    <button type="button" id="wsBtnFisRefresh" class="btn btn-sm btn-outline-light" title="{% trans "Bu fişi temizler ve yeni boş bir fiş başlatır" %}">
+                        <i class="fa-solid fa-arrows-rotate me-1"></i> {% trans "Fişi Temizle" %}
+                    </button>
+                </div>
+                <div class="ws-footer-right d-flex gap-2 align-items-center">
+                    <span class="ws-footer-hint is-pending" id="wsFooterHint" title="{% trans "Yazdır ve Detay butonları, fişi tamamladıktan sonra aktif olur." %}">
+                        <i class="fa-solid fa-circle-info"></i>
+                    </span>
+                    <button type="button" id="wsBtnPrint" class="btn btn-sm btn-outline-warning ws-post-complete-btn" title="{% trans "Önce fişi tamamlayın" %}"
+                            disabled aria-disabled="true">
+                        <i class="fa-solid fa-print me-1"></i> {% trans "Yazdır" %}
+                    </button>
+                    <button type="button" id="wsBtnDetail" class="btn btn-sm btn-outline-info ws-post-complete-btn" title="{% trans "Önce fişi tamamlayın" %}"
+                            disabled aria-disabled="true">
+                        <i class="fa-solid fa-arrow-up-right-from-square me-1"></i> {% trans "Detay Sayfası" %}
+                    </button>
+                    <button type="button" id="wsBtnFinalizeFis" class="btn btn-sm ws-finalize-btn" title="{% trans "Fişe satır ekleyince aktif olur" %}"
+                            disabled aria-disabled="true">
+                        <i class="fa-solid fa-circle-check me-1"></i>
+                        <span class="ws-fin-txt">
+                            <span class="ws-fin-main">{% trans "İşlemi Tamamla" %}</span>
+                            <span class="ws-fin-sub">{% trans "Fişi Kaydet" %}</span>
+                        </span>
+                    </button>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>

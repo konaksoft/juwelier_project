@@ -255,6 +255,11 @@ def repair_add(request):
             record.store = store
 
             record.gram = parse_decimal(request.POST.get("gram"), "0.000")
+            if "incoming_gram" in request.POST:
+                back = request.POST["incoming_gram"].strip()
+                record.incoming_gram = parse_decimal(back) if back else None
+                if back and not (record.incoming_gram.is_finite() and 0 < record.incoming_gram < 1000000):
+                    return JsonResponse({"error": True, "error_msg": _("Gelen gram sıfırdan büyük bir sayı olmalı.")})
             record.price = parse_decimal(request.POST.get("price"), "0.00")
 
             record.product_description = request.POST.get("product_description")
@@ -685,6 +690,7 @@ def get_repair_details(request, repair_id):
             "status": r.status or "",
             "status_display": r.get_status_display() or "",
             "gram": str(r.gram) if r.gram else "0.000",
+            "incoming_gram": "" if r.incoming_gram is None else str(r.incoming_gram),
             "price": str(r.price) if r.price else "0.00",
             "created_at": fmt_local(r.created_at, "%Y-%m-%d %H:%M:%S"),
             "updated_at": fmt_local(r.updated_at, "%Y-%m-%d %H:%M:%S"),

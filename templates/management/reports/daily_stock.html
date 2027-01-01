@@ -1,0 +1,456 @@
+{% extends 'management/base.html' %}
+{% load i18n kp_i18n %}
+
+{% block header %}
+<style>
+    .dsm-page {
+        min-height: 100vh;
+        background: radial-gradient(ellipse 80% 50% at 50% -20%, rgba(255, 215, 0, 0.05) 0%, transparent 50%),
+                    linear-gradient(135deg, #0F1B2B 0%, #1A253A 50%, #22314A 100%);
+        color: #F1F5F9;
+        font-family: 'Outfit', system-ui, sans-serif;
+    }
+    .dsm-wrap { max-width: 1600px; margin: 0 auto; padding: 1.25rem 1.25rem 4rem; }
+    .dsm-header {
+        display: flex; justify-content: space-between; align-items: center;
+        gap: 1rem; flex-wrap: wrap; margin-bottom: 1rem;
+        padding-bottom: 1rem; border-bottom: 1px solid rgba(255, 215, 0, 0.2);
+    }
+    .dsm-title { font-size: 1.4rem; font-weight: 700; color: #FFD700; margin: 0; }
+    .dsm-sub { font-size: .85rem; color: #94A3B8; margin-top: .15rem; }
+    .dsm-card {
+        background: rgba(34, 49, 74, 0.65);
+        border: 1px solid rgba(255, 255, 255, 0.06);
+        border-radius: 14px; padding: 1rem 1.1rem; margin-bottom: 1rem;
+    }
+    .dsm-card h2 {
+        font-size: 1rem; font-weight: 600; color: #FFD700;
+        margin: 0 0 .75rem; display: flex; align-items: center; gap: .5rem;
+    }
+    .dsm-note {
+        font-size: .78rem; color: #94A3B8; line-height: 1.5;
+        background: rgba(96, 165, 250, .07); border-left: 3px solid #60A5FA;
+        padding: .5rem .7rem; border-radius: 6px; margin-top: .6rem;
+    }
+    .dsm-warn {
+        font-size: .78rem; color: #FBBF24; line-height: 1.5;
+        background: rgba(251, 191, 36, .08); border-left: 3px solid #FBBF24;
+        padding: .5rem .7rem; border-radius: 6px; margin-top: .6rem;
+    }
+    .dsm-table-scroll { overflow-x: auto; }
+    table.dsm-table {
+        width: 100%; border-collapse: collapse; font-size: .82rem;
+        font-variant-numeric: tabular-nums;
+    }
+    table.dsm-table th, table.dsm-table td {
+        padding: .45rem .55rem; border-bottom: 1px solid rgba(255,255,255,.06);
+        text-align: left; white-space: nowrap;
+    }
+    table.dsm-table th { color: #94A3B8; font-weight: 600; font-size: .74rem; text-transform: uppercase; letter-spacing: .04em; }
+    table.dsm-table td.num, table.dsm-table th.num { text-align: right; }
+    .pill {
+        display: inline-block; padding: .1rem .45rem; border-radius: 999px;
+        font-size: .68rem; font-weight: 600;
+    }
+    .pill-in  { background: rgba(52,211,153,.15); color: #34D399; }
+    .pill-out { background: rgba(248,113,113,.15); color: #F87171; }
+    .pill-rev { background: rgba(251,191,36,.15); color: #FBBF24; }
+    .pill-ok  { background: rgba(52,211,153,.15); color: #34D399; }
+    .pill-bad { background: rgba(248,113,113,.15); color: #F87171; }
+    .dsm-filters {
+        display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+        gap: .6rem; align-items: end;
+    }
+    .dsm-filters label { display: block; font-size: .72rem; color: #94A3B8; margin-bottom: .2rem; }
+    .dsm-filters input, .dsm-filters select {
+        width: 100%; background: rgba(15,27,43,.7); color: #F1F5F9;
+        border: 1px solid rgba(255,255,255,.12); border-radius: 8px;
+        padding: .4rem .5rem; font-size: .82rem;
+    }
+    .dsm-btn {
+        background: #FFD700; color: #0F1B2B; border: 0; border-radius: 8px;
+        padding: .45rem 1rem; font-weight: 700; font-size: .82rem; cursor: pointer;
+    }
+    .dsm-kpis { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: .7rem; }
+    .dsm-kpi { background: rgba(15,27,43,.55); border-radius: 10px; padding: .7rem .8rem; }
+    .dsm-kpi .k { font-size: .7rem; color: #94A3B8; text-transform: uppercase; letter-spacing: .04em; }
+    .dsm-kpi .v { font-size: 1.05rem; font-weight: 700; margin-top: .2rem; font-variant-numeric: tabular-nums; }
+    .dsm-summary {
+        font-size: .9rem; line-height: 1.65; color: #F1F5F9;
+        background: rgba(15,27,43,.5); border-radius: 10px; padding: .8rem 1rem;
+    }
+    .muted { color: #64748B; }
+    .dsm-card h2 { justify-content: flex-start; }
+    .dsm-kpi { border: 1px solid rgba(255,255,255,.05); }
+    .dsm-kpi .v small { font-size: .72rem; font-weight: 600; color: #94A3B8; margin-left: .2rem; }
+    .dsm-kpi .s { font-size: .74rem; color: #94A3B8; margin-top: .1rem; }
+    .dsm-kpi.is-gold { border-color: rgba(255,215,0,.28); }
+    .dsm-kpi.is-gold .v { color: #FFD700; }
+    .dsm-details { margin-top: .8rem; }
+    .dsm-details > summary { list-style: none; cursor: pointer; display: inline-block; }
+    .dsm-details > summary::-webkit-details-marker { display: none; }
+    .dsm-det-btn {
+        display: inline-flex; align-items: center; gap: .45rem; min-height: 34px;
+        padding: .3rem .85rem; border-radius: 999px; font-size: .78rem; font-weight: 600;
+        color: #FFD700; background: rgba(255,215,0,.08); border: 1px solid rgba(255,215,0,.3);
+    }
+    .dsm-details > summary:hover .dsm-det-btn { background: rgba(255,215,0,.16); }
+    .dsm-details > summary:focus-visible .dsm-det-btn { outline: 2px solid #FFD700; outline-offset: 2px; }
+    .dsm-det-btn i { transition: transform .15s; font-size: .7rem; }
+    .dsm-det-btn .cnt { color: #94A3B8; font-weight: 500; }
+    .dsm-details[open] .dsm-det-btn i { transform: rotate(180deg); }
+    .dsm-details .t-close, .dsm-details[open] .t-open { display: none; }
+    .dsm-details[open] .t-close { display: inline; }
+    .dsm-det-body { margin-top: .8rem; }
+    .dsm-subtitle { font-size: .74rem; font-weight: 600; color: #CBD5E1; text-transform: uppercase; letter-spacing: .04em; margin: .9rem 0 .3rem; }
+    .dsm-det-body > .dsm-subtitle:first-child { margin-top: 0; }
+    table.dsm-table tbody tr:hover { background: rgba(255,255,255,.03); }
+    .dsm-status { display: flex; flex-wrap: wrap; gap: .5rem; }
+    .dsm-status .pill { font-size: .8rem; padding: .3rem .75rem; }
+    .dsm-toggle-all {
+        background: transparent; color: #CBD5E1; border: 1px solid rgba(255,255,255,.18);
+        border-radius: 8px; padding: .4rem .85rem; font-size: .8rem; font-weight: 600; cursor: pointer; min-height: 36px;
+    }
+    .dsm-toggle-all:hover { border-color: #FFD700; color: #FFD700; }
+    /* Tablolar: zebra, sabit başlık, belirgin toplam, soluk sıfır. */
+    table.dsm-table { font-size: .86rem; }
+    table.dsm-table th, table.dsm-table td { padding: .5rem .7rem; }
+    table.dsm-table thead th {
+        background: rgba(15,27,43,.85); border-bottom: 1px solid rgba(255,215,0,.25);
+        position: sticky; top: 0; z-index: 1;
+    }
+    table.dsm-table tbody tr:nth-child(even) { background: rgba(255,255,255,.025); }
+    table.dsm-table tbody tr:hover { background: rgba(255,215,0,.06); }
+    table.dsm-table td:first-child { font-weight: 600; color: #E2E8F0; }
+    table.dsm-table td.num { font-weight: 500; }
+    table.dsm-table td.is-zero { color: #475569; font-weight: 400; }
+    table.dsm-table tfoot td {
+        font-weight: 700; color: #FFD700; border-top: 2px solid rgba(255,215,0,.35);
+        border-bottom: 0; background: rgba(15,27,43,.6);
+    }
+    table.dsm-table th small { font-weight: 500; text-transform: none; letter-spacing: 0; color: #64748B; }
+    .dsm-table-box { border: 1px solid rgba(255,255,255,.07); border-radius: 10px; overflow: hidden; background: rgba(15,27,43,.35); }
+    .dsm-table-box .dsm-table-scroll { max-height: 460px; overflow-y: auto; }
+    .dsm-det-body > .dsm-table-box { max-width: 900px; }
+    .dsm-split { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1rem; align-items: start; }
+    .dsm-split .dsm-subtitle { margin-top: 0; }
+    @media (max-width: 1100px) { .dsm-split { grid-template-columns: 1fr; } }
+    .dsm-mobile-hint { display: none; font-size: .74rem; color: #94A3B8; margin-bottom: .4rem; }
+    .dsm-flow { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: .7rem; }
+    .dsm-flow-card {
+        background: rgba(15,27,43,.55); border-radius: 10px; padding: .7rem .8rem;
+        border: 1px solid rgba(255,255,255,.05); border-left: 3px solid #64748B;
+    }
+    .dsm-flow-card .k { font-size: .74rem; color: #CBD5E1; font-weight: 600; display: flex; align-items: center; gap: .4rem; }
+    .dsm-flow-card .k i { font-size: .7rem; }
+    .dsm-flow-card .v { font-size: 1.15rem; font-weight: 700; margin-top: .25rem; font-variant-numeric: tabular-nums; }
+    .dsm-flow-card .v small { font-size: .72rem; font-weight: 600; color: #94A3B8; margin-left: .2rem; }
+    .dsm-flow-card .s { font-size: .76rem; color: #94A3B8; margin-top: .1rem; }
+    .dsm-flow-card.is-opening, .dsm-flow-card.is-closing { border-left-color: #FFD700; }
+    .dsm-flow-card.is-opening .k i, .dsm-flow-card.is-closing .k i { color: #FFD700; }
+    .dsm-flow-card.is-in { border-left-color: #34D399; }
+    .dsm-flow-card.is-in .k i, .dsm-flow-card.is-in .v { color: #34D399; }
+    .dsm-flow-card.is-out { border-left-color: #F87171; }
+    .dsm-flow-card.is-out .k i, .dsm-flow-card.is-out .v { color: #F87171; }
+    .dsm-flow-card.is-info { border-left-color: #FBBF24; }
+    .dsm-flow-card.is-info .k i { color: #FBBF24; }
+    @media (max-width: 640px) {
+        .dsm-flow { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .5rem; }
+        /* Telefonda ikincil sütunlar (Kategori, Ayar, HAS, Personel, Kaynak) gizlenir. */
+        #dsmMovements table.dsm-table th:nth-child(4),
+        #dsmMovements table.dsm-table td:nth-child(4),
+        #dsmMovements table.dsm-table th:nth-child(5),
+        #dsmMovements table.dsm-table td:nth-child(5),
+        #dsmMovements table.dsm-table th:nth-child(9),
+        #dsmMovements table.dsm-table td:nth-child(9),
+        #dsmMovements table.dsm-table th:nth-child(11),
+        #dsmMovements table.dsm-table td:nth-child(11),
+        #dsmMovements table.dsm-table th:nth-child(12),
+        #dsmMovements table.dsm-table td:nth-child(12) { display: none; }
+        #dsmMovements table.dsm-table th, #dsmMovements table.dsm-table td { padding: .45rem .2rem; }
+        #dsmMovements table.dsm-table td:nth-child(2) { white-space: normal; }
+        #dsmMovements table.dsm-table { font-size: .74rem; }
+        #dsmMovements table.dsm-table td:nth-child(6) { white-space: normal; min-width: 6.5rem; }
+        .dsm-mobile-hint { display: block !important; }
+        table.dsm-table { font-size: .76rem; }
+        table.dsm-table th, table.dsm-table td { padding: .45rem .3rem; }
+        .dsm-wrap { padding: .8rem .7rem 4rem; }
+        .dsm-kpis { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .5rem; }
+        .dsm-kpi .v { font-size: .98rem; }
+        .dsm-det-btn { min-height: 40px; }
+    }
+</style>
+{% endblock %}
+
+{% block body %}
+<div class="dsm-page">
+  <div class="dsm-wrap">
+
+    <div class="dsm-header">
+      <div>
+        <h1 class="dsm-title"><i class="fa-solid fa-right-left"></i> {% trans "Günlük Stok Hareketleri" %}</h1>
+        <div class="dsm-sub">{{ store.title }}{% if ready %} — {{ day|date:"d.m.Y" }}{% endif %}</div>
+      </div>
+      {% if ready %}
+      <button type="button" class="dsm-toggle-all" id="dsmToggleAll" aria-expanded="false">
+        <i class="fa-solid fa-layer-group"></i> <span>{% trans "Tüm Detayları Aç" %}</span>
+      </button>
+      {% endif %}
+    </div>
+
+    <div class="dsm-card">
+      <form method="get" class="dsm-filters">
+        <div>
+          <label for="f_date">{% trans "Tarih" %}</label>
+          <input type="date" id="f_date" name="date" value="{{ day|date:'Y-m-d' }}" max="{{ today|date:'Y-m-d' }}">
+        </div>
+        {% if stores|length > 1 %}
+        <div>
+          <label for="f_store">{% trans "Şube" %}</label>
+          <select id="f_store" name="store">
+            {% for s in stores %}<option value="{{ s.pk }}" {% if s.pk == store.pk %}selected{% endif %}>{{ s.title }}</option>{% endfor %}
+          </select>
+        </div>
+        {% endif %}
+        <div>
+          <label for="f_cat">{% trans "Stok Kategorisi" %}</label>
+          <select id="f_cat" name="category">
+            <option value="">{% trans "Tümü" %}</option>
+            {% for name in options.category %}<option value="{{ name }}" {% if name == chosen.category %}selected{% endif %}>{{ name }}</option>{% endfor %}
+          </select>
+        </div>
+        <div>
+          <label for="f_karat">{% trans "Ayar / Milyem" %}</label>
+          <select id="f_karat" name="karat">
+            <option value="">{% trans "Tümü" %}</option>
+            {% for name in options.karat %}<option value="{{ name }}" {% if name == chosen.karat %}selected{% endif %}>{{ name }}</option>{% endfor %}
+          </select>
+        </div>
+        <div>
+          <label for="f_reason">{% trans "Hareket Türü" %}</label>
+          <select id="f_reason" name="reason">
+            <option value="">{% trans "Tümü" %}</option>
+            {% for code, name in reasons %}<option value="{{ code }}" {% if code == reason %}selected{% endif %}>{{ name }}</option>{% endfor %}
+          </select>
+        </div>
+        <div>
+          <button type="submit" class="dsm-btn"><i class="fa-solid fa-magnifying-glass"></i> {% trans "Getir" %}</button>
+        </div>
+      </form>
+    </div>
+
+    {% if error %}<div class="dsm-card"><div class="dsm-warn">{{ error }}</div></div>{% endif %}
+
+    {% if ready %}
+      <div class="dsm-card">
+        <h2><i class="fa-solid fa-file-lines"></i> {% trans "Günün Özeti" %}</h2>
+        <div class="dsm-flow">
+          {% for c in cards %}
+          <div class="dsm-flow-card is-{{ c.kind }}">
+            <div class="k"><i class="fa-solid {% if c.kind == 'in' %}fa-arrow-down{% elif c.kind == 'out' %}fa-arrow-up{% elif c.kind == 'opening' %}fa-sun{% elif c.kind == 'closing' %}fa-moon{% else %}fa-circle-info{% endif %}"></i> {{ c.label }}</div>
+            {% if c.line %}
+              <div class="v">{{ c.line.gram|floatformat:"3g" }}<small>g</small></div>
+              <div class="s">{{ c.line.pieces }} {% trans "adet" %}{% if c.count %} · {{ c.count }} {% trans "işlem" %}{% endif %}</div>
+            {% else %}
+              <div class="v">{{ c.count }}</div><div class="s">{{ c.note }}</div>
+            {% endif %}
+          </div>
+          {% endfor %}
+        </div>
+        <div class="dsm-warn">{% trans "Bu rapor güncel kur kullanmaz. HAS ve para değeri, ürünün stoğa girdiği andaki alış maliyetidir; işçilik maliyete dahildir." %}</div>
+      </div>
+
+      <div class="dsm-card">
+        <h2><i class="fa-solid fa-sun"></i> {% trans "Sabah Açılış Stoğu" %}</h2>
+        <div class="dsm-kpis">
+          <div class="dsm-kpi"><div class="k">{% trans "Adet" %}</div><div class="v">{{ opening.total.pieces }}</div></div>
+          <div class="dsm-kpi"><div class="k">{% trans "Net Gram" %}</div><div class="v">{{ opening.total.gram|floatformat:"3g" }}<small>g</small></div></div>
+          <div class="dsm-kpi"><div class="k">{% trans "Maliyet (işçilik dahil)" %}</div><div class="v">{{ opening.total.has|floatformat:"3g" }}<small>HAS</small></div></div>
+          <div class="dsm-kpi is-gold"><div class="k">{% trans "Yalnız Altın" %}</div><div class="v">{{ opening.gold|floatformat:"3g" }}<small>HAS</small></div></div>
+          <div class="dsm-kpi"><div class="k">{% trans "Maliyet Değeri" %}</div><div class="v">{{ opening.total.cost|floatformat:"2g" }}<small>{{ symbol }}</small></div></div>
+        </div>
+        {% if opening.categories %}
+        <details class="dsm-details">
+          <summary><span class="dsm-det-btn"><i class="fa-solid fa-chevron-down"></i><span class="t-open">{% trans "Detay" %}</span><span class="t-close">{% trans "Detayı Gizle" %}</span></span></summary>
+          <div class="dsm-det-body"><div class="dsm-split">
+          <div>
+            <div class="dsm-subtitle">{% trans "Kategoriye göre" %}</div>
+            <div class="dsm-table-box"><div class="dsm-table-scroll"><table class="dsm-table">
+              <thead><tr><th>{% trans "Kategori" %}</th><th class="num">{% trans "Adet" %}</th><th class="num">{% trans "Net Gram" %} <small>g</small></th><th class="num">{% trans "Maliyet" %} <small>HAS</small></th><th class="num">{% trans "Maliyet" %} <small>{{ symbol }}</small></th></tr></thead>
+              <tbody>{% for g in opening.categories %}<tr><td>{{ g.label }}</td><td class="num">{{ g.pieces }}</td><td class="num">{{ g.gram|floatformat:"3g" }}</td><td class="num">{{ g.has|floatformat:"3g" }}</td><td class="num">{{ g.cost|floatformat:"2g" }}</td></tr>{% endfor %}</tbody>
+              <tfoot><tr><td>{% trans "Toplam" %}</td><td class="num">{{ opening.total.pieces }}</td><td class="num">{{ opening.total.gram|floatformat:"3g" }}</td><td class="num">{{ opening.total.has|floatformat:"3g" }}</td><td class="num">{{ opening.total.cost|floatformat:"2g" }}</td></tr></tfoot>
+            </table></div></div>
+          </div>
+          <div>
+            <div class="dsm-subtitle">{% trans "Ayar / milyeme göre" %}</div>
+            <div class="dsm-table-box"><div class="dsm-table-scroll"><table class="dsm-table">
+              <thead><tr><th>{% trans "Ayar / Milyem" %}</th><th class="num">{% trans "Adet" %}</th><th class="num">{% trans "Net Gram" %} <small>g</small></th><th class="num">{% trans "Maliyet" %} <small>HAS</small></th><th class="num">{% trans "Maliyet" %} <small>{{ symbol }}</small></th></tr></thead>
+              <tbody>{% for g in opening.karats %}<tr><td>{{ g.label }}</td><td class="num">{{ g.pieces }}</td><td class="num">{{ g.gram|floatformat:"3g" }}</td><td class="num">{{ g.has|floatformat:"3g" }}</td><td class="num">{{ g.cost|floatformat:"2g" }}</td></tr>{% endfor %}</tbody>
+              <tfoot><tr><td>{% trans "Toplam" %}</td><td class="num">{{ opening.total.pieces }}</td><td class="num">{{ opening.total.gram|floatformat:"3g" }}</td><td class="num">{{ opening.total.has|floatformat:"3g" }}</td><td class="num">{{ opening.total.cost|floatformat:"2g" }}</td></tr></tfoot>
+            </table></div></div>
+          </div>
+          </div></div>
+        </details>
+        {% endif %}
+        {% if unpriced %}<div class="dsm-warn">{% blocktrans with count=unpriced %}Açılıştaki {{ count }} hareketin para maliyeti kayıtlı değil; Maliyet Değeri bu kadar eksiktir.{% endblocktrans %}</div>{% endif %}
+      </div>
+
+      <div class="dsm-card">
+        <h2><i class="fa-solid fa-arrow-right-arrow-left"></i> {% trans "Gün İçindeki Hareketler" %}{% if reason_name %} · {{ reason_name }}{% endif %}</h2>
+        <div class="dsm-kpis">
+          <div class="dsm-kpi"><div class="k">{% trans "Girişler" %}</div><div class="v" style="color:#34D399">{{ listed_in.gram|floatformat:"3g" }}<small>g</small></div><div class="s">{{ listed_in.pieces }} {% trans "adet" %}</div></div>
+          <div class="dsm-kpi"><div class="k">{% trans "Çıkışlar" %}</div><div class="v" style="color:#F87171">{{ listed_out.gram|floatformat:"3g" }}<small>g</small></div><div class="s">{{ listed_out.pieces }} {% trans "adet" %}</div></div>
+          <div class="dsm-kpi"><div class="k">{% trans "Hareket Sayısı" %}</div><div class="v">{{ move_count }}</div></div>
+          <div class="dsm-kpi"><div class="k">{% trans "İptal / Ters Kayıt" %}</div><div class="v">{{ reversals }}</div></div>
+        </div>
+        {% if moves %}
+        <details class="dsm-details" id="dsmMovements">
+          <summary><span class="dsm-det-btn"><i class="fa-solid fa-chevron-down"></i><span class="t-open">{% trans "Detay" %}</span><span class="t-close">{% trans "Detayı Gizle" %}</span> <span class="cnt">({{ move_count }})</span></span></summary>
+          <div class="dsm-det-body">
+            <div class="dsm-mobile-hint">{% trans "Telefonda kategori, ayar, HAS, personel ve kaynak sütunları gizlidir; tamamı geniş ekranda görünür." %}</div>
+            {% if moves|length < move_count %}<div class="dsm-warn">{% blocktrans with shown=moves|length count=move_count %}{{ count }} hareketin ilk {{ shown }} tanesi listelenir; toplamlar hepsini içerir.{% endblocktrans %}</div>{% endif %}
+            <div class="dsm-table-scroll"><table class="dsm-table">
+              <thead><tr>
+                <th>{% trans "Saat" %}</th><th>{% trans "Hareket" %}</th><th>{% trans "Yön" %}</th><th>{% trans "Kategori" %}</th><th>{% trans "Ayar" %}</th>
+                <th>{% trans "Ürün" %}</th><th class="num">{% trans "Adet" %}</th><th class="num">{% trans "Gram" %}</th><th class="num">HAS</th>
+                <th class="num">{% trans "Maliyet" %} ({{ symbol }})</th><th>{% trans "Personel" %}</th><th>{% trans "Kaynak" %}</th><th>{% trans "Durum" %}</th>
+              </tr></thead>
+              <tbody>
+                {% for m in moves %}
+                <tr>
+                  <td>{{ m.time|date:"H:i" }}</td><td>{{ m.reason }}</td>
+                  <td>{% if m.incoming %}<span class="pill pill-in">{% trans "Giriş" %}</span>{% else %}<span class="pill pill-out">{% trans "Çıkış" %}</span>{% endif %}</td>
+                  <td>{{ m.category }}</td><td>{{ m.karat }}</td>
+                  <td>{{ m.product }}{% if m.barcode %} <span class="muted">{{ m.barcode }}</span>{% endif %}</td>
+                  <td class="num">{{ m.pieces }}</td><td class="num">{{ m.gram|floatformat:"3g" }}</td>
+                  <td class="num">{{ m.has|floatformat:"3g" }}</td><td class="num">{{ m.cost|floatformat:"2g" }}</td>
+                  <td>{{ m.user|default:"—" }}</td><td class="muted">{{ m.source }}</td>
+                  <td>{% if m.reversal %}<span class="pill pill-rev">{% trans "Ters Kayıt" %}</span>{% elif m.undone %}<span class="pill pill-rev">{% trans "İptal Edildi" %}</span>{% endif %}</td>
+                </tr>
+                {% endfor %}
+              </tbody>
+            </table></div>
+          </div>
+        </details>
+        {% else %}
+        <div class="dsm-sub" style="margin-top:.8rem">{% trans "Bu gün seçilen kapsamda stok hareketi yok." %}</div>
+        {% endif %}
+      </div>
+
+      <div class="dsm-card">
+        <h2><i class="fa-solid fa-moon"></i> {% trans "Akşam Kapanış Stoğu" %}</h2>
+        <div class="dsm-kpis">
+          <div class="dsm-kpi"><div class="k">{% trans "Adet" %}</div><div class="v">{{ closing.total.pieces }}</div></div>
+          <div class="dsm-kpi"><div class="k">{% trans "Net Gram" %}</div><div class="v">{{ closing.total.gram|floatformat:"3g" }}<small>g</small></div></div>
+          <div class="dsm-kpi"><div class="k">{% trans "Maliyet (işçilik dahil)" %}</div><div class="v">{{ closing.total.has|floatformat:"3g" }}<small>HAS</small></div></div>
+          <div class="dsm-kpi is-gold"><div class="k">{% trans "Yalnız Altın" %}</div><div class="v">{{ closing.gold|floatformat:"3g" }}<small>HAS</small></div></div>
+          <div class="dsm-kpi"><div class="k">{% trans "Maliyet Değeri" %}</div><div class="v">{{ closing.total.cost|floatformat:"2g" }}<small>{{ symbol }}</small></div></div>
+        </div>
+        {% if closing.categories %}
+        <details class="dsm-details">
+          <summary><span class="dsm-det-btn"><i class="fa-solid fa-chevron-down"></i><span class="t-open">{% trans "Detay" %}</span><span class="t-close">{% trans "Detayı Gizle" %}</span></span></summary>
+          <div class="dsm-det-body"><div class="dsm-split">
+          <div>
+            <div class="dsm-subtitle">{% trans "Kategoriye göre" %}</div>
+            <div class="dsm-table-box"><div class="dsm-table-scroll"><table class="dsm-table">
+              <thead><tr><th>{% trans "Kategori" %}</th><th class="num">{% trans "Adet" %}</th><th class="num">{% trans "Net Gram" %} <small>g</small></th><th class="num">{% trans "Maliyet" %} <small>HAS</small></th><th class="num">{% trans "Maliyet" %} <small>{{ symbol }}</small></th></tr></thead>
+              <tbody>{% for g in closing.categories %}<tr><td>{{ g.label }}</td><td class="num">{{ g.pieces }}</td><td class="num">{{ g.gram|floatformat:"3g" }}</td><td class="num">{{ g.has|floatformat:"3g" }}</td><td class="num">{{ g.cost|floatformat:"2g" }}</td></tr>{% endfor %}</tbody>
+              <tfoot><tr><td>{% trans "Toplam" %}</td><td class="num">{{ closing.total.pieces }}</td><td class="num">{{ closing.total.gram|floatformat:"3g" }}</td><td class="num">{{ closing.total.has|floatformat:"3g" }}</td><td class="num">{{ closing.total.cost|floatformat:"2g" }}</td></tr></tfoot>
+            </table></div></div>
+          </div>
+          <div>
+            <div class="dsm-subtitle">{% trans "Ayar / milyeme göre" %}</div>
+            <div class="dsm-table-box"><div class="dsm-table-scroll"><table class="dsm-table">
+              <thead><tr><th>{% trans "Ayar / Milyem" %}</th><th class="num">{% trans "Adet" %}</th><th class="num">{% trans "Net Gram" %} <small>g</small></th><th class="num">{% trans "Maliyet" %} <small>HAS</small></th><th class="num">{% trans "Maliyet" %} <small>{{ symbol }}</small></th></tr></thead>
+              <tbody>{% for g in closing.karats %}<tr><td>{{ g.label }}</td><td class="num">{{ g.pieces }}</td><td class="num">{{ g.gram|floatformat:"3g" }}</td><td class="num">{{ g.has|floatformat:"3g" }}</td><td class="num">{{ g.cost|floatformat:"2g" }}</td></tr>{% endfor %}</tbody>
+              <tfoot><tr><td>{% trans "Toplam" %}</td><td class="num">{{ closing.total.pieces }}</td><td class="num">{{ closing.total.gram|floatformat:"3g" }}</td><td class="num">{{ closing.total.has|floatformat:"3g" }}</td><td class="num">{{ closing.total.cost|floatformat:"2g" }}</td></tr></tfoot>
+            </table></div></div>
+          </div>
+          </div></div>
+        </details>
+        {% endif %}
+      </div>
+
+      <div class="dsm-card">
+        <h2><i class="fa-solid fa-scale-balanced"></i> {% trans "Mutabakat" %}</h2>
+        <div class="dsm-status">
+          {% if not is_today %}<span class="pill pill-rev">{% trans "Geçmiş gün: güncel stokla karşılaştırılamaz" %}</span>
+          {% elif balanced %}<span class="pill pill-ok">{% trans "Güncel stokla uyumlu" %}</span>
+          {% else %}<span class="pill pill-bad">{% trans "Güncel stokla fark var" %}</span>{% endif %}
+        </div>
+        <details class="dsm-details" {% if is_today and not balanced %}open{% endif %}>
+          <summary><span class="dsm-det-btn"><i class="fa-solid fa-chevron-down"></i><span class="t-open">{% trans "Detay" %}</span><span class="t-close">{% trans "Detayı Gizle" %}</span></span></summary>
+          <div class="dsm-det-body">
+            <div class="dsm-table-scroll"><table class="dsm-table">
+              <thead><tr><th>{% trans "Kalem" %}</th><th class="num">{% trans "Adet" %}</th><th class="num">{% trans "Net Gram" %} <small>g</small></th><th class="num">{% trans "Maliyet" %} <small>HAS</small></th><th class="num">{% trans "Maliyet" %} <small>{{ symbol }}</small></th></tr></thead>
+              <tbody>
+                <tr><td>{% trans "Açılış" %}</td><td class="num">{{ opening.total.pieces }}</td><td class="num">{{ opening.total.gram|floatformat:"3g" }}</td><td class="num">{{ opening.total.has|floatformat:"3g" }}</td><td class="num">{{ opening.total.cost|floatformat:"2g" }}</td></tr>
+                <tr><td>{% trans "+ Girişler" %}</td><td class="num">{{ came.pieces }}</td><td class="num">{{ came.gram|floatformat:"3g" }}</td><td class="num">{{ came.has|floatformat:"3g" }}</td><td class="num">{{ came.cost|floatformat:"2g" }}</td></tr>
+                <tr><td>{% trans "− Çıkışlar" %}</td><td class="num">{{ went.pieces }}</td><td class="num">{{ went.gram|floatformat:"3g" }}</td><td class="num">{{ went.has|floatformat:"3g" }}</td><td class="num">{{ went.cost|floatformat:"2g" }}</td></tr>
+                <tr style="font-weight:700"><td>{% trans "= Hesaplanan Kapanış" %}</td><td class="num">{{ closing.total.pieces }}</td><td class="num">{{ closing.total.gram|floatformat:"3g" }}</td><td class="num">{{ closing.total.has|floatformat:"3g" }}</td><td class="num">{{ closing.total.cost|floatformat:"2g" }}</td></tr>
+                {% if is_today %}
+                <tr><td>{% trans "Güncel Stok" %}</td><td class="num">{{ live.pieces }}</td><td class="num">{{ live.gram|floatformat:"3g" }}</td><td class="num">{{ live.has|floatformat:"3g" }}</td><td class="num">{{ live.cost|floatformat:"2g" }}</td></tr>
+                <tr style="font-weight:700"><td>{% trans "Fark" %}</td><td class="num">{{ difference.pieces }}</td><td class="num">{{ difference.gram|floatformat:"3g" }}</td><td class="num">{{ difference.has|floatformat:"3g" }}</td><td class="num">{{ difference.cost|floatformat:"2g" }}</td></tr>
+                {% endif %}
+              </tbody>
+            </table></div>
+            {% if is_today %}
+            <div class="dsm-note">{% trans "Uyum kontrolü adet ve grama bakar. HAS ve para sütunlarında küçük bir fark normaldir: bu rapor her hareketi yazıldığı andaki maliyetle, güncel stok ise ortalama maliyetle hesaplar." %}</div>
+            {% else %}
+            <div class="dsm-note">{% trans "Güncel stok kaydı geçmişi saklamaz, yalnız bugünü gösterir. Bu günün rakamları o güne kadarki stok hareketlerinden hesaplanmıştır." %}</div>
+            {% endif %}
+            {% if gaps %}
+            <h2 style="margin-top:1rem"><i class="fa-solid fa-triangle-exclamation"></i> {% trans "Farkın Kategori Kırılımı" %}</h2>
+            <div class="dsm-table-scroll"><table class="dsm-table">
+              <thead><tr><th>{% trans "Kategori" %}</th><th class="num">{% trans "Hareketlerden (gram)" %}</th><th class="num">{% trans "Güncel (gram)" %}</th><th class="num">{% trans "Fark (gram)" %}</th><th class="num">{% trans "Fark (adet)" %}</th></tr></thead>
+              <tbody>{% for r in gaps %}<tr><td>{{ r.label }}</td><td class="num">{{ r.book|floatformat:"3g" }}</td><td class="num">{{ r.live|floatformat:"3g" }}</td><td class="num">{{ r.gram|floatformat:"3g" }}</td><td class="num">{{ r.pieces }}</td></tr>{% endfor %}</tbody>
+            </table></div>
+            {% if deleted %}<div class="dsm-warn">{% blocktrans with count=deleted.count pieces=deleted.pieces gram=deleted.gram|floatformat:"3g" %}Silinmiş {{ count }} ürünün stoğu kapatılmamış: {{ pieces }} adet, {{ gram }} g. Bunlar hareketlerde durur ama güncel stokta görünmez.{% endblocktrans %}</div>{% endif %}
+            {% endif %}
+          </div>
+        </details>
+      </div>
+
+      <div class="dsm-card">
+        <h2><i class="fa-solid fa-book"></i> {% trans "Raporun Okunması" %}</h2>
+        <div class="dsm-sub">{% trans "Sayıların nasıl hesaplandığına dair kısa notlar." %}</div>
+        <details class="dsm-details">
+          <summary><span class="dsm-det-btn"><i class="fa-solid fa-chevron-down"></i><span class="t-open">{% trans "Detay" %}</span><span class="t-close">{% trans "Detayı Gizle" %}</span></span></summary>
+          <div class="dsm-det-body">
+            <div class="dsm-note">{% trans "Miktarlar, seçilen güne kadar kaydedilmiş bütün stok hareketlerinden hesaplanır; geçmiş günler de aynı yöntemle gösterilir." %}</div>
+            <div class="dsm-note">{% trans "Müşteri emanetleri mağaza stoğu değildir ve rapora girmez. Stoğa alınan emanet, giriş olarak görünür." %}</div>
+            <div class="dsm-note">{% trans "Döviz bu rapora girmez; döviz bakiyesi kasa kayıtlarından izlenir." %}</div>
+            <div class="dsm-note">{% trans "Pırlanta ve saatte maliyet adet başına hesaplanır; has karşılıkları yoktur." %}</div>
+            <div class="dsm-note">{% trans "Bu rapor kâr hesaplamaz." %}</div>
+          </div>
+        </details>
+      </div>
+    {% endif %}
+  </div>
+</div>
+<script>
+(function () {
+    document.querySelectorAll('table.dsm-table tbody td.num').forEach(function (td) {
+        if (/^-?0([.,]0+)?$/.test((td.textContent || '').trim())) td.classList.add('is-zero');
+    });
+    var btn = document.getElementById('dsmToggleAll');
+    if (!btn) return;
+    var label = btn.querySelector('span');
+    function all() { return document.querySelectorAll('.dsm-details'); }
+    function sync() {
+        var list = all(), openCount = 0;
+        list.forEach(function (d) { if (d.open) openCount++; });
+        var allOpen = list.length > 0 && openCount === list.length;
+        btn.setAttribute('aria-expanded', allOpen ? 'true' : 'false');
+        if (label) label.textContent = allOpen ? '{% tjs "Tüm Detayları Kapat" %}' : '{% tjs "Tüm Detayları Aç" %}';
+    }
+    btn.addEventListener('click', function () {
+        var open = btn.getAttribute('aria-expanded') !== 'true';
+        all().forEach(function (d) { d.open = open; });
+        sync();
+    });
+    all().forEach(function (d) { d.addEventListener('toggle', sync); });
+    sync();
+})();
+</script>
+{% endblock body %}

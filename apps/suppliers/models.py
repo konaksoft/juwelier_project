@@ -110,6 +110,8 @@ class Suppliers(models.Model):
     post_code = models.CharField(max_length=10, blank=True, null=True, verbose_name=_lazy("Posta Kodu"))
     company_address = models.TextField(blank=True, null=True, verbose_name=_lazy("Açık Adres (Cadde, Sokak, Kapı No)"))
 
+    note = models.TextField(_lazy("Not"), max_length=2000, blank=True, default='')
+
     # --- Hesap Türü (Tedarikçi / Çantacı) ---
     account_type = models.CharField(
         max_length=20,
@@ -146,7 +148,9 @@ class Suppliers(models.Model):
                 bkt['receivable'] += r['total']
             else:  # bizim BORCUMUZ
                 bkt['payable'] += r['total']
-            bkt['net'] = bkt['receivable'] - bkt['payable']
+        for bkt in out.values():
+            net = bkt['net'] = bkt['receivable'] - bkt['payable']
+            bkt['receivable'], bkt['payable'] = max(net, Decimal('0')), max(-net, Decimal('0'))
         return out
 
     def get_balance(self):

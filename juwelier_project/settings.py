@@ -38,6 +38,7 @@ META_ACCESS_TOKEN = os.getenv("META_ACCESS_TOKEN", "")
 META_WABA_ID = os.getenv("META_WABA_ID", "")
 META_GRAPH_VERSION = os.getenv("META_GRAPH_VERSION", "")
 
+META_REPORT_TEMPLATE = os.getenv("META_REPORT_TEMPLATE", "tagesbericht_v1")  # günlük rapor şablonu
 META_DEFAULT_TEST_TO = os.getenv("META_DEFAULT_TEST_TO", "+905511196049")  # + ile E.164
 META_DEFAULT_TEMPLATE_NAME = os.getenv("META_DEFAULT_TEMPLATE_NAME", "hello_world")
 META_DEFAULT_TEMPLATE_LANG = os.getenv("META_DEFAULT_TEMPLATE_LANG", "tr_TR")  # örn: en_US ya da tr_TR
@@ -49,23 +50,25 @@ AUTH_USER_MODEL = "accounts.Users"
 INSTALLED_APPS = [
     'django.contrib.admin', 'django.contrib.auth', 'django.contrib.contenttypes',
     'django.contrib.sessions', 'django.contrib.messages', 'django.contrib.staticfiles',
-    'apps.dashboard', 'apps.accounts', 'apps.customers', 'apps.roles', 'apps.activity_logs',
+    'apps.dashboard', 'apps.reports', 'apps.accounts', 'apps.customers', 'apps.roles', 'apps.activity_logs',
     'apps.suppliers', 'apps.products', 'apps.gold_purchases', 'apps.scraps',
     'apps.inventories', 'apps.definitions.categories', 'apps.transactions_board',
     'apps.definitions.locations',
     'apps.definitions.sms_profiles', 'apps.definitions.email_profiles', 'apps.definitions.brands',
     'apps.stores', 'apps.definitions.currencies', 'apps.definitions.contracts', 'apps.definitions.rates',
     'apps.crm.packages',
-    'apps.process', 'apps.repairs', 'apps.workshops', 'apps.counts', 'apps.custody',
+    'apps.process', 'apps.repairs', 'apps.customer_orders', 'apps.workshops', 'apps.counts', 'apps.custody',
     'apps.contact_forms', 'apps.whatsapp', "apps.settings.apps.SettingsConfig", "apps.bracelets", "django_celery_beat",
     'apps.crm.leads', 'rest_framework',
     'rest_framework.authtoken', 'apps.testimonials',
     'apps.orders', 'apps.crm.proposals', 'apps.crm.devices', 'apps.backups', 'apps.live_board',
     'apps.supports', 'apps.chambers',
     'apps.banking',
+    'apps.invoices',
     'apps.stock_management.apps.StockManagementConfig',
     # FAZ 45 — Çoklu Şube Transfer Altyapısı (DORMANT, sadece şema)
     'apps.store_transfers.apps.StoreTransfersConfig',
+    'apps.warehouses.apps.WarehousesConfig',
 ]
 
 REST_FRAMEWORK = {
@@ -135,6 +138,7 @@ MIDDLEWARE = [
     'django.middleware.common.CommonMiddleware', 'django.middleware.csrf.CsrfViewMiddleware',
     'django.contrib.auth.middleware.AuthenticationMiddleware',
     'apps.accounts.middleware.AccountAccessMiddleware',
+    'apps.warehouses.scope.WarehouseMiddleware',
     'apps.settings.middleware.StoreLanguageMiddleware',
     'django.contrib.messages.middleware.MessageMiddleware',
     'django.middleware.clickjacking.XFrameOptionsMiddleware',
@@ -210,6 +214,14 @@ CELERY_BEAT_SCHEDULE = {
         'task': 'stores.expire_demo_stores',
         'schedule': crontab(minute=20),  # Her saatin 20'sinde
         'options': {'queue': 'juwelier_default'},
+    },
+
+    # ==== Günlük WhatsApp raporu ====
+    # Mağazanın seçtiği saatten sonraki 30 dakika içinde, günde bir kez gönderilir.
+    'reports-whatsapp-every-5-minutes': {
+        'task': 'reports.send_whatsapp_reports',
+        'schedule': crontab(minute='*/5'),
+        'options': {'queue': 'juwelier_default', 'expires': 240},
     },
 
     # ==== FAZ E — Yedekleme Otomasyonu ====

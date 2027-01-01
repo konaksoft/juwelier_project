@@ -215,6 +215,7 @@
                                                 <span class="value" id="waCreditBalance">-</span>
                                             </span>
                                         </div>
+                                        <a href="{% url 'repairs:gram-report' %}" class="btn btn-light-primary toolbar-btn-size"><i class="fa-solid fa-scale-balanced"></i><span class="d-none d-lg-inline ms-1">{% trans "Gram Raporu" %}</span></a>
                                         <button type="button" class="btn btn-light-primary toolbar-btn-size"
                                                 data-kt-menu-trigger="click"
                                                 data-kt-menu-placement="bottom-end">
@@ -293,7 +294,7 @@
                                                             <span class="dt-column-order"></span>
                                                         </th>
                                                         <th>{% trans "Takip Kodu" %}</th>
-                                                        <th>{% trans "Atolye" %}</th>
+                                                        <th>{% trans "Atölye" %}</th>
                                                         <th>{% trans "Teslim Alan" %}</th>
                                                         <th>{% trans "Teslim Eden" %}</th>
                                                         <th>{% trans "Müşteri" %}</th>
@@ -436,6 +437,13 @@
                                             </div>
                                         </div>
                                         <div class="kp-fm-field">
+                                            <label for="incoming_gram" class="form-label">{% trans "Atölyeden gelen gram" %}</label>
+                                            <div class="input-group">
+                                                <input type="text" inputmode="decimal" class="form-control kp-fm-num" id="incoming_gram" name="incoming_gram">
+                                                <span class="input-group-text">gr</span>
+                                            </div>
+                                        </div>
+                                        <div class="kp-fm-field">
                                             <label for="price" class="form-label kp-fm-required">{% trans "Toplam Fiyat" %}</label>
                                             <div class="input-group">
                                                 <input type="text" step="1" class="form-control kp-fm-num" id="price" name="price" required>
@@ -557,8 +565,8 @@
                         <div class="row mb-3">
                             <div class="col-md-6">
                                 <div class="form-floating mb-3">
-                                    <input type="text" class="form-control" id="cust_identification_number" name="identification_number" pattern="\d{11}" maxlength="11" placeholder="12345678901"/>
-                                    <label for="cust_identification_number">{% trans "Kimlik Numarası (TCKN)" %}</label>
+                                    <input type="text" class="form-control" id="cust_identification_number" name="identification_number" maxlength="30" placeholder=" "/>
+                                    <label for="cust_identification_number">{% trans "Kimlik Numarası" %}</label>
                                 </div>
                             </div>
                             <div class="col-md-6">
@@ -637,7 +645,7 @@
                         <p style="margin: 2px 0;"><strong>{% trans "Müşteri:" %}</strong> <span id="repairCustomerName"></span></p>
                         <p style="margin: 2px 0;"><strong>{% trans "Telefon:" %}</strong> <span id="repairCustomerPhone"></span></p>
                         <p style="margin: 2px 0;"><strong>{% trans "Ürün Türü:" %}</strong> <span id="repairProductType"></span></p>
-                        <p style="margin: 2px 0;"><strong>{% trans "Atolye:" %}</strong> <span id="repairWorkshop"></span></p>
+                        <p style="margin: 2px 0;"><strong>{% trans "Atölye:" %}</strong> <span id="repairWorkshop"></span></p>
                         <p style="margin: 2px 0;"><strong>{% trans "Tamir:" %}</strong> <span id="repairProductDescription"></span></p>
                         <table id="repairDetailsTable" style="width: 100%; border-collapse: collapse;">
                             <thead>
@@ -751,7 +759,7 @@
                         '"bottom d-flex justify-content-between align-items-center mb-4"lp><"clear">',
                     info: false,
                     paging: true,
-                    lengthMenu: [[-1, 10, 25, 50], ['Tümü', 10, 25, 50]],
+                    lengthMenu: [[-1, 10, 25, 50], ["{% tjs 'Tümü' %}", 10, 25, 50]],
                     pageLength: -1,
                     searchDelay: 400,
                     processing: true,
@@ -1029,7 +1037,7 @@
             let tbody = document.querySelector('#repairDetailsTable tbody');
             tbody.innerHTML = '';
             let row = document.createElement('tr');
-            let gramCell = document.createElement('td'); gramCell.textContent = data.gram || '0.000';
+            let gramCell = document.createElement('td'); gramCell.textContent = (data.gram || '0.000') + (data.incoming_gram ? ` → ${data.incoming_gram}` : '');
             let priceCell = document.createElement('td'); priceCell.textContent = (parseFloat(data.price) || 0).toFixed(2) + ' €';
             let createdCell = document.createElement('td'); createdCell.textContent = data.created_at || '';
             row.appendChild(gramCell); row.appendChild(priceCell); row.appendChild(createdCell);
@@ -1444,6 +1452,7 @@
                     $('#record_id').val(data.repair.id);
                     $('#tracking_code').val(data.repair.tracking_code);
                     $('#gram').val(data.repair.gram);
+                    $('#incoming_gram').val(data.repair.incoming_gram);
                     $('#price').val(data.repair.price);
 
                     let pt = data.repair.product_type || '';

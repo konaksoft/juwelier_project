@@ -13,6 +13,7 @@ from django.contrib.auth.decorators import login_required
 from django.core import signing
 from django.core.cache import cache
 from django.core.exceptions import ValidationError
+from django.db import transaction
 from django.db.models import Max, Q, Sum, OuterRef, Subquery, F
 from django.http import Http404, HttpResponse, JsonResponse
 from django.shortcuts import redirect, render
@@ -23,6 +24,7 @@ from django.shortcuts import render
 from django.contrib.auth.decorators import login_required
 from django.http import HttpResponse
 from apps.helpers.errors import error_text
+from apps.invoices.services import can_invoice
 from apps.process.models import Process, Payment
 from apps.custody.models import CustomerCustodyLedger
 from reportlab.pdfbase import pdfmetrics
@@ -30,11 +32,14 @@ from reportlab.pdfbase.ttfonts import TTFont
 from xhtml2pdf.default import DEFAULT_FONT
 
 # --- FAZ 3: Eski Inventories import'lari kaldirildi, StockService eklendi ---
-from apps.stock_management.services.stock_service import StockService, InsufficientStockError
+from apps.stock_management.services.stock_service import (
+    StockService, InsufficientStockError, piece_weight, wac_per_unit,
+)
 from apps.stock_management.models import StockSnapshot, StockLedger
 from apps.stock_management.services.price_service import PriceService
 
 # Eski import: from apps.inventories.models import Inventories, InventoryMovement  # KALDIRILDI
+from apps.process import ops_board
 from apps.process.models import Process, Payment
 from apps.products.models import Products
 from apps.roles.decorators import MENU_STORE, has_menu, role_required
@@ -64,7 +69,19 @@ except Exception:
 
 # --- YARDIMCI FONKSİYONLAR ---
 
-def generate_process_no():
+def generate_process_no(store=None):
+    """Mağaza önek seçtiyse sıradaki numara (KP000123), seçmediyse rastgele P numarası."""
+    from apps.settings.models import StoreConfiguration
+    if store is not None:
+        with transaction.atomic():
+            config = (StoreConfiguration.objects.select_for_update()
+                      .filter(store=store).exclude(process_no_prefix='').first())
+            if config:
+                number = config.process_no_next
+                while Process.objects.filter(process_no=f'{config.process_no_prefix}{number:06d}').exists():
+                    number += 1
+                StoreConfiguration.objects.filter(pk=config.pk).update(process_no_next=number + 1)
+                return f'{config.process_no_prefix}{number:06d}'
     return 'P' + ''.join(random.choices('0123456789', k=10))
 
 
@@ -82,7 +99,11 @@ def own_process_no_or_new(process_no, user):
         if (own.filter(is_status='IN_PROGRESS', is_deleted=False).exists()
                 and not own.filter(is_status='COMPLETED').exists()):
             return process_no
-    return generate_process_no()
+        from apps.process.models import WholesaleReceipt
+        if user.store_id and WholesaleReceipt.objects.filter(
+                store_id=user.store_id, process_no=process_no, status=WholesaleReceipt.Status.DRAFT).exists():
+            return process_no
+    return generate_process_no(user.store)
 
 
 def parse_commission(raw, card_amount):
@@ -158,7 +179,7 @@ def _qty_display(p: Process) -> str:
 
 def update_product_stock(product, transaction_type, quantity_pieces, quantity_weight, waiting_stock, user=None,
                          description=None, process_no=None, unit_cost_hs=Decimal('0.000'),
-                         process_id=None):
+                         process_id=None, unit_cost_eur=None):
     """
     FAZ 3 REFACTORED: Artik dogrudan Inventories tablosuna yazmak yerine
     StockService.record_entry() / record_exit() kullanir.
@@ -211,7 +232,7 @@ def update_product_stock(product, transaction_type, quantity_pieces, quantity_we
     # Has Altin TL kuru (islem anindaki kur)
     hs_rate_eur = Decimal('0.0000')
     try:
-        hs_data = PriceService.get_price('GOLD_24K')
+        hs_data = PriceService.get_price('GOLD_24K', store=store)
         if transaction_type == 'ENTRY':
             hs_rate_eur = hs_data.get('buy_tl', Decimal('0'))
         else:
@@ -229,8 +250,12 @@ def update_product_stock(product, transaction_type, quantity_pieces, quantity_we
         pass
 
     # TL maliyet hesapla
-    unit_cost_eur = Decimal('0.00')
-    if hs_rate_eur > 0 and unit_cost_hs > 0:
+    # unit_cost_eur verilmisse alista fiilen odenen birim tutardir; piyasa kurundan turetilmez.
+    if unit_cost_eur is not None:
+        unit_cost_eur = Decimal(str(unit_cost_eur)).quantize(Decimal('0.01'), rounding=ROUND_HALF_UP)
+    else:
+        unit_cost_eur = Decimal('0.00')
+    if not unit_cost_eur and hs_rate_eur > 0 and unit_cost_hs > 0:
         unit_cost_eur = (Decimal(str(unit_cost_hs)) * hs_rate_eur).quantize(Decimal('0.01'), rounding=ROUND_HALF_UP)
 
     # Reason mapping: description'dan en uygun StockLedger.Reason'i sec
@@ -297,6 +322,8 @@ def update_product_stock(product, transaction_type, quantity_pieces, quantity_we
             # düşmüyor" durumunda hangi senaryonun (snapshot yok / pieces yetersiz /
             # gram yetersiz) tetiklendiğini göremiyordu. InsufficientStockError zaten
             # available/requested/deficit alanlarını taşıyor; bunları görüntüye taşıyoruz.
+            if getattr(exc, 'user_message', None):  # ürün başka depoda
+                raise ValidationError(exc.user_message)
             _avail = getattr(exc, 'available', None)
             _req = getattr(exc, 'requested', None)
             _unit = getattr(exc, 'unit', '')
@@ -385,52 +412,22 @@ def process_index(request):
     })
 
 
-@login_required(login_url="login")
-def get_all(request):
-    from django.urls import reverse
-    from django.db.models import Max, Q
-    from datetime import datetime, date
+def _summary_rows(request):
+    """İşlem Özetleri süzgeçleri uygulanmış satırlar; durum sekmesi hariç."""
     from decimal import Decimal
-
-    try:
-        from apps.invoices.models import Invoice
-    except Exception:
-        Invoice = None
-
-    def _normalize_http_url(u: str) -> str:
-        s = (u or '').strip()
-        if not s:
-            return ''
-        if s.startswith('http://') or s.startswith('https://'):
-            return s
-        return 'https://' + s.lstrip('/')
-
-    draw = int(request.GET.get("draw", "1"))
-    length = int(request.GET.get("length", "25"))
-    start = int(request.GET.get("start", "0"))
-
-    search_value = request.GET.get("search[value]", "").strip()
-    order_idx = request.GET.get("order[0][column]", None)
-    order_dir = request.GET.get("order[0][dir]", "desc")
-    order_col = request.GET.get(f"columns[{order_idx}][data]", "") if order_idx is not None else ""
-
     date_from = request.GET.get("date_from", "").strip()
     date_to = request.GET.get("date_to", "").strip()
     customer_filter = request.GET.get("customer_filter", "all")
     employee_filter = request.GET.get("employee_filter", "").strip()
     transaction_type_filter = request.GET.get("transaction_type", "all")
     process_kind = request.GET.get("process_kind", "all").strip().lower()
-    # FAZ: Yeni filtreler — Ürün tipi ve Ayar (milyem)
+    # Ürün tipi ve ayar (milyem)
     product_kind = request.GET.get("product_kind", "all").strip().lower()
     mileage_filter = request.GET.get("mileage", "").strip()
 
     user_store_id = request.user.store_id
 
-    base_queryset = Process.objects.filter(
-        is_deleted=False,
-        store_id=user_store_id,
-        is_status="COMPLETED"
-    )
+    base_queryset = ops_board.visible(Process.objects.filter(store_id=user_store_id))
 
     if process_kind != "all":
         kind_map = {"fast": "FAST_PROCESS", "retail": "RETAIL", "wholesale": "WHOLESALE"}
@@ -485,12 +482,43 @@ def get_all(request):
     elif customer_filter == "without_customer":
         base_queryset = base_queryset.filter(customer__isnull=True)
 
-    if search_value:
-        base_queryset = base_queryset.filter(
-            Q(process_no__icontains=search_value) |
-            Q(customer__first_name__icontains=search_value) |
-            Q(customer__last_name__icontains=search_value)
-        )
+    base_queryset = ops_board.narrow(base_queryset, request.GET)
+    return ops_board.search(base_queryset, request.GET.get("search[value]") or request.GET.get("q"))
+
+
+def _status_tab(request):
+    return ops_board.STATUS_TABS.get(request.GET.get("status") or "COMPLETED", ("COMPLETED",))
+
+
+@login_required(login_url="login")
+@role_required('PROCESS_PROCESS_INDEX')
+@in_store_language
+def summary_export(request):
+    """Süzülen işlemlerin Excel dosyası."""
+    rows = _summary_rows(request).filter(is_status__in=_status_tab(request))
+    return ops_board.excel(rows, _("İşlem Özetleri"), request.user)
+
+
+@login_required(login_url="login")
+def get_all(request):
+    from django.urls import reverse
+    from django.db.models import Max, Q
+    from datetime import datetime, date
+    from decimal import Decimal
+
+    from apps.invoices.models import Invoice
+
+    draw = int(request.GET.get("draw", "1"))
+    length = int(request.GET.get("length", "25"))
+    start = int(request.GET.get("start", "0"))
+
+    order_idx = request.GET.get("order[0][column]", None)
+    order_dir = request.GET.get("order[0][dir]", "desc")
+    order_col = request.GET.get(f"columns[{order_idx}][data]", "") if order_idx is not None else ""
+
+    user_store_id = request.user.store_id
+    everything = _summary_rows(request)
+    base_queryset = everything.filter(is_status__in=_status_tab(request))
 
     grouped = base_queryset.values("process_no").annotate(last_date=Max("date"))
 
@@ -506,25 +534,15 @@ def get_all(request):
     page_rows = list(grouped if length == -1 else grouped[start:start + length])
     process_nos = [r["process_no"] for r in page_rows]
 
-    # --- INVOICE LOOKUP GÜNCELLEMESİ ---
     invoices_by_pno = {}
-    if Invoice and process_nos:
-        inv_qs = (Invoice.objects
-                  .filter(store_id=user_store_id, is_deleted=False, process__process_no__in=process_nos)
-                  .order_by("process__process_no", "-id")
-                  .values("id", "invoice_no", "process__process_no", "pavo_sale_data", "invoice_type"))
-        for r in inv_qs:
-            pno = r.get("process__process_no")
-            if pno and pno not in invoices_by_pno:
-                invoices_by_pno[pno] = {
-                    "id": r.get("id"),
-                    "invoice_no": r.get("invoice_no") or "",
-                    "pavo_sale_data": r.get("pavo_sale_data") or {},
-                    "invoice_type": r.get("invoice_type")
-                }
+    if process_nos and user_store_id:
+        for inv in Invoice.objects.filter(
+                store_id=user_store_id, kind=Invoice.Kind.INVOICE, process_no__in=process_nos,
+                status__in=[Invoice.Status.DRAFT, Invoice.Status.ISSUED]).only('id', 'number', 'process_no'):
+            invoices_by_pno[inv.process_no] = inv
 
     ENTRY_SET = {"PURCHASE", "STOCK_IN", "RETURN", "ORDER_IN"}
-    EXIT_SET = {"SALE"}
+    EXIT_SET = {"SALE", "SUPPLIER_RETURN"}
 
     all_procs = list(
         base_queryset.filter(process_no__in=process_nos)
@@ -541,6 +559,11 @@ def get_all(request):
         pays_by_pno[_pay.process_no].append(_pay)
 
     data = []
+    sees_profit = ops_board.sees_profit(request.user)
+
+    def receipt_profit(lines):
+        known = [v for _cost, v in map(ops_board.row_profit, lines) if v is not None]
+        return sum(known) if known else None
 
     for pno in process_nos:
         procs = procs_by_pno[pno]
@@ -592,28 +615,10 @@ def get_all(request):
             cn = (fn + " " + ln).strip()
             cust_name = cn if cn else "-"
 
-        invoice_url = ""
-        invoice_no = ""
-        invoice_id = None
-
-        inv_row = invoices_by_pno.get(pno)
-        if inv_row and inv_row.get("id"):
-            invoice_no = inv_row.get("invoice_no") or str(inv_row.get("id"))
-            invoice_id = str(inv_row.get("id"))
-
-            try:
-                sd = inv_row.get("pavo_sale_data") or {}
-                inq = ""
-                if isinstance(sd, dict):
-                    inq = sd.get("SaleInquieryLink") or sd.get("SaleInquiryLink") or ""
-                inq = _normalize_http_url(str(inq))
-                if inq:
-                    invoice_url = inq
-                else:
-                    # invoices:detail kaldırıldı — invoices app Juwelier Plus'ta yok
-                    invoice_url = ""
-            except Exception:
-                invoice_url = ""
+        inv = invoices_by_pno.get(pno)
+        invoice_url = reverse('invoices:detail', args=[inv.pk]) if inv else ""
+        invoice_no = (inv.number or "") if inv else ""
+        invoice_id = str(inv.pk) if inv else None
 
         data.append({
             "process_no": pno,
@@ -632,16 +637,22 @@ def get_all(request):
             "total_amount": total_tl,
 
             "transaction_type": tx_type,
+            "status": first_proc.is_status if first_proc else "",
+            "profit": receipt_profit(procs) if sees_profit else None,
 
             "invoice_url": invoice_url,
             "invoice_no": invoice_no,
             "invoice_id": invoice_id,
+            "can_invoice": can_invoice(request.user, procs),
         })
 
     return JsonResponse({
         "draw": draw,
         "recordsTotal": total_count,
         "recordsFiltered": total_count,
+        "counts": {tab: everything.filter(is_status__in=statuses).values("process_no").distinct().count()
+                   for tab, statuses in ops_board.STATUS_TABS.items()},
+        "totals": ops_board.totals_json(everything, request.user),
         "data": data
     })
 
@@ -675,6 +686,12 @@ def delete(request):
                 is_status='IN_PROGRESS', employee=request.user).exists():
             return JsonResponse({'result': False, 'error': True, 'error_msg':
                                  _('Yalnız kendi tamamlanmamış satışınızı silebilirsiniz.')}, status=403)
+        if selection.filter(customer_order_procurements__status='RECEIVED').exists():
+            return JsonResponse({'result': False, 'error': True, 'error_msg':
+                                 _('Bu alış bir müşteri siparişinin tedariğidir. Lütfen siparişten iptal edin.')}, status=400)
+        if selection.filter(customer_order_deliveries__is_reversed=False).exists():
+            return JsonResponse({'result': False, 'error': True, 'error_msg':
+                                 _('Bu satış bir sipariş teslimidir. Lütfen İşlemler ekranından iptal edin.')}, status=400)
         try:
             with _txn.atomic():
                 records = selection.filter(is_deleted=False).select_for_update(of=('self',)).select_related(
@@ -960,6 +977,7 @@ def process_detail_page(request, process_no: str):
         "total_profit_hs_raw": float(total_profit_hs),
         "profit_cls": profit_cls,
         "public_token": public_token,
+        "can_invoice": can_invoice(request.user, qs),
         "customer_phone_clean": customer_phone_clean,
         "title": f"İşlem Detayı — {process_no}",
     }
@@ -1057,6 +1075,8 @@ def _build_public_item_payload(p, ENTRY_SET):
     Müşteri-yönlü payload — iç finansal veriler (WAC, maliyet, kâr) HARİÇ.
     """
     is_entry = (getattr(p, 'transaction_type', '') or '') in ENTRY_SET
+    if p.is_cash_out is not None:  # toptan kasa satırı: yönü kendisi taşır
+        is_entry = not p.is_cash_out
     prod = getattr(p, 'product', None)
 
     image_url = ''
@@ -1425,6 +1445,8 @@ def _safe_str(v, default='—'):
 def _build_xray_item_payload(p, ENTRY_SET):
     """Tek bir Process satırı için payload üretir — her erişim defensive."""
     is_entry = (getattr(p, 'transaction_type', '') or '') in ENTRY_SET
+    if p.is_cash_out is not None:  # toptan kasa satırı: yönü kendisi taşır
+        is_entry = not p.is_cash_out
 
     # ─── Ürün ───
     product_payload = None
@@ -1570,6 +1592,18 @@ def _build_xray_item_payload(p, ENTRY_SET):
             gross_profit_hs = None
             profit_margin_pct = None
 
+    # Kâr motorunun mühürlediği değerler, ekranda yeniden hesaplananın yerine geçer.
+    profit = None
+    if p.profit_source:
+        from apps.process.profit_engine import components
+        profit = {key: float(value) if isinstance(value, Decimal) else value
+                  for key, value in components(p).items()}
+        if (getattr(p, 'transaction_type', '') or '') in ('SALE', 'RETURN'):
+            gross_profit_hs = p.gross_profit_hs if profit['total'] is not None else None
+            cost_total_hs = p.cost_amount_hs or None
+            profit_margin_pct = (float(round(p.gross_profit / p.cost_amount_eur * 100, 2))
+                                 if profit['total'] is not None else None)
+
     try:
         recorded_profit_tl = float(Decimal(str(getattr(p, 'gross_profit', 0) or 0)))
     except Exception:
@@ -1610,6 +1644,7 @@ def _build_xray_item_payload(p, ENTRY_SET):
             'gross_profit_hs': (float(gross_profit_hs) if gross_profit_hs is not None else None),
             'profit_margin_pct': profit_margin_pct,
             'recorded_profit_tl': recorded_profit_tl,
+            'profit': profit,
             'hs_rate_sale_eur': float(getattr(p, 'hs_rate_sale_eur', 0) or 0),
         },
         'data_quality': {
@@ -1630,7 +1665,7 @@ def process_detail_modal_json(request, process_no):
     """
     try:
         qs = (_visible_processes(request.user)
-              .filter(process_no=process_no, is_deleted=False)
+              .filter(Q(is_deleted=False) | Q(is_status='CANCELED'), process_no=process_no)
               .select_related('customer', 'product', 'product__category', 'employee', 'store')
               .order_by('date'))
 
@@ -1704,6 +1739,7 @@ def process_detail_modal_json(request, process_no):
             'store_name': store_name,
             'customer_name': customer_name,
             'items': items,
+            'movements': ops_board.movements(process_no, list(qs)),
         }
         return JsonResponse(payload)
 
@@ -1800,17 +1836,20 @@ def fulfill_waiting_stock(request):
             #      Bunun yerine StockSnapshot.weighted_avg_cost_hs (zaten birim) kullan.
             #   4) Hiçbiri yoksa unit_cost_hs=0 — StockService EXIT için WAC değişmez,
             #      ENTRY için snapshot mevcut değerini korur.
+            # Çeyrek, külçe gibi adetle satılanda gram boş gelir; maliyet adet başına verilir.
+            by_piece = gram <= Decimal('0') and piece_weight(product) > 0
+            cost_qty = Decimal(piece) if by_piece else gram
             unit_cost_hs = Decimal('0.000')
             cost_total_hs = Decimal(str(proc.cost_amount_hs or 0))
 
-            if cost_total_hs > Decimal('0') and gram > Decimal('0'):
-                unit_cost_hs = (cost_total_hs / gram).quantize(
+            if cost_total_hs > Decimal('0') and cost_qty > Decimal('0'):
+                unit_cost_hs = (cost_total_hs / cost_qty).quantize(
                     Decimal('0.0001'), rounding=ROUND_HALF_UP
                 )
             elif mv == 'ENTRY':
                 entry_total_hs = Decimal(str(proc.price_hs or 0))
-                if entry_total_hs > Decimal('0') and gram > Decimal('0'):
-                    unit_cost_hs = (entry_total_hs / gram).quantize(
+                if entry_total_hs > Decimal('0') and cost_qty > Decimal('0'):
+                    unit_cost_hs = (entry_total_hs / cost_qty).quantize(
                         Decimal('0.0001'), rounding=ROUND_HALF_UP
                     )
             else:
@@ -1820,7 +1859,9 @@ def fulfill_waiting_stock(request):
                         product=product, store=store
                     ).only('weighted_avg_cost_hs').first()
                     if _exit_snap and _exit_snap.weighted_avg_cost_hs:
-                        unit_cost_hs = Decimal(str(_exit_snap.weighted_avg_cost_hs)).quantize(
+                        _exit_wac = _exit_snap.weighted_avg_cost_hs
+                        unit_cost_hs = Decimal(str(
+                            wac_per_unit(product, _exit_wac) if by_piece else _exit_wac)).quantize(
                             Decimal('0.0001'), rounding=ROUND_HALF_UP
                         )
                 except Exception:

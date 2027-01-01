@@ -344,6 +344,19 @@ def get_or_create_conversation(store, phone_e164: str) -> WhatsAppConversation:
     return conv
 
 
+def meta_error_text(http_err) -> str:
+    """Meta'nın hata yanıtından okunur metin: "Meta 132018: …". Yanıt okunamıyorsa ''."""
+    try:
+        error = http_err.response.json().get("error") or {}
+        parts = [error.get("message") or "", (error.get("error_data") or {}).get("details") or ""]
+    except Exception:
+        return ""
+    if parts[1] in parts[0]:
+        parts.pop()
+    text = " ".join(part[:300] for part in parts if part)
+    return f"Meta {error.get('code', '')}: {text}" if text else ""
+
+
 def send_whatsapp_template_guarded(*,
                                    store: Stores,
                                    user: Users | None = None,
@@ -359,6 +372,7 @@ def send_whatsapp_template_guarded(*,
                                    button_params=None,
                                    validate: bool = True,
                                    return_reason: bool = False,  # ✅ YENİ: geriye (ok, code) döndürmek için
+                                   detail: list | None = None,  # verilirse Meta'nın hata açıklaması eklenir
                                    ) -> bool | tuple[bool, Optional[str]]:
     """
     WhatsApp HSM/template gönderimi (guarded).
@@ -519,8 +533,11 @@ def send_whatsapp_template_guarded(*,
         WhatsAppMessageLog.objects.create(
             store=store, user=user, customer=customer, to=to_norm or str(to),
             template=tpl, language=chosen_lang, msg_type=msg_type,
-            status=WhatsAppMessageLog.Status.FAILED, error_message=str(http_err),
+            status=WhatsAppMessageLog.Status.FAILED,
+            error_message=" | ".join(filter(None, (str(http_err), meta_error_text(http_err)))),
         )
+        if detail is not None:
+            detail.append(meta_error_text(http_err))
         if return_reason:
             return False, "HTTP_ERROR"
         return False

@@ -1,0 +1,40 @@
+{% extends 'management/base.html' %}
+{% load i18n %}
+{% block header %}{% include 'management/counts/_head.html' %}{% endblock header %}
+{% block body %}
+<div class="app-main flex-column flex-row-fluid px-3 px-md-5" id="kt_app_main">
+    <div class="ct-head">
+        <div><h1>{% trans "Sayım Raporu" %}</h1>
+            <div class="ct-sub">{{ session.store.title }} · {{ session.scope_label|default:session.get_scope_type_display }} · {{ session.start_time|date:"d.m.Y H:i" }}{% if session.end_time %} – {{ session.end_time|date:"d.m.Y H:i" }}{% endif %}</div></div>
+        <div class="ct-acts">
+            <a class="btn btn-light" href="{% url 'counts:history' %}"><i class="fa-solid fa-arrow-left me-1"></i>{% trans "Sayım Geçmişi" %}</a>
+            <a class="btn btn-light" href="{% url 'counts:download_inventory_pdf' session.pk %}"><i class="fa-solid fa-file-pdf me-1"></i>PDF</a>
+            <a class="btn btn-light" href="{% url 'counts:report_excel' session.pk %}"><i class="fa-solid fa-file-excel me-1"></i>Excel</a>
+        </div>
+    </div>
+    {% if not session.is_closed %}<div class="alert alert-info">{% trans "Sayım sürüyor; rakamlar bitirene kadar değişir." %}</div>{% endif %}
+    {% if not_frozen %}<div class="alert alert-warning">{% trans "Bu sayımın satırları kapanışta saklanmamış; aşağıdakiler bugünkü durumdur." %}</div>{% endif %}
+    {% if session.applied_at %}<div class="alert alert-success">{% trans "Farklar stoğa uygulandı" %}: {{ session.applied_at|date:"d.m.Y H:i" }}{% if session.applied_by %} · {{ session.applied_by.get_full_name|default:session.applied_by.username }}{% endif %}</div>
+    {% elif differences %}<div class="alert alert-warning d-flex flex-wrap align-items-center justify-content-between gap-3">
+        <div>{% trans "Sayılan miktarı kayıtlı stoktan farklı ürün" %}: <b>{{ differences }}</b>
+            <div class="fs-7">{% trans "Uygulanınca bu ürünlerin stoğu fark kadar artar ya da azalır. Eksik barkodlu ürünler stoktan düşülmez." %}</div></div>
+        {% if can_apply %}<form method="post" action="{% url 'counts:apply_differences' session.pk %}" id="ctApply">{% csrf_token %}<button type="submit" class="btn btn-warning">{% trans "Farkları stoğa uygula" %}</button></form>
+        {% elif own and not session.is_closed %}<span>{% trans "Uygulamak için önce sayımı bitirin." %}</span>{% endif %}
+    </div>{% endif %}
+    <div class="ct-kpis">{% for card in view.cards %}<div class="ct-kpi"><span>{{ card.label }}</span><b>{{ card.value }}</b></div>{% endfor %}</div>
+    {% for table in view.tables %}<div class="ct-card"><h2>{{ table.title }}</h2>
+        <div class="table-responsive"><table class="table table-row-dashed align-middle gy-2 mb-0">
+            <thead><tr class="fw-bold text-muted fs-8 text-uppercase">{% for column in table.columns %}<th{% if column.num %} class="ct-num"{% endif %}>{{ column.label }}</th>{% endfor %}</tr></thead>
+            <tbody>{% for row in table.rows %}<tr>{% for cell in row %}<td class="{% if cell.num %}ct-num{% endif %}{% if cell.tone == 'neg' %} text-danger{% endif %}">{{ cell.text }}</td>{% endfor %}</tr>{% empty %}<tr><td colspan="{{ table.columns|length }}" class="text-muted">{% trans "Kayıt yok." %}</td></tr>{% endfor %}</tbody>
+            {% if table.total and table.rows %}<tfoot><tr class="fw-bold">{% for cell in table.total %}<td{% if cell.num %} class="ct-num"{% endif %}>{{ cell.text }}</td>{% endfor %}</tr></tfoot>{% endif %}
+        </table></div>{% if table.hidden %}<div class="ct-sub">{{ table.hidden }}</div>{% endif %}</div>{% endfor %}
+</div>
+{% endblock body %}
+{% block footer %}{% if can_apply %}<script>
+document.getElementById('ctApply')?.addEventListener('submit', event => {
+    event.preventDefault();
+    Swal.fire({title: '{% trans "Farkları stoğa uygula" as t %}{{ t|escapejs }}', text: '{% trans "Stok kayıtları değişecek. Bu işlem geri alınamaz." as t %}{{ t|escapejs }}', icon: 'warning',
+        showCancelButton: true, confirmButtonText: '{% trans "Uygula" as t %}{{ t|escapejs }}', cancelButtonText: '{% trans "Vazgeç" as t %}{{ t|escapejs }}'})
+        .then(answer => { if (answer.isConfirmed) event.target.submit(); });
+});
+</script>{% endif %}{% endblock footer %}

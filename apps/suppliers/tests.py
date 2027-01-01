@@ -124,3 +124,48 @@ class WriteStoreIsolationTests(TestCase):
             with self.subTest(name=name):
                 self._post(name, {'ids[]': [self.own[key].pk, self.foreign[key].pk]}, 404)
                 self.assertEqual((self._state(self.own), self._state(self.foreign)), before)
+
+
+class SupplierListFilterTests(TestCase):
+    @classmethod
+    def setUpTestData(cls):
+        DetailStoreIsolationTests.setUpTestData.__func__(cls)
+        Suppliers.objects.filter(store=cls.store_a).delete()
+        make = lambda name, **kw: Suppliers.objects.create(store=cls.store_a, company_name=name, **kw)
+        debt, credit = make('Borc', person_name='Ayla'), make('Alacak', account_type='CANTACI')
+        make('Sifir', is_active=False, tax_number='DE999')
+        for supplier, kind in ((debt, 'ENTRY'), (credit, 'EXIT')):
+            SupplierLedger.objects.create(supplier=supplier, transaction_type=kind, currency='HS', amount_value=5)
+
+    def _names(self, **params):
+        self.client.force_login(self.user)
+        data = self.client.get(reverse('suppliers:get-all'), params).json()
+        self.assertEqual((data['recordsTotal'], data['recordsFiltered']), (3, len(data['data'])))
+        return {row['company_name'] for row in data['data']}
+
+    def test_filters(self):
+        for params, names in (
+                ({}, {'Borc', 'Alacak', 'Sifir'}), ({'balance': 'debt'}, {'Borc'}), ({'balance': 'credit'}, {'Alacak'}),
+                ({'balance': 'zero'}, {'Sifir'}), ({'account_type': 'CANTACI'}, {'Alacak'}),
+                ({'account_type': 'SUPPLIER'}, {'Borc', 'Sifir'}), ({'is_active': 'false'}, {'Sifir'}),
+                ({'search[value]': 'ayla'}, {'Borc'}), ({'search[value]': 'DE999'}, {'Sifir'}), ({'city': 'x'}, set())):
+            with self.subTest(params):
+                self.assertEqual(self._names(**params), names)
+        self.assertContains(self.client.get(reverse('suppliers:index')), 'spFilterBar')
+
+    def test_note_and_last_slip(self):
+        from django.utils import timezone
+        from apps.process.wholesale_receipt import WholesaleReceipt
+        self.client.force_login(self.user)
+        supplier = Suppliers.objects.get(company_name='Borc')
+        self.client.post(reverse('suppliers:note', args=[supplier.pk]), {'note': ' Cuma gelir '})
+        self.assertContains(self.client.get(reverse('suppliers:detail', args=[supplier.pk])), '>Cuma gelir</textarea>')
+        slip = reverse('suppliers:last-slip', args=[supplier.pk])
+        self.assertRedirects(self.client.get(slip), reverse('suppliers:detail', args=[supplier.pk]))
+        for number, status in (('T1', 'COMPLETED'), ('T2', 'DRAFT')):
+            receipt = WholesaleReceipt.objects.create(store=self.store_a, supplier=supplier, process_no=number, status=status,
+                                                      created_at=timezone.now())
+            first = receipt if number == 'T1' else first
+        self.assertRedirects(self.client.get(slip), reverse('process:ws-print', args=[first.pk]) + '?w=80')
+        Suppliers.objects.filter(pk=supplier.pk).update(store=self.store_b)
+        self.assertEqual(self.client.post(reverse('suppliers:note', args=[supplier.pk]), {'note': 'x'}).status_code, 404)

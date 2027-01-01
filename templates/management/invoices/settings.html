@@ -1,0 +1,36 @@
+{% extends 'management/base.html' %}
+{% load i18n %}
+{% block header %}{% include 'management/invoices/_css.html' %}{% endblock header %}
+{% block body %}
+<div class="app-main flex-column flex-row-fluid kp-inv-main" id="kt_app_main">
+<form method="post" class="sf-page" enctype="multipart/form-data" id="invoiceSettings" novalidate>{% csrf_token %}
+    <div class="sf-pagehead">
+        <div><nav class="sf-crumb" aria-label="{% trans "Faturalar" %}"><a href="{% url 'invoices:index' %}">{% trans "Faturalar" %}</a><i class="fa-solid fa-chevron-right" aria-hidden="true"></i><span aria-current="page">{% trans "Fatura Ayarları" %}</span></nav>
+            <div class="sf-pagehead-titlerow"><span class="kp-inv-head-ico" aria-hidden="true"><i class="fa-solid fa-gear"></i></span><h1 class="sf-pagehead-ttl">{% trans "Fatura Ayarları" %}</h1></div>
+            <div class="sf-pagehead-sub">{% trans "Numara biçimi:" %} {{ form.number_prefix.value }}-{{ year }}-00001</div></div>
+        <div class="sf-pagehead-acts"><a class="sf-hbtn" href="{% url 'invoices:index' %}"><i class="fa-solid fa-list"></i>{% trans "Faturalar" %}</a>
+            {% if can_edit %}<button type="button" class="sf-hbtn" id="invoiceSample"><i class="fa-solid fa-eye"></i>{% trans "Örnek fatura" %}</button>
+            <button class="sf-hbtn sf-hbtn-main"><i class="fa-solid fa-floppy-disk"></i>{% trans "Kaydet" %}</button>{% endif %}</div>
+    </div>
+    {% if not can_edit %}<div class="alert alert-info">{% trans "Fatura ayarları için mağaza yönetimi yetkisi gerekir." %}</div>{% endif %}
+    {% if form.errors %}<div class="alert alert-danger">{% trans "Kaydedilmedi. İşaretli alanları düzeltin." %}</div>{% endif %}
+    <fieldset class="inv-settings" {% if not can_edit %}disabled{% endif %}>
+        {% for title, icon, fields in groups %}<section class="sf-card"><h2 class="sf-items-ttl"><i class="fa-solid {{ icon }}"></i> {{ title }}</h2><div class="inv-settings-grid">
+            {% for field in fields %}{% if field.name == 'small_business' or field.name == 'show_name' or field.name == 'remove_logo' %}<div class="is-wide"><label class="form-check form-check-custom gap-2">{{ field }}<span class="form-check-label">{{ field.label }}</span></label>
+                {% else %}<div {% if field.name == 'legal_name' or field.name == 'register_info' or field.name == 'intro_text' or field.name == 'closing_text' %}class="is-wide"{% endif %}><label class="form-label" for="{{ field.id_for_label }}">{{ field.label }}</label>{{ field }}{% endif %}
+                {% if field.help_text %}<div class="form-text">{{ field.help_text }}</div>{% endif %}{% for error in field.errors %}<div class="text-danger fs-7">{{ error }}</div>{% endfor %}</div>{% endfor %}
+        </div></section>{% endfor %}
+    </fieldset>
+</form></div>
+<script>
+    document.getElementById('invoiceSample')?.addEventListener('click', function () {
+        var button = this, page = window.open('', '_blank');
+        button.disabled = true;
+        fetch('{% url 'invoices:settings-sample' %}', {method: 'POST', body: new FormData(document.getElementById('invoiceSettings'))})
+            .then(function (r) { return r.ok ? r.blob() : r.json().then(function (d) { throw new Error(d.errors.join(' ')); }); })
+            .then(function (pdf) { page.location = URL.createObjectURL(pdf); })
+            .catch(function (error) { if (page) page.close(); Swal.fire({icon: 'error', text: error.message}); })
+            .finally(function () { button.disabled = false; });
+    });
+</script>
+{% endblock body %}

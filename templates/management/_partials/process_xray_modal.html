@@ -124,6 +124,12 @@ DEPENDENCIES:
 
                 <div id="pxItemsContainer" class="d-none"></div>
 
+                <div id="pxMoves" class="d-none">
+                    <div class="px-item-divider"></div>
+                    <div class="px-section-title"><i class="fa-solid fa-arrow-right-arrow-left text-primary"></i> {% trans "Hareketler ve etkiler" %}</div>
+                    <div class="table-responsive"><table class="table table-sm align-middle fs-7 mb-0"><tbody></tbody></table></div>
+                </div>
+
                 <div id="pxEmpty" class="d-none text-center text-muted py-5">
                     <i class="fa-solid fa-inbox fs-2 d-block mb-3 opacity-50"></i>
                     {% trans "Bu işleme bağlı satır bulunamadı." %}
@@ -149,7 +155,7 @@ DEPENDENCIES:
 
     function fmtTL(v) {
         if (v === null || v === undefined || isNaN(v)) return '—';
-        return Number(v).toLocaleString((window.KP_LANG === 'en' ? 'en-GB' : 'tr-TR'), {minimumFractionDigits: 2, maximumFractionDigits: 2}) + ' ₺';
+        return Number(v).toLocaleString((window.KP_LANG === 'en' ? 'en-GB' : 'tr-TR'), {minimumFractionDigits: 2, maximumFractionDigits: 2}) + ' €';
     }
     function fmtHS(v, decimals) {
         if (v === null || v === undefined || isNaN(v)) return '—';
@@ -219,7 +225,22 @@ DEPENDENCIES:
             ? '<span class="badge bg-light-danger text-danger fs-9 ms-1" title="WAC > 1.05 — anomali">⚠ Anomali</span>'
             : '';
 
-        const profitRow = it.is_entry
+        const profit = fin.profit || {};
+        function euroRow(label, value, signed) {
+            if (value === null || value === undefined) return '';
+            const cls = signed ? (value >= 0 ? ' profit-pos' : ' profit-neg') : '';
+            return '<div class="px-fin-row"><span class="px-fin-label">' + label + '</span>' +
+                '<span class="px-fin-value' + cls + '">' + fmtTL(value) + '</span></div>';
+        }
+        const hasSale = profit.sale !== null && profit.sale !== undefined;
+        const euroRows =
+            euroRow('{% tjs "Toplam Maliyet (€)" %}', profit.cost, false) +
+            euroRow('{% tjs "Kart Fiyatıyla Değeri" %}', profit.reference, false) +
+            euroRow('{% tjs "Toplam Kâr" %}', profit.total, true) +
+            euroRow(hasSale ? '{% tjs "Alışta Kazanılan Kısmı" %}' : '{% tjs "Alış Kârı" %}', profit.purchase, true) +
+            euroRow('{% tjs "Satışta Kazanılan Kısmı" %}', profit.sale, true);
+
+        const profitRow = it.is_entry && euroRows ? '' : it.is_entry
             ? '<div class="px-fin-row"><span class="px-fin-label">{% tjs "İşlem Tipi" %}</span><span class="px-fin-value muted">{% tjs "Giriş işlemi (kâr hesaplanmaz)" %}</span></div>'
             : (
                 '<div class="px-fin-row">' +
@@ -263,7 +284,7 @@ DEPENDENCIES:
                     '</div>' +
                     '<div class="bg-white border rounded p-3 mb-3">' +
                         '<div class="px-fin-row">' +
-                            '<span class="px-fin-label">{% tjs "Satış Tutarı (TL)" %}</span>' +
+                            '<span class="px-fin-label">{% tjs "Tutarı (€)" %}</span>' +
                             '<span class="px-fin-value">' + fmtTL(fin.sale_price_eur) + '</span>' +
                         '</div>' +
                         '<div class="px-fin-row">' +
@@ -282,7 +303,7 @@ DEPENDENCIES:
                                 (fin.cost_total_hs !== null ? fmtHS(fin.cost_total_hs, 3) : '{% tjs "Veri yok" %}') +
                             '</span>' +
                         '</div>' +
-                        profitRow +
+                        euroRows + profitRow +
                     '</div>' +
 
                     '<div class="px-section-title">' +
@@ -305,6 +326,21 @@ DEPENDENCIES:
             '</div>';
     }
 
+    const MOVE_AREAS = {cash: '{% tjs "Kasa" %}', stock: '{% tjs "Stok" %}', customer: '{% tjs "Müşteri carisi" %}', supplier: '{% tjs "Tedarikçi carisi" %}'};
+
+    function renderMoves(rows) {
+        $('#pxMoves').toggleClass('d-none', !rows.length).find('tbody').html(rows.map(function (r) {
+            const digits = r.unit === 'pcs' ? 0 : (r.unit === 'g' || r.unit === 'HS') ? 3 : 2;
+            const value = Number(r.value).toLocaleString((window.KP_LANG === 'en' ? 'en-GB' : 'tr-TR'), {minimumFractionDigits: digits, maximumFractionDigits: 3});
+            const unit = r.unit === 'pcs' ? '{% tjs "adet" %}' : r.unit === 'g' ? 'gr' : r.unit;
+            const sign = r['in'] === null ? '' : r['in'] ? '+' : '−';
+            const cls = r['in'] === null ? '' : r['in'] ? 'text-success' : 'text-danger';
+            return '<tr><td class="text-muted text-nowrap">' + kpEscape(r.at) + '</td><td class="fw-semibold text-nowrap">' + MOVE_AREAS[r.area] +
+                '</td><td>' + kpEscape(r.title) + (r.text ? '<div class="text-muted fs-8">' + kpEscape(r.text) + '</div>' : '') +
+                '</td><td class="text-end fw-bold text-nowrap ' + cls + '">' + sign + value + ' ' + kpEscape(unit) + '</td></tr>';
+        }).join(''));
+    }
+
     function openModal(processNo) {
         if (!processNo) return;
 
@@ -321,6 +357,7 @@ DEPENDENCIES:
         $legacy.addClass('d-none');
         $meta.addClass('d-none');
         $items.addClass('d-none').empty();
+        renderMoves([]);
         $empty.addClass('d-none');
         $('#pxProcessNo').text(processNo);
         $('#pxStatusBadge').attr('class', 'px-tx-badge bg-light text-secondary').text('—');
@@ -354,7 +391,7 @@ DEPENDENCIES:
                 } catch (e) { dt = data.date; }
             }
             $('#pxMetaDate').text(dt);
-            const procTypeMap = {'RETAIL':'Perakende','WHOLESALE':'Toptan','FAST_PROCESS':'{% tjs "Hızlı İşlem" %}'};
+            const procTypeMap = {'RETAIL':'{% tjs "Perakende" %}','WHOLESALE':'{% tjs "Toptan" %}','FAST_PROCESS':'{% tjs "Hızlı İşlem" %}'};
             $('#pxMetaProcType').text(procTypeMap[data.process_type] || data.process_type || '—');
             $meta.removeClass('d-none');
 
@@ -373,6 +410,7 @@ DEPENDENCIES:
                 html += renderItem(it, idx);
             });
             $items.html(html).removeClass('d-none');
+            renderMoves(data.movements || []);
         }).fail(function (xhr) {
             $loader.addClass('d-none');
             let msg = '{% tjs "İşlem detayı yüklenemedi." %}';

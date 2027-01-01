@@ -31,19 +31,23 @@ from django.conf import settings
 from django.core import serializers
 from django.core.files.base import ContentFile
 from django.db import transaction
-from django.db.models import Q
+from django.db.models import F, Q
 from django.utils import timezone
 
 # --- Modellerin İmport Edilmesi -----------------------------------------------
 from apps.helpers.errors import error_text
 from apps.bracelets.models import Bracelets
 from apps.custody.models import CustomerCustodyLedger
-from apps.customers.models import Customers, CustomerLedger
+from apps.customers.models import CustomerFollowUp, CustomerLedger, CustomerMoney, Customers
 from apps.gold_purchases.models import GoldPurchases, ProductCategory, BarcodeTemplate
 from apps.helpers.media_access import with_random_suffix
-from apps.stock_management.models import StockSnapshot, StockLedger
-# Invoice, Pavo modelleri kaldırıldı — invoices ve pavo app Juwelier Plus'ta yok
-from apps.process.models import Process, Payment, ProcessGroup
+from apps.stock_management.models import CostAdjustment, StockSnapshot, StockLedger
+from apps.invoices.models import Invoice, InvoiceCounter, InvoiceLine, InvoiceSettings
+from apps.process.models import Process, Payment, ProcessGroup, WholesaleReceipt
+from apps.customer_orders.models import (
+    CustomerOrder, CustomerOrderDelivery, CustomerOrderEvent, CustomerOrderItem, CustomerOrderPayment,
+    CustomerOrderProcurement,
+)
 from apps.repairs.models import Repairs
 from apps.suppliers.models import Suppliers, SupplierLedger
 from apps.workshops.models import Workshops
@@ -55,8 +59,12 @@ from apps.stores.models import (
 from apps.banking.models import (
     BankAccount, BankTransaction, CashboxLedger, IncomeExpenseLedger,
 )
+from apps.reports.models import StaffBonusPayment, StaffBonusRate, WhatsAppReportSchedule
 from apps.settings.models import StoreConfiguration, StoreLabelSettings
-from apps.products.models import Products
+from apps.warehouses.models import (
+    Warehouse, WarehouseStaff, WarehouseStock, WarehouseTransfer, WarehouseTransferItem,
+)
+from apps.products.models import ProductImage, Products, StoreProductSetting
 
 # Pırlanta / Saat detayları (opsiyonel)
 try:
@@ -67,7 +75,7 @@ except ImportError:
 
 # Hurda (opsiyonel)
 try:
-    from apps.scraps.models import Scraps
+    from apps.scraps.models import Scraps, WorkshopBatch, WorkshopBatchItem, WorkshopBatchReturn
     SCRAPS_AVAILABLE = True
 except ImportError:
     SCRAPS_AVAILABLE = False
@@ -119,6 +127,19 @@ def _ordered_self_ref(qs, parent_field='parent'):
         return parents + children
     except Exception:
         return list(qs)
+
+
+def _drop_missing_links(rows, saved):
+    """Yedeğe girmeyen (silinmiş) kayda giden isteğe bağlı bağlantıyı boşaltır; yoksa geri yükleme hata verir."""
+    known = {(obj._meta.model, obj.pk) for obj in (*saved, *rows)}
+    for row in rows:
+        for field in row._meta.concrete_fields:
+            value = getattr(row, field.attname)
+            if not field.is_relation or not field.null or value is None or (field.related_model, value) in known:
+                continue
+            # Mağazasız ortak ürün ve yönetici hesabı geri yüklemede silinmez; bağlantısı kalır
+            if getattr(getattr(row, field.name), 'store_id', '') is not None:
+                setattr(row, field.attname, None)
 
 
 def _delete_self_ref_safely(model_cls, **filter_kwargs):
@@ -230,6 +251,7 @@ class BackupService:
         '07_finance',
         '08_ledgers',
         '09_repairs',
+        '10_customer_orders',
         '11_counts',
     ]
 
@@ -279,13 +301,15 @@ class BackupService:
             RoleDetail.objects.filter(role__in=_store_roles_qs)
         ))
 
+        sections['01_foundation'].extend(Warehouse.objects.filter(store__in=self.store_ids))
         sections['01_foundation'].extend(list(_filter_active(
             BankAccount.objects.filter(store__in=self.store_ids)
         )))
         sections['01_foundation'].extend(list(StoreConfiguration.objects.filter(store__in=self.store_ids)))
         sections['01_foundation'].extend(list(StoreLabelSettings.objects.filter(store__in=self.store_ids)))
         sections['01_foundation'].extend(list(_filter_active(StorePriceCache.objects.filter(store__in=self.store_ids))))
-        # StoreEInvoiceSettings, InvoiceSequence, EInvoiceCreditRequest kaldırıldı — invoices app yok
+        sections['01_foundation'].extend(InvoiceSettings.objects.filter(store__in=self.store_ids))
+        sections['01_foundation'].extend(InvoiceCounter.objects.filter(store__in=self.store_ids))
 
         # ----- 02: users -----
         users = _filter_active(Users.objects.filter(store__in=self.store_ids))
@@ -346,13 +370,31 @@ class BackupService:
         )))
         sections['05_stock'].extend(list(StockSnapshot.objects.filter(store__in=self.store_ids)))
         sections['05_stock'].extend(list(StockLedger.objects.filter(store__in=self.store_ids)))
+        sections['05_stock'].extend(list(StoreProductSetting.objects.filter(store__in=self.store_ids)))
+        sections['05_stock'].extend(ProductImage.objects.filter(product__store__in=self.store_ids))
+        # Ters kayıt düzelttiği satırdan sonra yüklenir
+        sections['05_stock'].extend(list(
+            CostAdjustment.objects.filter(store__in=self.store_ids).order_by('created_on')))
 
         # ----- 06: process -----
         sections['06_process'].extend(list(
             ProcessGroup.objects.filter(store__in=self.store_ids)
         ))
         processes = _filter_active(Process.objects.filter(store__in=self.store_ids))
-        sections['06_process'].extend(list(processes))
+        process_rows = list(processes)
+        saved_ids = {p.pk for p in process_rows}
+        for p in process_rows:
+            if p.returned_from_id not in saved_ids:  # iptal edilmiş alış yedeğe girmez
+                p.returned_from_id = None
+        sections['06_process'].extend(process_rows)
+        # Toptan fişleri: yedeğe girmeyen tedarikçi ya da çalışana bağlantı boşaltılır
+        saved_ids = {obj.pk for rows in sections.values() for obj in rows}
+        receipts = list(WholesaleReceipt.objects.filter(store__in=self.store_ids))
+        for receipt in receipts:
+            for field in ('supplier_id', 'target_supplier_id', 'employee_id', 'canceled_by_id'):
+                if getattr(receipt, field) not in saved_ids:
+                    setattr(receipt, field, None)
+        sections['06_process'].extend(receipts)
         proc_nos = list(processes.exclude(process_no__isnull=True)
                                  .exclude(process_no__exact='')
                                  .values_list('process_no', flat=True))
@@ -361,7 +403,10 @@ class BackupService:
             sections['06_process'].extend(list(payments))
 
         # ----- 07: finance -----
-        # Invoice, InvoiceItem, InvoicePaymentAllocation kaldırıldı — invoices app yok
+        invoices = Invoice.objects.filter(store__in=self.store_ids)
+        # İptal faturası asıl faturaya bağlıdır; önce asıllar yazılır
+        sections['07_finance'].extend(invoices.order_by(F('original').asc(nulls_first=True)))
+        sections['07_finance'].extend(InvoiceLine.objects.filter(invoice__in=invoices))
         sections['07_finance'].extend(list(
             BankTransaction.objects.filter(store__in=self.store_ids)
         ))
@@ -370,24 +415,61 @@ class BackupService:
         # Karar 3: TÜM satırlar yedeklenir (yasal saklama).
         cust_ledger_qs = CustomerLedger.objects.filter(store__in=self.store_ids)
         sections['08_ledgers'].extend(_ordered_self_ref(cust_ledger_qs))
+        sections['08_ledgers'].extend(CustomerFollowUp.objects.filter(store__in=self.store_ids))
 
         supp_ledger_qs = SupplierLedger.objects.filter(supplier__in=suppliers)
         sections['08_ledgers'].extend(_ordered_self_ref(supp_ledger_qs))
 
         cash_ledger_qs = CashboxLedger.objects.filter(store__in=self.store_ids)
         sections['08_ledgers'].extend(_ordered_self_ref(cash_ledger_qs))
+        # Geri alma satırı asıl satırdan sonra gelir
+        sections['08_ledgers'].extend(CustomerMoney.objects.filter(store__in=self.store_ids).order_by('created_on'))
 
         ie_ledger_qs = IncomeExpenseLedger.objects.filter(store__in=self.store_ids)
         sections['08_ledgers'].extend(_ordered_self_ref(ie_ledger_qs))
+        for model in (StaffBonusRate, StaffBonusPayment, WhatsAppReportSchedule):
+            sections['08_ledgers'].extend(model.objects.filter(store__in=self.store_ids))
 
         sections['08_ledgers'].extend(list(_filter_active(
             CustomerCustodyLedger.objects.filter(store__in=self.store_ids)
         )))
 
+        # Depolar: mal nerede duruyor, kim çalışıyor, geçişler (geri alma aslından sonra gelir)
+        places = Warehouse.objects.filter(store__in=self.store_ids)
+        moves = WarehouseTransfer.objects.filter(store__in=self.store_ids)
+        warehouse_rows = [
+            *WarehouseStock.objects.filter(warehouse__in=places),
+            *WarehouseStaff.objects.filter(warehouse__in=places, user__in=users),
+            *moves.order_by('created_on'), *WarehouseTransferItem.objects.filter(transfer__in=moves)]
+        _drop_missing_links(warehouse_rows, [obj for rows in sections.values() for obj in rows])
+        sections['08_ledgers'].extend(warehouse_rows)
+
         # ----- 09: repairs -----
+        batches = WorkshopBatch.objects.filter(store__in=self.store_ids)
+        sections['09_repairs'].extend(batches)
+        for part in (WorkshopBatchItem, WorkshopBatchReturn):
+            sections['09_repairs'].extend(part.objects.filter(batch__in=batches))
         sections['09_repairs'].extend(list(_filter_active(
             Repairs.objects.filter(store__in=self.store_ids)
         )))
+
+        # ----- 10: müşteri siparişleri (ürün, işlem, kasa ve cari satırlarından sonra) -----
+        orders = CustomerOrder.objects.filter(store__in=self.store_ids)
+        order_payments = CustomerOrderPayment.objects.filter(order__in=orders)
+        # Siparişi olan silinmiş müşteri de yedeğe girer; sipariş müşterisiz geri yüklenemez
+        sections['03_stakeholders'].extend(list(
+            Customers.objects.filter(customer_orders__in=orders).exclude(
+                pk__in=[c.pk for c in customers]).distinct()))
+        order_rows = [
+            *orders, *CustomerOrderItem.objects.filter(order__in=orders),
+            *CustomerOrderDelivery.objects.filter(item__order__in=orders),
+            *CustomerOrderProcurement.objects.filter(item__order__in=orders),
+            # Karşı satır (parent) aslından sonra yüklenmeli
+            *order_payments.filter(parent__isnull=True), *order_payments.filter(parent__isnull=False),
+            *CustomerOrderEvent.objects.filter(order__in=orders),
+        ]
+        _drop_missing_links(order_rows, [obj for rows in sections.values() for obj in rows])
+        sections['10_customer_orders'].extend(order_rows)
 
         # ----- 10: pavo kaldırıldı — pavo app Juwelier Plus'ta yok -----
 
@@ -708,6 +790,10 @@ class BackupService:
                     for _obj in combined_objects
                     if (_obj.get('model') or '').lower() == 'products.products'
                 }
+                # Ortak ürünler (hazır sikke, külçe, döviz) yedeğe girmez ama silinmez de;
+                # onlara bağlı stok, maliyet ve işlem satırları korunur.
+                _backup_product_pks |= {str(pk) for pk in Products.objects.filter(
+                    store__isnull=True).values_list('pk', flat=True)}
 
                 from django.apps import apps as _django_apps
                 from django.db.models import ForeignKey as _DjFK
@@ -849,7 +935,8 @@ class BackupService:
         StoreConfiguration.objects.filter(store_id__in=store_ids).delete()
         StoreLabelSettings.objects.filter(store_id__in=store_ids).delete()
         StorePriceCache.objects.filter(store_id__in=store_ids).delete()
-        # StoreEInvoiceSettings, InvoiceSequence kaldırıldı — invoices app yok
+        InvoiceSettings.objects.filter(store_id__in=store_ids).delete()
+        InvoiceCounter.objects.filter(store_id__in=store_ids).delete()
 
         # Roller — orphan store'a bağlı mağazaya özel roller de temizlenmeli.
         # RoleDetail önce silinmeli (role FK), ardından Roles.
@@ -895,6 +982,9 @@ class BackupService:
         except Exception:
             pass  # Uygulama bu modeli kullanmıyor olabilir
 
+        # ── Müşteri siparişleri (kasa, cari ve satış kayıtlarına bağlı) ───────
+        CustomerOrder.objects.filter(store__in=stores_qs).delete()
+
         # ── Adım 1: CashboxLedger — çok eksenli tam temizlik ─────────────────
         # Store filtresi tek başına YETMİYOR: REVERSAL/child kayıtları farklı
         # store'a veya NULL store'a kayıtlı olabilir ve PROTECT self-ref nedeniyle
@@ -904,12 +994,22 @@ class BackupService:
         _wipe_cashbox_for_stores(stores_qs)
 
         # ── Adım 2: Diğer Append-Only Ledger'lar ─────────────────────────────
+        StaffBonusPayment.objects.filter(store__in=stores_qs).delete()
+        StaffBonusRate.objects.filter(store__in=stores_qs).delete()
+        WhatsAppReportSchedule.objects.filter(store__in=stores_qs).delete()
+        WarehouseTransfer.objects.filter(store__in=stores_qs).delete()
+        WarehouseStock.objects.filter(warehouse__store__in=stores_qs).delete()
         _delete_self_ref_safely(IncomeExpenseLedger, store__in=stores_qs)
+        CustomerMoney.objects.filter(store__in=stores_qs).delete()
+        WorkshopBatch.objects.filter(store__in=stores_qs).delete()
         _delete_self_ref_safely(CustomerLedger, store__in=stores_qs)
         _delete_self_ref_safely(SupplierLedger, supplier__store__in=stores_qs)
         CustomerCustodyLedger.objects.filter(store__in=stores_qs).delete()
 
-        # ── Adım 3+4: Pavo ve Fatura kaldırıldı — ilgili app'ler Juwelier Plus'ta yok ──
+        # ── Adım 3+4: Faturalar (iptal faturası asıl faturayı RESTRICT ile tutar) ──
+        invoices = Invoice.objects.filter(store__in=stores_qs)
+        invoices.filter(original__isnull=False).delete()
+        invoices.delete()
 
         # ── Adım 5: Payment ───────────────────────────────────────────────────
         # Adım 1'de tüm CashboxLedger (PROTECT kaynağı) zaten temizlendi.
@@ -940,6 +1040,7 @@ class BackupService:
             Q(customer__store__in=stores_qs)
         ).delete()
         ProcessGroup.objects.filter(store__in=stores_qs).delete()
+        WholesaleReceipt.objects.filter(store__in=stores_qs).delete()
 
         # ── Adım 7: Tamir / Banka İşlemi ──────────────────────────────────────
         Repairs.objects.filter(store__in=stores_qs).delete()
@@ -951,6 +1052,8 @@ class BackupService:
             InventoryCountSession.objects.filter(store__in=stores_qs).delete()
 
         # ── Adım 9: Stok ──────────────────────────────────────────────────────
+        CostAdjustment.objects.filter(store__in=stores_qs).delete()
+        StoreProductSetting.objects.filter(store__in=stores_qs).delete()
         StockLedger.objects.filter(store__in=stores_qs).delete()
         StockSnapshot.objects.filter(store__in=stores_qs).delete()
 
@@ -979,7 +1082,6 @@ class BackupService:
         StoreConfiguration.objects.filter(store__in=stores_qs).delete()
         StoreLabelSettings.objects.filter(store__in=stores_qs).delete()
         StorePriceCache.objects.filter(store__in=stores_qs).delete()
-        # StoreEInvoiceSettings, InvoiceSequence, EInvoiceCreditRequest kaldırıldı — invoices app yok
 
         # ── Adım 13: Kasa Hesapları → Mağazalar (son) ─────────────────────────
         BankAccount.objects.filter(store__in=stores_qs).delete()
@@ -993,9 +1095,14 @@ class BackupService:
         models = [
             Company, Stores, Roles, RoleDetail, BankAccount, StoreConfiguration, StoreLabelSettings, StorePriceCache,
             Users, ContactConsent, OtpCode, ProductCategory, Suppliers, BarcodeTemplate, Customers, Workshops,
-            Products, Bracelets, GoldPurchases, StockSnapshot, StockLedger, ProcessGroup, Process, Payment,
-            BankTransaction, CustomerLedger, SupplierLedger, CashboxLedger, IncomeExpenseLedger,
-            CustomerCustodyLedger, Repairs,
+            Products, ProductImage, Bracelets, GoldPurchases, StockSnapshot, StockLedger, StoreProductSetting, CostAdjustment,
+            ProcessGroup, Process, Payment,
+            BankTransaction, CustomerLedger, CustomerFollowUp, CustomerMoney, SupplierLedger, CashboxLedger, IncomeExpenseLedger,
+            StaffBonusRate, StaffBonusPayment, WhatsAppReportSchedule,
+            Warehouse, WarehouseStaff, WarehouseStock, WarehouseTransfer, WarehouseTransferItem, CustomerCustodyLedger, Repairs, WorkshopBatch, WorkshopBatchItem, WorkshopBatchReturn, WholesaleReceipt,
+            CustomerOrder, CustomerOrderItem, CustomerOrderDelivery, CustomerOrderPayment, CustomerOrderEvent,
+            CustomerOrderProcurement,
+            InvoiceSettings, InvoiceCounter, Invoice, InvoiceLine,
         ]
         if DIAMOND_WATCH_AVAILABLE:
             models += [DiamondDetail, DiamondStone, WatchDetail]
@@ -1003,7 +1110,13 @@ class BackupService:
             models.append(Scraps)
         if COUNTS_AVAILABLE:
             models += [InventoryCountSession, InventoryCountItem]
-        return RestoreGuard(self.company, models)
+        guard = RestoreGuard(self.company, models)
+        stores = Stores.objects.filter(company=self.company)
+        if self._store_id:
+            stores = stores.filter(pk=self._store_id)
+        guard.issued_invoices = set(Invoice.objects.filter(store__in=stores).exclude(
+            status=Invoice.Status.DRAFT).values_list('pk', flat=True))
+        return guard
 
     def _load_backup_data(self, json_data, guard):
         """
@@ -1014,6 +1127,9 @@ class BackupService:
             'json', json_data, ignorenonexistent=True
         ))
         guard.check([obj.object for obj in objects])
+        restored = {obj.object.pk for obj in objects if isinstance(obj.object, Invoice)}
+        if guard.issued_invoices - restored:
+            raise ValueError('Yedekten sonra kesilmiş faturalar var; geri yükleme onları silerdi. İşlem durduruldu.')
         count = 0
         for obj in objects:
             obj.save()

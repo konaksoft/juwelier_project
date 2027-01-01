@@ -141,3 +141,48 @@ class CustodyToStockTests(TwoStoreTestCase):
             created_on=datetime(2026, 12, 14, 11, 0, tzinfo=dt_timezone.utc))
         data = self.client.get(reverse('custody:get_all'), {'draw': 1}).json()['data']
         self.assertEqual(data[0]['created_on'], '14/12/2026 12:00')
+
+
+class CustodyListTests(TwoStoreTestCase):
+    permission_codes = ('CUSTODY_CUSTODY_GET_ALL',)
+
+    def setUp(self):
+        super().setUp()
+        self.customer = Customers.objects.create(first_name='Ada', last_name='Kunde')
+        self.customer.store.add(self.store_a)
+        coin = Products.objects.create(name='Çeyrek', store=self.store_a)
+        scrap = Products.objects.create(name='14 Ayar', store=self.store_a, is_scrap=True)
+        self.open, self.partial, self.closed = (self.row('IN', product, no, '10') for product, no in (
+            (coin, 'E-1'), (scrap, 'E-2'), (scrap, 'E-3')))
+        self.row('OUT', scrap, 'E-2', '4', parent=self.partial, is_returned=True)
+        self.row('OUT', scrap, 'E-3', '10', parent=self.closed, is_returned=True)
+        self.row('IN', coin, 'E-9', '99', store=self.store_b)
+
+    def row(self, kind, product, number, has, store=None, **fields):
+        return CustomerCustodyLedger.objects.create(
+            customer=self.customer, store=store or self.store_a, product=product, custody_type=kind, process_no=number,
+            quantity_gram=Decimal(has), amount_hs=Decimal(has), created_by=self.user, **fields)
+
+    def numbers(self, **params):
+        return [row['process_no'] for row in self.client.get(reverse('custody:get_all'), {
+            'length': -1, 'custody_type': 'IN', **params}).json()['data']]
+
+    def test_filters(self):
+        for params, expected in (
+                ({}, ['E-1', 'E-2', 'E-3']), ({'state': 'open'}, ['E-1', 'E-2']), ({'state': 'partial'}, ['E-2']),
+                ({'state': 'closed'}, ['E-3']), ({'kind': 'coin'}, ['E-1']), ({'kind': 'scrap'}, ['E-2', 'E-3']),
+                ({'kind': 'bracelet'}, []), ({'date_to': '2020-01-01'}, []), ({'date_to': '2026-99-99'}, ['E-1', 'E-2', 'E-3']),
+                ({'search[value]': 'ada e-2'}, ['E-2'])):
+            with self.subTest(params=params):
+                self.assertEqual(sorted(self.numbers(**params)), expected)
+        self.assertEqual(self.numbers(view='receipt', custody_type=''), ['E-3', 'E-3', 'E-2', 'E-2', 'E-1'])
+
+    def test_report_totals_and_excel(self):
+        page = self.client.get(reverse('custody:report'))
+        totals = page.context['totals']
+        self.assertEqual((totals['count'], totals['left'], totals['IN'], totals['OUT']),
+                         (5, Decimal('16'), Decimal('30'), Decimal('14')))
+        self.assertEqual([(line['count'], line['left']) for line in totals['customers']], [(2, Decimal('16'))])
+        for params in ({}, {'customer_id': 'x', 'date_from': 'x', 'state': 'partial'}):
+            self.assertEqual(self.client.get(reverse('custody:report'), params).status_code, 200)
+            self.assertEqual(self.client.get(reverse('custody:report_excel'), params).status_code, 200)

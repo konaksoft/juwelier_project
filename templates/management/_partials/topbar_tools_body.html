@@ -1,0 +1,113 @@
+{# topbar_tools.html düğmelerinin penceresi ve betiği; sayfanın sonunda bir kez yüklenir #}
+{% load i18n kp_i18n role_tags %}
+{% if request.user.is_authenticated and request.user.store_id %}
+<script>
+(function () {
+    const list = document.getElementById('kpNoticeList'), badge = document.getElementById('kpNoticeBadge');
+    if (!list) return;
+    const make = (tag, className, text) => Object.assign(document.createElement(tag), {className, textContent: text || ''});
+    async function refresh() {
+        if (document.hidden) return;
+        try {
+            const response = await fetch(list.dataset.url, {headers: {'X-Requested-With': 'XMLHttpRequest'}});
+            if (!response.ok) throw new Error();
+            const data = await response.json();
+            badge.textContent = data.total > 99 ? '99+' : data.total;
+            badge.classList.toggle('d-none', !data.total);
+            list.replaceChildren(...data.items.map(item => {
+                const link = make('a', 'd-flex align-items-start gap-3 px-4 py-3 text-gray-800 text-hover-primary border-top');
+                link.href = item.url;
+                const body = make('span', 'flex-grow-1');
+                body.append(make('span', 'd-block fw-semibold fs-7', item.title), make('span', 'd-block text-muted fs-8', item.text));
+                link.append(make('i', `fa-solid ${item.icon} text-${item.tone} mt-1`), body, make('span', `badge badge-light-${item.tone}`, item.count));
+                return link;
+            }));
+            if (!data.items.length) list.append(make('div', 'text-center text-muted py-5 fs-7', "{% tjs 'Bekleyen iş yok.' %}"));
+        } catch (error) {
+            list.replaceChildren(make('div', 'text-center text-muted py-5 fs-7', "{% tjs 'Bekleyen işler alınamadı.' %}"));
+        }
+    }
+    refresh();
+    setInterval(refresh, 300000);
+})();
+</script>
+{% if request.user|menu_allowed:'ABC1015D' or request.user|menu_allowed:'ABC1310D' %}
+<div class="modal fade" id="kpShareModal" tabindex="-1" aria-labelledby="kpShareTitle" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered modal-lg"><div class="modal-content">
+        <div class="modal-header">
+            <div><h5 class="modal-title" id="kpShareTitle">{% trans "Müşteriye Göster" %}</h5>
+                <div class="text-muted fs-7">{% trans "Müşteri kodu banka uygulamasıyla okutunca havale bilgileri kendiliğinden dolar." %}</div></div>
+            <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="{% trans "Kapat" %}"></button>
+        </div>
+        <div class="modal-body">
+            <form class="row g-3 mb-5" id="kpShareForm" autocomplete="off">
+                <div class="col-sm-4"><label class="form-label" for="kpShareAmount">{% trans "Tutar (€)" %}</label>
+                    <input type="number" class="form-control" id="kpShareAmount" name="amount" min="0.01" step="0.01" inputmode="decimal"></div>
+                <div class="col-sm-8"><label class="form-label" for="kpShareNote">{% trans "Havale açıklaması" %}</label>
+                    <input type="text" class="form-control" id="kpShareNote" name="note" maxlength="140" placeholder="{% trans "Örnek: işlem veya fatura numarası" %}"></div>
+            </form>
+            <div id="kpShareAccounts" data-url="{% url 'customers:share' %}"></div>
+        </div>
+        <div class="modal-footer justify-content-between">
+            <span class="text-muted fs-8">{% trans "Para hesaba geçince tahsilatı ayrıca işleyin." %}</span>
+            <button type="button" class="btn btn-light" data-bs-dismiss="modal">{% trans "Kapat" %}</button>
+        </div>
+    </div></div>
+</div>
+<script>
+(function () {
+    const modal = document.getElementById('kpShareModal'), box = document.getElementById('kpShareAccounts');
+    const form = document.getElementById('kpShareForm');
+    document.body.appendChild(modal);
+    const make = (tag, className, text) => Object.assign(document.createElement(tag), {className, textContent: text || ''});
+    let timer, turn = 0;
+
+    function card(account) {
+        const row = make('div', 'd-flex flex-wrap align-items-center gap-5 border rounded p-4 mb-3');
+        const code = make('div', 'bg-white p-1 rounded');
+        code.innerHTML = account.qr;
+        code.firstElementChild.setAttribute('style', 'width: 190px; height: 190px; display: block;');
+        const info = make('div', 'flex-grow-1');
+        const lines = [[account.holder, 'fw-bold fs-5'], [account.bank, 'text-muted'], [account.iban_text, 'fw-semibold fs-6 my-2'], [account.bic && 'BIC: ' + account.bic, 'text-muted fs-7']];
+        lines.filter(line => line[0]).forEach(line => info.append(make('div', line[1], line[0])));
+        const copy = make('button', 'btn btn-sm btn-light-primary me-2 mt-3', "{% tjs 'IBAN kopyala' %}");
+        copy.type = 'button';
+        copy.onclick = async () => {
+            try { await navigator.clipboard.writeText(account.iban); copy.textContent = "{% tjs 'Kopyalandı' %}"; }
+            catch (error) { copy.textContent = "{% tjs 'Kopyalanamadı' %}"; }
+        };
+        const send = make('a', 'btn btn-sm btn-light-success mt-3', 'WhatsApp');
+        send.target = '_blank';
+        send.rel = 'noopener';
+        send.href = 'https://wa.me/?text=' + encodeURIComponent([account.holder, account.bank, 'IBAN: ' + account.iban_text,
+            account.bic && 'BIC: ' + account.bic, form.amount.value && Number(form.amount.value).toFixed(2) + ' EUR', form.note.value.trim()].filter(Boolean).join('\n'));
+        info.append(copy, send);
+        row.append(code, info);
+        return row;
+    }
+
+    async function load() {
+        const mine = ++turn;
+        let nodes;
+        try {
+            const response = await fetch(box.dataset.url, {method: 'POST', body: new FormData(form),
+                headers: {'X-CSRFToken': '{{ csrf_token }}', 'X-Requested-With': 'XMLHttpRequest'}});
+            const data = await response.json().catch(() => ({}));
+            if (!response.ok) throw new Error(data.msg);
+            nodes = data.accounts.map(card);
+            if (!nodes.length) {
+                const empty = make('div', 'alert alert-info mb-0', "{% tjs 'Gösterilecek banka hesabı yok. IBAN bilgisini fatura ayarlarına ya da banka hesabına yazın.' %}");
+                nodes = [empty];
+            }
+        } catch (problem) {
+            nodes = [make('div', 'alert alert-warning mb-0', problem.message || "{% tjs 'Banka bilgisi alınamadı.' %}")];
+        }
+        if (mine === turn) box.replaceChildren(...nodes);
+    }
+    modal.addEventListener('show.bs.modal', load);
+    form.addEventListener('submit', event => { event.preventDefault(); load(); });
+    form.addEventListener('input', () => { clearTimeout(timer); timer = setTimeout(load, 400); });
+})();
+</script>
+{% endif %}
+{% endif %}

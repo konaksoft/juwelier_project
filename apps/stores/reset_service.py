@@ -174,8 +174,9 @@ def count_bucket_a(store):
         pass
 
     try:
-        from apps.process.models import Process, Payment
+        from apps.process.models import Process, Payment, WholesaleReceipt
         counts['Process'] = _safe_count(Process.objects.filter(store=store))
+        counts['WholesaleReceipt'] = _safe_count(WholesaleReceipt.objects.filter(store=store))
         counts['Payment'] = _safe_count(
             Payment.objects.filter(process_group__store=store)
         )
@@ -192,6 +193,8 @@ def count_bucket_a(store):
         counts['DailyCashClose'] = _safe_count(
             DailyCashClose.objects.filter(store=store)
         )
+        from apps.reports.models import DayEndClosing
+        counts['DayEndClosing'] = _safe_count(DayEndClosing.objects.filter(store=store))
     except Exception:
         pass
 
@@ -241,6 +244,12 @@ def count_bucket_b(store):
         from apps.inventories.models import Inventories, InventoryMovement
         counts['Inventories'] = _safe_count(Inventories.objects.filter(store=store))
         counts['InventoryMovement'] = _safe_count(InventoryMovement.objects.filter(store=store))
+    except Exception:
+        pass
+
+    try:
+        from apps.customer_orders.models import CustomerOrder
+        counts['CustomerOrder'] = _safe_count(CustomerOrder.objects.filter(store=store))
     except Exception:
         pass
 
@@ -458,7 +467,12 @@ def delete_bucket_a(store):
 
     # 1. Müşteri & Tedarikçi cari defterleri (PROTECT FK kıran katman)
     try:
-        from apps.customers.models import CustomerLedger
+        from apps.reports.models import StaffBonusPayment
+        StaffBonusPayment.objects.filter(store=store).delete()
+        from apps.customers.models import CustomerLedger, CustomerMoney
+        CustomerMoney.objects.filter(store=store).delete()
+        from apps.scraps.models import WorkshopBatch
+        WorkshopBatch.objects.filter(store=store).delete()
         CustomerLedger.objects.filter(store=store).delete()
     except Exception:
         pass
@@ -471,7 +485,11 @@ def delete_bucket_a(store):
 
     # 2. Stok defter (StockLedger) — PROTECT FK
     try:
-        from apps.stock_management.models import StockLedger
+        from apps.stock_management.models import CostAdjustment, StockLedger
+        from apps.warehouses.models import WarehouseStock, WarehouseTransfer
+        WarehouseTransfer.objects.filter(store=store).delete()
+        WarehouseStock.objects.filter(warehouse__store=store).delete()
+        CostAdjustment.objects.filter(store=store).delete()  # product: PROTECT
         StockLedger.objects.filter(store=store).delete()
         # Çapraz mağaza ledger'ları için ürün-bazlı temizlik
         from apps.products.models import Products
@@ -485,7 +503,8 @@ def delete_bucket_a(store):
 
     # 4. İşlem zinciri (Payment → Process)  ProcessGroup Grup D'de silinir
     try:
-        from apps.process.models import Payment, Process
+        from apps.process.models import Payment, Process, WholesaleReceipt
+        WholesaleReceipt.objects.filter(store=store).delete()
         Payment.objects.filter(process_group__store=store).delete()
         process_nos = list(
             Process.objects.filter(store=store)
@@ -502,8 +521,11 @@ def delete_bucket_a(store):
     # 5. Banking hareketleri & günlük kasa kapanışları
     try:
         from apps.banking.models import BankTransaction, DailyCashClose
+        from apps.reports.models import DayEndClosing, WhatsAppReportLog
         BankTransaction.objects.filter(store=store).delete()
         DailyCashClose.objects.filter(store=store).delete()
+        DayEndClosing.objects.filter(store=store).delete()
+        WhatsAppReportLog.objects.filter(store=store).delete()
     except Exception:
         pass
 
@@ -538,6 +560,12 @@ def delete_bucket_b(store):
         from apps.inventories.models import Inventories, InventoryMovement
         InventoryMovement.objects.filter(store=store).delete()
         Inventories.objects.filter(store=store).delete()
+    except Exception:
+        pass
+
+    try:
+        from apps.customer_orders.models import CustomerOrder
+        CustomerOrder.objects.filter(store=store).delete()
     except Exception:
         pass
 

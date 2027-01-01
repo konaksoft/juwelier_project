@@ -447,6 +447,10 @@ class StockLedger(models.Model):
         help_text=_lazy('Hareket hakkinda serbest metin aciklama')
     )
 
+    # Hareketin yapıldığı depo; boşsa ana depo ya da depolu çalışmayan mağaza (apps.warehouses.stock yazar)
+    warehouse = models.ForeignKey(
+        'warehouses.Warehouse', on_delete=models.SET_NULL, null=True, blank=True, related_name='ledger_entries')
+
     created_by = models.ForeignKey(
         'accounts.Users',
         on_delete=models.SET_NULL,
@@ -1047,3 +1051,46 @@ class PriceProviderMapping(models.Model):
 
     def __str__(self):
         return f"{self.provider.name}: {self.source_code} -> {self.target_metal_type}"
+
+
+# ============================================================================
+# MALIYET DUZELTME DEFTERI
+# ============================================================================
+
+class CostAdjustment(models.Model):
+    """
+    Ortalama maliyetin elle duzeltilmesi. Satir degistirilmez, silinmez; yanlissa
+    ters kayitla (reversal_of) geri alinir. Stok miktari ve gecmis satislarin kari degismez.
+
+    Birim maliyet satis birimindedir: altinda has / adet (gram urunde has / gram),
+    dovizde ana para / 1 birim doviz. Doviz maliyeti bir alanda durmaz; bu satir,
+    fx_rates.get_fx_average_costs hareketleri sirayla islerken okudugu noktadir.
+    """
+
+    class Reason(models.TextChoices):
+        WRONG_PURCHASE = 'WRONG_PURCHASE', _lazy('Yanlış alış maliyeti girildi')
+        OPENING = 'OPENING', _lazy('Açılış maliyeti yanlış')
+        REVALUATION = 'REVALUATION', _lazy('Sayım / değerleme düzeltmesi')
+        OTHER = 'OTHER', _lazy('Diğer')
+
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    store = models.ForeignKey('stores.Stores', on_delete=models.CASCADE, related_name='cost_adjustments')
+    product = models.ForeignKey('products.Products', on_delete=models.PROTECT, related_name='cost_adjustments')
+    quantity = models.DecimalField(max_digits=18, decimal_places=4)
+    old_unit_cost = models.DecimalField(max_digits=18, decimal_places=6)
+    new_unit_cost = models.DecimalField(max_digits=18, decimal_places=6)
+    # Altinda gram basina euro maliyeti; has maliyetiyle ayni oranda degisir.
+    old_cost_eur = models.DecimalField(max_digits=18, decimal_places=2, default=Decimal('0.00'))
+    new_cost_eur = models.DecimalField(max_digits=18, decimal_places=2, default=Decimal('0.00'))
+    reason = models.CharField(max_length=20, choices=Reason.choices)
+    note = models.CharField(max_length=250, blank=True, default='')
+    created_by = models.ForeignKey(
+        'accounts.Users', on_delete=models.SET_NULL, null=True, blank=True, related_name='+')
+    created_on = models.DateTimeField(default=timezone.now)
+    reversal_of = models.OneToOneField(
+        'self', on_delete=models.CASCADE, null=True, blank=True, related_name='reversal')
+
+    class Meta:
+        db_table = 'CostAdjustment'
+        ordering = ['-created_on']
+        indexes = [models.Index(fields=['store', 'product', '-created_on'], name='costadj_store_product_idx')]

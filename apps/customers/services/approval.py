@@ -633,3 +633,8 @@ def approve_entry(entry, actor, audit: dict, note: str = '') -> None:
                 reversal=locked_entry,
                 audit=hook_audit,
             )
+            # Virman iptalinin iki satırı birlikte onaylanır.
+            from apps.customers.services.customer_virman import legs
+            CustomerLedger.objects.filter(
+                pk__in=[leg.pk for leg in legs(locked_entry)], is_approved=False,
+            ).update(is_approved=True, approved_by=actor, approved_at=now_ts)

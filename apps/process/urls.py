@@ -2,9 +2,11 @@ from django.urls import path
 from apps.process.views import *
 from apps.process.retail_views import *
 from apps.process.fast_views import *
+from apps.process.fast_checkout import fast_checkout
 from apps.process.wholesale_views import *
 from apps.process.operations import *
 from apps.process.goods_entry_views import goods_entry_dispatch
+from apps.process import wholesale_api
 
 app_name = 'process'
 
@@ -13,6 +15,7 @@ urlpatterns = [
     path('product-breakdown', product_breakdown, name='product-breakdown'),
 
     path("ops/detail/", ops_detail, name="ops_detail"),
+    path("ops/export/", ops_export, name="ops_export"),
     path("ops/cancel-row/", cancel_row, name="cancel_row"),
     path("ops/cancel-group/", cancel_group, name="cancel_group"),
 
@@ -24,6 +27,7 @@ urlpatterns = [
     path('add-wholesale-cash-item', add_wholesale_cash_item, name='add-wholesale-cash-item'),
     path('add-fast-process', add_fast_process, name='add-fast-process'),
     path('check-fast-stock', check_fast_stock, name='check-fast-stock'),
+    path('fast-checkout', fast_checkout, name='fast-checkout'),
     path('check-retail-compliance', check_retail_compliance, name='check-retail-compliance'),
 
     path('complete-process', complete_process, name='complete-process'),
@@ -32,6 +36,7 @@ urlpatterns = [
     path('open-binding', open_binding, name='open-binding'),
     path('delete', delete, name='delete'),
     path('get-all', get_all, name='get-all'),
+    path('summary-export', summary_export, name='summary-export'),
     path('get-sales', get_sales, name='get-sales'),
     path('get-sales-wholesale', get_sales_wholesale, name='get-sales-wholesale'),
     path('get-parities', get_parities, name='get-parities'),
@@ -48,6 +53,17 @@ path('add-bracelet-to-retail-process', add_bracelet_to_retail_process, name='add
 
     # FAZ 21: Tedarikçi nakit ödeme (kasa entegrasyonu)
     path('supplier-cash-payment', supplier_cash_payment, name='supplier-cash-payment'),
+
+    # Toptan işlem ekranı
+    path('ws/state', wholesale_api.ws_state, name='ws-state'),
+    path('ws/products', wholesale_api.ws_products, name='ws-products'),
+    path('ws/receipts', wholesale_api.ws_receipts, name='ws-receipts'),
+    path('ws/export', wholesale_api.ws_export, name='ws-export'),
+    path('ws/returnable', wholesale_api.ws_returnable, name='ws-returnable'),
+    path('ws/receipt/<uuid:pk>', wholesale_api.ws_receipt, name='ws-receipt'),
+    path('ws/print/<uuid:pk>', wholesale_api.ws_print, name='ws-print'),
+    path('ws/action/<slug:name>', wholesale_api.ws_action, name='ws-action'),
+    path('ws/r/<str:token>', wholesale_api.ws_public, name='ws-public'),
 
     # Çoklu Hurda Girişi (Multi-Row)
     path('add-scrap-multi-to-wholesale', add_scrap_multi_to_wholesale_process, name='add-scrap-multi-wholesale'),

@@ -1,0 +1,46 @@
+{% extends 'management/base.html' %}
+{% load i18n kp_i18n %}
+{% block header %}{% include 'management/counts/_head.html' %}{% endblock header %}
+{% block body %}
+<div class="app-main flex-column flex-row-fluid px-3 px-md-5" id="kt_app_main">
+    <div class="ct-head">
+        <div><h1>{% trans "Şube Yönetimi" %}</h1>{% if main %}<div class="ct-sub">{{ main.title }}</div>{% endif %}</div>
+        {% if platform %}<div class="ct-acts">
+            {% if candidates %}<button type="button" class="btn btn-light" data-bs-toggle="modal" data-bs-target="#branchAttach"><i class="fa-solid fa-link me-1"></i>{% trans "Mevcut mağazayı bağla" %}</button>{% endif %}
+            <button type="button" class="btn btn-primary" data-bs-toggle="modal" data-bs-target="#branchAdd"><i class="fa-solid fa-plus me-1"></i>{% trans "Yeni şube" %}</button>
+        </div>{% endif %}
+    </div>
+    {% if not main %}
+        <div class="ct-card">{% trans "Şubeler merkez mağazadan yönetilir." %}
+            {% if home %}<button type="button" class="btn btn-sm btn-primary ms-3" data-kp-store="{{ home.pk }}">{{ home.title }}</button>{% endif %}</div>
+    {% else %}
+    <div class="ct-card"><div class="table-responsive"><table class="table table-row-dashed align-middle gy-3 mb-0">
+        <thead><tr class="fw-bold text-muted fs-8 text-uppercase"><th>{% trans "Şube" %}</th><th>{% trans "Şehir" %}</th><th class="ct-num">{% trans "Personel" %}</th><th class="ct-num">{% trans "Stok (g)" %}</th>
+            <th class="ct-num">{% trans "Bekleyen transfer" %}</th><th>{% trans "Gelen transfer" %}</th><th>{% trans "Durum" %}</th><th></th></tr></thead>
+        <tbody>{% for store in stores %}<tr>
+            <td><div class="fw-bold">{{ store.title }}</div><div class="text-muted fs-8">{% if store.pk == main.pk %}{% trans "Ana Merkez" %}{% else %}{{ store.get_branch_type_display }}{% endif %}{% if store.branch_code %} · {{ store.branch_code }}{% endif %}</div></td>
+            <td>{{ store.city|default:"—" }}</td><td class="ct-num">{{ store.staff_count }}</td><td class="ct-num">{{ store.gram|floatformat:"3g" }}</td><td class="ct-num">{{ store.pending }}</td>
+            <td>{% if not store.allows_inbound_transfer %}{% trans "Kapalı" %}{% elif store.transfer_auto_approve %}{% trans "Otomatik kabul" %}{% else %}{% trans "Onayla kabul" %}{% endif %}</td>
+            <td>{% if store.is_branch_active %}<span class="badge badge-light-success">{% trans "Açık" %}</span>{% else %}<span class="badge badge-light-danger">{% trans "Kapalı" %}</span>{% endif %}</td>
+            <td class="text-end text-nowrap">
+                {% if store.pk == request.user.store_id %}<span class="badge badge-light-primary">{% trans "Buradasınız" %}</span>{% elif store.can_enter %}<button type="button" class="btn btn-sm btn-light-primary" data-kp-store="{{ store.pk }}">{% trans "Şubeye geç" %}</button>{% endif %}
+                {% if store.pk != main.pk %}<a class="btn btn-sm btn-light" href="{% url 'stores:branch' store.pk %}">{% trans "Detay" %}</a>{% endif %}</td>
+        </tr>{% endfor %}</tbody>
+    </table></div>
+    {% if stores|length == 1 %}<p class="text-muted mt-3 mb-0">{% trans "Bu mağazanın şubesi yok. Yeni şubeyi KuyumPlus açar." %}</p>{% endif %}</div>
+    {% endif %}
+</div>
+{% if platform %}
+<div class="modal fade" id="branchAdd" tabindex="-1" aria-hidden="true"><div class="modal-dialog modal-dialog-centered modal-lg"><form class="modal-content" data-branch-form method="post" action="{% url 'stores:branch-add' main.pk %}">{% csrf_token %}
+    <div class="modal-header"><h5 class="modal-title">{% trans "Yeni şube" %}</h5><button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="{% trans "Kapat" %}"></button></div>
+    <div class="modal-body">{% include 'management/stores/_branch_type.html' %}{% include 'management/stores/_branch_form.html' with store=None %}</div>
+    <div class="modal-footer"><button type="button" class="btn btn-light" data-bs-dismiss="modal">{% trans "Vazgeç" %}</button><button type="submit" class="btn btn-primary">{% trans "Kaydet" %}</button></div>
+</form></div></div>
+{% if candidates %}<div class="modal fade" id="branchAttach" tabindex="-1" aria-hidden="true"><div class="modal-dialog modal-dialog-centered"><form class="modal-content" data-branch-form method="post" action="{% url 'stores:branch-attach' main.pk %}">{% csrf_token %}
+    <div class="modal-header"><h5 class="modal-title">{% trans "Mevcut mağazayı bağla" %}</h5><button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="{% trans "Kapat" %}"></button></div>
+    <div class="modal-body">{% include 'management/stores/_branch_type.html' %}<label class="form-label required">{% trans "Mağaza" %}</label><select class="form-select" name="store" required>{% for store in candidates %}<option value="{{ store.pk }}">{{ store.title }}</option>{% endfor %}</select></div>
+    <div class="modal-footer"><button type="button" class="btn btn-light" data-bs-dismiss="modal">{% trans "Vazgeç" %}</button><button type="submit" class="btn btn-primary">{% trans "Bağla" %}</button></div>
+</form></div></div>{% endif %}
+{% endif %}
+{% include 'management/stores/_branch_script.html' %}
+{% endblock body %}

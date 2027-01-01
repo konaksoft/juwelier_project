@@ -1,31 +1,44 @@
 from django.utils.translation import gettext as _kpt
 import json
+from types import SimpleNamespace
 from datetime import datetime
 from decimal import Decimal, InvalidOperation
 
 from django.contrib.auth.decorators import login_required
-from django.core.exceptions import ObjectDoesNotExist
+from django.core.exceptions import ObjectDoesNotExist, ValidationError
 from django.db import transaction
 from django.db.models import Sum, Q, IntegerField, DecimalField, F, Case, When, Value, BooleanField, Max
 from django.db.models.functions import Coalesce, Cast
-from django.http import JsonResponse
+from django.http import Http404, JsonResponse
 from django.shortcuts import render, get_object_or_404
+from django.views.decorators.http import require_POST
 from django.utils import timezone  # Eksik import eklendi
 
 from apps.helpers.errors import error_text
 from apps.definitions.currencies.models import Currencies
 from apps.helpers.image_resize import process_image
-from apps.products.models import Products, Categories
+from apps.products.fx_rates import (
+    get_fx_average_costs, get_fx_rate, get_fx_rates_for_store, get_store_fx_rate, get_ecb_fx_rate,
+)
+from apps.products.models import Products, Categories, StoreProductSetting
+from apps.products.store_products import effective_has_prices, with_store_settings
 
 # --- FAZ 3: StockService ve StockSnapshot entegrasyonu ---
 from apps.stock_management.services.stock_service import (
     StockService,
     _invalidate_dashboard_assets_cache,
+    wac_per_unit,
 )
-from apps.stock_management.models import StockSnapshot, StockLedger
+from apps.stock_management.models import CostAdjustment, StockSnapshot, StockLedger
+from apps.stock_management.services.cost_adjustment_service import (
+    CostAdjustmentError, adjust_cost, current_cost, reverse_cost,
+)
 from apps.stock_management.services.price_service import PriceService
 from apps.roles.decorators import MENU_PRODUCTS, menu_required, role_required
-from apps.stores.access import price_products, scope_products
+from apps.banking.services import FXBalanceReader, get_currency_code_from_product
+from apps.helpers.numbers import parse_decimal_locale
+from apps.settings.currency import get_store_primary_currency
+from apps.stores.access import scope_products
 from apps.stores.services import compute_store_has_tl
 from apps.settings.models import StoreConfiguration
 from apps.suppliers.models import Suppliers
@@ -74,7 +87,7 @@ def all_stock_gold(store, user):
             fourteen_karat_total += Decimal(snap.stock_gram)
 
         # Has Altın Değeri Hesabı - FAZ 3: WAC kullan
-        wac_hs = snap.weighted_avg_cost_hs or Decimal('0')
+        wac_hs = wac_per_unit(product, snap.weighted_avg_cost_hs)
         if wac_hs <= 0:
             # Fallback: Products tablosundan
             wac_hs = Decimal(str(product.buy_price_hs or 0))
@@ -129,8 +142,220 @@ def product_index(request):
     context = {
         'title': 'Ürünler',
         'categories': Categories.objects.filter(is_deleted=False, is_active=True),
+        'base_currency': get_store_primary_currency(request.user.store),
+        'cost_reasons': CostAdjustment.Reason.choices,
     }
     return render(request, 'management/products/index.html', context)
+
+
+def _parse_fx_rate(value):
+    """Virgüllü ya da noktalı kur; geçersizse None."""
+    try:
+        rate = Decimal(str(value or '').strip().replace(',', '.'))
+    except InvalidOperation:
+        return None
+    if not rate.is_finite() or not Decimal('0.000001') <= rate < Decimal('1000000'):
+        return None
+    return rate.quantize(Decimal('0.000001'))
+
+
+def _parse_fx_pair(buy, sale):
+    """(hata, alış, satış)"""
+    buy, sale = _parse_fx_rate(buy), _parse_fx_rate(sale)
+    if buy is None or sale is None:
+        return _kpt("Alış ve satış kuru 0'dan büyük olmalıdır."), None, None
+    if sale < buy:
+        return _kpt('Satış kuru alış kurundan düşük olamaz.'), None, None
+    return None, buy, sale
+
+
+def _check_new_currency(request, record):
+    """Yeni döviz: kod tanınmalı, ana para olmamalı ve mağazanın listesinde bulunmamalı."""
+    code = get_currency_code_from_product(record)
+    base = get_store_primary_currency(record.store)
+    if not code or code == base:
+        return _kpt('Döviz kodu tanınmadı. Ürün adını USD, TRY, GBP ya da USDEUR biçiminde girin.'), None, None
+    existing = Products.objects.filter(
+        Q(store=record.store) | Q(store__isnull=True), is_currency=True, is_deleted=False, is_active=True)
+    if any(get_currency_code_from_product(p) == code for p in existing):
+        return _kpt('%(code)s zaten listede; kurunu tablodan değiştirebilirsiniz.') % {'code': code}, None, None
+    record.name = f'{code}{base}'
+    record.currency = code
+    record.is_vat_exempt = True
+    return _parse_fx_pair(request.POST.get('buy_price'), request.POST.get('sale_price'))
+
+
+def _store_product(request, product_id):
+    """Mağazanın listesindeki ürün: kendi ürünü ya da ortak ürün. Yoksa 404."""
+    return get_object_or_404(
+        Products.objects.filter(Q(store=request.user.store) | Q(store__isnull=True), is_deleted=False),
+        id=product_id)
+
+
+@login_required(login_url='login')
+@require_POST
+@menu_required(MENU_PRODUCTS)
+def save_fx_rates(request):
+    """rates={ürün id: {"buy": .., "sale": ..}}; null gönderilen üründe elle girilen kur silinir."""
+    store = request.user.store
+    if not store:
+        return JsonResponse({'status': 'error', 'message': _kpt('Mağaza atanmamış.')}, status=403)
+    try:
+        rates = json.loads(request.POST.get('rates') or '{}')
+        products = {str(p.id): p for p in Products.objects.filter(
+            Q(store=store) | Q(store__isnull=True), id__in=list(rates), is_currency=True, is_deleted=False)}
+    except (ValueError, TypeError, ValidationError):
+        return JsonResponse({'status': 'error', 'message': _kpt('Geçersiz istek.')}, status=400)
+    if not rates or len(products) != len(rates):
+        return JsonResponse({'status': 'error', 'message': _kpt('Ürün bulunamadı.')}, status=404)
+
+    parsed = {}
+    for pid, pair in rates.items():
+        error, buy, sale = None, None, None
+        if pair is not None:
+            pair = pair if isinstance(pair, dict) else {}
+            error, buy, sale = _parse_fx_pair(pair.get('buy'), pair.get('sale'))
+        if error:
+            return JsonResponse(
+                {'status': 'error', 'message': f'{products[pid].name}: {error}'}, status=400)
+        parsed[pid] = {'manual_buy_rate': buy, 'manual_sale_rate': sale, 'updated_by': request.user}
+    with transaction.atomic():
+        for pid, values in parsed.items():
+            StoreProductSetting.objects.update_or_create(store=store, product=products[pid], defaults=values)
+    return JsonResponse({'status': 'success', 'count': len(parsed)})
+
+
+@login_required(login_url='login')
+@require_POST
+@menu_required(MENU_PRODUCTS)
+def toggle_store_product_visibility(request, product_id):
+    """Ürünü yalnız bu mağazanın listelerinden gizler ya da geri getirir."""
+    if not request.user.store:
+        return JsonResponse({'status': 'error', 'message': _kpt('Mağaza atanmamış.')}, status=403)
+    product = _store_product(request, product_id)
+    hidden = request.POST.get('hidden') == '1'
+    StoreProductSetting.objects.update_or_create(
+        store=request.user.store, product=product,
+        defaults={'is_hidden': hidden, 'updated_by': request.user})
+    return JsonResponse({'status': 'success', 'is_hidden': hidden})
+
+
+def _cost_product(request, product_id):
+    """Maliyeti bu sayfadan düzeltilebilen ürün: sarrafiye ya da döviz."""
+    if not request.user.store:
+        raise Http404
+    return get_object_or_404(
+        Products.objects.filter(Q(store=request.user.store) | Q(store__isnull=True), is_deleted=False)
+        .filter(Q(is_currency=True) | Q(category__name='Ziynet')), id=product_id)
+
+
+def _cost_payload(store, product):
+    """Maliyet penceresinin verisi: bugünkü maliyet ve düzeltme geçmişi."""
+    now = current_cost(store, product)
+    rows = list(CostAdjustment.objects.filter(store=store, product=product)
+                .select_related('created_by', 'reversal')[:100])
+    base = get_store_primary_currency(store)
+    # Stok maliyeti gram başına 4 hanedir; adede çevrilince 3 haneden sonrası anlamsızdır.
+    places = 6 if product.is_currency else 4 if product.is_gram_bullion else 3
+    if product.is_currency:
+        code = get_currency_code_from_product(product)
+        unit, quantity_unit = f'{base}/{code}', code
+    elif product.is_gram_bullion:
+        unit, quantity_unit = _kpt('has/g'), 'g'
+    else:
+        unit, quantity_unit = _kpt('has/adet'), _kpt('adet')
+    return {
+        'status': 'success', 'name': product.name, 'unit': unit, 'quantity_unit': quantity_unit,
+        'value_unit': base if product.is_currency else _kpt('has'),
+        'quantity': float(now['quantity']),
+        'unit_cost': float(round(now['unit_cost'], places)),
+        'items': [{
+            'id': str(row.id), 'date': timezone.localtime(row.created_on).strftime('%d.%m.%Y %H:%M'),
+            'old': float(round(row.old_unit_cost, places)),
+            'new': float(round(row.new_unit_cost, places)), 'quantity': float(row.quantity),
+            'reason': row.get_reason_display(), 'note': row.note,
+            'user': (row.created_by.get_full_name() or row.created_by.username) if row.created_by else '',
+            'is_reversal': row.reversal_of_id is not None, 'is_reversed': hasattr(row, 'reversal'),
+            'can_reverse': index == 0 and row.reversal_of_id is None,
+        } for index, row in enumerate(rows)],
+    }
+
+
+@login_required(login_url='login')
+@menu_required(MENU_PRODUCTS)
+def product_cost(request, product_id):
+    """GET: maliyet ve geçmişi. POST: ortalama maliyeti düzeltir (stok miktarı değişmez)."""
+    product, store = _cost_product(request, product_id), request.user.store
+    if request.method == 'POST':
+        try:
+            unit_cost = parse_decimal_locale(request.POST.get('unit_cost'), default='0', places=6)
+        except (InvalidOperation, ValueError):
+            unit_cost = Decimal('0')
+        if not unit_cost.is_finite() or not 0 < unit_cost < 1000000:
+            return JsonResponse({'status': 'error', 'message': _kpt("Yeni maliyet 0'dan büyük olmalıdır.")}, status=400)
+        try:
+            adjust_cost(store=store, product=product, unit_cost=unit_cost, user=request.user,
+                        reason=request.POST.get('reason'), note=request.POST.get('note'),
+                        hs_rate=Decimal(str(PriceService.get_price('GOLD_24K', store=request.user.store).get('buy_tl') or 0)))
+        except CostAdjustmentError as exc:
+            return JsonResponse({'status': 'error', 'message': str(exc)}, status=400)
+    return JsonResponse(_cost_payload(store, product))
+
+
+@login_required(login_url='login')
+@require_POST
+@menu_required(MENU_PRODUCTS)
+def reverse_product_cost(request, product_id, adjustment_id):
+    product, store = _cost_product(request, product_id), request.user.store
+    adjustment = get_object_or_404(CostAdjustment, id=adjustment_id, store=store, product=product)
+    try:
+        reverse_cost(adjustment=adjustment, user=request.user)
+    except CostAdjustmentError as exc:
+        return JsonResponse({'status': 'error', 'message': str(exc)}, status=400)
+    return JsonResponse(_cost_payload(store, product))
+
+
+@login_required(login_url='login')
+@require_POST
+@menu_required(MENU_PRODUCTS)
+def update_custom_product(request, product_id):
+    """Mağazanın kendi sarrafiye ürününün kartını düzenler; ortak ürün ve döviz düzenlenemez."""
+    store = request.user.store
+    product = get_object_or_404(
+        Products, id=product_id, store=store, store__isnull=False,
+        is_deleted=False, is_protected=False, is_currency=False, category__name='Ziynet')
+    name = (request.POST.get('name') or '').strip()
+    if not name:
+        return JsonResponse({'status': 'error', 'message': _kpt('Ürün adı boş bırakılamaz.')}, status=400)
+    try:
+        values = {
+            field: parse_decimal_locale(request.POST.get(field), default='0', places=places)
+            for field, places in (('buy_price_hs', 3), ('sale_price_hs', 3), ('fixed_labor_amount', 2),
+                                  ('product_mileage', 4), ('gram', 3))}
+    except (InvalidOperation, ValueError):
+        return JsonResponse({'status': 'error', 'message': _kpt('Geçersiz sayı.')}, status=400)
+    if (not all(v.is_finite() for v in values.values())
+            or min(values.values()) < 0 or values['product_mileage'] > 1000):
+        return JsonResponse({'status': 'error', 'message': _kpt('Geçersiz sayı.')}, status=400)
+    if not product.is_gram_bullion and values['gram'] <= 0:
+        return JsonResponse({'status': 'error', 'message': _kpt(
+            "Adet bazlı ürünlerde 'Birim Ağırlık (gram)' 0'dan büyük olmalıdır.")}, status=400)
+    if product.is_gram_bullion:
+        values.pop('gram')
+    # Stok geçmişi eski ağırlıkla yazıldı; ağırlık değişirse maliyet ve gram stoğu tutmaz.
+    elif (values['gram'] != (product.gram or 0)
+          and StockLedger.objects.filter(product=product).exists()):
+        return JsonResponse({'status': 'error', 'message': _kpt(
+            'Stok hareketi olan ürünün birim ağırlığı değiştirilemez.')}, status=400)
+
+    with transaction.atomic():
+        Products.objects.filter(pk=product.pk).update(
+            name=name, is_vat_exempt=request.POST.get('is_vat_exempt') == '1', **values)
+        # Kart fiyatı esas olsun: tabloda girilmiş eski fiyat silinir.
+        StockSnapshot.objects.filter(product=product, store=store).update(
+            custom_buy_price_hs=None, custom_sale_price_hs=None, custom_fixed_labor=None,
+            use_custom_pricing=False)
+    return JsonResponse({'status': 'success'})
 
 
 @login_required(login_url='login')
@@ -184,6 +409,7 @@ def product_add(request):
         record.order = request.POST.get('order')
         record.gold_rate = request.POST.get('gold_rate')
         record.is_scrap = bool(request.POST.get('is_scrap'))
+        record.is_vat_exempt = request.POST.get('is_vat_exempt') == '1'
         record.is_gram_bullion = bool(request.POST.get('is_gram_bullion'))
         record.workmanship_type = bool(request.POST.get('workmanship_type'))
         record.product_mileage = request.POST.get('product_mileage')
@@ -230,6 +456,9 @@ def product_add(request):
         if not record_id and record.category_id and Categories.objects.filter(
                 id=record.category_id, name='Döviz').exists():
             record.is_currency = True
+            fx_error, fx_buy, fx_sale = _check_new_currency(request, record)
+            if fx_error:
+                return JsonResponse({'error': True, 'error_msg': fx_error})
 
         # ─── UAT V3 P3 (2026-04-29): Adet bazlı ürünlerde gram validasyonu ────
         # is_gram_bullion=False (Adet Bazlı, örn. Reşat) ürünlerde `gram` (birim
@@ -250,6 +479,11 @@ def product_add(request):
 
         try:
             record.save()
+            if not record_id and record.is_currency:
+                StoreProductSetting.objects.create(
+                    store=record.store, product=record, updated_by=request.user,
+                    manual_buy_rate=fx_buy, manual_sale_rate=fx_sale)
+                return JsonResponse({'result': True})
 
             stock_pieces = int(request.POST.get('stock_pieces', 0) or 0)
             try:
@@ -264,17 +498,10 @@ def product_add(request):
             # WAC formülü gram bazlı çalışır, has dönüşümü unit_cost_hs üzerinden
             # gerçekleşir. SALE çıkışlarında StockLedger aynı formülle quantity
             # üretir (FAZ S1: çoklu maden + bullion senaryolarıyla simetrik).
-            if not record.is_gram_bullion and stock_pieces > 0:
-                try:
-                    gram_per_piece = Decimal(str(record.gram or 0))
-                    mileage = Decimal(str(record.product_mileage or 1000))
-                except (InvalidOperation, TypeError, ValueError):
-                    gram_per_piece = Decimal('0')
-                    mileage = Decimal('1000')
-                if gram_per_piece > 0:
-                    # Fiziksel gram (milyem dahil değil) — snapshot.stock_gram'a yazılır.
-                    # Has-gram dönüşümü unit_cost_hs ile WAC formülünde uygulanır.
-                    stock_weight = (Decimal(stock_pieces) * gram_per_piece).quantize(Decimal('0.0001'))
+            # Gramı ve gram başına maliyeti StockService türetir (adet başına maliyet verilir).
+            is_piece = not record.is_gram_bullion
+            if is_piece:
+                stock_weight = Decimal('0')
 
             # ─── UAT V3 P3: WAC'lı INITIAL kaydı (yeni ürün için) ────────────
             # Yeni ürün eklerken (record_id boşsa) açılış stoğunu INITIAL reason
@@ -300,7 +527,7 @@ def product_add(request):
 
             has_any_quantity = (stock_weight > 0) or (stock_pieces > 0)
 
-            if not record_id and has_any_quantity and stock_weight > 0:
+            if not record_id and has_any_quantity and (stock_weight > 0 or is_piece):
                 # Yeni ürün + miktar var + gram > 0 → INITIAL ledger + WAC init
                 StockService.record_entry(
                     product=record,
@@ -346,7 +573,7 @@ def get_all(request):
     start = int(request.GET.get('start', 0))
     search_value = request.GET.get('search[value]', '')
     category_name = request.GET.get('category', None)
-    ordering = ['display_order', 'name']
+    ordering = ['store_order', 'name']
 
     user_store = request.user.store
 
@@ -357,16 +584,20 @@ def get_all(request):
 
     # Mağaza config'i (geriye uyumluluk için tutuluyor; chamber/manual-has kaldırıldı)
     config = StoreConfiguration.objects.filter(store=user_store).first()
-    is_manual_active = False
     active_chamber_id = None
 
     # FAZ 19.1: Döviz ürünleri (USDTRY, EURTRY vb.) listede GÖRÜNMELİDİR.
     # Fiyatları güncellenmeli ve patronlar kurları görebilmelidir.
     # Stok düzenleme koruması update_inventory_ajax/bulk_ajax içinde yapılır (UI'da readonly).
-    queryset = Products.objects.filter(is_deleted=False, is_active=True)
+    queryset = Products.objects.filter(is_deleted=False)
+    if request.GET.get('passive') != '1':
+        queryset = queryset.filter(is_active=True)
 
     if user_store:
         queryset = queryset.filter(Q(store=user_store) | Q(store__isnull=True))
+    queryset = with_store_settings(queryset, user_store)
+    if request.GET.get('hidden') != '1':
+        queryset = queryset.filter(store_hidden=False)
 
     # --- SUBQUERY İLE DERNEK FİYATLARINI ÇEKME ---
     # Eğer mağazanın bağlı olduğu bir referans dernek varsa fiyatları hazırlıyoruz
@@ -399,6 +630,7 @@ def get_all(request):
         inv_buy_hs=Max('stock_snapshots__custom_buy_price_hs', filter=Q(stock_snapshots__store=user_store)),
         inv_sale_hs=Max('stock_snapshots__custom_sale_price_hs', filter=Q(stock_snapshots__store=user_store)),
         inv_labor=Max('stock_snapshots__custom_fixed_labor', filter=Q(stock_snapshots__store=user_store)),
+        wac_hs=Max('stock_snapshots__weighted_avg_cost_hs', filter=Q(stock_snapshots__store=user_store)),
 
         # Dernek Özel Fiyatları (Subquery üzerinden)
         chamber_buy_hs=Subquery(chamber_buy_sq),
@@ -431,11 +663,17 @@ def get_all(request):
         'total_stock_pieces', 'total_stock_weight', 'incoming_stock_pieces', 'incoming_stock_weight',
         'inv_use_custom_int', 'inv_buy_hs', 'inv_sale_hs', 'inv_labor',
         'chamber_buy_hs', 'chamber_sale_hs', 'chamber_labor',
-        'display_order',  # T2: drag-drop sıralama için
+        'store_order', 'store_hidden', 'currency', 'gram', 'product_mileage', 'is_vat_exempt', 'wac_hs',
+        'barcode', 'is_scrap', 'material_type', 'is_active',
         'store',  # is_global: mağazası olmayan (sistem) ürün etiketi için
     ))
 
     data = []
+    fx_codes = {row['id']: get_currency_code_from_product(SimpleNamespace(**row))
+                for row in raw_data if row['is_currency']}
+    fx_rates = get_fx_rates_for_store(user_store, fx_codes.values()) if fx_codes else {}
+    fx_balances = FXBalanceReader.get_all_balances(user_store) if fx_codes else {}
+    fx_costs = get_fx_average_costs(user_store) if fx_codes else {}
 
     for row in raw_data:
         use_custom_store = bool(row['inv_use_custom_int'])
@@ -456,13 +694,9 @@ def get_all(request):
             if row['chamber_labor'] is not None:
                 effective_labor = row['chamber_labor']
 
-        # Katman 1a: Mağaza Manuel Has Fiyatı (Manuel Has modu açıksa VE ürün için özel fiyat girildiyse)
-        # Not: Sadece Has fiyatları (buy_price_hs / sale_price_hs) bu gate'in arkasındadır.
-        if is_manual_active and use_custom_store:
-            if row['inv_buy_hs'] is not None and row['inv_buy_hs'] > 0:
-                effective_buy_hs = row['inv_buy_hs']
-            if row['inv_sale_hs'] is not None and row['inv_sale_hs'] > 0:
-                effective_sale_hs = row['inv_sale_hs']
+        # Katman 1a: Mağazanın bu ürün için girdiği has fiyatı
+        effective_buy_hs, effective_sale_hs = effective_has_prices(
+            effective_buy_hs, effective_sale_hs, use_custom_store, row['inv_buy_hs'], row['inv_sale_hs'])
 
         # Katman 1b: Mağaza Özel İşçilik (Manuel Has modundan BAĞIMSIZ okunur)
         # İşçilik override'ı use_average_labor ayarıyla kontrol edilir,
@@ -475,9 +709,12 @@ def get_all(request):
         # Döviz ürünleri (is_currency=True) için buy_price_eur API kurudur.
         # has×kur çarpımı yapılmaz; çünkü buy_price_hs = USDTRY/ALTINTRY şeklinde
         # hesaplandığından altın fiyatı değiştikçe yanlış sonuç üretir.
+        fx_code = fx_codes.get(row['id'])
+        fx_rate = fx_rates.get(fx_code)
         if row.get('is_currency'):
-            final_buy_tl = Decimal(str(row.get('buy_price_eur') or 0))
-            final_sale_tl = Decimal(str(row.get('sale_price_eur') or 0))
+            final_buy_tl = fx_rate.buy if fx_rate else Decimal('0')
+            final_sale_tl = fx_rate.sale if fx_rate else Decimal('0')
+            row['total_stock_pieces'] = fx_balances.get(fx_code, Decimal('0'))
         else:
             final_buy_tl = (Decimal(effective_buy_hs) * store_buy_tl)
             final_sale_tl = (Decimal(effective_sale_hs) * store_sale_tl) + Decimal(effective_labor)
@@ -497,12 +734,22 @@ def get_all(request):
             'buy_price_hs': str(effective_buy_hs),
             'sale_price_hs': str(effective_sale_hs),
             'fixed_labor_amount': str(effective_labor),
-            'buy_price_eur': float(round(final_buy_tl, 2)),
-            'sale_price_eur': float(round(final_sale_tl, 2)),
+            'buy_price_eur': float(round(final_buy_tl, 6 if row['is_currency'] else 2)),
+            'sale_price_eur': float(round(final_sale_tl, 6 if row['is_currency'] else 2)),
+            'avg_cost': float(
+                fx_costs.get(fx_code, 0) if row['is_currency']
+                else round(wac_per_unit(SimpleNamespace(**row), row['wac_hs']), 3)),
+            'fx_currency': fx_code or '',
+            'rate_source': fx_rate.source if fx_rate else '',
+            'is_hidden': row['store_hidden'],
+            'is_active': bool(row['is_active']),
+            'gram': float(row['gram'] or 0),
+            'product_mileage': float(row['product_mileage'] or 0),
+            'is_vat_exempt': row['is_vat_exempt'],
             'is_gram_bullion': row['is_gram_bullion'],
             'is_currency': row.get('is_currency', False),  # FAZ 19.1: UI'da stok input koruması için
             'is_protected': bool(row.get('is_protected')),  # UAT V3 P2: silme buton koşulu için
-            'display_order': int(row.get('display_order') or 0),  # T2: drag-drop sıralama
+            'display_order': int(row['store_order'] or 0),  # T2: drag-drop sıralama
             'is_global': row.get('store') is None,  # Sistem ürünü etiketi / filtresi (yalnız görünüm)
         })
 
@@ -762,6 +1009,15 @@ def change_status(request):
     return JsonResponse(response_data)
 
 
+def _first_unit_cost(product, snap):
+    """Maliyeti hiç oluşmamış üründe elle girilen ilk stok, alış has fiyatıyla başlar; sonrası None."""
+    if snap.weighted_avg_cost_hs > 0:
+        return None
+    return effective_has_prices(
+        product.buy_price_hs, product.sale_price_hs, snap.use_custom_pricing,
+        snap.custom_buy_price_hs, snap.custom_sale_price_hs)[0] or None
+
+
 @login_required(login_url='login')
 @menu_required(MENU_PRODUCTS)
 def update_inventory_ajax(request):
@@ -895,6 +1151,7 @@ def update_inventory_ajax(request):
             ref_id=f"manual_adj_{product_id}",
             user=request.user,
             notes="Manuel Stok Düzenleme",
+            unit_cost_hs=_first_unit_cost(product, snap),
         )
 
     return JsonResponse({'status': 'success'})
@@ -1007,6 +1264,7 @@ def update_inventory_bulk_ajax(request):
                         ref_id=f"bulk_adj_{pid}",
                         user=request.user,
                         notes="Toplu Manuel Stok Düzenleme",
+                        unit_cost_hs=_first_unit_cost(product, snap),
                     )
 
                 updated += 1
@@ -1025,7 +1283,7 @@ def get_has_gold_prices(request):
     """
     # 1. PriceService (Redis cache → DB fallback)
     try:
-        hs_data = PriceService.get_price('GOLD_24K')
+        hs_data = PriceService.get_price('GOLD_24K', store=request.user.store)
         buy_hs_tl = float(hs_data.get('buy_tl', 0))
         sale_hs_tl = float(hs_data.get('sell_tl', 0))
         if buy_hs_tl > 0 and sale_hs_tl > 0:
@@ -1168,7 +1426,6 @@ def get_product_details(request):
     except ObjectDoesNotExist:
         config = None
     store_margin_percent = Decimal('0.00')
-    use_manual_has = False
     active_chamber = None
 
     # FAZ 3: Inventories yerine StockSnapshot'tan oku
@@ -1176,7 +1433,6 @@ def get_product_details(request):
 
     # ─── YOL 2 (SSOT Refactor): Döviz ürünleri için FX bakiyelerini bir kez topla ───
     # N+1 önlemi: tüm FX kasaların döviz toplamları sayfa başına TEK seferde okunur.
-    from apps.banking.services import FXBalanceReader, get_currency_code_from_product
     try:
         fx_balances_map = FXBalanceReader.get_all_balances(user_store)
     except Exception:
@@ -1230,7 +1486,10 @@ def get_product_details(request):
             products_qs = products_qs.filter(
                 Q(store=user_store) | Q(store__isnull=True)
             )
-        products = products_qs.order_by('display_order', 'name')
+        products = list(with_store_settings(products_qs, user_store)
+                        .filter(store_hidden=False).order_by('store_order', 'name'))
+        fx_rates = get_fx_rates_for_store(
+            user_store, [get_currency_code_from_product(p) for p in products if p.is_currency])
 
         product_list = []
 
@@ -1255,15 +1514,12 @@ def get_product_details(request):
                 if chamber_price.fixed_labor_amount is not None:
                     effective_labor = chamber_price.fixed_labor_amount
 
-            # Katman 1a: Mağaza Manuel Has Fiyatı (Manuel Has modu açık VE özel fiyat girilmişse)
+            # Katman 1a: Mağazanın bu ürün için girdiği has fiyatı
             # FAZ 3: StockSnapshot'tan oku
-            if use_manual_has and snapshot and getattr(snapshot, 'use_custom_pricing', False):
-                custom_buy = getattr(snapshot, 'custom_buy_price_hs', None)
-                if custom_buy is not None and custom_buy > 0:
-                    effective_buy_hs = custom_buy
-                custom_sale = getattr(snapshot, 'custom_sale_price_hs', None)
-                if custom_sale is not None and custom_sale > 0:
-                    effective_sale_hs = custom_sale
+            if snapshot:
+                effective_buy_hs, effective_sale_hs = effective_has_prices(
+                    effective_buy_hs, effective_sale_hs, snapshot.use_custom_pricing,
+                    snapshot.custom_buy_price_hs, snapshot.custom_sale_price_hs)
 
             # Katman 1b: Mağaza Özel İşçilik (Manuel Has modundan BAĞIMSIZ)
             # İşçilik override'ı use_manual_has_calculation'a bağlı değildir.
@@ -1278,8 +1534,9 @@ def get_product_details(request):
             # has×kur çarpımı yapılmaz; altın fiyatı değiştikçe stale buy_price_hs
             # ile yanlış sonuç üretir.
             if getattr(p, 'is_currency', False):
-                raw_buy_tl = Decimal(str(p.buy_price_eur or 0))
-                raw_sale_tl = Decimal(str(p.sale_price_eur or 0))
+                fx_rate = fx_rates.get(get_currency_code_from_product(p))
+                raw_buy_tl = fx_rate.buy if fx_rate else Decimal('0')
+                raw_sale_tl = fx_rate.sale if fx_rate else Decimal('0')
             else:
                 # EUR Fiyatlarını Hesapla (Kur * Has + İşçilik)
                 raw_buy_tl = (effective_buy_hs * store_has_buy_eur)
@@ -1305,13 +1562,15 @@ def get_product_details(request):
             product_list.append({
                 "id": str(p.id),
                 "name": p.name,
-                "buy_price_eur": float(round(raw_buy_tl, 2)),
-                "sale_price_eur": float(round(final_sale_tl, 2)),
+                "buy_price_eur": float(round(raw_buy_tl, 6 if _is_currency else 2)),
+                "sale_price_eur": float(round(final_sale_tl, 6 if _is_currency else 2)),
                 "buy_price_hs": str(effective_buy_hs),
                 "sale_price_hs": str(effective_sale_hs),
                 "fixed_labor": str(effective_labor),
                 "is_gram_bullion": p.is_gram_bullion,
                 "is_currency": _is_currency,
+                "is_vat_exempt": bool(p.is_vat_exempt),
+                "barcode": p.barcode or "",
                 "stock_gram": _stock_gram_out,
                 "stock_pieces": _stock_pieces_out,
                 # YOL 2: Döviz ürünler için yeni SSOT alanları
@@ -1322,7 +1581,7 @@ def get_product_details(request):
                 "is_bracelet": p.id in bracelet_product_ids,
                 "product_mileage": float(p.product_mileage or 0),
                 # T2: drag-drop sıralama için frontend'e mevcut sırayı gönder
-                "display_order": int(p.display_order or 0),
+                "display_order": int(p.store_order or 0),
             })
 
         categories_data.append({
@@ -1359,44 +1618,15 @@ def get_product_details(request):
 # ============================================================================
 
 def _manual_fx_rate(ccy, base, store):
-    """
-    Kuyumcunun tabeladan girdiği kur: "USDTRY", "USDEUR" gibi adlandırılmış
-    Products kaydının sale_price_eur alanı (1 ccy = X base). Yoksa None.
-    """
-    try:
-        ccy_product = (
-            price_products(store)
-            .filter(name__icontains=f'{ccy}{base}', is_active=True, is_deleted=False)
-            .only('sale_price_eur', 'name')
-            .first()
-        )
-        if ccy_product and ccy_product.sale_price_eur and float(ccy_product.sale_price_eur) > 0:
-            return float(ccy_product.sale_price_eur)
-    except Exception:
-        pass
-    return None
+    """Kuyumcunun girdiği satış kuru (1 ccy = X base). Yoksa None."""
+    rate = get_store_fx_rate(store, ccy, base)
+    return float(rate.sale) if rate else None
 
 
 def _ecb_fx_rate(ccy, base):
-    """
-    ECB senkronizasyonunun yazdığı USD bazlı Rates kayıtlarından çapraz kur
-    türetir: 1 ccy = (USD→base) / (USD→ccy) base. Kur yoksa None.
-    """
-    try:
-        from apps.live_board.tasks import _read_usd_to_currency_rate
-
-        def usd_to(code):
-            if code == 'USD':
-                return Decimal('1')
-            return _read_usd_to_currency_rate(code)
-
-        usd_base = usd_to(base)
-        usd_ccy = usd_to(ccy)
-        if usd_base and usd_ccy and usd_base > 0 and usd_ccy > 0:
-            return float((usd_base / usd_ccy).quantize(Decimal('0.000001')))
-    except Exception:
-        pass
-    return None
+    """ECB çapraz kuru (1 ccy = X base). Yoksa None."""
+    rate = get_ecb_fx_rate(ccy, base)
+    return float(rate.sale) if rate else None
 
 
 @login_required(login_url='login')
@@ -1432,7 +1662,6 @@ def get_fx_rates(request):
         requested = DEFAULT_CCYS
 
     try:
-        from apps.settings.currency import get_store_primary_currency
         base = get_store_primary_currency(getattr(request.user, 'store', None))
     except Exception:
         base = 'EUR'
@@ -1446,12 +1675,9 @@ def get_fx_rates(request):
             rates[ccy] = 1.0
             continue
 
-        rate = _manual_fx_rate(ccy, base, request.user.store)
-        if rate is None and base != 'TRY':
-            rate = _ecb_fx_rate(ccy, base)
-
+        rate = get_fx_rate(request.user.store, ccy)
         if rate:
-            rates[ccy] = rate
+            rates[ccy] = float(rate.sale)
         else:
             # Sessizce 0 — endpoint hiçbir koşulda 500 vermez
             rates[ccy] = 0.0
@@ -1508,18 +1734,13 @@ def product_reorder(request):
     if not user_store:
         return JsonResponse({'status': 'error', 'message': _kpt('Mağaza atanmamış.')}, status=403)
 
-    # UAT V3 P1-A: Kullanıcının mağazasına ait ürünler VEYA is_protected=True
-    # global ürünler güncellenebilir. Diğer mağazaların özel ürünleri skip.
+    # Sıra mağazaya özeldir (StoreProductSetting): ortak ürün başka mağazanın listesinde yer değiştirmez.
     requested_ids = [str(it.get('product_id')) for it in items if it.get('product_id')]
-    products_qs = Products.objects.filter(
-        id__in=requested_ids,
-        is_deleted=False,
-    ).filter(Q(store=user_store) | Q(is_protected=True))
-    products_map = {str(p.id): p for p in products_qs}
+    allowed = {str(pk) for pk in Products.objects.filter(
+        Q(store=user_store) | Q(store__isnull=True), id__in=requested_ids, is_deleted=False,
+    ).values_list('id', flat=True)}
 
-    updated = []
-    skipped = []
-
+    updated, skipped = [], []
     with transaction.atomic():
         for it in items:
             pid = str(it.get('product_id') or '')
@@ -1528,15 +1749,13 @@ def product_reorder(request):
             except (TypeError, ValueError):
                 skipped.append(pid)
                 continue
-            p = products_map.get(pid)
-            if not p:
+            if pid not in allowed:
                 skipped.append(pid)
                 continue
-            p.display_order = new_order
-            updated.append(p)
-
-        if updated:
-            Products.objects.bulk_update(updated, ['display_order'])
+            StoreProductSetting.objects.update_or_create(
+                store=user_store, product_id=pid,
+                defaults={'display_order': new_order, 'updated_by': request.user})
+            updated.append(pid)
 
     return JsonResponse({
         'status': 'success',

@@ -264,6 +264,9 @@ class BankAccount(models.Model):
         related_name='bank_accounts',
         null=True, blank=True,
     )
+    # Deponun ya da gişenin kendi kasası; boşsa mağazanın ortak hesabı
+    warehouse = models.ForeignKey(
+        'warehouses.Warehouse', on_delete=models.SET_NULL, null=True, blank=True, related_name='accounts')
     name = models.CharField(_('Hesap Adı'), max_length=150)
     bank_name = models.CharField(_('Banka Adı'), max_length=150, null=True, blank=True)
     iban = models.CharField(_('IBAN'), max_length=34, null=True, blank=True)
@@ -1524,6 +1527,12 @@ class ExpenseCategory(models.Model):
         verbose_name=_('Mağaza'),
     )
 
+    class Kind(models.TextChoices):
+        EXPENSE = 'EXPENSE', _('Gider')
+        INCOME = 'INCOME', _('Gelir')
+
+    kind = models.CharField(_('Tür'), max_length=7, choices=Kind.choices, default=Kind.EXPENSE)
+
     # --- Görünüm Alanları ---
     name = models.CharField(
         _('Kategori Adı'),
@@ -1595,7 +1604,7 @@ class ExpenseCategory(models.Model):
         ordering = ['display_order', 'name']
         constraints = [
             models.UniqueConstraint(
-                fields=['store', 'name'],
+                fields=['store', 'kind', 'name'],
                 name='kp_expense_cat_store_name_uniq',
             ),
         ]

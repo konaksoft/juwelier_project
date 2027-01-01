@@ -1,0 +1,71 @@
+{% extends 'management/base.html' %}
+{% load i18n kp_i18n static %}
+{% block header %}
+    <link rel="stylesheet" href="{% static 'management/css/kp-customer-orders.css' %}?v=20261230a">
+{% endblock header %}
+{% block body %}
+<div class="app-main flex-column flex-row-fluid" id="kt_app_main">
+    <div class="co-page">
+        <div class="co-head">
+            <div class="co-head-title">
+                <span class="co-head-icon"><i class="fa-solid fa-clipboard-list"></i></span>
+                <div>
+                    <h1>{% trans "Müşteri Siparişleri" %}</h1>
+                    <div class="co-head-sub">{% trans "Sipariş takibi, tahsilat ve operasyonel durum" %}</div>
+                </div>
+            </div>
+            <div class="co-head-side">
+                <button type="button" class="co-head-note is-alert" id="coOverdue" hidden><i class="fa-solid fa-calendar-xmark"></i>{% trans "Teslim Tarihi Geçen" %}: <b data-count="overdue">0</b></button>
+                <span class="co-head-note"><i class="fa-solid fa-cash-register"></i>{% trans "Kalan Tahsilat" %}: <b id="coReceivable">–</b></span>
+                <button type="button" class="btn btn-primary btn-sm" id="coNew"><i class="fa-solid fa-plus"></i> {% trans "Yeni Sipariş" %}</button>
+            </div>
+        </div>
+
+        <div class="co-card">
+            <div class="co-card-top">
+                <ul class="nav co-tabs" id="coTabs">
+                    <li class="nav-item"><button type="button" class="nav-link active" data-tab="all"><i class="fa-solid fa-layer-group"></i>{% trans "Tümü" %}</button></li>
+                    <li class="nav-item"><button type="button" class="nav-link" data-tab="open"><i class="fa-solid fa-circle-plus"></i>{% trans "Açık Siparişler" %}</button></li>
+                    <li class="nav-item"><button type="button" class="nav-link" data-tab="delivered"><i class="fa-solid fa-circle-check"></i>{% trans "Teslim Edildi" %}</button></li>
+                    <li class="nav-item"><button type="button" class="nav-link" data-tab="canceled"><i class="fa-solid fa-ban"></i>{% trans "İptal Edildi" %}</button></li>
+                </ul>
+                <div class="co-filters">
+                    <select class="form-select form-select-sm" id="coKind" aria-label="{% trans "Sipariş filtresi" %}">
+                        <option value="">{% trans "Tüm Siparişler" %}</option>
+                        <option value="retail">{% trans "Perakende" %}</option>
+                        <option value="orders">{% trans "Sipariş Ekranı" %}</option>
+                        <option value="overdue">{% trans "Teslim Tarihi Geçen" %}</option>
+                    </select>
+                    <select class="form-select form-select-sm" id="coSupply" aria-label="{% trans "Tedarik durumu" %}">
+                        <option value="">{% trans "Tüm Tedarik Durumları" %}</option>
+                        <option value="waiting">{% trans "Tedarik Bekliyor" %}</option>
+                        <option value="in_stock">{% trans "Stokta Mevcut" %}</option>
+                        <option value="ready">{% trans "Teslime Hazır" %}</option>
+                    </select>
+                    <div id="coTableSearch"><input type="search" class="form-control form-control-sm" id="coSearch" placeholder="{% trans "Sipariş no veya müşteri ara…" %}" aria-label="{% trans "Sipariş no veya müşteri ara…" %}"></div>
+                    {% if config.canManage %}<button type="button" class="btn btn-light-danger co-icon-btn" id="coCancelSelected" title="{% trans "Seçileni İptal Et" %}" aria-label="{% trans "Seçileni İptal Et" %}"><i class="fa-solid fa-trash-can p-0"></i></button>{% endif %}
+                </div>
+            </div>
+
+            <div class="co-note"><i class="fa-solid fa-circle-info"></i>
+                <span>{% trans "Siparişte alınan kapora seçilen kasaya işlenir, müşteri carisini etkilemez. Kalan tutar teslimde tahsil edilir ya da müşteri carisine aktarılır. Ürün stoktan teslimde düşer." %}</span></div>
+
+            <div class="co-table-wrap table-responsive">
+                <table id="coTable" class="table align-middle fs-6 mb-0 w-100">
+                    <thead><tr class="text-start">
+                        <th class="w-10px"><div class="form-check form-check-sm"><input class="form-check-input" type="checkbox" id="coSelectAll" aria-label="{% trans "Tümünü seç" %}"></div></th>
+                        <th>{% trans "Sipariş" %}</th><th>{% trans "Müşteri" %}</th><th>{% trans "Ürün Özeti" %}</th><th>{% trans "Ödeme" %}</th>
+                        <th>{% trans "Süreç" %}</th><th>{% trans "Durum" %}</th><th>{% trans "Şube" %}</th><th class="text-end">{% trans "İşlem" %}</th>
+                    </tr></thead>
+                    <tbody class="fw-semibold"></tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+</div>
+{% include 'management/customer_orders/_modals.html' %}
+{% endblock body %}
+{% block footer %}
+    {{ config|json_script:"coConfig" }}
+    {% include 'management/customer_orders/_index_js.html' %}
+{% endblock footer %}

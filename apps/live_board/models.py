@@ -89,6 +89,28 @@ class LiveBoardSettings(models.Model):
         help_text=_('Kitco spot fiyatlarının live board\'da gösterildiği birim.'),
     )
 
+    # Mağazanın kendi fiyatları (apps/live_board/prices.py). Mağaza açmadan ekrana fiyat çıkmaz.
+    class Theme(models.TextChoices):
+        AUTO = 'auto', _('Otomatik')
+        LIGHT = 'light', _('Gündüz')
+        DARK = 'dark', _('Gece')
+
+    class Orientation(models.TextChoices):
+        AUTO = 'auto', _('Otomatik')
+        LANDSCAPE = 'landscape', _('Yatay')
+        PORTRAIT = 'portrait', _('Dikey')
+
+    show_gold = models.BooleanField(default=False)
+    show_coins = models.BooleanField(default=False)
+    show_fx = models.BooleanField(default=False)
+    show_brand = models.BooleanField(default=True)
+    theme = models.CharField(max_length=8, choices=Theme.choices, default=Theme.DARK)
+    orientation = models.CharField(max_length=10, choices=Orientation.choices, default=Orientation.AUTO)
+    # [{id, hidden, buy, sale}]: sıra, gizleme ve yalnız ekrana yazılan fiyat farkı
+    items = models.JSONField(default=list, blank=True)
+    # Boşsa herkese açık bağlantı kapalıdır
+    public_token = models.UUIDField(null=True, blank=True, unique=True, editable=False)
+
     updated_at = models.DateTimeField(auto_now=True)
 
     class Meta:

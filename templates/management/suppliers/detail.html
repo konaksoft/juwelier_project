@@ -382,32 +382,6 @@
             font-weight: 400;
         }
 
-        .analitik-pinned-note {
-            background: var(--kp-accent-soft);
-            border: 1px dashed rgba(22, 97, 193, 0.3);
-            border-radius: 8px;
-            padding: 0.7rem 0.85rem;
-            margin-top: 0.85rem;
-        }
-
-        .analitik-pinned-note-title {
-            font-size: 0.7rem;
-            font-weight: 700;
-            color: var(--kp-accent);
-            letter-spacing: 0.04em;
-            text-transform: uppercase;
-            margin-bottom: 0.3rem;
-            display: flex;
-            align-items: center;
-            gap: 0.35rem;
-        }
-
-        .analitik-pinned-note-body {
-            font-size: 0.8rem;
-            color: var(--kp-text-muted);
-            font-style: italic;
-        }
-
         /* ════════════════════════════════════════════════════════════════ */
         /* FAZ 2 / KARAR-04 — İŞLEM DETAY MODALI — LIGHT THEME              */
         /* ════════════════════════════════════════════════════════════════ */
@@ -992,6 +966,11 @@
             </div>
 
             <div class="sd-actions">
+                {% if can_wholesale %}
+                <a class="sd-btn" href="{% url 'transactions-board:wholesale-index' %}?supplier={{ record.pk }}&amp;op=mal-aldik"><i class="fa-solid fa-circle-arrow-down"></i> {% trans "Yeni Alış" %}</a>
+                <a class="sd-btn" href="{% url 'transactions-board:wholesale-index' %}?supplier={{ record.pk }}&amp;op=nakit-doviz"><i class="fa-solid fa-coins"></i> {% trans "Ödeme / Tahsilat" %}</a>
+                <a class="sd-btn" href="{% url 'suppliers:last-slip' record.pk %}" target="_blank" title="{% trans "Son fişi 80 mm yazıcı için aç" %}"><i class="fa-solid fa-receipt"></i> {% trans "Son Fiş" %}</a>
+                {% endif %}
                 <!-- FAZ 52 — Açılış Carisi Gir (tek seferlik aksiyon) -->
                 <button type="button"
                         id="openingBalanceBtn"
@@ -1256,18 +1235,30 @@
                                 </div>
                             </div>
                         </div>
+
+                        <form class="analitik-contact-row align-items-start" id="supplierNote" action="{% url 'suppliers:note' record.pk %}" method="post">
+                            {% csrf_token %}
+                            <div class="analitik-contact-icon"><i class="bi bi-journal-text"></i></div>
+                            <div class="flex-grow-1">
+                                <label class="analitik-contact-label" for="supplierNoteText">{% trans "Not" %}</label>
+                                <textarea class="form-control form-control-sm" id="supplierNoteText" name="note" rows="2" maxlength="2000" placeholder="{% trans "Bu tedarikçi için kendinize not yazın" %}">{{ record.note }}</textarea>
+                                <button type="submit" class="btn btn-sm btn-light mt-2" hidden>{% trans "Kaydet" %}</button>
+                            </div>
+                        </form>
+                        <script>
+                            (function () {
+                                const form = document.getElementById('supplierNote'), button = form.querySelector('button');
+                                form.note.addEventListener('input', () => { button.hidden = false; });
+                                form.addEventListener('submit', async event => {
+                                    event.preventDefault();
+                                    const response = await fetch(form.action, {method: 'POST', body: new FormData(form), headers: {'X-Requested-With': 'XMLHttpRequest'}});
+                                    if (response.ok) button.hidden = true;
+                                    else Swal.fire("{% tjs 'Hata' %}", "{% tjs 'Not kaydedilemedi.' %}", 'error');
+                                });
+                            })();
+                        </script>
                     </div>
 
-                    <!-- Sabit Not Placeholder — Faz 3 (SupplierNote) ile aktive olacak -->
-                    <div class="analitik-pinned-note">
-                        <div class="analitik-pinned-note-title">
-                            <i class="bi bi-pin-angle-fill"></i> {% trans "Sabit Not" %}
-                        </div>
-                        <div class="analitik-pinned-note-body">
-                            {% trans "Henüz tedarikçiye özel not eklenmedi." %}
-                            <span class="opacity-50">{% trans "(Faz 3'te aktive olacak: cari notları, hatırlatıcılar, risk etiketleri.)" %}</span>
-                        </div>
-                    </div>
                 </div>
         </div>
 
@@ -1380,17 +1371,12 @@
                             <i class="fa-solid fa-list"></i> {% trans "İşlem Geçmişi" %}
                         </a>
                     </li>
+                    {% if can_wholesale %}<li class="nav-item">
+                        <a class="nav-link" data-bs-toggle="tab" href="#tab_slips"><i class="fa-solid fa-receipt"></i> {% trans "Fişler" %}</a>
+                    </li>{% endif %}
                     <li class="nav-item">
                         <a class="nav-link" data-bs-toggle="tab" href="#tab_products">
                             <i class="fa-solid fa-chart-pie"></i> {% trans "Ürün Analizi" %}
-                        </a>
-                    </li>
-                    <!-- FAZ 2 / KARAR-03 — Notlar Sekmesi Placeholder (Faz 3'te aktive) -->
-                    <li class="nav-item">
-                        <a class="nav-link" data-bs-toggle="tab" href="#tab_notes">
-                            <i class="fa-solid fa-note-sticky"></i> {% trans "Notlar" %}
-                            <span class="badge bg-secondary bg-opacity-25 text-muted ms-1"
-                                  style="font-size: 0.6rem;">{% trans "Yakında" %}</span>
                         </a>
                     </li>
                     <li class="nav-item">
@@ -1492,8 +1478,11 @@
                                 class="form-select form-select-sm w-100px ">
                             <option value="">{% trans "Döviz" %}</option>
                             <option value="HS">HS</option>
-                            <option value="TRY">{% trans "TRY" %}</option>
+                            <option value="EUR">EUR</option>
                             <option value="USD">USD</option>
+                            <option value="GBP">GBP</option>
+                            <option value="CHF">CHF</option>
+                            <option value="TRY">{% trans "TRY" %}</option>
                         </select>
                     </div>
                     <div class="table-responsive">
@@ -1515,6 +1504,7 @@
                     </div>
                 </div>
 
+                {% if can_wholesale %}<div class="tab-pane fade" id="tab_slips">{% include 'management/suppliers/_slips.html' %}</div>{% endif %}
                 <div class="tab-pane fade" id="tab_products">
                     <div class="row">
                         <div class="col-lg-8">
@@ -1562,83 +1552,6 @@
                                 <span class="fs-7 text-gray-400">
                                     {% trans "Bu liste, hem barkodlu ürün girişlerini hem de toptan alışları kapsar. En yüksek gramajlı işlem gören ürün grupları yukarıda sıralanmıştır." %}
                                 </span>
-                            </div>
-                        </div>
-                    </div>
-                </div>
-
-                <!-- ════════════════════════════════════════════════════════════════ -->
-                <!-- FAZ 2 / KARAR-03 — NOTLAR SEKMESI (Faz 3'te aktive olacak)      -->
-                <!-- Faz 3'te SupplierNote modeli + view + permission eklendiğinde,  -->
-                <!-- bu sekme cari notları, hatırlatıcılar ve risk etiketleri için   -->
-                <!-- zaman çizelgesi (timeline) görünümünde aktive olacak.            -->
-                <!-- ════════════════════════════════════════════════════════════════ -->
-                <div class="tab-pane fade" id="tab_notes">
-                    <div class="row g-4">
-                        <!-- Sol: Not Akışı (Timeline) Placeholder -->
-                        <div class="col-12 col-lg-8">
-                            <div class="d-flex align-items-center justify-content-between mb-3">
-                                <h5 class="text-gray-900 fw-bolder mb-0">
-                                    <i class="bi bi-sticky-fill text-gold me-2"></i> {% trans "Not Akışı" %}
-                                </h5>
-                                <button type="button"
-                                        class="btn btn-sm btn-outline-warning disabled"
-                                        title="{% trans "Faz 3'te aktive olacak" %}">
-                                    <i class="bi bi-plus-lg me-1"></i> {% trans "Yeni Not" %}
-                                </button>
-                            </div>
-                            <div class="text-center text-muted fs-7 py-8 rounded"
-                                 style="background: rgba(255,255,255,0.02); border: 1px dashed rgba(255,255,255,0.08);">
-                                <i class="bi bi-pin-angle fs-2 d-block mb-3 opacity-50"></i>
-                                <div class="fw-bold text-gray-900 opacity-75 mb-2">{% trans "Henüz not yok" %}</div>
-                                <div class="opacity-75">
-                                    {% trans "Bu tedarikçiye özel notlar, hatırlatıcılar ve risk etiketleri" %}<br>
-                                    {% trans "Faz 3'te (Supplier CRM modülü) aktive olacak." %}
-                                </div>
-                            </div>
-                        </div>
-
-                        <!-- Sağ: Not Tipleri & Hatırlatıcı Önizleme -->
-                        <div class="col-12 col-lg-4">
-                            <h6 class="text-muted text-uppercase fs-9 fw-bolder mb-3">
-                                <i class="bi bi-tags me-1"></i> {% trans "Not Kategorileri" %}
-                            </h6>
-                            <div class="d-flex flex-column gap-2">
-                                <div class="d-flex align-items-center justify-content-between p-2 rounded"
-                                     style="background: rgba(255,255,255,0.025); border: 1px solid rgba(255,255,255,0.04);">
-                                    <span class="text-gray-900 fs-8">
-                                        <i class="bi bi-chat-left-text text-info me-2"></i> {% trans "Genel Not" %}
-                                    </span>
-                                    <span class="text-muted fs-9">—</span>
-                                </div>
-                                <div class="d-flex align-items-center justify-content-between p-2 rounded"
-                                     style="background: rgba(255,255,255,0.025); border: 1px solid rgba(255,255,255,0.04);">
-                                    <span class="text-gray-900 fs-8">
-                                        <i class="bi bi-credit-card text-success me-2"></i> {% trans "Ödeme Şartı" %}
-                                    </span>
-                                    <span class="text-muted fs-9">—</span>
-                                </div>
-                                <div class="d-flex align-items-center justify-content-between p-2 rounded"
-                                     style="background: rgba(255,255,255,0.025); border: 1px solid rgba(255,255,255,0.04);">
-                                    <span class="text-gray-900 fs-8">
-                                        <i class="bi bi-shield-exclamation text-warning me-2"></i> {% trans "Risk Etiketi" %}
-                                    </span>
-                                    <span class="text-muted fs-9">—</span>
-                                </div>
-                                <div class="d-flex align-items-center justify-content-between p-2 rounded"
-                                     style="background: rgba(255,255,255,0.025); border: 1px solid rgba(255,255,255,0.04);">
-                                    <span class="text-gray-900 fs-8">
-                                        <i class="bi bi-bell text-danger me-2"></i> {% trans "Hatırlatıcı" %}
-                                    </span>
-                                    <span class="text-muted fs-9">—</span>
-                                </div>
-                            </div>
-
-                            <div class="alert alert-info d-flex align-items-start mt-4 py-2 px-3 mb-0">
-                                <i class="bi bi-info-circle fs-5 me-2 mt-1"></i>
-                                <div class="fs-9">
-                                    {% trans "Faz 3 hazır olduğunda; her tedarikçi için kategorize edilmiş notlar, açık/kapalı hatırlatıcılar ve listede badge gösterimi devreye girecek." %}
-                                </div>
                             </div>
                         </div>
                     </div>
@@ -2277,9 +2190,9 @@
                     },
                     {
                         data: 'transaction_type',
-                        render: function (d) {
+                        render: function (d, type, row) {
                             // Backend'den gelen transaction_type kodlarına göre renklendirme
-                            if (['PURCHASE', 'STOCK_IN', 'ORDER_IN', 'ENTRY'].includes(d))
+                            if (row.direction === 'ENTRY')
                                 return `<span class="badge badge-light-danger fw-bolder px-2 py-1"><i class="bi bi-arrow-down-short text-danger"></i> {% tjs "GİRİŞ" %}</span>`;
                             return `<span class="badge badge-light-success fw-bolder px-2 py-1"><i class="bi bi-arrow-up-short text-success"></i> {% tjs "ÇIKIŞ" %}</span>`;
                         }
@@ -2325,7 +2238,7 @@
                     {
                         data: 'amount_paid_tl',
                         className: 'text-end',
-                        render: d => d > 0 ? `<span class="text-gray-900 fw-bolder">${fmt(d, 2)}</span> <span class="text-muted fs-9">€</span>` : '-'
+                        render: (d, t, r) => d > 0 ? `<span class="text-gray-900 fw-bolder">${fmt(d, 2)}</span> <span class="text-muted fs-9">${kpEscape(r.amount_unit)}</span>` : '-'
                     }
                 ],
                 language: {
@@ -2452,8 +2365,7 @@
                 if (res.process_rows && res.process_rows.length > 0) {
                     const $tb = $('#pdmProcessTbody');
                     res.process_rows.forEach(p => {
-                        const txClass = ['PURCHASE','STOCK_IN','ORDER_IN','ENTRY']
-                                        .includes(p.transaction_type)
+                        const txClass = p.direction === 'ENTRY'
                                         ? 'pdm-pill-entry' : 'pdm-pill-exit';
                         $tb.append(`
                             <tr>

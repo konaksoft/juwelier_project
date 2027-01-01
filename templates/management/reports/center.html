@@ -1,0 +1,653 @@
+{% extends 'management/base.html' %}
+{% load i18n kp_i18n static %}
+
+{% block header %}
+<link href="{% static 'management/css/kp-report-center.css' %}?v=20261231a" rel="stylesheet" type="text/css"/>
+{% endblock header %}
+
+{% block body %}
+<div class="kp-gd" id="gdRoot">
+    <div class="gd-banner-err" id="gdError" role="alert"></div>
+    <div class="rc-main">
+        <div class="rc-head">
+            <div>
+                <i class="fa-solid fa-chart-line rc-head-ico" aria-hidden="true"></i>
+                <h1>{% trans "Rapor Merkezi" %}</h1>
+                <p>{% trans "Mağazanızın tüm analiz ve raporlarına tek noktadan erişin." %}</p>
+            </div>
+            <div class="rc-datebar">
+                {% if stores|length > 1 %}
+                <select id="gdBranch" class="rc-branch" aria-label="{% trans "Mağaza" %}">
+                    {% for item in stores %}<option value="{{ item.pk }}"{% if item.pk == store.pk %} selected{% endif %}>{{ item.title }}</option>{% endfor %}
+                </select>
+                {% endif %}
+                <div class="rc-daterange" title="{% trans "Rapor dönemi" %}">
+                    <input type="date" id="gdStart" value="{{ today|date:'Y-m-d' }}" aria-label="{% trans "Başlangıç Tarihi" %}">
+                    <span class="rc-dash">–</span>
+                    <input type="date" id="gdEnd" value="{{ today|date:'Y-m-d' }}" aria-label="{% trans "Bitiş Tarihi" %}">
+                    <i class="fa-solid fa-calendar-days" aria-hidden="true"></i>
+                </div>
+                <button type="button" class="rc-btn-ghost" id="gdApply"><i class="fa-solid fa-filter"></i> {% trans "Uygula" %}</button>
+                {% if whatsapp_store %}<button type="button" class="rc-btn-ghost" id="waOpen"><i class="fa-brands fa-whatsapp"></i> {% trans "WhatsApp Raporu" %}</button>{% endif %}
+            </div>
+        </div>
+        {% if not store %}<p class="rc-empty">{% trans "Kullanıcıya bağlı mağaza bulunamadı." %}</p>{% endif %}
+
+        {% if can.assets and store %}
+        <div class="rc-sec">{% trans "Mağaza Özeti" %} <i class="fa-solid fa-circle-info" title="{% trans "Bugünkü durum; seçilen tarihten etkilenmez." %}"></i></div>
+        <div class="rc-kpis">
+            <div class="rc-kpi is-primary">
+                <div class="rc-kpi-top"><span class="rc-kpi-ico ic-gold"><i class="fa-solid fa-vault"></i></span><span class="rc-kpi-lbl">{% trans "Toplam Varlık" %}</span></div>
+                <div class="rc-kpi-val gd-skeleton" data-standing="asset">····</div>
+                <div class="rc-kpi-sub" data-standing-sub="asset"></div><div class="rc-kpi-sub" data-standing-sub2="asset"></div>
+                {% if open_assets %}<a href="{% url 'reports:assets' %}" class="rc-kpi-cta" data-page>{% trans "Detayını Gör" %} <i class="fa-solid fa-arrow-right"></i></a>{% endif %}
+            </div>
+            <div class="rc-kpi">
+                <div class="rc-kpi-top"><span class="rc-kpi-ico ic-green"><i class="fa-solid fa-hand-holding-dollar"></i></span><span class="rc-kpi-lbl">{% trans "Alacak" %}</span></div>
+                <div class="rc-kpi-val gd-skeleton" data-standing="owed">····</div>
+                <div class="rc-kpi-sub" data-standing-sub="owed"></div>
+            </div>
+            <div class="rc-kpi">
+                <div class="rc-kpi-top"><span class="rc-kpi-ico ic-red"><i class="fa-solid fa-file-invoice-dollar"></i></span><span class="rc-kpi-lbl">{% trans "Borç" %}</span></div>
+                <div class="rc-kpi-val gd-skeleton" data-standing="debt">····</div>
+                <div class="rc-kpi-sub" data-standing-sub="debt"></div>
+            </div>
+            <div class="rc-kpi">
+                <div class="rc-kpi-top"><span class="rc-kpi-ico ic-blue"><i class="fa-solid fa-building-columns"></i></span><span class="rc-kpi-lbl">{% trans "Kasa ve Banka" %}</span></div>
+                <div class="rc-kpi-val gd-skeleton" data-standing="cash">····</div>
+                <div class="rc-kpi-rows" id="kpiCashRows"></div>
+                {% if can.cash %}<button type="button" class="rc-kpi-cta" data-report="cash_bank">{% trans "Detayını Gör" %} <i class="fa-solid fa-arrow-right"></i></button>{% endif %}
+            </div>
+            <div class="rc-kpi">
+                <div class="rc-kpi-top"><span class="rc-kpi-ico ic-gold"><i class="fa-solid fa-coins"></i></span><span class="rc-kpi-lbl">{% trans "Has Varlığı" %}</span></div>
+                <div class="rc-kpi-val gd-skeleton" data-standing="gold">····</div>
+                <div class="rc-kpi-sub" data-standing-sub="gold"></div><div class="rc-kpi-sub" data-standing-sub2="gold"></div>
+                {% if open_assets %}<a href="{% url 'reports:assets' %}" class="rc-kpi-cta" data-page>{% trans "Detayını Gör" %} <i class="fa-solid fa-arrow-right"></i></a>{% endif %}
+            </div>
+        </div>
+        {% endif %}
+
+        {% if store %}
+        <div class="rc-daily">
+            <div class="rc-daily-hd" id="rcDailyHd">{% trans "Bugün" %}</div>
+            <div class="rc-daily-items">
+                <div class="rc-d"><div class="rc-d-lbl">{% trans "Ciro (KDV hariç)" %}</div><div class="rc-d-row"><span class="rc-d-val gd-skeleton" data-strip="revenue">····</span></div><div class="rc-d-sub" data-strip-sub="revenue"></div></div>
+                {% if can.profit %}<div class="rc-d"><div class="rc-d-lbl">{% trans "Brüt Kâr" %}</div><div class="rc-d-row"><span class="rc-d-val gd-skeleton" data-strip="profit">····</span></div><div class="rc-d-sub" data-strip-note="profit"></div><div class="rc-d-sub" data-strip-sub="profit"></div></div>{% endif %}
+                {% if can.cash %}
+                <div class="rc-d"><div class="rc-d-lbl">{% trans "Tahsilat" %}</div><div class="rc-d-row"><span class="rc-d-val gd-skeleton" data-strip="in">····</span></div><div class="rc-d-sub" data-strip-sub="in"></div></div>
+                <div class="rc-d"><div class="rc-d-lbl">{% trans "Ödeme" %}</div><div class="rc-d-row"><span class="rc-d-val gd-skeleton" data-strip="out">····</span></div><div class="rc-d-sub" data-strip-sub="out"></div></div>
+                {% endif %}
+                <div class="rc-d"><div class="rc-d-lbl">{% trans "İşlem" %}</div><div class="rc-d-row"><span class="rc-d-val gd-skeleton" data-strip="lines">··</span></div><div class="rc-d-sub" data-strip-note="lines"></div><div class="rc-d-sub" data-strip-sub="lines"></div></div>
+                {% if can.profit %}
+                <div class="rc-d is-alert"><div class="rc-d-lbl"><i class="fa-solid fa-triangle-exclamation"></i> {% trans "Kritik Kontrol" %}</div><div class="rc-d-row"><span class="rc-d-val gd-skeleton" id="kpiAlert">··</span><span class="rc-d-unit">{% trans "uyarı" %}</span></div><div class="rc-d-sub"><button type="button" class="rc-d-cta" id="kpiAlertCta">{% trans "İncele" %} <i class="fa-solid fa-arrow-right"></i></button></div></div>
+                {% endif %}
+                <div class="rc-d"><div class="rc-d-lbl">{% trans "Has Altın" %}</div><div class="rc-d-row"><span class="rc-d-val gd-skeleton" data-strip="has_price">····</span></div><div class="rc-d-sub" data-strip-note="has_price"></div></div>
+            </div>
+            {% if can.profit %}<div class="rc-daily-note"><i class="fa-solid fa-circle-info"></i> {% trans "Kâr, satış anında kaydedilen maliyetle hesaplanır; bugünkü altın fiyatı geçmiş satışın kârını değiştirmez." %}</div>{% endif %}
+        </div>
+        {% endif %}
+
+        <div class="rc-searchbar">
+            <div class="rc-search"><i class="fa-solid fa-magnifying-glass"></i><input type="text" id="rcSearch" placeholder="{% trans "Rapor, işlem veya kategori ara..." %}" autocomplete="off" aria-label="{% trans "Rapor, işlem veya kategori ara..." %}"></div>
+            <button type="button" class="rc-btn-ghost" id="rcFavFilter" aria-pressed="false"><i class="fa-solid fa-star"></i> {% trans "Favorilerim" %}</button>
+            <div class="rc-dd-wrap">
+                <button type="button" class="rc-btn-ghost" id="rcRecentBtn" aria-expanded="false" aria-controls="rcRecentDd"><i class="fa-solid fa-clock-rotate-left"></i> {% trans "Son Kullanılanlar" %} <i class="fa-solid fa-chevron-down" style="font-size:8px"></i></button>
+                <div class="rc-dd" id="rcRecentDd"><h2 class="rc-dd-ttl">{% trans "Son Kullanılan Raporlar" %}</h2><div id="rcRecents"></div></div>
+            </div>
+            <div class="rc-viewsw" role="group" aria-label="{% trans "Görünüm" %}">
+                <button type="button" id="rcViewGrid" aria-label="{% trans "Kart görünümü" %}" title="{% trans "Kart görünümü" %}"><i class="fa-solid fa-table-cells-large"></i></button>
+                <button type="button" id="rcViewList" aria-label="{% trans "Liste görünümü" %}" title="{% trans "Liste görünümü" %}"><i class="fa-solid fa-list"></i></button>
+            </div>
+        </div>
+        <button type="button" class="rc-back" id="rcBackAll" hidden><i class="fa-solid fa-arrow-left"></i> {% trans "Tüm kategoriler" %}</button>
+
+        <div class="rc-cats" id="rcCats">
+            {% for category in categories %}
+            <div class="rc-cat tone-{{ category.info.tone }}" data-cat="{{ category.info.key }}" data-name="{{ category.info.title }}">
+                <div class="rc-cat-head">
+                    <span class="rc-cat-ico ic-{{ category.info.tone }}"><i class="fa-solid {{ category.info.icon }}"></i></span>
+                    <div class="rc-cat-ttl"><h3>{{ category.info.title }}</h3><p>{{ category.info.subtitle }}</p></div>
+                    <button type="button" class="rc-fav" data-fav="{{ category.info.key }}" aria-pressed="false" aria-label="{% trans "Favorilere ekle" %}: {{ category.info.title }}"><i class="fa-solid fa-star"></i></button>
+                </div>
+                <ul class="rc-list">
+                    {% for row in category.rows %}
+                    <li class="rc-row" data-name="{{ row.search }}">
+                        {% if row.kind == 'report' %}
+                        <button type="button" class="rc-row-btn" data-key="{{ row.spec.key }}" data-dated="{{ row.spec.dated|yesno:'1,0' }}" data-picker="{{ row.spec.picker }}" title="{{ row.spec.description }}">
+                        {% elif row.kind == 'group' %}
+                        <button type="button" class="rc-row-btn" data-toggle-group aria-expanded="false">
+                        {% else %}
+                        <a class="rc-row-btn" href="{{ row.url }}" data-page>
+                        {% endif %}
+                            <i class="fa-solid fa-chevron-right rc-chev"></i><span class="rc-row-lbl">{{ row.title }}</span><span class="rc-row-cnt">{{ row.count }}</span>
+                        {% if row.kind == 'report' or row.kind == 'group' %}</button>{% else %}</a>{% endif %}
+                        {% if row.kind == 'group' %}
+                        <ul class="rc-sub">
+                            {% for item in row.items %}
+                            <li>{% if item.kind == 'report' %}<button type="button" class="rc-sub-btn" data-key="{{ item.spec.key }}" data-dated="{{ item.spec.dated|yesno:'1,0' }}" data-picker="{{ item.spec.picker }}" title="{{ item.spec.description }}"><i class="fa-solid {{ item.icon }}"></i> <span class="rc-row-lbl">{{ item.title }}</span></button>{% else %}<a class="rc-sub-btn" href="{{ item.url }}" data-page><i class="fa-solid {{ item.icon }}"></i> <span class="rc-row-lbl">{{ item.title }}</span></a>{% endif %}</li>
+                            {% endfor %}
+                        </ul>
+                        {% endif %}
+                    </li>
+                    {% endfor %}
+                </ul>
+                <div class="rc-cat-foot"><button type="button" class="rc-cat-cta" data-open-cat="{{ category.info.key }}">{{ category.info.more }} <i class="fa-solid fa-arrow-right"></i></button></div>
+            </div>
+            {% endfor %}
+        </div>
+        <p class="rc-empty" id="rcNone" hidden>{% trans "Rapor bulunamadı." %}</p>
+    </div>
+
+    <div class="kp-gd-modal-overlay" id="rcAlertOverlay" role="dialog" aria-modal="true" aria-labelledby="rcAlertTitle">
+        <div class="kp-gd-modal is-narrow">
+            <div class="kp-gd-modal-head"><h3 id="rcAlertTitle">{% trans "Kritik Kontroller" %}</h3>
+                <button type="button" class="kp-gd-modal-close" data-close aria-label="{% trans "Kapat" %}"><i class="fa-solid fa-xmark"></i></button></div>
+            <div class="kp-gd-modal-body" id="rcAlerts"></div>
+        </div>
+    </div>
+    {% if whatsapp_store %}
+    <div class="kp-gd-modal-overlay" id="waOverlay" role="dialog" aria-modal="true" aria-labelledby="waTitle">
+        <form class="kp-gd-modal is-narrow" id="waForm" novalidate>
+            {% csrf_token %}
+            <div class="kp-gd-modal-head"><h3 id="waTitle">{% trans "Günlük WhatsApp Raporu" %}</h3>
+                <button type="button" class="kp-gd-modal-close" data-close aria-label="{% trans "Kapat" %}"><i class="fa-solid fa-xmark"></i></button></div>
+            <div class="kp-gd-modal-body rc-wa">
+                <p class="rc-wa-hint">{% trans "Seçtiğiniz raporun özeti her gün belirlediğiniz saatte WhatsApp ile gönderilir." %}</p>
+                <label>{% trans "Rapor" %}<select name="report" id="waReport"></select></label>
+                <div class="rc-wa-two">
+                    <label>{% trans "Gönderim saati" %}<input type="time" name="send_at" value="21:00"></label>
+                    <label>{% trans "Telefon" %}<input type="tel" name="phone" placeholder="+49 …" autocomplete="off"></label>
+                </div>
+                <label>{% trans "Alıcı adı" %}<input type="text" name="recipient" maxlength="80" autocomplete="off"></label>
+                <label class="rc-wa-check"><input type="checkbox" name="with_summary" value="1" checked> {% trans "Özeti mesaja yaz" %}</label>
+                <label class="rc-wa-check"><input type="checkbox" name="is_active" value="1"> {% trans "Her gün otomatik gönder" %}</label>
+                <p class="rc-wa-hint"><i class="fa-solid fa-circle-info"></i> {% trans "Mesajdaki düğme raporu giriş yapmadan açar. Bağlantı 72 saat geçerlidir; mesajı ilettiğiniz kişi de raporu görebilir." %}</p>
+                <div class="rc-wa-state" id="waState" role="status" hidden></div>
+                <pre class="rc-wa-preview" id="waPreview" hidden></pre>
+            </div>
+            <div class="kp-gd-modal-foot">
+                <button type="button" class="kp-gd-mbtn" id="waTest"><i class="fa-brands fa-whatsapp"></i> {% trans "Deneme Mesajı Gönder" %}</button>
+                <button type="submit" class="kp-gd-mbtn primary" id="waSave"><i class="fa-solid fa-check"></i> {% trans "Kaydet" %}</button>
+            </div>
+        </form>
+    </div>
+    {% endif %}
+    <div class="kp-gd-modal-overlay" id="gdModalOverlay" role="dialog" aria-modal="true" aria-labelledby="gdModalTitle">
+        <div class="kp-gd-modal kp-gd-modal--profit" id="gdModal">
+            <div class="kp-gd-modal-head">
+                <div><h3 id="gdModalTitle"></h3><div class="gd-modal-period" id="gdModalPeriod"></div></div>
+                <button type="button" class="kp-gd-modal-close" data-close aria-label="{% trans "Kapat" %}"><i class="fa-solid fa-xmark"></i></button>
+            </div>
+            <div class="kp-gd-modal-body" id="gdModalBody">
+                <div class="rc-party" id="rcParty" hidden><input type="search" id="rcPartySearch" autocomplete="off"><ul id="rcPartyList" hidden></ul></div>
+                <div id="gdTools"></div>
+                <div id="gdContent" aria-live="polite"></div>
+            </div>
+            <div class="kp-gd-modal-foot">
+                <a class="kp-gd-mbtn" id="gdModalPdf" target="_blank" rel="noopener"><i class="fa-solid fa-file-pdf"></i> {% trans "PDF Al" %}</a>
+                <button type="button" class="kp-gd-mbtn" id="gdModalPrint"><i class="fa-solid fa-print"></i> {% trans "Yazdır" %}</button>
+                <a class="kp-gd-mbtn" id="gdModalExcel"><i class="fa-solid fa-file-excel"></i> {% trans "Excel Al" %}</a>
+                <button type="button" class="kp-gd-mbtn primary" id="gdModalCloseBtn" data-close><i class="fa-solid fa-check"></i> {% trans "Kapat" %}</button>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock body %}
+
+{% block footer %}
+<script>
+(function () {
+    const base = "{% url 'reports:center' %}", today = "{{ today|date:'Y-m-d' }}";
+    const el = id => document.getElementById(id), root = el('gdRoot');
+    const all = (query, from) => [...(from || root).querySelectorAll(query)];
+    const start = el('gdStart'), end = el('gdEnd'), branch = el('gdBranch'), overlay = el('gdModalOverlay');
+    const failed = "{% tjs "Rapor açılamadı. Lütfen tekrar deneyin." %}";
+    const make = (tag, className, text) => {
+        const node = document.createElement(tag);
+        if (className) node.className = className;
+        if (text !== undefined) node.textContent = text;
+        return node;
+    };
+    const read = (key, other) => { try { return JSON.parse(localStorage.getItem(key)) || other; } catch (e) { return other; } };
+    const keep = (key, value) => { try { localStorage.setItem(key, JSON.stringify(value)); } catch (e) { /* özel pencere */ } };
+    const day = value => value.split('-').reverse().join('.');
+
+    /* ── Dönem ── */
+    const iso = d => d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
+    function range(name) {
+        const now = new Date(today + 'T12:00:00'), y = now.getFullYear(), m = now.getMonth(), d = now.getDate();
+        const pairs = {today: [now, now], yesterday: [new Date(y, m, d - 1), new Date(y, m, d - 1)],
+            week: [new Date(y, m, d - (now.getDay() + 6) % 7), now], month: [new Date(y, m, 1), now],
+            last_month: [new Date(y, m - 1, 1), new Date(y, m, 0)], year: [new Date(y, 0, 1), now]};
+        return pairs[name].map(iso);
+    }
+    const ordered = (from, to) => from > to ? [to, from] : [from, to];
+    let page = [today, today], local = null;
+
+    /* ── Üst bölüm ── */
+    let alerts = [], summaryTicket = 0;
+    function change(node, info) {
+        if (!node) return;
+        node.replaceChildren();
+        if (info) node.append(make('span', info.up ? 'up' : 'down', (info.up ? '▲ ' : '▼ ') + info.text), ' ' + info.label);
+    }
+    function put(node, text) {
+        if (!node) return;
+        node.classList.remove('gd-skeleton');
+        node.textContent = text;
+    }
+    async function loadSummary() {
+        const mine = ++summaryTicket, query = new URLSearchParams({start: page[0], end: page[1]});
+        if (branch) query.set('store', branch.value);
+        el('gdError').style.display = 'none';
+        if (!el('rcDailyHd')) return;
+        el('rcDailyHd').textContent = page[0] === page[1] ? (page[0] === today ? "{% tjs "Bugün" %}" : day(page[0])) : day(page[0]) + ' – ' + day(page[1]);
+        let data = null, problem = "{% tjs "Rapor verileri yüklenemedi. Lütfen tekrar deneyin." %}";
+        try {
+            const response = await fetch(base + 'overview/?' + query, {headers: {'X-Requested-With': 'XMLHttpRequest'}});
+            const body = await response.json();
+            if (response.ok) data = body; else problem = body.msg || problem;
+        } catch (e) { /* aşağıda bildirilir */ }
+        if (mine !== summaryTicket) return;
+        if (!data) {
+            el('gdError').textContent = problem;
+            el('gdError').style.display = 'block';
+            all('[data-strip], [data-standing], #kpiAlert').forEach(node => put(node, '—'));
+            return;
+        }
+        Object.entries(data.strip).forEach(([key, item]) => {
+            if (key === 'alerts') return;
+            put(root.querySelector(`[data-strip="${key}"]`), item.value);
+            put(root.querySelector(`[data-strip-note="${key}"]`), item.sub || item.unit || '');
+            change(root.querySelector(`[data-strip-sub="${key}"]`), item.change);
+        });
+        alerts = data.strip.alerts || [];
+        put(el('kpiAlert'), alerts.length);
+        Object.entries(data.standing || {}).forEach(([key, item]) => {
+            put(root.querySelector(`[data-standing="${key}"]`), item.value);
+            put(root.querySelector(`[data-standing-sub="${key}"]`), item.sub || '');
+            put(root.querySelector(`[data-standing-sub2="${key}"]`), item.sub2 || '');
+            if (key === 'cash' && el('kpiCashRows')) el('kpiCashRows').replaceChildren(...item.rows.map(([name, value]) => {
+                const row = make('div', 'rc-kpi-r');
+                row.append(make('span', '', name), make('b', '', value));
+                return row;
+            }));
+        });
+    }
+    function applyPage() {
+        if (!start.value || !end.value) return;
+        page = ordered(start.value, end.value);
+        [start.value, end.value] = page;
+        local = null;
+        loadSummary();
+    }
+    el('gdApply').addEventListener('click', applyPage);
+    if (branch) branch.addEventListener('change', loadSummary);
+    all('a[data-page]').forEach(link => link.addEventListener('click', () => {
+        const url = new URL(link.href, location.href);
+        if (branch) url.searchParams.set('store', branch.value);
+        link.href = url;
+        const label = link.querySelector('.rc-row-lbl');
+        if (label) remember({title: label.textContent, url: link.getAttribute('href')});
+    }));
+
+    /* ── Pencereler ── */
+    let opener = null;
+    function show(node) { opener = document.activeElement; node.classList.add('open'); document.body.style.overflow = 'hidden'; node.querySelector('[data-close]').focus(); }
+    function hide(node) {
+        node.classList.remove('open');
+        document.body.style.overflow = '';
+        if (node === overlay) { ticket++; clearTimeout(timer); }
+        if (opener) opener.focus();
+    }
+    all('.kp-gd-modal-overlay').forEach(node => {
+        /* Sayfa kapsayıcısının dışında durur; yoksa üst çubuk pencerenin üstünde kalır. */
+        const holder = make('div', 'kp-gd rc-overlay-host');
+        holder.append(node);
+        document.body.append(holder);
+        node.addEventListener('click', event => { if (event.target === node || event.target.closest('[data-close]')) hide(node); });
+        node.addEventListener('keydown', event => {
+            if (event.key !== 'Tab') return;
+            const stops = [...node.querySelectorAll('a[href], button, input, select, [tabindex="0"]')].filter(n => n.offsetParent);
+            const last = stops[stops.length - 1];
+            if (event.shiftKey && document.activeElement === stops[0]) { event.preventDefault(); last.focus(); }
+            else if (!event.shiftKey && document.activeElement === last) { event.preventDefault(); stops[0].focus(); }
+        });
+    });
+    document.addEventListener('keydown', event => {
+        if (event.key !== 'Escape') return;
+        document.querySelectorAll('.kp-gd-modal-overlay.open').forEach(hide);
+        recents(false);
+    });
+    if (el('kpiAlertCta')) el('kpiAlertCta').addEventListener('click', () => {
+        el('rcAlerts').replaceChildren(...(alerts.length ? alerts.map(item => {
+            const row = make('div', 'rc-alert warning'), body = make('div', 'rc-alert-b');
+            body.append(make('div', 'rc-alert-t', item.title + ' (' + item.count + ')'), make('div', 'rc-alert-m', item.text));
+            if (item.items.length) body.append(make('div', 'rc-alert-m', item.items.join(', ') + (item.count > item.items.length ? ' …' : '')));
+            row.append(make('i', 'fa-solid fa-triangle-exclamation'), body);
+            return row;
+        }) : [make('div', 'rc-empty', "{% tjs "Kontrol gerektiren kayıt yok." %}")]));
+        show(el('rcAlertOverlay'));
+    });
+
+    /* ── WhatsApp raporu ── */
+    if (el('waOpen')) {
+        const form = el('waForm'), address = "{% url 'reports:whatsapp' %}", at = '?store={{ whatsapp_store }}';
+        const state = (text, good) => {
+            el('waState').hidden = !text;
+            el('waState').textContent = text || '';
+            el('waState').classList.toggle('is-good', !!good);
+        };
+        const busy = on => { el('waSave').disabled = el('waTest').disabled = on; };
+        async function talk(url, body) {
+            busy(true);
+            try {
+                const response = await fetch(url, {method: body ? 'POST' : 'GET', body, headers: {'X-Requested-With': 'XMLHttpRequest'}});
+                return await response.json();
+            } catch (e) {
+                return {result: false, msg: "{% tjs "Bağlantı kurulamadı. Lütfen tekrar deneyin." %}"};
+            } finally { busy(false); }
+        }
+        const last = saved => saved && saved.error ? state(saved.error)
+            : state(saved && saved.sent_at ? "{% tjs "Son gönderim" %}: " + saved.sent_at : '', true);
+        el('waOpen').addEventListener('click', async () => {
+            show(el('waOverlay'));
+            state('');
+            el('waPreview').hidden = true;
+            const data = await talk(address + at);
+            if (!data.types) { state(data.msg); return; }
+            el('waReport').replaceChildren(...data.types.map(item => new Option(item.title, item.key)));
+            const saved = data.schedule;
+            if (saved) {
+                ['report', 'send_at', 'phone', 'recipient'].forEach(name => { form.elements[name].value = saved[name]; });
+                ['with_summary', 'is_active'].forEach(name => { form.elements[name].checked = saved[name]; });
+            }
+            last(saved);
+        });
+        form.addEventListener('submit', async event => {
+            event.preventDefault();
+            const data = await talk(address + at, new FormData(form));
+            state(data.msg, data.result);
+        });
+        el('waTest').addEventListener('click', async () => {
+            state("{% tjs "Gönderiliyor…" %}", true);
+            const data = await talk("{% url 'reports:whatsapp_test' %}" + at, new FormData(form));
+            state(data.msg, data.result);
+            el('waPreview').hidden = !data.preview;
+            el('waPreview').textContent = data.preview || '';
+        });
+    }
+
+    /* ── Rapor penceresi ── */
+    let current = null, party = null, ticket = 0, timer = null, chosen = {};
+    function address(output) {
+        const query = new URLSearchParams();
+        if (current.dated) { const period = local || page; query.set('start', period[0]); query.set('end', period[1]); }
+        if (party) query.set('party', party);
+        if (branch) query.set('store', branch.value);
+        Object.entries(chosen).forEach(([key, value]) => { if (value) query.set('f_' + key, value); });
+        return base + 'run/' + current.key + '/' + output + '/?' + query;
+    }
+    function ready(on) {
+        [['gdModalExcel', 'xlsx'], ['gdModalPdf', 'pdf']].forEach(([id, output]) => {
+            el(id).classList.toggle('disabled', !on);
+            if (on) el(id).href = address(output); else el(id).removeAttribute('href');
+        });
+        el('gdModalPrint').classList.toggle('disabled', !on);
+        el('gdModalPrint').disabled = !on;
+    }
+    const message = text => el('gdContent').replaceChildren(make('div', 'kp-gd-modal-loading', text));
+    function paintTools() {
+        const tools = el('gdTools'), period = local || page;
+        tools.querySelectorAll('[data-when]').forEach(node => { node.hidden = (node.dataset.when === 'local') !== !!local; });
+        tools.querySelectorAll('[data-range]').forEach(chip => {
+            const on = range(chip.dataset.range).join() === period.join();
+            chip.classList.toggle('is-active', on);
+            chip.setAttribute('aria-pressed', on);
+        });
+    }
+    async function load() {
+        const mine = ++ticket, body = el('gdModalBody');
+        ready(false);
+        if (el('gdContent').querySelector('table')) body.classList.add('is-busy');
+        else message("{% tjs "Rapor hazırlanıyor…" %}");
+        let text = failed, fragment = null;
+        try {
+            const response = await fetch(address('view'), {headers: {'X-Requested-With': 'XMLHttpRequest'}});
+            const html = (response.headers.get('content-type') || '').includes('text/html');
+            if (response.ok && html && !response.redirected) fragment = new DOMParser().parseFromString(await response.text(), 'text/html');
+            else if (!html) text = (await response.json()).msg || failed;
+        } catch (e) { /* aşağıda bildirilir */ }
+        if (mine !== ticket) return;
+        body.classList.remove('is-busy');
+        const tools = fragment && fragment.querySelector('[data-part="tools"]');
+        if (!tools) { message(text); return; }
+        const opened = !!el('gdTools').querySelector('.kp-gd-controls.is-open');
+        el('gdModalPeriod').textContent = tools.dataset.period;
+        el('gdModal').classList.toggle('kp-gd-modal--inv', tools.dataset.wide === '1');
+        el('gdModal').classList.toggle('kp-gd-modal--profit', tools.dataset.wide !== '1');
+        el('gdTools').replaceChildren(...tools.childNodes);
+        if (opened) el('gdTools').querySelector('.kp-gd-controls').classList.add('is-open');
+        el('gdContent').replaceChildren(...fragment.querySelector('[data-part="content"]').childNodes);
+        paintTools();
+        ready(true);
+    }
+    el('gdTools').addEventListener('click', event => {
+        const button = event.target.closest('button');
+        if (!button) return;
+        const act = button.dataset.act;
+        if (act === 'controls') {
+            button.setAttribute('aria-expanded', button.closest('.kp-gd-controls').classList.toggle('is-open'));
+            return;
+        }
+        if (act === 'apply') {
+            const from = el('gdLocalStart').value, to = el('gdLocalEnd').value;
+            if (!from || !to) return;
+            local = ordered(from, to);
+        } else if (act === 'reset') local = null;
+        else if (act === 'clear') chosen = {};
+        else if (button.dataset.range) local = range(button.dataset.range);
+        if (local && local.join() === page.join()) local = null;
+        load();
+    });
+    el('gdTools').addEventListener('change', event => {
+        const key = event.target.dataset.rowFilter;
+        if (key) { chosen[key] = event.target.value; load(); }
+    });
+    function sortBy(head) {
+        const table = head.closest('table'), index = [...head.parentNode.children].indexOf(head), down = head.dataset.dir === 'up';
+        table.querySelectorAll('th').forEach(th => {
+            delete th.dataset.dir;
+            th.classList.remove('is-sorted');
+            th.querySelector('.kp-gd-sort-ico').className = 'fa-solid fa-sort kp-gd-sort-ico';
+        });
+        head.dataset.dir = down ? 'down' : 'up';
+        head.classList.add('is-sorted');
+        head.querySelector('.kp-gd-sort-ico').className = 'fa-solid ' + (down ? 'fa-sort-down' : 'fa-sort-up') + ' kp-gd-sort-ico';
+        const value = row => row.children[index].dataset.v;
+        const rows = [...table.tBodies[0].rows].sort((a, b) => {
+            const x = value(a), y = value(b);
+            if (x === '' || y === '') return (x === '') - (y === '');
+            const order = isNaN(x) || isNaN(y) ? x.localeCompare(y, document.documentElement.lang) : x - y;
+            return down ? -order : order;
+        });
+        table.tBodies[0].append(...rows);
+    }
+    el('gdContent').addEventListener('click', event => { const head = event.target.closest('.kp-gd-sortable'); if (head) sortBy(head); });
+    el('gdContent').addEventListener('keydown', event => {
+        const head = event.target.closest('.kp-gd-sortable');
+        if (head && (event.key === 'Enter' || event.key === ' ')) { event.preventDefault(); sortBy(head); }
+    });
+
+    async function findParty() {
+        const mine = ++ticket, query = new URLSearchParams({q: el('rcPartySearch').value});
+        if (branch) query.set('store', branch.value);
+        let items = null;
+        try {
+            const response = await fetch(base + 'parties/' + current.picker + '/?' + query);
+            if (response.ok) items = (await response.json()).items;
+        } catch (e) { /* aşağıda bildirilir */ }
+        if (mine !== ticket) return;
+        if (!items) { message(failed); return; }
+        el('rcPartyList').replaceChildren(...items.map(item => {
+            const li = make('li'), button = make('button', '', item.name + (item.phone ? ' · ' + item.phone : ''));
+            button.type = 'button';
+            button.addEventListener('click', () => {
+                party = item.id;
+                el('rcPartySearch').value = item.name;
+                el('rcPartyList').hidden = true;
+                load();
+            });
+            li.append(button);
+            return li;
+        }));
+        el('rcPartyList').hidden = !items.length;
+        message(items.length ? '' : "{% tjs "Kayıt bulunamadı." %}");
+    }
+    el('rcPartySearch').addEventListener('input', () => {
+        party = null;
+        ready(false);
+        el('gdTools').replaceChildren();
+        clearTimeout(timer);
+        timer = setTimeout(findParty, 250);
+    });
+    function openReport(key) {
+        const button = root.querySelector(`[data-key="${CSS.escape(key)}"]`);
+        if (!button) return;
+        const title = button.querySelector('.rc-row-lbl').textContent;
+        current = {key: key, dated: button.dataset.dated === '1', picker: button.dataset.picker};
+        party = null;
+        chosen = {};
+        clearTimeout(timer);
+        remember({title: title, key: key});
+        el('gdModalTitle').textContent = title;
+        el('gdModalPeriod').textContent = '';
+        el('gdTools').replaceChildren();
+        el('gdContent').replaceChildren();
+        el('rcParty').hidden = !current.picker;
+        show(overlay);
+        if (!current.picker) { load(); return; }
+        const label = current.picker === 'supplier' ? "{% tjs "Tedarikçi ara" %}" : "{% tjs "Müşteri ara" %}";
+        el('rcPartySearch').value = '';
+        el('rcPartySearch').placeholder = label;
+        el('rcPartySearch').setAttribute('aria-label', label);
+        ready(false);
+        findParty();
+    }
+    root.addEventListener('click', event => {
+        const button = event.target.closest('[data-key], [data-report]');
+        if (button) openReport(button.dataset.key || button.dataset.report);
+    });
+
+    /* ── Yazdır ── */
+    el('gdModalPrint').addEventListener('click', () => {
+        const old = el('gdPrintArea');
+        if (old) old.remove();
+        const area = make('div'), head = make('div', 'gdp-head'), content = el('gdContent').cloneNode(true);
+        area.id = 'gdPrintArea';
+        content.removeAttribute('id');
+        const parts = el('gdModalPeriod').textContent.split(' · ');
+        head.append(make('div', 'gdp-store', parts[0]), make('div', 'gdp-title', el('gdModalTitle').textContent),
+            make('div', 'gdp-period', parts.slice(1).join(' · ')));
+        area.append(head, content, make('div', 'gdp-foot', 'KuyumPlus · ' + new Date().toLocaleString('de-DE', {dateStyle: 'short', timeStyle: 'short'})));
+        area.classList.toggle('is-wide', [...area.querySelectorAll('thead tr')].some(row => row.children.length > 8));
+        document.body.append(area);
+        document.body.classList.add('gd-printing');
+        window.addEventListener('afterprint', () => { document.body.classList.remove('gd-printing'); area.remove(); }, {once: true});
+        window.print();
+    });
+
+    /* ── Arama, favoriler, son kullanılanlar, görünüm ── */
+    const plain = text => text.toLocaleLowerCase('tr').normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/ı/g, 'i');
+    const cats = all('.rc-cat'), search = el('rcSearch'), onlyFavorites = el('rcFavFilter');
+    let favorites = read('kp_rc_favorites', []), only = null;
+    function filter() {
+        const words = plain(search.value).split(/\s+/).filter(Boolean), starred = onlyFavorites.classList.contains('is-on');
+        let shown = 0;
+        cats.forEach(cat => {
+            const rows = all('.rc-row', cat), hit = text => words.every(word => plain(text).includes(word));
+            const some = rows.some(row => hit(row.dataset.name)), whole = !some && hit(cat.dataset.name);
+            rows.forEach(row => { row.hidden = !(whole || hit(row.dataset.name)); });
+            cat.hidden = !(some || whole) || (starred && !favorites.includes(cat.dataset.cat)) || (!!only && only !== cat.dataset.cat);
+            if (!cat.hidden) shown++;
+        });
+        el('rcNone').hidden = shown > 0;
+    }
+    function toggle(row, on) {
+        row.classList.toggle('is-open', on);
+        row.querySelector('[data-toggle-group]').setAttribute('aria-expanded', on);
+    }
+    function focusCategory(key) {
+        only = key;
+        cats.forEach(cat => {
+            const on = !!key && cat.dataset.cat === key;
+            cat.classList.toggle('is-only', on);
+            all('.rc-row', cat).forEach(row => { if (row.querySelector('.rc-sub')) toggle(row, on); });
+        });
+        el('rcBackAll').hidden = !key;
+        filter();
+    }
+    all('[data-toggle-group]').forEach(button => button.addEventListener('click', () => {
+        const row = button.closest('.rc-row');
+        toggle(row, !row.classList.contains('is-open'));
+    }));
+    all('[data-open-cat]').forEach(button => button.addEventListener('click', () => focusCategory(only ? null : button.dataset.openCat)));
+    el('rcBackAll').addEventListener('click', () => focusCategory(null));
+    search.addEventListener('input', () => { if (only) focusCategory(null); else filter(); });
+    onlyFavorites.addEventListener('click', () => {
+        onlyFavorites.setAttribute('aria-pressed', onlyFavorites.classList.toggle('is-on'));
+        if (only) focusCategory(null); else filter();
+    });
+    function paintFavorites() {
+        all('[data-fav]').forEach(star => {
+            const on = favorites.includes(star.dataset.fav);
+            star.classList.toggle('is-fav', on);
+            star.setAttribute('aria-pressed', on);
+        });
+    }
+    all('[data-fav]').forEach(star => star.addEventListener('click', () => {
+        const key = star.dataset.fav;
+        favorites = favorites.includes(key) ? favorites.filter(k => k !== key) : favorites.concat(key);
+        keep('kp_rc_favorites', favorites);
+        paintFavorites();
+        filter();
+    }));
+    function remember(item) {
+        keep('kp_rc_recents', [Object.assign(item, {at: Date.now()})].concat(
+            read('kp_rc_recents', []).filter(old => old.title !== item.title)).slice(0, 6));
+        paintRecents();
+    }
+    function paintRecents() {
+        const items = read('kp_rc_recents', []).filter(item => item.url || root.querySelector(`[data-key="${CSS.escape(item.key || '')}"]`));
+        el('rcRecents').replaceChildren(...(items.length ? items.map(item => {
+            const row = make(item.url ? 'a' : 'button', 'rc-recent'), body = make('span');
+            if (item.url) row.href = new URL(item.url, location.href).pathname; else { row.type = 'button'; row.addEventListener('click', () => { recents(false); openReport(item.key); }); }
+            body.append(make('div', 'rc-recent-t', item.title), make('div', 'rc-recent-d', new Date(item.at).toLocaleString('de-DE', {dateStyle: 'short', timeStyle: 'short'})));
+            row.append(make('i', 'fa-solid fa-file-lines'), body);
+            return row;
+        }) : [make('div', 'rc-empty', "{% tjs "Henüz rapor açılmadı." %}")]));
+    }
+    function recents(on) {
+        el('rcRecentDd').classList.toggle('is-open', on);
+        el('rcRecentBtn').setAttribute('aria-expanded', on);
+    }
+    el('rcRecentBtn').addEventListener('click', () => recents(!el('rcRecentDd').classList.contains('is-open')));
+    document.addEventListener('click', event => { if (!event.target.closest('.rc-dd-wrap')) recents(false); });
+    function view(list) {
+        el('rcCats').classList.toggle('is-list', list);
+        el('rcViewList').classList.toggle('is-on', list);
+        el('rcViewGrid').classList.toggle('is-on', !list);
+        keep('kp_rc_view', list ? 'list' : 'grid');
+    }
+    el('rcViewGrid').addEventListener('click', () => view(false));
+    el('rcViewList').addEventListener('click', () => view(true));
+
+    view(read('kp_rc_view', 'grid') === 'list');
+    paintFavorites();
+    paintRecents();
+    loadSummary();
+    /* Bağlantıyla doğrudan rapor: /reports/#bank_balance */
+    if (location.hash.length > 1) openReport(location.hash.slice(1));
+})();
+</script>
+{% endblock footer %}

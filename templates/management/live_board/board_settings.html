@@ -1,7 +1,7 @@
 {% load i18n kp_i18n %}
 {% load static %}
 <!DOCTYPE html>
-<html lang="tr">
+{% get_current_language as LANGUAGE_CODE %}<html lang="{{ LANGUAGE_CODE }}">
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
@@ -417,6 +417,14 @@
             .text-input { font-size: 16px; }
         }
 
+        .bi-list { max-height: 460px; overflow-y: auto; }
+        .bi-row { display: flex; align-items: center; gap: .8rem; padding: .45rem .3rem; border-bottom: 1px solid var(--border-soft); font-size: .75rem; color: var(--text-secondary); }
+        .bi-name { flex: 1 1 auto; min-width: 8rem; font-size: .82rem; font-weight: 600; color: var(--text-primary); }
+        .bi-name small { font-weight: 500; color: var(--text-muted); margin-left: .35rem; }
+        .bi-row .text-input { width: 5.5rem; display: inline-block; text-align: right; }
+        .bi-move button { background: none; border: 0; color: var(--text-secondary); cursor: pointer; padding: .3rem; }
+        @media (max-width: 780px) { .bi-row { flex-wrap: wrap; } }
+
         .id-toggles { margin-top: 0.8rem; padding-top: 0.8rem; border-top: 1px solid var(--border-soft); }
     </style>
 </head>
@@ -455,13 +463,6 @@
         </span>
     </div>
     <div class="quick-card">
-        <span class="quick-ico chamber"><i class="fa-solid fa-building-columns"></i></span>
-        <span class="quick-body">
-            <span class="quick-label">{% trans "Fiyat Referans Derneği" %}</span>
-            <span class="quick-value">{% if chamber_name %}{{ chamber_name }}{% else %}{% trans "Tanımlı Değil" %}{% endif %}</span>
-        </span>
-    </div>
-    <div class="quick-card">
         <span class="quick-ico store"><i class="fa-solid fa-shop"></i></span>
         <span class="quick-body">
             <span class="quick-label">{% trans "Mağaza" %}</span>
@@ -476,6 +477,47 @@
 </div>
 
 <div class="main-grid">
+            <section class="card">
+                <div class="card-head"><div class="card-head-left"><span class="card-ico"><i class="fa-solid fa-table-columns"></i></span><span class="card-title">{% trans "Mağaza fiyatları" %}</span></div></div>
+                <div class="card-body">
+                    <label class="toggle-row"><span class="toggle-text"><span class="toggle-label">{% trans "Altın" %}</span><span class="toggle-desc">{% trans "Gramla satılan ürünlerin alış ve satış fiyatı" %}</span></span>
+                        <span class="sw"><input type="checkbox" id="bGold" {% if lb_settings.show_gold %}checked{% endif %}><span class="sw-slider"></span></span></label>
+                    <label class="toggle-row"><span class="toggle-text"><span class="toggle-label">{% trans "Sarrafiye" %}</span><span class="toggle-desc">{% trans "Adetle satılan ürünlerin alış ve satış fiyatı" %}</span></span>
+                        <span class="sw"><input type="checkbox" id="bCoins" {% if lb_settings.show_coins %}checked{% endif %}><span class="sw-slider"></span></span></label>
+                    <label class="toggle-row"><span class="toggle-text"><span class="toggle-label">{% trans "Döviz" %}</span><span class="toggle-desc">{% trans "Mağazanın döviz kurları" %}</span></span>
+                        <span class="sw"><input type="checkbox" id="bFx" {% if lb_settings.show_fx %}checked{% endif %}><span class="sw-slider"></span></span></label>
+                    <div class="field"><label class="field-label" for="bTheme">{% trans "Tema" %}</label><select class="text-input" id="bTheme">{% for code, label in lb_settings.Theme.choices %}<option value="{{ code }}" {% if lb_settings.theme == code %}selected{% endif %}>{{ label }}</option>{% endfor %}</select></div>
+                    <div class="field"><label class="field-label" for="bOrientation">{% trans "Ekran yönü" %}</label><select class="text-input" id="bOrientation">{% for code, label in lb_settings.Orientation.choices %}<option value="{{ code }}" {% if lb_settings.orientation == code %}selected{% endif %}>{{ label }}</option>{% endfor %}</select></div>
+                    <label class="toggle-row"><span class="toggle-text"><span class="toggle-label">{% trans "Kuyum Plus yazısını göster" %}</span><span class="toggle-desc">{% trans "Ekranın altında küçük yazı" %}</span></span>
+                        <span class="sw"><input type="checkbox" id="bBrand" {% if lb_settings.show_brand %}checked{% endif %}><span class="sw-slider"></span></span></label>
+                </div>
+            </section>
+            <section class="card">
+                <div class="card-head"><div class="card-head-left"><span class="card-ico"><i class="fa-solid fa-link"></i></span><span class="card-title">{% trans "Herkese açık bağlantı" %}</span></div></div>
+                <div class="card-body">
+                    <label class="toggle-row"><span class="toggle-text"><span class="toggle-label">{% trans "Bağlantı açık" %}</span><span class="toggle-desc">{% trans "Bağlantıyı bilen herkes ekranı giriş yapmadan görür. Kapatınca eski bağlantı bir daha çalışmaz." %}</span></span>
+                        <span class="sw"><input type="checkbox" id="bPublic" {% if public_link %}checked{% endif %}><span class="sw-slider"></span></span></label>
+                    <div class="field" id="bLinkBox" {% if not public_link %}hidden{% endif %}>
+                        <input type="text" class="text-input" id="bLink" value="{{ public_link }}" readonly aria-label="{% trans "Herkese açık bağlantı" %}">
+                        <div style="display:flex;gap:.5rem;margin-top:.5rem"><button type="button" class="logo-pick" id="bCopy">{% trans "Kopyala" %}</button><button type="button" class="logo-pick" id="bNew">{% trans "Yeni bağlantı üret" %}</button></div>
+                    </div>
+                </div>
+            </section>
+            <section class="card" style="grid-column: 1 / -1">
+                <div class="card-head"><div class="card-head-left"><span class="card-ico"><i class="fa-solid fa-arrow-down-short-wide"></i></span><span class="card-title">{% trans "Ürünler" %}</span></div><span class="card-sub">{% trans "Sıra, görünürlük ve ekranda gösterilen fiyat farkı" %}</span></div>
+                <div class="card-body">
+                    <div class="helper-text" style="margin:0 0 .7rem"><i class="fa-solid fa-circle-info"></i> {% trans "Fark yalnız bu ekrandaki fiyata eklenir. Satış fiyatlarınız değişmez." %}</div>
+                    <div class="bi-list" id="bItems">{% for item in items %}
+                        <div class="bi-row" data-id="{{ item.id }}">
+                            <span class="bi-move"><button type="button" data-move="-1" aria-label="{% trans "Yukarı taşı" %}"><i class="fa-solid fa-chevron-up"></i></button><button type="button" data-move="1" aria-label="{% trans "Aşağı taşı" %}"><i class="fa-solid fa-chevron-down"></i></button></span>
+                            <span class="bi-name">{{ item.name }} <small>{% if item.section == 'gold' %}{{ section_names.gold }}{% elif item.section == 'coin' %}{{ section_names.coin }}{% else %}{{ section_names.fx }}{% endif %}</small></span>
+                            <label>{% trans "Alış farkı" %} <input type="text" inputmode="decimal" class="text-input" data-buy value="{% if item.add_buy %}{{ item.add_buy|floatformat:"-4" }}{% endif %}" placeholder="0"></label>
+                            <label>{% trans "Satış farkı" %} <input type="text" inputmode="decimal" class="text-input" data-sale value="{% if item.add_sale %}{{ item.add_sale|floatformat:"-4" }}{% endif %}" placeholder="0"></label>
+                            <label class="sw" title="{% trans "Ekranda göster" %}"><input type="checkbox" data-show aria-label="{% trans "Ekranda göster" %}" {% if not item.hidden %}checked{% endif %}><span class="sw-slider"></span></label>
+                        </div>{% empty %}<div class="toggle-desc">{% trans "Fiyatı olan ürün yok." %}</div>{% endfor %}
+                    </div>
+                </div>
+            </section>
             <section class="card">
                 <div class="card-head">
                     <div class="card-head-left">
@@ -628,7 +670,52 @@
         /* =============================================
            AYARLARI KAYDET
            ============================================= */
+        /* Bölümler, sıra, fark ve bağlantı. Önce bunlar, sonra görünüm ayarları kaydedilir. */
+        var linkAction = '';
+        document.getElementById('bNew').onclick = function () { linkAction = 'new'; saveSettings(); };
+        document.getElementById('bCopy').onclick = function () {
+            var link = document.getElementById('bLink');
+            link.select();
+            (navigator.clipboard ? navigator.clipboard.writeText(link.value) : Promise.resolve(document.execCommand('copy')))
+                .then(function () { showAlert('success', '{% tjs "Bağlantı kopyalandı." %}'); });
+        };
+        document.getElementById('bItems').addEventListener('click', function (event) {
+            var button = event.target.closest('[data-move]');
+            if (!button) return;
+            var row = button.closest('.bi-row');
+            if (button.dataset.move === '-1' && row.previousElementSibling) row.previousElementSibling.before(row);
+            else if (button.dataset.move === '1' && row.nextElementSibling) row.nextElementSibling.after(row);
+            button.focus();
+        });
         function saveSettings() {
+            var on = function (id) { return document.getElementById(id).checked; };
+            var button = document.getElementById('btnSave');
+            button.disabled = true;
+            hideAlert();
+            fetch("{% url 'live_board:save_board' %}", {
+                method: 'POST', headers: {'X-CSRFToken': '{{ csrf_token }}', 'Content-Type': 'application/json'},
+                body: JSON.stringify({
+                    show_gold: on('bGold'), show_coins: on('bCoins'), show_fx: on('bFx'), show_brand: on('bBrand'),
+                    theme: document.getElementById('bTheme').value, orientation: document.getElementById('bOrientation').value,
+                    public: on('bPublic') ? linkAction || 'on' : 'off',
+                    items: Array.from(document.querySelectorAll('#bItems .bi-row')).map(function (row) {
+                        return {id: row.dataset.id, hidden: !row.querySelector('[data-show]').checked,
+                                buy: row.querySelector('[data-buy]').value, sale: row.querySelector('[data-sale]').value};
+                    })
+                })
+            }).then(function (res) { return res.json(); }).then(function (data) {
+                if (data.status !== 'success') throw new Error(data.message);
+                linkAction = '';
+                document.getElementById('bLink').value = data.public;
+                document.getElementById('bLinkBox').hidden = !data.public;
+                saveLook();
+            }).catch(function (problem) {
+                showAlert('error', problem.message);
+                button.disabled = false;
+            });
+        }
+
+        function saveLook() {
             var btn = document.getElementById('btnSave');
             btn.disabled = true;
             hideAlert();

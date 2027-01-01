@@ -1,5 +1,6 @@
 from django.urls import path
 
+from apps.dashboard.notices import notice_list
 from apps.dashboard.views import *
 from apps.roles.decorators import MENU_BANK, MENU_CASH, MENU_DASHBOARD, MENU_PRODUCTS, menu_required
 
@@ -11,6 +12,7 @@ app_name = 'dashboard'
 
 urlpatterns = [
     path('index', index_view, name='index'),
+    path('notices/', notice_list, name='notices'),
     path('data/', dashboard(dashboard_data), name='dashboard_data'),
     path('summary_data/', dashboard(get_summary_data), name='summary_data'),
     path('assets-summary/', get_assets_summary, name='assets_summary'),

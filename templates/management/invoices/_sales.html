@@ -1,0 +1,5 @@
+{% load i18n invoice_format %}{% for sale in sales %}
+<div class="sf-sale"><div class="sf-sale-main"><b>{{ sale.process_no }}</b><span>{% firstof sale.supplier__company_name sale.customer__first_name "—" %}{% if not sale.supplier__company_name %} {{ sale.customer__last_name|default:"" }}{% endif %} · {{ sale.last|date:"d.m.Y H:i" }}</span></div>
+    <span class="sf-sale-sum">{{ sale.total|eur }}</span>
+    <form method="post" action="{% url 'invoices:from-sale' %}">{% csrf_token %}<input type="hidden" name="process_no" value="{{ sale.process_no }}"><button class="sf-tpl-chip">{% trans "Fatura Hazırla" %}</button></form></div>
+{% empty %}<div class="sf-tpl-empty"><i class="fa-solid fa-circle-check"></i>{% trans "Faturası kesilmemiş satış yok." %}</div>{% endfor %}

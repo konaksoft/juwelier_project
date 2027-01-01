@@ -6,13 +6,14 @@ from datetime import timedelta
 from django.contrib.auth.decorators import login_required
 from django.db import transaction
 from django.db.models import Q
-from django.db.models import Sum, DecimalField, Value, Avg
+from django.db.models import F, Sum, DecimalField, Value, Avg
 from django.db.models.aggregates import Max
 from django.db.models.functions import Coalesce
 from django.http import Http404, HttpResponse
 from django.http import JsonResponse
-from django.shortcuts import get_object_or_404
-from django.shortcuts import render
+from django.contrib import messages
+from django.shortcuts import get_object_or_404, redirect, render
+from django.urls import reverse
 from django.views.decorators.http import require_POST
 from django.template.loader import render_to_string
 from django.utils import timezone
@@ -23,10 +24,13 @@ from apps.helpers.spreadsheets import plain_cells
 from apps.helpers.errors import error_text
 from apps.activity_logs.views import write_log
 from apps.gold_purchases.models import GoldPurchases
+from apps.process import wholesale_engine
 from apps.process.models import Process
-from apps.roles.decorators import role_required
+from apps.process.wholesale_receipt import WholesaleReceipt
+from apps.roles.decorators import MENU_WHOLESALE, has_menu, menu_required, role_required
 from apps.suppliers.models import Suppliers, SupplierLedger
 from apps.suppliers.services import SupplierDeleteService, SupplierDeleteBlocked
+from apps.settings.currency import get_store_primary_currency
 from apps.settings.language import in_store_language, store_language
 
 
@@ -257,6 +261,7 @@ def suppliers_detail(request, record_id):
     ctx = {
         'title': f'{s.company_name} - Detay',
         'record': s,
+        'can_wholesale': has_menu(request.user, MENU_WHOLESALE),
         # Bakiye
         'receivable_hs': bal['receivable'],
         'payable_hs': bal['payable'],
@@ -321,17 +326,22 @@ def get_supplier_process_history(request):
 
     if tx_type:
         if tx_type == 'ENTRY':
-            qs = qs.filter(transaction_type__in=['PURCHASE', 'STOCK_IN', 'ORDER_IN'])
+            qs = qs.filter(Q(transaction_type__in=['PURCHASE', 'STOCK_IN', 'ORDER_IN'], is_cash_out__isnull=True)
+                           | Q(is_cash_out=False))
         elif tx_type == 'EXIT':
-            qs = qs.filter(transaction_type__in=['RETURN', 'PAYMENT', 'SALE'])
+            qs = qs.filter(Q(transaction_type__in=['RETURN', 'PAYMENT', 'SALE', 'SUPPLIER_RETURN'],
+                             is_cash_out__isnull=True) | Q(is_cash_out=True))
 
     if currency:
         if currency == 'HS':
-            qs = qs.filter(Q(product__currency='HS') | Q(price_hs__gt=0))
-        elif currency == 'TRY':
-            qs = qs.filter(Q(product__currency='TRY') | Q(amount__gt=0))
+            qs = qs.filter(Q(ledger_currency='HS') | Q(ledger_currency__isnull=True, price_hs__gt=0)
+                           | Q(ledger_currency__isnull=True, product__currency='HS'))
         else:
-            qs = qs.filter(product__currency=currency)
+            wanted = Q(ledger_currency=currency) | Q(ledger_currency__isnull=True) & (
+                Q(payment_currency=currency) | Q(product__currency=currency))
+            if currency == get_store_primary_currency(supplier.store):
+                wanted |= Q(ledger_currency__isnull=True, bank_account__isnull=True, amount__gt=0)
+            qs = qs.filter(wanted)
 
     # FAZ 11 / UX-04: Tarih aralığı (YYYY-MM-DD formatı bekleniyor)
     if date_from:
@@ -380,8 +390,15 @@ def get_supplier_process_history(request):
     total = qs.count()
     qs = qs.order_by(f'{order_dir}{order_col}')[start:start + length]
 
+    base = get_store_primary_currency(supplier.store)
     data = []
     for p in qs:
+        # Cariye işlenen birim: has, ana para ya da döviz
+        hs_value, money, money_unit = p.price_hs or 0, p.amount or 0, base
+        if p.bank_account_id is not None or p.ledger_currency:
+            unit, value = wholesale_engine.line_effect(p)
+            hs_value, money, money_unit = (value, 0, base) if unit == 'HS' else (0, value, unit)
+
         # Ürün Adı veya İşlem Tipi
         p_name = p.product.name if p.product else p.get_transaction_type_display()
 
@@ -403,10 +420,10 @@ def get_supplier_process_history(request):
         divider = float(qty) if qty > 0 else 1.0
 
         # Eğer HS tutarı varsa öncelik HS
-        if p.price_hs and p.price_hs > 0:
-            unit_p = float(p.price_hs) / divider
-        elif p.amount and p.amount > 0:
-            unit_p = float(p.amount) / divider
+        if hs_value > 0:
+            unit_p = float(hs_value) / divider
+        elif money > 0:
+            unit_p = float(money) / divider
 
         # ════════════════════════════════════════════════════════════════
         # FAZ 11 / CAT-01 — FİŞ KALEMİ TİPİ ETİKETİ (2026-04-24)
@@ -460,11 +477,13 @@ def get_supplier_process_history(request):
             'date': timezone.localtime(p.date).strftime('%d.%m.%Y %H:%M'),
             'process_no': p.process_no,
             'transaction_type': p.transaction_type,
+            'direction': 'EXIT' if wholesale_engine.is_out(p) else 'ENTRY',
             'product__name': p_name,
             'quantity': float(qty),
             'unit_str': unit_str,
-            'amount_paid_hs': float(p.price_hs or 0),
-            'amount_paid_tl': float(p.amount or 0),
+            'amount_paid_hs': float(hs_value),
+            'amount_paid_tl': float(money),
+            'amount_unit': money_unit,
             'unit_price_calc': float(unit_p),
             # FAZ 11 / CAT-01
             'line_item_type': line_item_type,
@@ -481,11 +500,22 @@ def get_supplier_process_history(request):
 
 # --- DİĞER STANDART VIEWLAR ---
 
+HS_FIELD = DecimalField(max_digits=14, decimal_places=3)
+
+
+def _supplier_cities(store_id):
+    """Mağazanın tedarikçisi olan şehirler."""
+    city = Suppliers._meta.get_field('city').related_model
+    return city.objects.filter(pk__in=Suppliers.objects.filter(
+        store_id=store_id, is_deleted=False, city__isnull=False).values('city')).order_by('name')
+
+
 @login_required(login_url='login')
 @role_required('SUPPLIERS_SUPPLIERS_VIEW')
 def suppliers_view(request):
     write_log(request, 'Tedarikçiler', 'Tedarikçiler Görüntülendi.')
-    return render(request, 'management/suppliers/index.html', {'title': 'Tedarikçiler'})
+    return render(request, 'management/suppliers/index.html', {
+        'title': 'Tedarikçiler', 'supplier_cities': _supplier_cities(request.user.store_id)})
 
 
 @login_required(login_url='login')
@@ -527,6 +557,29 @@ def add_supplier(request):
         write_log(request, 'Tedarikçiler', f'Tedarikçi Firma Eklendi. ID={rec.id}'.upper())
 
     return JsonResponse({'result': True, 'supplier_id': rec.id})
+
+
+@login_required(login_url='login')
+@role_required('SUPPLIERS_SUPPLIERS_DETAIL')
+@require_POST
+def save_note(request, record_id):
+    supplier = get_object_or_404(Suppliers, id=record_id, store=request.user.store, is_deleted=False)
+    supplier.note = (request.POST.get('note') or '').strip()[:2000]
+    supplier.save(update_fields=['note'])
+    return JsonResponse({'result': True, 'note': supplier.note})
+
+
+@login_required(login_url='login')
+@menu_required(MENU_WHOLESALE)
+def last_slip(request, record_id):
+    """Tedarikçinin son tamamlanmış fişi, 80 mm yazıcı düzeninde."""
+    supplier = get_object_or_404(Suppliers, id=record_id, store=request.user.store)
+    receipt = WholesaleReceipt.objects.filter(store=request.user.store, supplier=supplier, status__in=(
+        WholesaleReceipt.Status.COMPLETED, WholesaleReceipt.Status.PARTIAL)).order_by('-created_at').first()
+    if receipt is None:
+        messages.info(request, _('Bu tedarikçiye ait tamamlanmış fiş yok.'))
+        return redirect('suppliers:detail', supplier.pk)
+    return redirect(f"{reverse('process:ws-print', args=[receipt.pk])}?w=80")
 
 
 @login_required(login_url='login')
@@ -620,8 +673,10 @@ def get_all(request):
     order_col_idx = request.GET.get('order[0][column]')
     order_col_name = request.GET.get(f'columns[{order_col_idx}][data]')
 
-    valid_columns = ['company_name', 'phone', 'email', 'city__name', 'district__name']
+    valid_columns = ['company_name', 'phone', 'email', 'city__name', 'district__name', 'is_active']
     order_col = order_col_name if order_col_name in valid_columns else 'company_name'
+    if order_col_name == 'payable_hs':
+        order_col = 'net_hs'
     order_dir = '-' if request.GET.get('order[0][dir]') == 'desc' else ''
 
     store = request.user.store_id
@@ -642,11 +697,18 @@ def get_all(request):
 
     qs = (Suppliers.objects
           .filter(is_deleted=False, store_id=store)
-          .annotate(payable_hs=agg_pay, receivable_hs=agg_rec, last_activity=last_act))
+          .annotate(payable_hs=agg_pay, receivable_hs=agg_rec, last_activity=last_act)
+          .annotate(net_hs=Coalesce(F('receivable_hs'), Decimal('0'), output_field=HS_FIELD)
+                    - Coalesce(F('payable_hs'), Decimal('0'), output_field=HS_FIELD)))
+    everything = Suppliers.objects.filter(is_deleted=False, store_id=store).count()
 
     if search:
         qs = qs.filter(
             Q(company_name__icontains=search) |
+            Q(person_name__icontains=search) |
+            Q(person_surname__icontains=search) |
+            Q(tax_number__icontains=search) |
+            Q(city__name__icontains=search) |
             Q(phone__icontains=search) |
             Q(email__icontains=search)
         )
@@ -655,9 +717,23 @@ def get_all(request):
     if is_active_filter:
         qs = qs.filter(is_active=(is_active_filter == 'true' or is_active_filter == 'True'))
 
+    account_type = request.GET.get('account_type')
+    if account_type == Suppliers.AccountType.CANTACI:
+        qs = qs.filter(account_type=account_type)
+    elif account_type:
+        qs = qs.exclude(account_type=Suppliers.AccountType.CANTACI)
+
+    city = request.GET.get('city', '')
+    if city:
+        qs = qs.filter(city__in=[c for c in _supplier_cities(store) if str(c.pk) == city])
+
+    balance = {'debt': Q(net_hs__lt=0), 'credit': Q(net_hs__gt=0), 'zero': Q(net_hs=0)}.get(request.GET.get('balance'))
+    if balance:
+        qs = qs.filter(balance)
+
     total = qs.count()
 
-    data = (qs.order_by(f'{order_dir}{order_col}')
+    data = (qs.order_by(f'{order_dir}{order_col}', 'pk')
             [start: None if length == -1 else start + length]
             .values('id', 'company_name', 'person_name', 'person_surname',
                     'email', 'phone', 'company_address', 'is_active',
@@ -667,7 +743,7 @@ def get_all(request):
                     'account_type'))
 
     return JsonResponse({'draw': draw, 'recordsFiltered': total,
-                         'recordsTotal': total, 'data': list(data)})
+                         'recordsTotal': everything, 'data': list(data)})
 
 
 @login_required(login_url='login')
@@ -741,8 +817,8 @@ def get_balances_all(request):
         return JsonResponse({'data': []})
     s = get_object_or_404(Suppliers, id=sid, is_active=True, is_deleted=False, store=request.user.store)
 
-    all_cur = ('HS', 'TRY', 'USD', 'EUR', 'CAD', 'QAR')
     summary = s.balance_summary()
+    all_cur = list(dict.fromkeys(['HS', get_store_primary_currency(s.store), 'USD', 'EUR', 'GBP', 'CHF', 'TRY', *summary]))
     rows = [{'currency': c,
              'receivable': float(summary.get(c, {}).get('receivable', 0)),
              'payable': float(summary.get(c, {}).get('payable', 0)),
@@ -960,7 +1036,7 @@ def supplier_fis_data(request):
         # Klasik tedarikçi: Process tablosu
         tx_labels = {
             'PURCHASE': 'Alış', 'STOCK_IN': 'Stok Girişi', 'ORDER_IN': 'Sipariş',
-            'SALE': 'Satış', 'RETURN': 'İade', 'PAYMENT': 'Ödeme',
+            'SALE': 'Satış', 'RETURN': 'İade', 'PAYMENT': 'Ödeme', 'SUPPLIER_RETURN': 'Tedarikçiye İade',
         }
         qs = (Process.objects
               .filter(supplier=s, is_deleted=False)
@@ -980,17 +1056,21 @@ def supplier_fis_data(request):
                 miktar = f'{p.piece} Ad'
 
             tutar_parts = []
-            if p.price_hs and p.price_hs > 0:
-                tutar_parts.append(f'{p.price_hs:.3f} HS')
-            if p.amount and p.amount > 0:
-                tutar_parts.append(f'{p.amount:.2f} TL')
+            if p.bank_account_id is not None or p.ledger_currency:
+                unit, value = wholesale_engine.line_effect(p)
+                tutar_parts.append(f'{value:.3f} HS' if unit == 'HS' else f'{value:.2f} {unit}')
+            else:
+                if p.price_hs and p.price_hs > 0:
+                    tutar_parts.append(f'{p.price_hs:.3f} HS')
+                if p.amount and p.amount > 0:
+                    tutar_parts.append(f'{p.amount:.2f} {get_store_primary_currency(s.store)}')
 
             movements.append({
                 'tarih': timezone.localtime(p.date).strftime('%d.%m.%Y %H:%M') if p.date else '-',
                 'tip': tip,
                 'miktar': miktar,
                 'tutar': ' / '.join(tutar_parts) if tutar_parts else '-',
-                'yon': 'ENTRY' if p.transaction_type in ('PURCHASE', 'STOCK_IN', 'ORDER_IN') else 'EXIT',
+                'yon': 'EXIT' if wholesale_engine.is_out(p) else 'ENTRY',
             })
 
     # ── 3. FİŞ META ──
@@ -1036,27 +1116,9 @@ def supplier_fis_data(request):
         totals_map = {}  # {currency: {'entry': 0, 'exit': 0}}
 
         for p in pending_qs:
-            # Yön: complete_process_wholesale ile aynı mantık
-            is_entry = p.transaction_type in ('PURCHASE', 'STOCK_IN', 'RETURN', 'ORDER_IN')
-
-            # Kasa kalemi (ürün yok, banka var) → payment_currency
-            if p.bank_account_id is not None:
-                cur = (p.payment_currency or 'TRY').upper()
-                amt = float(p.amount or 0)
-            elif p.product:
-                # Ürün kalemi: book_supplier_product_tx mantığı
-                prod_cur = (p.product.currency or '').upper()
-                if prod_cur == 'TRY':
-                    cur = 'TRY'
-                    amt = float(p.amount or 0)
-                elif prod_cur in ('', 'HS'):
-                    cur = 'HS'
-                    amt = float(p.price_hs or 0)
-                else:
-                    cur = prod_cur
-                    amt = float(p.gram or p.piece or 0)
-            else:
-                continue
+            is_entry = not wholesale_engine.is_out(p)
+            cur, value = wholesale_engine.line_effect(p)
+            amt = float(value or 0)
 
             if amt <= 0:
                 continue
@@ -1109,6 +1171,7 @@ def _cantaci_kpi(supplier):
     DEĞİŞMEDİ; ek alan olarak net_bakiye_tl döner.
     """
     ledgers = SupplierLedger.objects.filter(supplier=supplier, is_active=True)
+    base = get_store_primary_currency(supplier.store)
 
     hurda_agg = ledgers.filter(cantaci_tx_type='HURDA_VERILDI').aggregate(
         gram=Coalesce(Sum('quantity_gram'), Value(Decimal('0'), output_field=DecimalField(max_digits=14, decimal_places=3))),
@@ -1121,7 +1184,7 @@ def _cantaci_kpi(supplier):
 
     # Ödeme/Tahsilat (TL cinsinden)
     odeme_tl = ledgers.filter(
-        cantaci_tx_type__in=['ODEME', 'TAHSILAT'], currency='TRY'
+        cantaci_tx_type__in=['ODEME', 'TAHSILAT'], currency=base
     ).aggregate(
         toplam=Coalesce(Sum('amount_value'), Value(Decimal('0'), output_field=DecimalField(max_digits=14, decimal_places=3)))
     )['toplam']
@@ -1143,12 +1206,12 @@ def _cantaci_kpi(supplier):
     #   ENTRY toplamı - EXIT toplamı = mevcut TL borç bakiyesi.
     # ────────────────────────────────────────────────────────────────
     tl_entry = ledgers.filter(
-        currency='TRY', transaction_type='ENTRY',
+        currency=base, transaction_type='ENTRY',
     ).aggregate(
         t=Coalesce(Sum('amount_value'), Value(Decimal('0'), output_field=DecimalField(max_digits=14, decimal_places=2))),
     )['t']
     tl_exit = ledgers.filter(
-        currency='TRY', transaction_type='EXIT',
+        currency=base, transaction_type='EXIT',
     ).aggregate(
         t=Coalesce(Sum('amount_value'), Value(Decimal('0'), output_field=DecimalField(max_digits=14, decimal_places=2))),
     )['t']
@@ -1217,11 +1280,12 @@ def cantaci_hareketler(request):
     total = qs.count()
     rows = qs[start:start + length]
 
+    base = get_store_primary_currency(request.user.store)
     data = []
     for r in rows:
-        # HAS ve TL ayrımı
+        # HAS ve ana para ayrımı
         amount_hs = float(r.amount_value) if r.currency == 'HS' else 0
-        amount_eur = float(r.amount_value) if r.currency == 'TRY' else 0
+        amount_eur = float(r.amount_value) if r.currency == base else 0
 
         # Tip sınıflaması (frontend için):
         # - cantaci_tx_type doluysa onu kullan
@@ -1278,6 +1342,7 @@ def cantaci_export(request, record_id):
     export_format = request.GET.get('format', 'pdf')
 
     kpi = _cantaci_kpi(s)
+    base = get_store_primary_currency(s.store)
 
     # Tüm hareketler
     hareketler = SupplierLedger.objects.filter(
@@ -1309,7 +1374,7 @@ def cantaci_export(request, record_id):
         ws.append([])
 
         # Tablo Başlıkları
-        headers = [_("Tarih"), _("İşlem Tipi"), _("Açıklama"), _("Gram"), _("HAS Değeri"), _("TL Tutar")]
+        headers = [_("Tarih"), _("İşlem Tipi"), _("Açıklama"), _("Gram"), _("HAS Değeri"), f'{_("Tutar")} ({base})']
         ws.append(headers)
         for cell in ws[ws.max_row]:
             cell.font = Font(bold=True)
@@ -1329,7 +1394,7 @@ def cantaci_export(request, record_id):
                 h.description or '-',
                 float(h.quantity_gram),
                 float(h.amount_value) if h.currency == 'HS' else 0,
-                float(h.amount_value) if h.currency == 'TRY' else 0,
+                float(h.amount_value) if h.currency == base else 0,
             ])
 
         # Sütun genişlikleri
@@ -1358,6 +1423,7 @@ def cantaci_export(request, record_id):
             'authorized': request.user.get_full_name() or request.user.username,
             'hareketler': hareketler,
             'tx_labels': tx_labels,
+            'base_currency': base,
             **kpi,
         }
         html_string = render_to_string('management/suppliers/cantaci_report_pdf.html', context)
@@ -2209,6 +2275,7 @@ def supplier_process_detail(request):
         'SALE':       'Satış',
         'RETURN':     'İade',
         'PAYMENT':    'Ödeme',
+        'SUPPLIER_RETURN': 'Tedarikçiye İade',
         'COLLECTION': 'Tahsilat',
         'ORDER_IN':   'Sipariş Girişi',
         'TRANSFER':   'Transfer',
@@ -2244,6 +2311,7 @@ def supplier_process_detail(request):
             'id': str(p.id),
             'date': date_str,
             'transaction_type': p.transaction_type or '',
+            'direction': 'EXIT' if wholesale_engine.is_out(p) else 'ENTRY',
             'transaction_label': TX_LABELS.get(
                 p.transaction_type or '', p.transaction_type or '-'
             ),

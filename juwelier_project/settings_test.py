@@ -14,6 +14,7 @@ Kural: Bu dosyaya hiçbir zaman gerçek kimlik bilgisi ekleme.
 from __future__ import annotations
 
 from datetime import timedelta
+from decimal import Decimal
 from pathlib import Path
 
 BASE_DIR = Path(__file__).resolve().parent.parent
@@ -37,6 +38,7 @@ INSTALLED_APPS = [
     "django.contrib.messages",
     "django.contrib.staticfiles",
     "apps.dashboard",
+    "apps.reports",
     "apps.accounts",
     "apps.customers",
     "apps.roles",
@@ -59,6 +61,7 @@ INSTALLED_APPS = [
     "apps.crm.packages",
     "apps.process",
     "apps.repairs",
+    "apps.customer_orders",
     "apps.workshops",
     "apps.counts",
     "apps.custody",
@@ -79,8 +82,10 @@ INSTALLED_APPS = [
     "apps.supports",
     "apps.chambers",
     "apps.banking",
+    "apps.invoices",
     "apps.stock_management.apps.StockManagementConfig",
     "apps.store_transfers.apps.StoreTransfersConfig",
+    "apps.warehouses.apps.WarehousesConfig",
 ]
 
 REST_FRAMEWORK = {
@@ -100,6 +105,7 @@ MIDDLEWARE = [
     "django.middleware.csrf.CsrfViewMiddleware",
     "django.contrib.auth.middleware.AuthenticationMiddleware",
     "apps.accounts.middleware.AccountAccessMiddleware",
+    "apps.warehouses.scope.WarehouseMiddleware",
     "django.contrib.messages.middleware.MessageMiddleware",
     "django.middleware.clickjacking.XFrameOptionsMiddleware",
 ]
@@ -131,6 +137,8 @@ SESSION_EXPIRE_AT_BROWSER_CLOSE = False
 SESSION_SAVE_EVERY_REQUEST = True
 LOGIN_URL = "/login/"
 LOGIN_REDIRECT_URL = "/"
+
+VAT_RATE = Decimal("0.19")
 
 # ─── Veritabanı — SQLite :memory: (dış sunucu bağlantısı yok) ────────────────
 DATABASES = {
@@ -176,6 +184,8 @@ FIRST_DAY_OF_WEEK = 1
 
 CELERY_TIMEZONE = 'Europe/Berlin'
 CELERY_ENABLE_UTC = True
+
+VAT_RATE = Decimal("0.19")
 
 STATIC_URL = "/static/"
 STATICFILES_DIRS = (str(BASE_DIR / "static"),)

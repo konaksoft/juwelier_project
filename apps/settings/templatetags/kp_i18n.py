@@ -48,6 +48,17 @@ def kp_num(value):
     return mark_safe(out) if isinstance(value, SafeData) else out
 
 
+@register.filter
+def kp_plain(value):
+    """Noktalı ham sayıyı (1234.5) sayfa dilinde yazar: 1.234,5 ya da 1,234.5."""
+    from decimal import Decimal, InvalidOperation
+    from django.utils.formats import number_format
+    try:
+        return number_format(Decimal(str(value)), force_grouping=True)
+    except InvalidOperation:
+        return value
+
+
 _TR_NUM_IN_TEXT_RE = re.compile(r'(?<![\d.,])-?\d{1,3}(?:\.\d{3})*,\d+(?![\d.,])')
 
 

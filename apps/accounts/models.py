@@ -29,8 +29,33 @@ class Users(AbstractUser):
     failed_login_attempts = models.IntegerField(default=0, verbose_name=_lazy("Hatalı Giriş Sayısı"))
     blocked_until = models.DateTimeField(null=True, blank=True, verbose_name=_lazy("Engel Bitiş Tarihi"))
 
+    _home = None  # Şubeye geçildiyse asıl (mağaza, rol); yalnız o istekte, bkz. store_context
+
     def __str__(self):
         return self.username
+
+    @property
+    def home_store(self):
+        return self._home[0] if self._home else self.store
+
+    @property
+    def home_store_id(self):
+        return self._home[0].pk if self._home else self.store_id
+
+    def enter_store(self, store, role=None):
+        self._home = (self.store, self.role)
+        self.store, self.role = store, role or self.role
+        self.__dict__.pop('_eff_codes', None)
+
+    def save(self, *args, **kwargs):
+        if not self._home:
+            return super().save(*args, **kwargs)
+        # Kayda geçici şube değil asıl mağaza ve rol yazılır
+        entered, (self.store, self.role) = (self.store, self.role), self._home
+        try:
+            return super().save(*args, **kwargs)
+        finally:
+            self.store, self.role = entered
 
     class Meta:
         db_table = 'Users'
@@ -77,12 +102,9 @@ class ContactConsent(models.Model):
 #     tutulur. (Veri migration'ı bunu kuracak — FAZ 45.3 backfill.)
 #   - Sıradan personel için tek satır olur (kendi şubesi, is_primary=True).
 #   - Patron için birden fazla satır olabilir; biri is_primary=True.
-#   - get_active_store(request) helper'ı session'a bakar; çok şubeli
-#     kullanıcılar için aktif şubeyi döner. Tek şubeliler için Users.store
-#     fallback olarak kullanılır.
+#   - Kullanıcı erişimi olan bir şubeye geçince o istekte Users.store o şubedir.
 #
-# Bu tablo FAZ 45'te DORMANT'tır — hiçbir view/middleware henüz okumaz.
-# FAZ 48 (Konsolide Patron Dashboard) aktivasyonunda canlı kullanılacaktır.
+# Şube değiştirme bu tabloyu okur; bkz. apps/accounts/store_context.py.
 # ============================================================================
 
 class UserStoreAccess(models.Model):

@@ -1,0 +1,38 @@
+{% extends 'management/base.html' %}
+{% load i18n kp_i18n static %}
+{% block header %}
+    <link rel="stylesheet" href="{% static 'management/css/kp-customer-orders.css' %}?v=20261230a">
+{% endblock header %}
+{% block body %}
+<div class="app-main flex-column flex-row-fluid" id="kt_app_main">
+    <div class="kp-order-page w-100" id="coPage" data-order="{{ order.pk }}">
+        <div class="kp-order-head">
+            <div>
+                <h2><i class="fa-solid fa-clipboard-list me-2"></i>{% trans "Sipariş" %} {{ order.order_no }}</h2>
+                <div class="text-muted fs-7"><a href="{% url 'customers:detail' order.customer_id %}">{{ order.customer }}</a>
+                    · <span class="badge badge-light-primary">{% if order.is_retail %}{% trans "Perakende" %}{% else %}{% trans "Sipariş Ekranı" %}{% endif %}</span></div>
+            </div>
+            <div class="d-flex flex-wrap gap-2 align-items-center" id="coPageActions"></div>
+        </div>
+        <div id="coPageStory"><div class="text-muted">{% trans "Yükleniyor..." %}</div></div>
+        {% if config.canProcure %}
+        <div class="kp-story-section" id="coPageSupply" hidden>
+            <h6><i class="fa-solid fa-truck-ramp-box"></i>{% trans "Tedarik İşlemi" %}</h6>
+            <div id="coPageSupplyRows" class="mb-3"></div>
+            <div id="coPageSupplyForm">
+                {% include 'management/customer_orders/_supply_form.html' with with_items=True %}
+                <div class="d-flex flex-wrap gap-2 mt-3">
+                    <button type="button" class="btn btn-light-primary" data-bind><i class="fa-solid fa-link"></i> {% trans "Tedarikçiye Bağla" %}</button>
+                    <button type="button" class="btn btn-primary" data-receive><i class="fa-solid fa-box-open"></i> {% trans "Bağla ve Teslim Al" %}</button>
+                </div>
+            </div>
+        </div>
+        {% endif %}
+    </div>
+</div>
+{% include 'management/customer_orders/_modals.html' %}
+{% endblock body %}
+{% block footer %}
+    {{ config|json_script:"coConfig" }}
+    {% include 'management/customer_orders/_index_js.html' %}
+{% endblock footer %}

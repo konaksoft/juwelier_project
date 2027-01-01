@@ -117,6 +117,9 @@ class Products(models.Model):
     piece_labor = models.DecimalField(max_digits=12, decimal_places=2, default=Decimal('0.00'), blank=True, null=True)
     rfid_code = models.CharField(max_length=32, blank=True, null=True, unique=True, verbose_name=_lazy("RFID Kodu"))
     ring_size = models.CharField(max_length=10, blank=True, null=True, verbose_name=_lazy("Alyans Numarası"))
+    model_name = models.CharField(_lazy("Model Adı"), max_length=100, blank=True, default='')
+    # Altın ürünün altına inilemeyecek toplam has satış fiyatı; boşsa sınır yoktur.
+    min_sale_price_hs = models.DecimalField(_lazy("En düşük satış (Has)"), max_digits=10, decimal_places=3, null=True, blank=True)
 
     sale_price_hs = models.DecimalField(max_digits=10, decimal_places=3, default=Decimal('0.000'), blank=True,
                                         null=True)
@@ -144,6 +147,9 @@ class Products(models.Model):
     is_deleted = models.BooleanField(default=False, null=True, blank=True)
     is_protected = models.BooleanField(default=False, null=True, blank=True)
     is_completed = models.BooleanField(default=False, null=True, blank=True)
+
+    # Anlagegold (§ 25c UStG) ve para birimi satışına KDV eklenmez.
+    is_vat_exempt = models.BooleanField(default=False, verbose_name=_lazy("KDV'den Muaf"))
 
     # --- FAZ 16: Para Birimi Ürün Bayrağı ---
     # TRY, USDTRY, EURTRY gibi para birimi ürünleri gerçek fiziksel ürün değildir.
@@ -1058,3 +1064,34 @@ class WatchDetail(models.Model):
         parts = [p for p in [self.brand, self.model_name, self.reference_no] if p]
         label = ' '.join(parts) if parts else 'Saat'
         return f"{self.product} | {label}"
+
+
+class StoreProductSetting(models.Model):
+    """Ortak ya da mağazaya ait bir ürünün o mağazadaki ayarları: elle girilen kur, gizleme, sıra."""
+    store = models.ForeignKey(Stores, on_delete=models.CASCADE, related_name='product_settings')
+    product = models.ForeignKey(Products, on_delete=models.CASCADE, related_name='store_settings')
+    manual_buy_rate = models.DecimalField(max_digits=14, decimal_places=6, null=True, blank=True)
+    manual_sale_rate = models.DecimalField(max_digits=14, decimal_places=6, null=True, blank=True)
+    is_hidden = models.BooleanField(default=False)
+    display_order = models.IntegerField(null=True, blank=True)
+    updated_by = models.ForeignKey(Users, on_delete=models.SET_NULL, null=True, blank=True, related_name='+')
+    updated_on = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        db_table = 'StoreProductSetting'
+        constraints = [
+            models.UniqueConstraint(fields=['store', 'product'], name='uniq_store_product_setting'),
+        ]
+
+
+class ProductImage(models.Model):
+    """Galerideki fotoğraf; ana fotoğraf `Products.image` ile aynı dosyayı gösterendir (apps/products/gallery.py)."""
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    product = models.ForeignKey(Products, on_delete=models.CASCADE, related_name='photos')
+    image = models.ImageField(upload_to='Products/Gallery/')
+    created_on = models.DateTimeField(auto_now_add=True)
+    created_by = models.ForeignKey(Users, on_delete=models.SET_NULL, null=True, blank=True)
+
+    class Meta:
+        db_table = 'ProductImage'
+        ordering = ('created_on', 'id')

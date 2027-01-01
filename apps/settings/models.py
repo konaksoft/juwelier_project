@@ -1,3 +1,6 @@
+from decimal import Decimal
+
+from django.core.validators import MaxValueValidator, MinValueValidator
 from django.db import models
 from apps.stores.models import Stores
 from django.utils.translation import gettext_lazy as _lazy
@@ -225,6 +228,41 @@ class StoreConfiguration(models.Model):
             'varsayılan olarak açık gelsin. Kullanıcı yine kapatabilir.'
         ),
     )
+
+    # --- Fiyat: has satış kuruna eklenen marj, elle has kuru, yuvarlama (apps/stores/gold_rate.py) ---
+    price_margin_percent = models.DecimalField(
+        max_digits=5, decimal_places=2, default=Decimal('0'), verbose_name=_lazy('Fiyat Marjı (%)'),
+        validators=[MinValueValidator(Decimal('-50')), MaxValueValidator(Decimal('50'))])
+    use_manual_has_rate = models.BooleanField(default=False, verbose_name=_lazy('Has kurunu elle gir'))
+    manual_has_buy = models.DecimalField(max_digits=12, decimal_places=2, null=True, blank=True,
+                                         verbose_name=_lazy('Has alış fiyatı'))
+    manual_has_sale = models.DecimalField(max_digits=12, decimal_places=2, null=True, blank=True,
+                                          verbose_name=_lazy('Has satış fiyatı'))
+    PRICE_ROUNDING_STEPS = ['0.10', '0.50', '1.00', '5.00', '10.00']
+    PRICE_ROUNDING_MODES = [('nearest', _lazy('En yakına')), ('up', _lazy('Yukarı')), ('down', _lazy('Aşağı'))]
+    price_rounding_enabled = models.BooleanField(default=False, verbose_name=_lazy('Fiyat yuvarlama'))
+    price_rounding_step = models.DecimalField(max_digits=5, decimal_places=2, default=Decimal('1.00'),
+                                              verbose_name=_lazy('Yuvarlama basamağı'))
+    price_rounding_mode = models.CharField(max_length=8, choices=PRICE_ROUNDING_MODES, default='nearest',
+                                           verbose_name=_lazy('Yuvarlama yönü'))
+
+    # --- Kart ve havalede müşteri zorunluluğu; işlem sonucu penceresi ---
+    enforce_card_payment_customer = models.BooleanField(
+        default=True, db_default=True, verbose_name=_lazy('Kart ödemesinde müşteri zorunlu'))
+    enforce_transfer_payment_customer = models.BooleanField(
+        default=True, db_default=True, verbose_name=_lazy('Havale ödemesinde müşteri zorunlu'))
+    show_transaction_result_modal = models.BooleanField(
+        default=True, db_default=True, verbose_name=_lazy('İşlem sonucu penceresini göster'))
+
+    # --- Müşteri ödeme tarihi takibi (apps/customers/payment_due.py) ---
+    payment_due_tracking = models.BooleanField(default=False, verbose_name=_lazy('Ödeme tarihi takibi'))
+    payment_due_required = models.BooleanField(default=False, verbose_name=_lazy('Borçlandırmada ödeme tarihi zorunlu'))
+    payment_due_days = models.PositiveSmallIntegerField(default=30, verbose_name=_lazy('Önerilen ödeme süresi (gün)'))
+    payment_reminder_days = models.PositiveSmallIntegerField(default=1, verbose_name=_lazy('Kaç gün önce aransın'))
+
+    # --- İşlem numarası: boşsa rastgele "P" numarası, doluysa önek + sıra ---
+    process_no_prefix = models.CharField(max_length=5, blank=True, default='', verbose_name=_lazy('İşlem numarası öneki'))
+    process_no_next = models.PositiveIntegerField(default=1, verbose_name=_lazy('Sıradaki işlem numarası'))
 
     # --- SY-01: BANKA → 24 AYAR ALTIN FATURASI ---
     default_24k_product = models.ForeignKey(

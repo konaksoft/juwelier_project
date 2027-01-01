@@ -9,10 +9,23 @@ from django.utils.translation import gettext_lazy as _lazy
 
 
 class Customers(models.Model):
+    class CustomerType(models.TextChoices):
+        PERSON = 'PERSON', _lazy('Bireysel')
+        COMPANY = 'COMPANY', _lazy('Kurumsal')
+
     id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
     store = models.ManyToManyField(Stores, related_name='customers', blank=True)
     first_name = models.CharField(max_length=100, blank=False, null=False)
     last_name = models.CharField(max_length=100, blank=False, null=False)
+    # Kurumsal müşteride firma adı `first_name` alanındadır, `last_name` boştur; ad basan bütün ekranlar aynen çalışır.
+    customer_type = models.CharField(_lazy('Müşteri tipi'), max_length=10, choices=CustomerType.choices,
+                                     default=CustomerType.PERSON)
+    contact_name = models.CharField(_lazy('İletişim kişisi'), max_length=100, blank=True, default='')
+    vat_id = models.CharField(_lazy('KDV numarası (USt-IdNr.)'), max_length=20, blank=True, default='')
+    postal_code = models.CharField(_lazy('Posta kodu'), max_length=10, blank=True, default='')
+    # Müşteriyle ilgilenen çalışan; yalnız süzgeç ve bilgi içindir, yetki vermez.
+    representative = models.ForeignKey('accounts.Users', on_delete=models.SET_NULL, null=True, blank=True,
+                                       related_name='represented_customers', verbose_name=_lazy('Müşteri temsilcisi'))
     # max_length=30 → TC Kimlik (11) + uluslararası pasaport/ID (Personalausweis vb.) için yeterli
     identification_number = models.CharField(max_length=30, null=True, blank=True)
     customer_number = models.CharField(max_length=25, null=True, blank=True)
@@ -44,7 +57,7 @@ class Customers(models.Model):
     is_deleted = models.BooleanField(default=False, null=True, blank=True)
 
     def __str__(self):
-        return f"{self.first_name} {self.last_name}"
+        return f"{self.first_name} {self.last_name}".strip()
 
     # ─────────────────────────────────────────────────────────────
     # BAKİYE HESAPLAMA — append-only Ledger üzerinden
@@ -506,3 +519,70 @@ class CustomerLedger(models.Model):
         if self.is_debt_decreasing:
             return -self.amount_hs
         return Decimal('0')
+
+
+class CustomerFollowUp(models.Model):
+    """Müşteriye verilen ödeme tarihi ve yapılan aramalar. Satır değişmez, yenisi eklenir (apps/customers/payment_due.py)."""
+
+    class Kind(models.TextChoices):
+        DATE = 'DATE', _lazy('Tarih verildi')
+        CLEARED = 'CLEARED', _lazy('Tarih kaldırıldı')
+        PROMISE = 'PROMISE', _lazy('Ödeme sözü verdi')
+        REACHED = 'REACHED', _lazy('Arandı, ulaşıldı')
+        NO_ANSWER = 'NO_ANSWER', _lazy('Ulaşılamadı')
+        MESSAGE = 'MESSAGE', _lazy('Mesaj gönderildi')
+        OTHER = 'OTHER', _lazy('Diğer')
+
+    DATE_KINDS = ('DATE', 'CLEARED', 'PROMISE')
+
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    customer = models.ForeignKey(Customers, on_delete=models.CASCADE, related_name='follow_ups')
+    store = models.ForeignKey('stores.Stores', on_delete=models.CASCADE, related_name='+')
+    kind = models.CharField(max_length=10, choices=Kind.choices)
+    due_date = models.DateField(null=True, blank=True)
+    text = models.CharField(max_length=500, blank=True, default='')
+    created_by = models.ForeignKey('accounts.Users', on_delete=models.SET_NULL, null=True, blank=True, related_name='+')
+    created_on = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        db_table = 'CustomerFollowUp'
+        ordering = ['-created_on']
+        indexes = [models.Index(fields=['customer', '-created_on'], name='cust_follow_up_idx')]
+
+
+class CustomerMoney(models.Model):
+    """Para emaneti ve döviz carisi defteri. Satır değişmez; geri alma karşı satır yazar (apps/customers/money.py)."""
+
+    class Kind(models.TextChoices):
+        CUSTODY_IN = 'CUSTODY_IN', _lazy('Para emaneti aldık')
+        CUSTODY_OUT = 'CUSTODY_OUT', _lazy('Para emanetini geri verdik')
+        CUSTODY_CASH = 'CUSTODY_CASH', _lazy('Emaneti kasaya aktardık')
+        LEND = 'LEND', _lazy('Kasadan döviz verdik')
+        COLLECT = 'COLLECT', _lazy('Kasaya döviz aldık')
+        DEBT = 'DEBT', _lazy('Döviz borcu yaz')
+        CREDIT = 'CREDIT', _lazy('Döviz alacağı yaz')
+
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    store = models.ForeignKey('stores.Stores', on_delete=models.CASCADE, related_name='+')
+    customer = models.ForeignKey(Customers, on_delete=models.CASCADE, related_name='money_entries')
+    kind = models.CharField(max_length=12, choices=Kind.choices)
+    currency = models.CharField(max_length=3)
+    amount = models.DecimalField(max_digits=14, decimal_places=2)
+    # Bizde duran emanetteki değişim ve döviz carisindeki değişim (artı: müşteri borçlanır).
+    custody_change = models.DecimalField(max_digits=14, decimal_places=2, default=0)
+    account_change = models.DecimalField(max_digits=14, decimal_places=2, default=0)
+    process_no = models.CharField(max_length=20)
+    note = models.CharField(max_length=200, blank=True, default='')
+    cash_entry = models.OneToOneField('banking.CashboxLedger', on_delete=models.SET_NULL, null=True, blank=True, related_name='+')
+    ledger_entry = models.OneToOneField(CustomerLedger, on_delete=models.SET_NULL, null=True, blank=True, related_name='+')
+    reversal_of = models.OneToOneField('self', on_delete=models.CASCADE, null=True, blank=True, related_name='+')
+    # Aynı isteğin tekrarı ikinci kayıt açmaz.
+    request_key = models.CharField(max_length=64, null=True, blank=True)
+    created_by = models.ForeignKey('accounts.Users', on_delete=models.SET_NULL, null=True, blank=True, related_name='+')
+    created_on = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        db_table = 'CustomerMoney'
+        ordering = ['-created_on']
+        indexes = [models.Index(fields=['store', 'customer', 'currency'], name='cust_money_idx')]
+        constraints = [models.UniqueConstraint(fields=['store', 'request_key'], name='uq_cust_money_request')]

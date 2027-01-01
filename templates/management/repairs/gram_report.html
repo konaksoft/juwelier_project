@@ -1,0 +1,41 @@
+{% extends 'management/base.html' %}
+{% load i18n %}
+{% block header %}{% include 'management/counts/_head.html' %}{% endblock header %}
+{% block body %}
+<div class="app-main flex-column flex-row-fluid px-3 px-md-5" id="kt_app_main">
+    <div class="ct-head">
+        <div><h1>{% trans "Tamir Gram Raporu" %}</h1><div class="ct-sub">{% trans "Atölyeye giden ve geri tartılan gram arasındaki fark." %}</div></div>
+        <div class="ct-acts"><a class="btn btn-light" href="{% url 'repairs:index' %}">{% trans "Tamirler" %}</a>
+            <a class="btn btn-light-success" href="{% url 'repairs:gram-report-excel' %}?{{ export }}"><i class="fa-solid fa-file-excel me-1"></i>Excel</a></div>
+    </div>
+    <div class="ct-kpis">
+        <div class="ct-kpi"><span>{% trans "Tamir" %}</span><b>{{ totals.count }}</b></div>
+        <div class="ct-kpi"><span>{% trans "Geri tartılan" %}</span><b>{{ totals.weighed }}</b></div>
+        <div class="ct-kpi"><span>{% trans "Giden gram" %}</span><b>{{ totals.sent|floatformat:"3g" }}</b></div>
+        <div class="ct-kpi"><span>{% trans "Gelen gram" %}</span><b>{{ totals.received|floatformat:"3g" }}</b></div>
+        <div class="ct-kpi"><span>{% trans "Eksik gelen" %}</span><b class="text-danger">{{ totals.less|floatformat:"3g" }}</b></div>
+        <div class="ct-kpi"><span>{% trans "Fazla gelen" %}</span><b class="text-success">{{ totals.more|floatformat:"3g" }}</b></div>
+        <div class="ct-kpi"><span>{% trans "Net fark" %}</span><b>{{ totals.net|floatformat:"3g" }}</b></div>
+    </div>
+    <div class="ct-card">
+        <form class="d-flex flex-wrap gap-2 mb-4" method="get">
+            <input type="search" class="form-control w-auto flex-grow-1" name="q" value="{{ chosen.q }}" maxlength="100" placeholder="{% trans 'Müşteri veya tamir no ara' %}" aria-label="{% trans 'Ara' %}">
+            <input type="date" class="form-control w-auto" name="start" value="{{ chosen.start }}" aria-label="{% trans 'Başlangıç' %}">
+            <input type="date" class="form-control w-auto" name="end" value="{{ chosen.end }}" aria-label="{% trans 'Bitiş' %}">
+            <select class="form-select w-auto" name="status" aria-label="{% trans 'Durum' %}"><option value="">{% trans "Bütün durumlar" %}</option>{% for value, label in statuses %}<option value="{{ value }}" {% if chosen.status == value %}selected{% endif %}>{{ label }}</option>{% endfor %}</select>
+            <select class="form-select w-auto" name="staff" aria-label="{% trans 'Personel' %}"><option value="">{% trans "Bütün personel" %}</option>{% for user in staff %}<option value="{{ user.pk }}" {% if chosen.staff == user.pk|stringformat:"s" %}selected{% endif %}>{% firstof user.get_full_name user.username %}</option>{% endfor %}</select>
+            <select class="form-select w-auto" name="diff" aria-label="{% trans 'Fark' %}"><option value="">{% trans "Bütün farklar" %}</option><option value="any" {% if chosen.diff == 'any' %}selected{% endif %}>{% trans "Farkı olanlar" %}</option><option value="less" {% if chosen.diff == 'less' %}selected{% endif %}>{% trans "Eksik gelenler" %}</option><option value="more" {% if chosen.diff == 'more' %}selected{% endif %}>{% trans "Fazla gelenler" %}</option><option value="missing" {% if chosen.diff == 'missing' %}selected{% endif %}>{% trans "Henüz tartılmayanlar" %}</option></select>
+            <button class="btn btn-primary">{% trans "Göster" %}</button>
+        </form>
+        <div class="table-responsive"><table class="table table-row-dashed align-middle gy-3 mb-0">
+            <thead><tr class="fw-bold text-muted fs-8 text-uppercase"><th>{% trans "Tamir No" %}</th><th>{% trans "Tarih" %}</th><th>{% trans "Müşteri" %}</th><th>{% trans "Ürün Türü" %}</th><th>{% trans "Atölye" %}</th><th>{% trans "Durum" %}</th><th class="ct-num">{% trans "Giden gram" %}</th><th class="ct-num">{% trans "Gelen gram" %}</th><th class="ct-num">{% trans "Fark" %}</th></tr></thead>
+            <tbody>{% for row in rows %}<tr>
+                <td class="fw-bold">{{ row.tracking_code|default:"–" }}</td><td>{{ row.created_at|date:"d.m.Y" }}</td><td>{{ row.customer }}</td><td>{{ row.types|default:"–" }}</td><td>{{ row.workshop.company_name|default:"–" }}</td><td>{{ row.get_status_display }}</td>
+                <td class="ct-num">{{ row.gram|floatformat:"3g" }}</td><td class="ct-num">{% if row.incoming_gram is None %}–{% else %}{{ row.incoming_gram|floatformat:"3g" }}{% endif %}</td>
+                <td class="ct-num fw-bold {% if row.difference < 0 %}text-danger{% elif row.difference > 0 %}text-success{% endif %}">{% if row.difference is None %}–{% else %}{{ row.difference|floatformat:"3g" }}{% endif %}</td>
+            </tr>{% empty %}<tr><td colspan="9" class="text-center text-muted py-8">{% trans "Bu seçimde tamir yok." %}</td></tr>{% endfor %}</tbody>
+        </table></div>
+        {% if totals.count > limit %}<div class="text-muted fs-7 mt-3">{% trans "Yalnız en yeni 500 kayıt gösteriliyor; Excel hepsini içerir." %}</div>{% endif %}
+    </div>
+</div>
+{% endblock body %}

@@ -18,6 +18,7 @@ from apps.products.models import Products
 from apps.stores.access import price_products
 # --- FAZ 4: StockSnapshot entegrasyonu (Inventories yerine) ---
 from apps.stock_management.models import StockSnapshot
+from apps.stock_management.services.stock_service import piece_weight, wac_per_unit
 from apps.definitions.categories.models import Categories
 from apps.accounts.models import Users
 from apps.dashboard.models import GeneratedReports
@@ -235,7 +236,7 @@ def _build_profit_report_context(store, user, start_date, end_date, period_days,
             inv_weighted = Decimal(str(p.inv_weighted_buy)) if getattr(p, 'inv_weighted_buy', None) else Decimal('0')
 
             if inv_weighted > Decimal('0'):
-                birim_maliyet_has = inv_weighted
+                birim_maliyet_has = wac_per_unit(p.product, inv_weighted)
             else:
                 if use_manual_has and getattr(p, 'inv_use_custom', False) and getattr(p, 'inv_custom_buy',
                                                                                       None) is not None:
@@ -251,7 +252,7 @@ def _build_profit_report_context(store, user, start_date, end_date, period_days,
                     # legacy "toplam" demektir → ürünün gramına bölerek normalize et.
                     raw_buy = Decimal(str(p.product.buy_price_hs))
                     prod_gram = Decimal(str(getattr(p.product, 'gram', 0) or 0))
-                    if raw_buy > Decimal('1.05') and prod_gram > Decimal('0'):
+                    if raw_buy > Decimal('1.05') and prod_gram > Decimal('0') and not piece_weight(p.product):
                         birim_maliyet_has = (raw_buy / prod_gram).quantize(
                             Decimal('0.0001'), rounding=ROUND_HALF_UP
                         )

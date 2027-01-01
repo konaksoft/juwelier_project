@@ -1,5 +1,5 @@
 {% extends 'management/base.html' %}
-{% load i18n kp_i18n %}
+{% load i18n kp_i18n role_tags %}
 {% load static %}
 
 {# ============================================================================
@@ -826,7 +826,7 @@
                             <div>
                                 <h1 class="page-heading text-dark fw-bold fs-2 my-0 d-flex align-items-center">
                                     <i class="fa-solid fa-pen-to-square me-2 text-warning fs-1"></i>
-                                    {% trans "Hızlı Gider Girişi" %}
+                                    {% if income %}{% trans "Hızlı Gelir Girişi" %}{% else %}{% trans "Hızlı Gider Girişi" %}{% endif %}
                                 </h1>
                                 <div class="text-muted fs-7 fw-semibold mt-1">
                                     {% trans "Defter gibi hızlı:" %}
@@ -836,14 +836,21 @@
                                 </div>
                             </div>
                             <div class="d-flex gap-2 flex-wrap">
-                                <a href="{% url 'bank-management:expense_categories' %}"
+                                {% if income %}
+                                <a href="{% url 'bank-management:expense_quick' %}" class="btn btn-sm btn-light-danger fw-bold"><i class="fa-solid fa-arrow-up me-1"></i> {% trans "Gider Gir" %}</a>
+                                {% else %}
+                                <a href="{% url 'bank-management:income_quick' %}" class="btn btn-sm btn-light-success fw-bold"><i class="fa-solid fa-arrow-down me-1"></i> {% trans "Gelir Gir" %}</a>
+                                {% endif %}
+                                <a href="{{ urls.categories }}"
                                    class="btn btn-sm btn-light-secondary fw-bold">
                                     <i class="fa-solid fa-tags me-1"></i> {% trans "Kategoriler" %}
                                 </a>
-                                <a href="{% url 'bank-management:expense_report' %}"
+                                {% if request.user|menu_allowed:'ABC1002D' or not income %}
+                                <a href="{% if request.user|menu_allowed:'ABC1002D' %}{% url 'reports:expenses' %}?kind={% if income %}income{% else %}expense{% endif %}{% else %}{% url 'bank-management:expense_report' %}{% endif %}"
                                    class="btn btn-sm btn-light-info fw-bold">
                                     <i class="fa-solid fa-chart-line me-1"></i> {% trans "Rapor" %}
                                 </a>
+                                {% endif %}
                                 <a href="{% url 'bank-management:index' %}"
                                    class="btn btn-sm btn-light fw-bold">
                                     <i class="fa-solid fa-arrow-left me-1"></i> {% trans "Kasalar" %}
@@ -860,7 +867,7 @@
                                     <i class="fa-solid fa-calendar-day"></i>
                                 </div>
                                 <div class="eq-kpi__body">
-                                    <div class="eq-kpi__label">{% trans "Bugün Gider" %}</div>
+                                    <div class="eq-kpi__label">{% if income %}{% trans "Bugün Gelir" %}{% else %}{% trans "Bugün Gider" %}{% endif %}</div>
                                     <div class="eq-kpi__value" id="kpiTodayAmount">— €</div>
                                     <div class="eq-kpi__sub" id="kpiTodaySub">&nbsp;</div>
                                 </div>
@@ -1046,7 +1053,7 @@
                     <div class="kp-fm-icon" aria-hidden="true"><i class="fa-solid fa-tag"></i></div>
                     <div class="kp-fm-heading">
                         <h5 class="modal-title" id="newCategoryModalLabel">{% trans "Yeni Kategori Ekle" %}</h5>
-                        <p class="kp-fm-subtitle">{% trans "Gider satırlarında kullanılacak kategori." %}</p>
+                        <p class="kp-fm-subtitle">{% if income %}{% trans "Gelir satırlarında kullanılacak kategori." %}{% else %}{% trans "Gider satırlarında kullanılacak kategori." %}{% endif %}</p>
                     </div>
                     <button type="button" class="kp-fm-close" data-bs-dismiss="modal" aria-label="{% trans "Kapat" %}">
                         <i class="fa-solid fa-xmark"></i>
@@ -1093,10 +1100,10 @@
         (function () {
 
             const URLS = {
-                bulkSave: "{% url 'bank-management:expense_bulk_save' %}",
-                catSave: "{% url 'bank-management:expense_categories_save' %}",
-                catOptions: "{% url 'bank-management:expense_categories_options' %}",
-                todayKpi: "{% url 'bank-management:expense_today_kpi' %}"
+                bulkSave: "{{ urls.bulk_save }}",
+                catSave: "{{ urls.categories_save }}",
+                catOptions: "{{ urls.categories_options }}",
+                todayKpi: "{{ urls.today_kpi }}"
             };
             const CSRF = (document.querySelector("input[name='csrfmiddlewaretoken']") || {}).value || '';
 

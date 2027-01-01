@@ -1,0 +1,934 @@
+{% load i18n %}
+<div id="convertModal" class="modal fade ws-root" tabindex="-1">
+    <div class="modal-dialog modal-lg modal-dialog-centered">
+        <div class="modal-content">
+            <div class="modal-header bg-dark text-warning py-2">
+                <h5 class="modal-title">{% trans "Borç / Alacak Çevir" %}</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+            </div>
+            <div class="modal-body p-3">
+                <div class="row g-4">
+                    <div class="col-md-6 border-end">
+                        <h6 class="text-center fw-bold mb-2">{% trans "Mevcut" %}</h6>
+                        <div class="mb-2"><label class="form-label">{% trans "Para Birimi" %}</label><select id="conv_from_cur" class="form-select"></select>
+                        </div>
+                        <div class="mb-2"><label class="form-label">{% trans "Miktar" %}</label><input id="conv_from_amt" class="form-control"></div>
+                        <div class="mb-2"><label class="form-label">{% trans "Birim Kuru" %} ({{ ws_base }})</label><input id="conv_from_rate" class="form-control"
+                                ></div>
+                        <div id="conv_balance_hint" class="small text-muted"></div>
+                    </div>
+                    <div class="col-md-6">
+                        <h6 class="text-center fw-bold mb-2">{% trans "Yeni" %}</h6>
+                        <div class="mb-2"><label class="form-label">{% trans "Para Birimi" %}</label><select id="conv_to_cur" class="form-select"></select>
+                        </div>
+                        <div class="mb-2"><label class="form-label">{% trans "Birim Kuru" %} ({{ ws_base }})</label><input id="conv_to_rate" class="form-control"
+                                ></div>
+                        <div class="mb-2"><label class="form-label">{% trans "Miktar" %}</label><input id="conv_to_amt" class="form-control">
+                        </div>
+                        <div id="conv_total_hint" class="small text-muted"></div>
+                    </div>
+                </div>
+            </div>
+            <div class="px-3 pb-2"><input id="conv_note" class="form-control form-control-sm" maxlength="255" placeholder="{% trans "Açıklama (opsiyonel)" %}" autocomplete="off"></div>
+            <div class="modal-footer py-2">
+                <button id="btnConvert" class="btn btn-submit w-100">{% trans "Çevir" %}</button>
+            </div>
+        </div>
+    </div>
+</div>
+<div id="convertPayModal" class="modal fade ws-root" tabindex="-1" data-theme="light" aria-hidden="true">
+    <div class="modal-dialog modal-lg modal-dialog-centered">
+        <div class="modal-content">
+            <div class="modal-header py-2">
+                <h5 class="modal-title">
+                    <i class="fa-solid fa-money-bill-transfer me-2"></i>{% trans "Borç Çevir + Öde" %}
+                </h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+            </div>
+            <div class="modal-body p-3">
+                <div class="cp-info small mb-3">
+                    <i class="fa-solid fa-circle-info me-1"></i>
+                    {% trans "Borcunuzu seçilen kur üzerinden istediğiniz para biriminin kasasından öder. Ara cari borç oluşturmaz; stok hareketi oluşturmaz." %}
+                </div>
+                <div class="row g-4">
+                    <div class="col-md-6 border-end">
+                        <h6 class="cp-col-title cp-col-source"><i class="fa-solid fa-hand-holding-dollar me-1"></i> {% trans "Kaynak Borç" %}</h6>
+                        <div class="mb-2">
+                            <label class="form-label">{% trans "Borç Türü" %}</label>
+                            <select id="cp_source_cur" class="form-select form-select-sm"></select>
+                        </div>
+                        <div class="mb-2">
+                            <label class="form-label">{% trans "Çevrilecek Miktar" %}</label>
+                            <input id="cp_source_amt" type="text" inputmode="decimal" class="form-control form-control-sm" placeholder="0,000">
+                            <div id="cp_source_max" class="small text-muted mt-1"></div>
+                        </div>
+                        <div class="mb-2">
+                            <label class="form-label">{% trans "Borç Kuru" %} ({{ ws_base }})</label>
+                            <input id="cp_source_rate" type="text" inputmode="decimal" class="form-control form-control-sm" placeholder="0,00">
+                        </div>
+                    </div>
+                    <div class="col-md-6">
+                        <h6 class="cp-col-title cp-col-pay"><i class="fa-solid fa-cash-register me-1"></i> {% trans "Ödeme" %}</h6>
+                        <div class="mb-2">
+                            <label class="form-label">{% trans "Ödeme Para Birimi" %}</label>
+                            <select id="cp_pay_cur" class="form-select form-select-sm">
+                            </select>
+                        </div>
+                        <div class="mb-2">
+                            <label class="form-label">{% trans "Ödeme Kuru" %} ({{ ws_base }})</label>
+                            <input id="cp_pay_rate" type="text" inputmode="decimal" class="form-control form-control-sm" placeholder="0,00">
+                        </div>
+                        <div class="mb-2">
+                            <label class="form-label">{% trans "Toplam Ödeme Tutarı" %}</label>
+                            <input id="cp_pay_amt" type="text" inputmode="decimal" class="form-control form-control-sm" placeholder="0,00">
+                            <div class="small text-muted mt-1" id="cp_pay_amt_hint">
+                                {% trans "Otomatik hesaplanır. Elle yazarsanız kurlar sabit kalır, çevrilecek miktar güncellenir." %}
+                            </div>
+                        </div>
+                        <div class="mb-2">
+                            <label class="form-label">{% trans "Ödeme Kasası" %}</label>
+                            <select id="cp_cashbox" class="form-select form-select-sm">
+                                <option value="">— {% trans "Kasa seçin" %} —</option>
+                            </select>
+                        </div>
+                    </div>
+                </div>
+                <div class="mt-2">
+                    <label class="form-label">{% trans "Açıklama" %} <span class="text-muted">({% trans "opsiyonel" %})</span></label>
+                    <textarea id="cp_description" rows="2" maxlength="160" class="form-control form-control-sm" placeholder="{% trans "Örn. HAS borcun USD ile ödenmesi" %}"></textarea>
+                </div>
+                <div id="cp_summary" class="cp-summary mt-3"></div>
+            </div>
+            <div class="modal-footer py-2">
+                <button id="btnConvertPay" type="button" class="btn btn-submit w-100 fw-bold">
+                    <i class="fa-solid fa-money-bill-transfer me-1"></i> {% trans "Çevir ve Öde" %}
+                </button>
+            </div>
+        </div>
+    </div>
+</div>
+<div class="modal fade ws-root" id="wholesaleConfirmModal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered modal-lg">
+        <div class="modal-content">
+            <div class="modal-header bg-dark text-warning py-2">
+                <h5 class="modal-title">
+                    <i class="fa-solid fa-circle-check me-2"></i>{% trans "İşlemi Onaylıyor Musunuz?" %}
+                </h5>
+                <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
+            </div>
+            <div class="modal-body p-3">
+                <div class="mb-2">
+                    <span class="text-muted small">{% trans "Tedarikçi" %}:</span>
+                    <strong id="confSupplierName" class="ms-1">-</strong>
+                </div>
+                <div class="row g-2 mb-3">
+                    <div class="col-md-4">
+                        <div class="p-2 rounded" style="background:rgba(255,193,7,0.08);border:1px solid rgba(255,193,7,0.25);">
+                            <div class="small text-muted">{% trans "Bu İşlemde Alınan/Verilen Mal (Net)" %}</div>
+                            <div class="fw-bold" id="confMovementSummary">-</div>
+                        </div>
+                    </div>
+                    <div class="col-md-4">
+                        <div class="p-2 rounded" style="background:rgba(13,202,240,0.08);border:1px solid rgba(13,202,240,0.25);">
+                            <div class="small text-muted">{% trans "Bu İşlemde Ödeme/Tahsilat (Net)" %}</div>
+                            <div class="fw-bold" id="confCashSummary">-</div>
+                        </div>
+                    </div>
+                    <div class="col-md-4">
+                        <div class="p-2 rounded" style="background:rgba(25,135,84,0.08);border:1px solid rgba(25,135,84,0.25);">
+                            <div class="small text-muted">{% trans "İşlem Sonrası Tahmini Cari" %}</div>
+                            <div class="fw-bold" id="confAfterSummary">-</div>
+                        </div>
+                    </div>
+                </div>
+                <div class="table-responsive">
+                    <table class="table table-sm mb-0" style="color:var(--text-primary);">
+                        <thead>
+                            <tr style="font-size:.72rem;letter-spacing:.5px;">
+                                <th>{% trans "Para Birimi" %}</th>
+                                <th class="text-end">{% trans "İşlem Öncesi" %}</th>
+                                <th class="text-end">{% trans "Bu İşlemin Etkisi" %}</th>
+                                <th class="text-end">{% trans "Tahmini Sonrası" %}</th>
+                            </tr>
+                        </thead>
+                        <tbody id="confReconBody"></tbody>
+                    </table>
+                </div>
+                <div class="small text-muted mt-2">
+                    <i class="fa-solid fa-circle-info"></i>
+                    {% trans "Değerler fişteki kalemlerden hesaplanmıştır; kesin sonuç işlem tamamlanınca kaydedilir." %}
+                </div>
+            </div>
+            <div class="modal-footer py-2">
+                <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">
+                    <i class="fa-solid fa-xmark me-1"></i> {% trans "Vazgeç" %}
+                </button>
+                <button type="button" id="btnConfirmComplete" class="btn btn-submit">
+                    <i class="fa-solid fa-circle-check me-1"></i> {% trans "Evet, İşlemi Tamamla" %}
+                </button>
+            </div>
+        </div>
+    </div>
+</div>
+<div class="modal fade ws-root" id="hsDebtPayModal" tabindex="-1" aria-hidden="true" data-theme="light">
+    <div class="modal-dialog modal-dialog-centered modal-dialog-scrollable dp-dialog">
+        <form id="hsDebtPayForm" class="modal-content" autocomplete="off">
+            <div class="modal-header py-2 px-3 dp-header">
+                <div>
+                    <h5 class="modal-title">
+                        <i class="fa-solid fa-money-bill-transfer me-2"></i> {% trans "Borcu Kasadan Öde" %}
+                    </h5>
+                    <div class="dp-subtitle">
+                        {% trans "Cari borcunuzu seçilen kasadan uygun para birimiyle kısmen veya tamamen kapatın." %}
+                    </div>
+                </div>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="{% trans "Kapat" %}"></button>
+            </div>
+            <div class="modal-body p-0">
+                <div class="dp-strip">
+                    <div class="dp-strip-who">
+                        <span class="dp-strip-name" id="dpSupplierName">—</span>
+                        <span class="dp-strip-type" id="dpSupplierType">{% trans "Tedarikçi" %}</span>
+                    </div>
+                    <div class="dp-strip-debt">
+                        <span class="dp-strip-lbl">{% trans "Borç" %}:</span>
+                        <span class="dp-strip-amt" id="dpDebtAmount">—</span>
+                        <select id="dpDebtPick" class="form-select form-select-sm dp-strip-pick" style="display:none;" aria-label="{% trans "Kapatılacak cari değer" %}"></select>
+                    </div>
+                    <div class="dp-strip-date">
+                        <span class="dp-strip-lbl">{% trans "Tarih" %}:</span>
+                        <span id="dpToday">—</span>
+                    </div>
+                </div>
+                <div class="dp-grid">
+                    <div class="dp-form">
+                        <div class="dp-row2">
+                            <div class="dp-field">
+                                <label class="dp-label" for="dpDebtInput">
+                                    <span class="dp-step">1</span>
+                                    <span id="dpDebtInputLabel">{% trans "Kapatılacak Borç" %}</span>
+                                    <button type="button" class="dp-mini-btn" id="dpFillAll">{% trans "Tamamını Kapat" %}</button>
+                                </label>
+                                <div class="dp-input-wrap">
+                                    <input type="text" id="dpDebtInput" class="form-control form-control-sm" inputmode="decimal" autocomplete="off">
+                                    <span class="dp-unit" id="dpDebtUnit">—</span>
+                                </div>
+                            </div>
+                            <div class="dp-field" id="dpDebtRateField">
+                                <label class="dp-label" for="dpDebtRate">
+                                    <span class="dp-step">2</span>
+                                    <span id="dpDebtRateLabel">{% trans "Borç Kuru" %}</span>
+                                </label>
+                                <div class="dp-input-wrap">
+                                    <input type="text" id="dpDebtRate" class="form-control form-control-sm" inputmode="decimal" autocomplete="off">
+                                    <span class="dp-unit">{{ ws_base }}</span>
+                                </div>
+                            </div>
+                        </div>
+                        <div class="dp-hint" id="dpDebtHint">{% trans "Kısmi ödeme yapabilirsiniz · kur sistemden gelir, elle değiştirilebilir." %}</div>
+                        <div class="dp-field">
+                            <label class="dp-label" for="dpCashbox">
+                                <span class="dp-step">3</span> {% trans "Ödeme Kasası" %}
+                            </label>
+                            <select id="dpCashbox" class="form-select form-select-sm">
+                                <option value="">— {% trans "Kasa seçin" %} —</option>
+                            </select>
+                        </div>
+                        <div class="dp-row2">
+                            <div class="dp-field">
+                                <label class="dp-label" for="dpPayCurrency">
+                                    <span class="dp-step">4</span> {% trans "Ödeme Birimi" %}
+                                </label>
+                                <select id="dpPayCurrency" class="form-select form-select-sm" disabled>
+                                    <option value="">— {% trans "Önce kasa seçin" %} —</option>
+                                </select>
+                                <div class="dp-hint" id="dpPayCurHint">{% trans "Kasa seçildiğinde kullanılabilir para birimleri listelenir." %}</div>
+                            </div>
+                            <div class="dp-field" id="dpPayRateField" style="visibility:hidden;">
+                                <label class="dp-label" for="dpPayRate">
+                                    <span class="dp-step">5</span>
+                                    <span id="dpPayRateLabel">{% trans "Ödeme Birimi Kuru" %}</span>
+                                </label>
+                                <div class="dp-input-wrap">
+                                    <input type="text" id="dpPayRate" class="form-control form-control-sm" inputmode="decimal" autocomplete="off">
+                                    <span class="dp-unit">{{ ws_base }}</span>
+                                </div>
+                            </div>
+                        </div>
+                        <div class="dp-field">
+                            <label class="dp-label" for="dpPayAmount">
+                                <span class="dp-step">6</span> {% trans "Toplam Ödeme Tutarı" %}
+                            </label>
+                            <div class="dp-input-wrap">
+                                <input type="text" id="dpPayAmount" class="form-control form-control-sm dp-total" inputmode="decimal" autocomplete="off">
+                                <span class="dp-unit" id="dpPayUnit">—</span>
+                            </div>
+                            <div class="dp-hint dp-lock" id="dpTotalLock" style="display:none;">
+                                <i class="fa-solid fa-lock me-1"></i><span id="dpTotalLockText">{% trans "Toplam kilitli — kurlar değişse de korunur, kapanacak borç güncellenir." %}</span>
+                            </div>
+                        </div>
+                        <div class="dp-field">
+                            <label class="dp-label" for="dpNotes">{% trans "Açıklama" %} <span class="dp-opt">({% trans "opsiyonel" %})</span></label>
+                            <input type="text" id="dpNotes" class="form-control form-control-sm" maxlength="120" placeholder="{% trans "Örn. Mart ayı kapanış ödemesi" %}">
+                        </div>
+                    </div>
+                    <aside class="dp-preview" id="dpPreview">
+                        <div class="dp-preview-title">{% trans "İşlem Sonucu" %}</div>
+                        <div class="dp-pv-block">
+                            <div class="dp-pv-lbl" id="dpPvDebtLbl">{% trans "Borç" %}</div>
+                            <div class="dp-pv-row">
+                                <span id="dpPvDebtBefore">—</span>
+                                <i class="fa-solid fa-arrow-right dp-pv-arrow"></i>
+                                <span class="dp-pv-strong dp-pv-after" id="dpPvDebtAfter">—</span>
+                            </div>
+                        </div>
+                        <div class="dp-pv-block dp-pv-main">
+                            <div class="dp-pv-lbl">{% trans "Kasadan Çıkacak" %}</div>
+                            <div class="dp-pv-big" id="dpPvCashOut">—</div>
+                            <div class="dp-pv-sub" id="dpPvTlHint"></div>
+                        </div>
+                        <div class="dp-pv-block">
+                            <div class="dp-pv-lbl" id="dpPvBoxLbl">{% trans "Kasa Bakiyesi" %}</div>
+                            <div class="dp-pv-row">
+                                <span id="dpPvBoxBefore">—</span>
+                                <i class="fa-solid fa-arrow-right dp-pv-arrow"></i>
+                                <span class="dp-pv-strong dp-pv-after" id="dpPvBoxAfter">—</span>
+                            </div>
+                        </div>
+                        <div class="dp-logic">
+                            {% trans "Kapatılacak borcu veya kurları değiştirirseniz ödeme tutarı hesaplanır." %}<br>
+                            {% trans "Toplam ödeme tutarını değiştirirseniz kurlar değişmeden kapanacak borç güncellenir." %}
+                        </div>
+                    </aside>
+                </div>
+                <div class="alert alert-warning small py-2 px-3 mb-0 dp-warn" id="hsdpFrontWarn" style="display:none;"></div>
+            </div>
+            <div class="modal-footer py-2 dp-footer">
+                <button type="button" class="btn btn-sm btn-secondary" data-bs-dismiss="modal">
+                    <i class="fa-solid fa-xmark me-1"></i> {% trans "İptal" %}
+                </button>
+                <button type="submit" id="btnHsDebtPaySubmit" class="btn btn-sm btn-warning fw-bold" disabled>
+                    <span class="hsdp-btn-label">
+                        <i class="fa-solid fa-lock me-1"></i> <span id="dpCtaText">{% trans "Borcu Öde" %}</span>
+                    </span>
+                    <span class="hsdp-btn-loading d-none">
+                        <span class="spinner-border spinner-border-sm me-1" role="status" aria-hidden="true"></span>
+                        {% trans "Ödeme yapılıyor..." %}
+                    </span>
+                </button>
+            </div>
+        </form>
+    </div>
+</div>
+<div class="modal fade ws-root" id="supCollectModal" tabindex="-1" aria-hidden="true" data-theme="light">
+    <div class="modal-dialog modal-dialog-centered modal-dialog-scrollable sc-dialog">
+        <form id="supCollectForm" class="modal-content" autocomplete="off">
+            <div class="modal-header py-2 px-3 sc-header">
+                <div>
+                    <h5 class="modal-title">
+                        <i class="fa-solid fa-hand-holding-dollar me-2"></i> {% trans "Tedarikçiden Tahsilat" %}
+                    </h5>
+                    <div class="sc-subtitle">
+                        {% trans "Tedarikçiden olan cari alacağınızı seçilen kasaya kısmen veya tamamen tahsil edin." %}
+                    </div>
+                </div>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="{% trans "Kapat" %}"></button>
+            </div>
+            <div class="modal-body p-0">
+                <div class="sc-strip">
+                    <div class="sc-strip-who">
+                        <span class="sc-strip-name" id="scSupplierName">—</span>
+                        <span class="sc-strip-type" id="scSupplierType">{% trans "Tedarikçi" %}</span>
+                    </div>
+                    <div class="sc-strip-recv">
+                        <span class="sc-strip-lbl">{% trans "Alacak" %}:</span>
+                        <span class="sc-strip-amt" id="scRecvAmount">—</span>
+                        <select id="scRecvPick" class="form-select form-select-sm sc-strip-pick" style="display:none;" aria-label="{% trans "Tahsil edilecek cari değer" %}"></select>
+                    </div>
+                    <div class="sc-strip-date">
+                        <span class="sc-strip-lbl">{% trans "Tarih" %}:</span>
+                        <span id="scToday">—</span>
+                    </div>
+                </div>
+                <div class="sc-grid">
+                    <div class="sc-form">
+                        <div class="sc-row2">
+                            <div class="sc-field">
+                                <label class="sc-label" for="scRecvInput">
+                                    <span class="sc-step">1</span>
+                                    <span id="scRecvInputLabel">{% trans "Tahsil Edilecek Alacak" %}</span>
+                                    <button type="button" class="sc-mini-btn" id="scFillAll">{% trans "Tamamını Tahsil Et" %}</button>
+                                </label>
+                                <div class="sc-input-wrap">
+                                    <input type="text" id="scRecvInput" class="form-control form-control-sm" inputmode="decimal" autocomplete="off">
+                                    <span class="sc-unit" id="scRecvUnit">—</span>
+                                </div>
+                            </div>
+                            <div class="sc-field" id="scRecvRateField">
+                                <label class="sc-label" for="scRecvRate">
+                                    <span class="sc-step">2</span>
+                                    <span id="scRecvRateLabel">{% trans "Alacak Kuru" %}</span>
+                                </label>
+                                <div class="sc-input-wrap">
+                                    <input type="text" id="scRecvRate" class="form-control form-control-sm" inputmode="decimal" autocomplete="off">
+                                    <span class="sc-unit">{{ ws_base }}</span>
+                                </div>
+                            </div>
+                        </div>
+                        <div class="sc-hint" id="scRecvHint">{% trans "Kısmi tahsilat yapabilirsiniz · kur sistemden gelir, elle değiştirilebilir." %}</div>
+                        <div class="sc-field">
+                            <label class="sc-label" for="scCashbox">
+                                <span class="sc-step">3</span> {% trans "Tahsilat Kasası" %}
+                            </label>
+                            <select id="scCashbox" class="form-select form-select-sm">
+                                <option value="">— {% trans "Kasa seçin" %} —</option>
+                            </select>
+                        </div>
+                        <div class="sc-row2">
+                            <div class="sc-field">
+                                <label class="sc-label" for="scPayCurrency">
+                                    <span class="sc-step">4</span> {% trans "Tahsilat Birimi" %}
+                                </label>
+                                <select id="scPayCurrency" class="form-select form-select-sm" disabled>
+                                    <option value="">— {% trans "Önce kasa seçin" %} —</option>
+                                </select>
+                                <div class="sc-hint" id="scPayCurHint">{% trans "Kasa seçildiğinde kullanılabilir para birimleri listelenir." %}</div>
+                            </div>
+                            <div class="sc-field" id="scPayRateField" style="visibility:hidden;">
+                                <label class="sc-label" for="scPayRate">
+                                    <span class="sc-step">5</span>
+                                    <span id="scPayRateLabel">{% trans "Tahsilat Birimi Kuru" %}</span>
+                                </label>
+                                <div class="sc-input-wrap">
+                                    <input type="text" id="scPayRate" class="form-control form-control-sm" inputmode="decimal" autocomplete="off">
+                                    <span class="sc-unit">{{ ws_base }}</span>
+                                </div>
+                            </div>
+                        </div>
+                        <div class="sc-field">
+                            <label class="sc-label" for="scPayAmount">
+                                <span class="sc-step">6</span> {% trans "Kasaya Girecek Tutar" %}
+                            </label>
+                            <div class="sc-input-wrap">
+                                <input type="text" id="scPayAmount" class="form-control form-control-sm sc-total" inputmode="decimal" autocomplete="off">
+                                <span class="sc-unit" id="scPayUnit">—</span>
+                            </div>
+                            <div class="sc-hint sc-lock" id="scTotalLock" style="display:none;">
+                                <i class="fa-solid fa-lock me-1"></i>{% trans "Tutar kilitli — kurlar değişse de korunur, kapanacak alacak güncellenir." %}
+                            </div>
+                        </div>
+                        <div class="sc-field">
+                            <label class="sc-label" for="scNotes">{% trans "Açıklama" %} <span class="sc-opt">({% trans "opsiyonel" %})</span></label>
+                            <input type="text" id="scNotes" class="form-control form-control-sm" maxlength="120" placeholder="{% trans "Örn. Mart ayı alacak tahsilatı" %}">
+                        </div>
+                    </div>
+                    <aside class="sc-preview" id="scPreview">
+                        <div class="sc-preview-title">{% trans "İşlem Sonucu" %}</div>
+                        <div class="sc-pv-block">
+                            <div class="sc-pv-lbl" id="scPvRecvLbl">{% trans "Alacak" %}</div>
+                            <div class="sc-pv-row">
+                                <span id="scPvRecvBefore">—</span>
+                                <i class="fa-solid fa-arrow-right sc-pv-arrow"></i>
+                                <span class="sc-pv-strong sc-pv-after" id="scPvRecvAfter">—</span>
+                            </div>
+                        </div>
+                        <div class="sc-pv-block sc-pv-main">
+                            <div class="sc-pv-lbl">{% trans "Kasaya Girecek" %}</div>
+                            <div class="sc-pv-big" id="scPvCashIn">—</div>
+                            <div class="sc-pv-sub" id="scPvTlHint"></div>
+                        </div>
+                        <div class="sc-pv-block">
+                            <div class="sc-pv-lbl" id="scPvBoxLbl">{% trans "Kasa Bakiyesi" %}</div>
+                            <div class="sc-pv-row">
+                                <span id="scPvBoxBefore">—</span>
+                                <i class="fa-solid fa-arrow-right sc-pv-arrow"></i>
+                                <span class="sc-pv-strong sc-pv-after" id="scPvBoxAfter">—</span>
+                            </div>
+                        </div>
+                        <div class="sc-logic">
+                            {% trans "Tahsil edilecek alacağı veya kurları değiştirirseniz kasaya girecek tutar hesaplanır." %}<br>
+                            {% trans "Kasaya girecek tutarı değiştirirseniz kurlar değişmeden kapanacak alacak güncellenir." %}
+                        </div>
+                    </aside>
+                </div>
+                <div class="alert alert-warning small py-2 px-3 mb-0 sc-warn" id="scFrontWarn" style="display:none;"></div>
+            </div>
+            <div class="modal-footer py-2 sc-footer">
+                <button type="button" class="btn btn-sm btn-secondary" data-bs-dismiss="modal">
+                    <i class="fa-solid fa-xmark me-1"></i> {% trans "İptal" %}
+                </button>
+                <button type="submit" id="btnSupCollectSubmit" class="btn btn-sm fw-bold" disabled>
+                    <span class="sc-btn-label">
+                        <i class="fa-solid fa-lock me-1"></i> <span id="scCtaText">{% trans "Tahsil Et" %}</span>
+                    </span>
+                    <span class="sc-btn-loading d-none">
+                        <span class="spinner-border spinner-border-sm me-1" role="status" aria-hidden="true"></span>
+                        {% trans "Tahsilat yapılıyor..." %}
+                    </span>
+                </button>
+            </div>
+        </form>
+    </div>
+</div>
+<div class="modal fade ws-root" id="hsDebtCancelModal" tabindex="-1" aria-hidden="true" data-theme="light">
+    <div class="modal-dialog modal-dialog-centered" style="max-width: 520px;">
+        <form id="hsDebtCancelForm" class="modal-content" autocomplete="off">
+            <div class="modal-header py-2">
+                <h5 class="modal-title">
+                    <i class="fa-solid fa-circle-xmark me-2"></i> {% trans "Fişi İptal Et" %}
+                </h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="{% trans "Kapat" %}"></button>
+            </div>
+            <div class="modal-body">
+                <div class="hsdc-info-box">
+                    <div class="hsdc-info-row">
+                        <span class="hsdc-info-lbl">{% trans "İşlem No" %}</span>
+                        <span class="hsdc-info-val" id="hsdcProcessNo">—</span>
+                    </div>
+                    <div class="hsdc-info-row">
+                        <span class="hsdc-info-lbl">{% trans "Tarih" %}</span>
+                        <span class="hsdc-info-val" id="hsdcTarih">—</span>
+                    </div>
+                    <div class="hsdc-info-row">
+                        <span class="hsdc-info-lbl">{% trans "Tedarikçi" %}</span>
+                        <span class="hsdc-info-val" id="hsdcSupplierName">—</span>
+                    </div>
+                    <div class="hsdc-info-row">
+                        <span class="hsdc-info-lbl">{% trans "İşlem Türü" %}</span>
+                        <span class="hsdc-info-val" id="hsdcTip">—</span>
+                    </div>
+                    <div class="hsdc-info-row">
+                        <span class="hsdc-info-lbl">{% trans "Cari Etkisi" %}</span>
+                        <span class="hsdc-info-val" id="hsdcMiktar">—</span>
+                    </div>
+                    <div class="hsdc-info-row">
+                        <span class="hsdc-info-lbl">{% trans "Kasa Hareketi" %}</span>
+                        <span class="hsdc-info-val" id="hsdcTutar">—</span>
+                    </div>
+                </div>
+                <div class="hsdc-warn-box">
+                    <i class="fa-solid fa-triangle-exclamation me-1"></i>
+                    {% trans "Fişin stok, kasa ve cari hareketleri ters kayıtla geri alınır. Bu işlem geri alınamaz." %}
+                </div>
+                <div class="mb-2">
+                    <label for="hsdcReason" class="form-label">
+                        {% trans "İptal Sebebi" %} <span class="text-muted">({% trans "opsiyonel" %})</span>
+                    </label>
+                    <textarea id="hsdcReason" class="form-control form-control-sm" rows="2" maxlength="255" placeholder="{% trans "Örn: Yanlış tedarikçiye ödeme yapıldı." %}"></textarea>
+                    <div class="form-text">{% trans "İptal sebebi fişte saklanır." %}</div>
+                </div>
+                <div id="hsdcFrontWarn" style="display:none;"></div>
+            </div>
+            <div class="modal-footer py-2">
+                <button type="button" class="btn btn-sm btn-secondary" data-bs-dismiss="modal">
+                    <i class="fa-solid fa-xmark me-1"></i> {% trans "Vazgeç" %}
+                </button>
+                <button type="submit" id="btnHsDebtCancelSubmit" class="btn btn-sm btn-danger fw-bold">
+                    <span class="hsdc-btn-label"><i class="fa-solid fa-check me-1"></i> {% trans "Evet, İptal Et" %}</span>
+                    <span class="hsdc-btn-loading d-none">
+                        <span class="spinner-border spinner-border-sm me-1" role="status" aria-hidden="true"></span>
+                        {% trans "İptal ediliyor..." %}
+                    </span>
+                </button>
+            </div>
+        </form>
+    </div>
+</div>
+<div class="modal fade ws-root" id="virmanModal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered modal-lg modal-dialog-scrollable">
+        <div class="modal-content kp-modal-content">
+            <div class="kp-modal-header">
+                <div class="kp-modal-icon" style="background: rgba(94,129,244,0.15); color:#4c63c9;">
+                    <i class="fa-solid fa-right-left"></i>
+                </div>
+                <div class="flex-grow-1">
+                    <h3>{% trans "Toptancılar Arası Virman" %}</h3>
+                    <div class="kp-modal-sub">
+                        {% trans "Bir toptancı carisindeki borç/alacağı başka bir toptancı carisine devredin." %}
+                    </div>
+                </div>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="{% trans "Kapat" %}"></button>
+            </div>
+            <div class="kp-modal-body">
+                <div class="kp-info-strip mb-3">
+                    <i class="fa-solid fa-circle-info"></i>
+                    <div>
+                        {% trans "Virman satış, alış, tahsilat ya da ödeme değildir. Stok, kasa ve banka etkilenmez; yalnızca yükümlülüğün bağlı olduğu cari değişir. Her varlık kendi bakiyesi üzerinden taşınır, başka birime çevrilmez." %}
+                    </div>
+                </div>
+                <form id="virmanForm" autocomplete="off">
+                    <div class="row g-3 mb-3">
+                        <div class="col-md-6">
+                            <label class="form-label fs-8 fw-bolder text-gray-700">
+                                {% trans "Kaynak Cari" %} <span class="text-danger">*</span>
+                            </label>
+                            <input type="text" id="vrmSourceSearch" class="form-control form-control-sm mb-1" placeholder="{% trans "Ara (Türkçe destekli)…" %}">
+                            <select id="vrmSource" class="form-select">
+                                <option value="">— {% trans "Kaynak toptancı seçin" %} —</option>
+                            </select>
+                        </div>
+                        <div class="col-md-6">
+                            <label class="form-label fs-8 fw-bolder text-gray-700">
+                                {% trans "Hedef Cari" %} <span class="text-danger">*</span>
+                            </label>
+                            <input type="text" id="vrmTargetSearch" class="form-control form-control-sm mb-1" placeholder="{% trans "Ara (Türkçe destekli)…" %}">
+                            <select id="vrmTarget" class="form-select">
+                                <option value="">— {% trans "Önce kaynak seçin" %} —</option>
+                            </select>
+                        </div>
+                    </div>
+                    <div class="d-flex justify-content-between align-items-center mb-2">
+                        <span class="fs-8 fw-bolder text-uppercase text-gray-700">{% trans "Aktarılacak Bakiyeler" %}</span>
+                        <span class="fs-9 text-muted">{% trans "Yön kaynağın net durumundan gelir" %}</span>
+                    </div>
+                    <div id="vrmBalancesContainer">
+                        <div class="text-muted fs-8 py-4 text-center" id="vrmBalancesEmpty">
+                            {% trans "Kaynak cari seçtiğinizde devredilebilir bakiyeler listelenir." %}
+                        </div>
+                    </div>
+                    <div class="mt-3">
+                        <label class="form-label fs-8 fw-bolder text-gray-700">{% trans "Açıklama (opsiyonel)" %}</label>
+                        <textarea id="vrmDescription" class="form-control" rows="2" maxlength="500" placeholder="{% trans "Örn: A Toptancısındaki HAS borcunun B Toptancısına devri." %}"></textarea>
+                    </div>
+                    <div id="vrmPreviewPanel" class="mt-3 d-none">
+                        <div class="fs-8 fw-bolder text-uppercase text-gray-700 mb-2">
+                            <i class="fa-solid fa-eye me-1"></i> {% trans "Önizleme (Önce → Sonra)" %}
+                        </div>
+                        <div id="vrmPreviewBody"></div>
+                    </div>
+                    <div id="vrmHistoryPanel" class="mt-4 d-none">
+                        <div class="d-flex align-items-center justify-content-between mb-2">
+                            <span class="fs-8 fw-bolder text-uppercase text-gray-700">
+                                <i class="fa-solid fa-clock-rotate-left me-1"></i> {% trans "Bu Carinin Virman Geçmişi" %}
+                            </span>
+                            <button type="button" class="btn btn-sm btn-light py-1 px-2" id="vrmHistoryRefresh" title="{% trans "Yenile" %}" aria-label="{% trans "Yenile" %}">
+                                <i class="fa-solid fa-rotate"></i>
+                            </button>
+                        </div>
+                        <div id="virmanHistoryBody"></div>
+                    </div>
+                </form>
+            </div>
+            <div class="kp-modal-footer">
+                <button type="button" class="btn btn-light" data-bs-dismiss="modal">{% trans "İptal" %}</button>
+                <button type="button" class="btn btn-light-primary fw-bold" id="vrmPreviewBtn">
+                    <i class="fa-solid fa-eye me-1"></i>
+                    <span class="btn-label">{% trans "Önizle" %}</span>
+                    <span class="spinner-border spinner-border-sm ms-2 d-none" role="status"></span>
+                </button>
+                <button type="button" class="btn btn-primary fw-bolder" id="vrmSubmitBtn" disabled>
+                    <i class="fa-solid fa-right-left me-1"></i>
+                    <span class="btn-label">{% trans "Virmanı Tamamla" %}</span>
+                    <span class="spinner-border spinner-border-sm ms-2 d-none" role="status"></span>
+                </button>
+            </div>
+        </div>
+    </div>
+</div>
+<div class="modal fade ws-root" id="virmanDetailModal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered modal-lg modal-dialog-scrollable">
+        <div class="modal-content kp-modal-content">
+            <div class="kp-modal-header">
+                <div class="kp-modal-icon" style="background: rgba(94,129,244,0.15); color:#4c63c9;">
+                    <i class="fa-solid fa-receipt"></i>
+                </div>
+                <div class="flex-grow-1">
+                    <h3>{% trans "Virman Detayı" %}</h3>
+                    <div class="kp-modal-sub" id="vrmDetailSub">—</div>
+                </div>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="{% trans "Kapat" %}"></button>
+            </div>
+            <div class="kp-modal-body" id="vrmDetailBody">
+                <div class="text-center text-muted py-6">
+                    <span class="spinner-border spinner-border-sm me-2"></span> {% trans "Yükleniyor…" %}
+                </div>
+            </div>
+            <div class="kp-modal-footer">
+                <button type="button" class="btn btn-light-danger fw-bold d-none" id="vrmDetailCancelBtn">
+                    <i class="fa-solid fa-ban me-1"></i> {% trans "Virmanı İptal Et" %}
+                </button>
+                <button type="button" class="btn btn-light" data-bs-dismiss="modal">{% trans "Kapat" %}</button>
+            </div>
+        </div>
+    </div>
+</div>
+<div class="modal fade ws-root" id="wsCariDuzeltModal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered">
+        <div class="modal-content">
+            <div class="modal-header">
+                <div>
+                    <div class="modal-title">{% trans "Cari Mutabakat / Düzeltme" %}</div>
+                    <div style="font-size:.85rem;color:#aebccd;" id="wscdSupplier">—</div></div>
+                <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal" aria-label="{% trans "Kapat" %}"></button></div>
+            <div class="modal-body">
+                <div class="wscd-tabs">
+                    <button type="button" class="wscd-tab active" data-mode="etki">{% trans "Etki Gir" %}</button>
+                    <button type="button" class="wscd-tab" data-mode="hedef">{% trans "Hedef Bakiye" %}</button>
+                    <button type="button" class="wscd-tab" data-mode="sifirla">{% trans "Sıfırla" %}</button>
+                    <button type="button" class="wscd-tab" data-mode="acilis">{% trans "Açılış Carisi" %}</button></div>
+                <div class="mt-2">
+                    <label class="form-label">{% trans "Para Birimi" %}</label>
+                    <select id="wscdCur" class="form-select form-select-sm"></select></div>
+                <div class="wscd-panel" data-mode="etki">
+                    <div class="mt-2">
+                        <label class="form-label">{% trans "Düzeltme Yönü" %}</label>
+                        <div class="wscd-dir-row">
+                            <button type="button" class="wscd-dir-btn is-borc active" data-adj="borc_ekle">
+                                <i class="fa-solid fa-circle-arrow-up"></i> {% trans "Borç Ekle" %}</button>
+                            <button type="button" class="wscd-dir-btn is-alacak" data-adj="alacak_ekle">
+                                <i class="fa-solid fa-circle-arrow-down"></i> {% trans "Alacak Ekle" %}</button></div>
+                    </div>
+                    <div class="mt-2">
+                        <label class="form-label">{% trans "Tutar" %}</label>
+                        <input type="text" id="wscdAmt" class="form-control form-control-sm" inputmode="decimal" placeholder="0,000"></div></div>
+                <div class="wscd-panel d-none" data-mode="hedef">
+                    <div class="mt-2">
+                        <label class="form-label">{% trans "Hedef Taraf" %}</label>
+                        <div class="wscd-dir-row wscd-target-row">
+                            <button type="button" class="wscd-target-btn is-alacak active" data-side="alacak">{% trans "Alacak" %}</button>
+                            <button type="button" class="wscd-target-btn is-borc" data-side="borc">{% trans "Borç" %}</button>
+                            <button type="button" class="wscd-target-btn is-denge" data-side="denge">{% trans "Denge" %}</button></div>
+                    </div>
+                    <div class="mt-2" id="wscdTargetAmtWrap">
+                        <label class="form-label">{% trans "Hedef Tutar" %}</label>
+                        <input type="text" id="wscdTargetAmt" class="form-control form-control-sm" inputmode="decimal" placeholder="0,000"></div></div>
+                <div class="wscd-panel d-none" data-mode="sifirla">
+                    <div class="wscd-info mt-2">
+                        <i class="fa-solid fa-circle-info me-1"></i>{% trans "Seçilen para biriminin tüm borç/alacak bakiyesi sıfırlanır (denge)." %}</div></div>
+                <div class="wscd-panel d-none" data-mode="acilis">
+                    <div class="mt-2">
+                        <label class="form-label">{% trans "Açılış Türü" %}</label>
+                        <div class="wscd-dir-row">
+                            <button type="button" class="wscd-ob-btn is-borc active" data-ob="borcumuz">
+                                <i class="fa-solid fa-circle-arrow-up"></i> {% trans "Açılış Borcu" %}</button>
+                            <button type="button" class="wscd-ob-btn is-alacak" data-ob="alacagimiz">
+                                <i class="fa-solid fa-circle-arrow-down"></i> {% trans "Açılış Alacağı" %}</button></div>
+                    </div>
+                    <div class="mt-2">
+                        <label class="form-label">{% trans "Tutar" %}</label>
+                        <input type="text" id="wscdObAmt" class="form-control form-control-sm" inputmode="decimal" placeholder="0,000"></div>
+                    <div class="wscd-info mt-2">
+                        <i class="fa-solid fa-circle-info me-1"></i>{% trans "Açılış carisi para birimi başına yalnızca bir kez girilebilir." %}</div></div>
+                <div class="mt-2">
+                    <label class="form-label">{% trans "Açıklama" %} <span id="wscdDescReq" style="color:#fca5a5;">*</span></label>
+                    <input type="text" id="wscdDesc" class="form-control form-control-sm" maxlength="200" placeholder="{% trans "Örn. Sayım farkı düzeltmesi" %}"></div>
+                <div class="wscd-preview mt-3">
+                    <div class="row3">
+                        <div>
+                            <div class="lbl">{% trans "İşlem Öncesi" %}</div>
+                            <div class="val" id="wscdBefore">—</div></div>
+                        <div class="arrow">
+                            <i class="fa-solid fa-arrow-right"></i></div>
+                        <div>
+                            <div class="lbl">{% trans "İşlem Sonrası" %}</div>
+                            <div class="val" id="wscdAfter">—</div></div></div>
+                    <div class="lbl mt-2">{% trans "Düzeltme Etkisi" %}</div>
+                    <div class="val eff" id="wscdEffect">—</div></div></div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-sm btn-secondary" data-bs-dismiss="modal">{% trans "Vazgeç" %}</button>
+                <button type="button" class="btn btn-sm btn-primary" id="wscdSave">
+                    <i class="fa-solid fa-circle-check me-1"></i>{% trans "Kaydet" %}</button></div></div></div></div>
+<div class="wtd-backdrop ws-root" id="wtdBackdrop" role="dialog" aria-modal="true"
+        aria-labelledby="wtdTitle">
+    <div class="wtd-shell">
+        <div class="wtd-head">
+            <div class="wtd-head-txt">
+                <h2 class="wtd-title" id="wtdTitle">{% trans "Toptan İşlem Detayı" %}</h2>
+                <p class="wtd-sub" id="wtdSub">—</p>
+            </div>
+            <button type="button" class="wtd-x" id="wtdBtnX" aria-label="{% trans "Kapat" %}">
+                <i class="fa-solid fa-xmark"></i>
+            </button>
+        </div>
+        <div class="wtd-body">
+            <div class="wtd-left" id="wtdLeft">
+                <div class="wtd-party">
+                    <div class="wtd-avatar" aria-hidden="true"><i class="fa-solid fa-building"></i></div>
+                    <div class="wtd-party-txt">
+                        <div class="wtd-party-name">
+                            <span id="wtdPartyName">—</span>
+                            <span class="wtd-pill" id="wtdPartyPill" style="display:none;">
+                                <i class="fa-solid fa-circle-check"></i> {% trans "Aktif Tedarikçi" %}
+                            </span>
+                        </div>
+                        <div class="wtd-party-meta" id="wtdPartyMeta"></div>
+                    </div>
+                    <div class="wtd-status-box">
+                        <span class="wtd-k">{% trans "Durum" %}</span>
+                        <span class="wtd-status-v" id="wtdStatus">—</span>
+                    </div>
+                </div>
+                <div class="wtd-cari" id="wtdCari"></div>
+                <div class="wtd-meta" id="wtdMeta"></div>
+                <div class="wtd-two">
+                    <div class="wtd-sec" id="wtdRecvSec">
+                        <div class="wtd-sec-h is-recv">
+                            <i class="fa-solid fa-inbox"></i> {% trans "Aldıklarımız" %}
+                        </div>
+                        <div id="wtdRecv"></div>
+                    </div>
+                    <div class="wtd-sec" id="wtdGiveSec">
+                        <div class="wtd-sec-h is-give">
+                            <i class="fa-solid fa-share-from-square"></i> {% trans "Verdiklerimiz" %}
+                        </div>
+                        <div id="wtdGive"></div>
+                    </div>
+                </div>
+                <div class="wtd-two" id="wtdSecondRow">
+                    <div class="wtd-sec" id="wtdPaySec" style="display:none;">
+                        <div class="wtd-sec-h"><i class="fa-solid fa-credit-card"></i> {% trans "Ödeme Bilgileri" %}</div>
+                        <div id="wtdPay"></div>
+                    </div>
+                    <div class="wtd-sec" id="wtdStockSec" style="display:none;">
+                        <div class="wtd-sec-h"><i class="fa-solid fa-boxes-stacked"></i> {% trans "Stok Etkisi" %}</div>
+                        <div id="wtdStock"></div>
+                    </div>
+                    <div class="wtd-sec" id="wtdBindSec" style="display:none;">
+                        <div class="wtd-sec-h"><i class="fa-solid fa-link"></i> {% trans "Bağlama Geçmişi" %}</div>
+                        <div id="wtdBind"></div>
+                    </div>
+                </div>
+                <div class="wtd-note" id="wtdNoteBox" style="display:none;">
+                    <i class="fa-solid fa-circle-info"></i>
+                    <div>
+                        <span class="wtd-k">{% trans "Açıklama" %}</span>
+                        <span id="wtdNote"></span>
+                    </div>
+                </div>
+            </div>
+            <div class="wtd-right">
+                <div class="wtd-tabs" role="tablist">
+                    <button type="button" class="wtd-tab is-active" id="wtdTabReceipt"
+                            role="tab" aria-selected="true">{% trans "Fiş Önizleme" %}</button>
+                    <button type="button" class="wtd-tab" id="wtdTabInvoice"
+                            role="tab" aria-selected="false">{% trans "Fatura" %}</button>
+                </div>
+                <div class="wtd-pane is-active" id="wtdPaneReceipt">
+                    <div class="wtd-paper">
+                        <iframe id="wtdPaper" title="{% trans "İşlem Fişi" %}"></iframe>
+                    </div>
+                    <div class="wtd-paper-hint">
+                        <i class="fa-solid fa-circle-info"></i>
+                        <span>{% trans "Yazdırmak için 'Fişi Yazdır' butonunu kullanın." %}</span>
+                    </div>
+                </div>
+                <div class="wtd-pane" id="wtdPaneInvoice">
+                    <div class="wtd-inv" id="wtdInvoice"></div>
+                </div>
+            </div>
+        </div>
+        <div class="wtd-foot">
+            <button type="button" class="wtd-btn wtd-btn-print" id="wtdBtnPrint">
+                <i class="fa-solid fa-print"></i> {% trans "Fişi Yazdır" %}
+            </button>
+            <button type="button" class="wtd-btn" id="wtdBtnPrint80">
+                <i class="fa-solid fa-receipt"></i> 80 mm
+            </button>
+            <button type="button" class="wtd-btn" id="wtdBtnNew">
+                <i class="fa-solid fa-circle-plus"></i> {% trans "Yeni Toptan İşlem" %}
+            </button>
+            <span class="wtd-spacer"></span>
+            <button type="button" class="wtd-btn wtd-btn-undo" id="wtdBtnUndo" style="display:none;">
+                <i class="fa-solid fa-rotate-left"></i> {% trans "Geri Al" %}
+            </button>
+            <button type="button" class="wtd-btn" id="wtdBtnClose">{% trans "Kapat" %}</button>
+            <div class="wtd-audit" id="wtdAudit"></div>
+        </div>
+    </div>
+</div>
+<div class="wstr-backdrop ws-root" id="wstrBackdrop" role="dialog" aria-modal="true"
+        aria-labelledby="wstrTitle">
+    <div class="wstr-shell">
+        <div class="wstr-head" id="wstrHead">
+            <div class="wstr-badge" id="wstrBadge"><i class="fa-solid fa-check"></i></div>
+            <div class="wstr-head-txt">
+                <h2 class="wstr-title" id="wstrTitle">{% trans "İşlem Başarıyla Tamamlandı" %}</h2>
+                <p class="wstr-sub" id="wstrSub">
+                    {% trans "Fişiniz başarıyla kaydedildi. Aşağıda işlem detayları ve fişiniz bulunmaktadır." %}
+                </p>
+            </div>
+            <button type="button" class="wstr-x" id="wstrBtnX" aria-label="{% trans "Kapat" %}">
+                <i class="fa-solid fa-xmark"></i>
+            </button>
+        </div>
+        <div class="wstr-body">
+            <div class="wstr-left">
+                <div class="wstr-meta" id="wstrMeta"></div>
+                <div class="wstr-cari" id="wstrCari"></div>
+                <div class="wstr-cards" id="wstrCards"></div>
+                <div class="wstr-sec">
+                    <div class="wstr-sec-h">
+                        <i class="fa-solid fa-cube"></i>
+                        <span id="wstrItemsTitle">{% trans "Ürün Kalemleri" %}</span>
+                    </div>
+                    <div class="wstr-scroll wstr-items-scroll" id="wstrItems"></div>
+                </div>
+                <div class="wstr-two">
+                    <div class="wstr-sec">
+                        <div class="wstr-sec-h"><i class="fa-solid fa-credit-card"></i> {% trans "Ödeme Bilgileri" %}</div>
+                        <div class="wstr-scroll" id="wstrPayments"></div>
+                    </div>
+                    <div class="wstr-sec">
+                        <div class="wstr-sec-h"><i class="fa-solid fa-sack-dollar"></i> {% trans "Kasa Etkisi" %}</div>
+                        <div class="wstr-scroll" id="wstrCashbox"></div>
+                    </div>
+                </div>
+            </div>
+            <div class="wstr-right">
+                <div class="wstr-receipt-head">{% trans "İşlem Fişi" %}</div>
+                <div class="wstr-paper">
+                    <iframe id="wstrPaper" title="{% trans "İşlem Fişi" %}"></iframe>
+                </div>
+                <div class="wstr-paper-hint">
+                    <i class="fa-solid fa-circle-info"></i>
+                    <span>{% trans "Yazdırmak için 'Yazdır' butonunu kullanabilirsiniz." %}</span>
+                </div>
+            </div>
+        </div>
+        <div class="wstr-foot">
+            <button type="button" class="wstr-btn wstr-btn-close" id="wstrBtnClose">
+                <i class="fa-solid fa-check"></i> {% trans "Kapat" %}
+            </button>
+            <button type="button" class="wstr-btn wstr-btn-print" id="wstrBtnPrint">
+                <i class="fa-solid fa-print"></i> {% trans "Yazdır" %}
+            </button>
+            <button type="button" class="wstr-btn wstr-btn-wa" id="wstrBtnWa">
+                <i class="fa-brands fa-whatsapp"></i> {% trans "WhatsApp" %}
+            </button>
+            <button type="button" class="wstr-btn wstr-btn-new" id="wstrBtnNew">
+                <i class="fa-solid fa-circle-plus"></i> {% trans "Yeni İşlem" %}
+            </button>
+            <button type="button" class="wstr-btn wstr-btn-undo" id="wstrBtnUndo">
+                <i class="fa-solid fa-rotate-left"></i> {% trans "Geri Al" %}
+            </button>
+            <div class="wstr-note">
+                <i class="fa-solid fa-circle-info"></i>
+                <span id="wstrFootNote">{% trans "Bu fiş toplu işlem fişidir. Fiş kaydı ve kasa/stok güncellemeleri başarıyla tamamlandı." %}</span>
+            </div>
+        </div>
+    </div>
+</div>
+<div class="modal fade ws-root" id="wsNewSupplierModal" tabindex="-1" aria-hidden="true" data-theme="light">
+    <div class="modal-dialog modal-dialog-centered">
+        <form class="modal-content kp-modal-content" id="wsNewSupplierForm" autocomplete="off">
+            <div class="kp-modal-header">
+                <div class="kp-modal-icon"><i class="fa-solid fa-user-plus"></i></div>
+                <div class="flex-grow-1"><h3>{% trans "Yeni tedarikçi" %}</h3></div>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="{% trans "Kapat" %}"></button>
+            </div>
+            <div class="kp-modal-body">
+                <label class="form-label" for="wsNsCompany">{% trans "Firma adı" %}</label>
+                <input id="wsNsCompany" name="company_name" class="form-control mb-3" required maxlength="255">
+                <div class="row g-3">
+                    <div class="col-6"><label class="form-label" for="wsNsFirst">{% trans "Yetkili adı" %}</label><input id="wsNsFirst" name="person_name" class="form-control" maxlength="100"></div>
+                    <div class="col-6"><label class="form-label" for="wsNsLast">{% trans "Yetkili soyadı" %}</label><input id="wsNsLast" name="person_surname" class="form-control" maxlength="100"></div>
+                    <div class="col-12"><label class="form-label" for="wsNsPhone">{% trans "Telefon" %}</label><input id="wsNsPhone" name="phone" type="tel" class="form-control" maxlength="20"></div>
+                </div>
+            </div>
+            <div class="kp-modal-footer">
+                <button type="button" class="btn btn-light" data-bs-dismiss="modal">{% trans "Vazgeç" %}</button>
+                <button type="submit" class="btn btn-primary fw-bolder">{% trans "Kaydet" %}</button>
+            </div>
+        </form>
+    </div>
+</div>

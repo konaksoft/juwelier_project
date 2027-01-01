@@ -17,6 +17,10 @@ from apps.accounts.models import *
 from apps.activity_logs.views import write_log
 from apps.stores.access import platform_admin_required
 from apps.products.models import *
+from apps.products.fx_rates import get_fx_rates_for_store
+from apps.products.store_products import effective_has_prices, with_store_settings
+from apps.stock_management.services.stock_service import piece_weight
+from apps.stores.services import compute_store_has_tl
 
 
 @login_required(login_url='login')
@@ -232,7 +236,6 @@ def get_categories_with_products(request):
         # `display_order` IntegerField kullanılıyor. Aynı sıra Hızlı İşlem
         # (get_product_details), Ürün Yönetimi (get_all) ve Perakende ekranlarında
         # birebir simetrik. `name` ikincil tie-breaker.
-        .order_by('display_order', 'name')
         # ─── UAT V3 P1-B (2026-04-29): Ghost filter düzeltmesi ───────────────
         # `is_protected=False` + `store=None` kombinasyonundaki sistem ürünleri
         # (örn. "22 Ayar Gram") önceden Perakende kataloğuna düşmüyordu çünkü
@@ -240,7 +243,7 @@ def get_categories_with_products(request):
         # `get_all` (Ürün Yönetimi) zaten Q(store__isnull=True) ile bu ürünleri
         # gösteriyor; SSOT için Perakende de aynı kümeyi göstermelidir.
         .filter(Q(is_protected=True) | Q(store=store) | Q(store__isnull=True))
-        .select_related('watch_detail', 'diamond_detail')  # FAZ S1: N+1 koruması
+        .select_related('watch_detail', 'diamond_detail', 'category')  # FAZ S1: N+1 koruması
         .annotate(
             total_stock_pieces=Coalesce(
                 Sum('stock_snapshots__stock_pieces',
@@ -284,15 +287,22 @@ def get_categories_with_products(request):
         )
     )
 
+    products_qs = (with_store_settings(products_qs, store)
+                   .filter(store_hidden=False).order_by('store_order', 'name'))
+
     categories = (
         Categories.objects
         .filter(is_active=True, is_deleted=False)
-        .exclude(name__in=['Altın', 'Ziynet'])  # Juwelier Plus: Ziynet & Altın gizlenir
+        .exclude(name='Altın')  # Juwelier Plus: ürünü yok; gram altın Ziynet'tedir
         .order_by('order')
         .prefetch_related(
             Prefetch('products', queryset=products_qs, to_attr='pref_products')
         )
     )
+    has_buy, has_sale = compute_store_has_tl(store)
+    fx_rates = get_fx_rates_for_store(store, [
+        get_currency_code_from_product(p) for c in categories for p in c.pref_products if p.is_currency])
+
     categories_data = []
     for category in categories:
         # ÖNEMLİ: Artık category.products.all() DEĞİL, prefetched listeyi kullan!
@@ -310,6 +320,20 @@ def get_categories_with_products(request):
             _fx_currency = get_currency_code_from_product(p) if _is_currency else None
             _fx_balance = fx_balances_map.get(_fx_currency, Decimal('0')) if _fx_currency else Decimal('0')
 
+            # Sarrafiye: mağazanın has fiyatı × canlı has. Döviz: mağazanın kuru (6 hane).
+            _weight = Decimal('1')
+            if _is_currency:
+                _rate = fx_rates.get(_fx_currency)
+                p.buy_price_eur = float(_rate.buy) if _rate else 0
+                p.sale_price_eur = float(_rate.sale) if _rate else 0
+            elif category.name == 'Ziynet' and not p.barcode:
+                _weight = piece_weight(p) or _weight
+                p.buy_price_hs, p.sale_price_hs = effective_has_prices(
+                    p.buy_price_hs, p.sale_price_hs, p.use_cost_pri, p.buy_cost_hs, p.sale_cost_hs)
+                _labor = (p.custom_fixed_labor if p.use_cost_pri else 0) or p.fixed_labor_amount or 0
+                p.buy_price_eur = round(p.buy_price_hs * has_buy, 2)
+                p.sale_price_eur = round(p.sale_price_hs * has_sale + _labor, 2)
+
             product_list.append({
                 "id": str(p.id),
                 "name": p.name,
@@ -323,7 +347,7 @@ def get_categories_with_products(request):
                 "height": p.height,
                 "profit": p.profit,
                 "order": p.order,
-                "display_order": p.display_order,  # T2 (2026-04-29): yeni IntegerField
+                "display_order": p.store_order,
                 "is_scrap": p.is_scrap,
                 "is_gram_bullion": p.is_gram_bullion,
                 "workmanship_type": p.workmanship_type,
@@ -346,7 +370,7 @@ def get_categories_with_products(request):
                 "is_deleted": p.is_deleted,
                 "is_completed": p.is_completed,
                 "popupId": "popup" + str(p.id),
-                "weighted_buy_price_hs": float(p.avg_cost_hs),
+                "weighted_buy_price_hs": 0 if _is_currency else float(p.avg_cost_hs * _weight),
                 "custom_sale_price_hs": str(p.sale_cost_hs),
                 "custom_buy_price_hs": str(p.buy_cost_hs),
                 "use_custom_pricing": p.use_cost_pri,

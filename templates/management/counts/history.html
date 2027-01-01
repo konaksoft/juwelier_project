@@ -1,0 +1,36 @@
+{% extends 'management/base.html' %}
+{% load i18n %}
+{% block header %}{% include 'management/counts/_head.html' %}{% endblock header %}
+{% block body %}
+<div class="app-main flex-column flex-row-fluid px-3 px-md-5" id="kt_app_main">
+    <div class="ct-head">
+        <div><h1>{% trans "Sayım Geçmişi" %}</h1><div class="ct-sub">{% trans "Biten sayımların raporu kapanış anındaki hâliyle saklanır." %}</div></div>
+        <div class="ct-acts">
+            {% if stores %}<form method="get"><select name="store" class="form-select" onchange="this.form.submit()" aria-label="{% trans "Şube" %}">
+                <option value="">{% trans "Tüm şubeler" %}</option>
+                {% for store in stores %}<option value="{{ store.pk }}"{% if store.pk|stringformat:"s" == chosen %} selected{% endif %}>{{ store.title }}</option>{% endfor %}
+            </select></form>{% endif %}
+            <a class="btn btn-light" href="{% url 'counts:index' %}"><i class="fa-solid fa-arrow-left me-1"></i>{% trans "Sayıma dön" %}</a>
+        </div>
+    </div>
+    <div class="ct-card"><div class="table-responsive"><table class="table table-row-dashed align-middle gy-3 mb-0">
+        <thead><tr class="fw-bold text-muted fs-8 text-uppercase"><th>{% trans "Başlangıç" %}</th><th>{% trans "Bitiş" %}</th>{% if stores %}<th>{% trans "Şube" %}</th>{% endif %}<th>{% trans "Kapsam" %}</th><th>{% trans "Başlatan" %}</th>
+            <th class="ct-num">{% trans "Sayılacak" %}</th><th class="ct-num">{% trans "Bulunan" %}</th><th class="ct-num">{% trans "Eksik" %}</th><th>{% trans "Durum" %}</th><th></th></tr></thead>
+        <tbody>{% for session in page %}<tr>
+            <td>{{ session.start_time|date:"d.m.Y H:i" }}</td><td>{{ session.end_time|date:"d.m.Y H:i"|default:"—" }}</td>
+            {% if stores %}<td>{{ session.store.title }}</td>{% endif %}
+            <td>{{ session.scope_label|default:session.get_scope_type_display }}</td>
+            <td>{{ session.created_by.get_full_name|default:session.created_by.username|default:"—" }}</td>
+            <td class="ct-num">{{ session.figures.total_qty|default_if_none:"—" }}</td><td class="ct-num text-success">{{ session.figures.found_qty|default_if_none:"—" }}</td><td class="ct-num text-danger">{{ session.figures.missing_qty|default_if_none:"—" }}</td>
+            <td>{% if not session.is_closed %}<span class="badge badge-light-primary">{% trans "Sürüyor" %}</span>{% elif session.was_reset %}<span class="badge badge-light-warning">{% trans "Sıfırlandı" %}</span>{% else %}<span class="badge badge-light-success">{% trans "Tamamlandı" %}</span>{% endif %}
+                {% if session.applied_at %}<span class="badge badge-light-info">{% trans "Stoğa uygulandı" %}</span>{% endif %}</td>
+            <td class="text-end"><a class="btn btn-sm btn-light" href="{% url 'counts:report' session.pk %}">{% trans "Rapor" %}</a></td>
+        </tr>{% empty %}<tr><td colspan="10" class="text-center text-muted py-8">{% trans "Henüz sayım yapılmadı." %}</td></tr>{% endfor %}</tbody>
+    </table></div>
+    {% if page.paginator.num_pages > 1 %}<div class="d-flex justify-content-end align-items-center gap-2 pt-3">
+        {% if page.has_previous %}<a class="btn btn-sm btn-light" href="?store={{ chosen }}&page={{ page.previous_page_number }}" aria-label="{% trans "Önceki" %}"><i class="fa-solid fa-chevron-left"></i></a>{% endif %}
+        <span>{{ page.number }} / {{ page.paginator.num_pages }}</span>
+        {% if page.has_next %}<a class="btn btn-sm btn-light" href="?store={{ chosen }}&page={{ page.next_page_number }}" aria-label="{% trans "Sonraki" %}"><i class="fa-solid fa-chevron-right"></i></a>{% endif %}</div>{% endif %}
+    </div>
+</div>
+{% endblock body %}

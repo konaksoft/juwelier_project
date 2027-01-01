@@ -1,0 +1,85 @@
+{% extends 'management/base.html' %}
+{% load i18n invoice_format %}
+{% block header %}{% include 'management/invoices/_css.html' %}{% endblock header %}
+{% block body %}
+<div class="app-main flex-column flex-row-fluid kp-inv-main" id="kt_app_main">
+<div class="sf-page" id="invDetail" data-id="{{ invoice.pk }}">
+    <div class="sf-pagehead">
+        <div><nav class="sf-crumb" aria-label="{% trans "Faturalar" %}"><a href="{% url 'invoices:index' %}">{% trans "Faturalar" %}</a><i class="fa-solid fa-chevron-right" aria-hidden="true"></i><span aria-current="page">{% trans "Belge Detayı" %}</span></nav>
+            <div class="sf-pagehead-titlerow"><span class="kp-inv-head-ico" aria-hidden="true"><i class="fa-solid fa-file-invoice-dollar"></i></span><h1 class="sf-pagehead-ttl">{% if invoice.number %}{{ invoice.number }}{% else %}{% trans "Fatura Taslağı" %}{% endif %}</h1>
+                <span class="kp-pill kp-pill--{% if invoice.status == 'ISSUED' %}success{% elif invoice.is_draft %}muted{% else %}danger{% endif %}">{{ invoice.get_status_display }}</span></div>
+            <div class="sf-pagehead-sub">{{ invoice.get_kind_display }} · {{ invoice.store.title }}</div></div>
+        <div class="sf-pagehead-acts">
+            <button type="button" class="sf-hbtn" disabled title="{% if invoice.is_draft %}{% trans "Başka mağazanın faturası yalnız görüntülenir" %}{% else %}{% trans "Kesilmiş fatura düzenlenemez" %}{% endif %}"><i class="fa-solid fa-pen-to-square"></i>{% trans "Düzenle" %}</button>
+            <button type="button" class="sf-hbtn sf-hbtn-prev" data-doc="view"><i class="fa-solid fa-eye"></i>{% trans "Önizle" %}</button>
+            <button type="button" class="sf-hbtn" data-doc="print"><i class="fa-solid fa-print"></i>{% trans "Yazdır" %}</button>
+            <button type="button" class="sf-hbtn sf-hbtn-main" data-doc="pdf"><i class="fa-solid fa-file-arrow-down"></i>{% trans "PDF İndir" %}</button>
+            <div class="sf-hmore"><button type="button" class="sf-hbtn sf-hbtn-more" data-menu="#invMoreMenu" aria-haspopup="menu" aria-expanded="false" aria-label="{% trans "Diğer işlemler" %}"><i class="fa-solid fa-ellipsis-vertical"></i></button>
+                <div class="sf-hmenu" id="invMoreMenu" hidden><a href="{% url 'invoices:pdf' invoice.pk %}" target="_blank"><i class="fa-solid fa-file-pdf"></i>{% trans "PDF Aç" %}</a>
+                    {% if invoice.buyer_is_business and not invoice.is_draft %}<button type="button" data-doc="xml"><i class="fa-solid fa-file-code"></i>{% trans "XRechnung İndir" %}</button>{% endif %}
+                    {% if invoice.process_no and own %}<a href="{% url 'process:detail' invoice.process_no %}"><i class="fa-solid fa-receipt"></i>{% trans "Satışı Aç" %}</a>{% endif %}
+                    {% include 'management/invoices/_menu.html' %}
+                    {% if returnable %}<button type="button" data-bs-toggle="modal" data-bs-target="#invReturnModal"><i class="fa-solid fa-rotate-left"></i>{% trans "İade Faturası Kes" %}</button>{% endif %}
+                    {% if can_cancel %}<button type="button" class="is-danger" data-doc="cancel"><i class="fa-solid fa-ban"></i>{% trans "Faturayı İptal Et" %}</button>{% endif %}</div></div>
+        </div>
+    </div>
+    {% if sale_cancelled %}<div class="alert alert-danger">{% trans "Bu faturanın satışı iptal edilmiş ya da değişmiş. Faturayı da iptal edin." %}</div>{% endif %}
+    {% if invoice.original %}<div class="alert alert-warning">{% trans "İptal edilen fatura" %}: <a class="fw-bold" href="{% url 'invoices:detail' invoice.original_id %}">{{ invoice.original.number }}</a></div>{% endif %}
+    {% if invoice.corrects %}<div class="alert alert-warning">{% trans "Düzeltilen fatura" %}: <a class="fw-bold" href="{% url 'invoices:detail' invoice.corrects_id %}">{{ invoice.corrects.number }}</a></div>{% endif %}
+    {% for c in corrections %}<div class="alert alert-warning">{% trans "İade faturası" %}: <a class="fw-bold" href="{% url 'invoices:detail' c.pk %}">{{ c.number }}</a> · {{ c.total|eur }}</div>{% endfor %}
+    {% if cancellation %}<div class="alert alert-warning">{% trans "İptal faturası" %}: <a class="fw-bold" href="{% url 'invoices:detail' cancellation.pk %}">{{ cancellation.number }}</a></div>{% endif %}
+
+    <div class="sf-card inv-paper">
+        {% if invoice.is_draft %}<div class="inv-paper-draft"><b>{% trans "TASLAK — RESMÎ BELGE DEĞİLDİR" %}</b>{% trans "Bu belge henüz kesilmedi ve numarası yok; yalnız ön izleme içindir." %}</div>{% endif %}
+        <div class="inv-paper-top">
+            <div><h2>{{ seller.legal_name }}</h2>{{ seller.street }}<br>{{ seller.postal_code }} {{ seller.city }}
+                {% if seller.phone %}<br><b>{% trans "Telefon" %}:</b> {{ seller.phone }}{% endif %}{% if seller.email %}<br><b>{% trans "E-posta" %}:</b> {{ seller.email }}{% endif %}
+                {% if seller.tax_number %}<br><b>Steuernummer:</b> {{ seller.tax_number }}{% endif %}{% if seller.vat_id %}<br><b>USt-IdNr.:</b> {{ seller.vat_id }}{% endif %}</div>
+            <div class="inv-paper-kind">{{ invoice.get_kind_display }}</div>
+            <table class="inv-meta"><tbody>
+                <tr><th>{% trans "Fatura No" %}</th><td><b>{{ invoice.number|default:"—" }}</b></td></tr>
+                <tr><th>{% trans "Fatura tarihi" %}</th><td>{{ invoice.issue_date|date:"d.m.Y"|default:"—" }}</td></tr>
+                <tr><th>{% trans "Teslim tarihi" %}</th><td>{{ invoice.delivery_date|date:"d.m.Y"|default:"—" }}</td></tr>
+                {% if invoice.due_date %}<tr><th>{% trans "Son ödeme tarihi" %}</th><td>{{ invoice.due_date|date:"d.m.Y" }}</td></tr>{% endif %}
+                <tr><th>{% trans "Ödeme yöntemi" %}</th><td>{{ invoice.get_payment_method_display }}</td></tr>
+                {% if invoice.process_no %}<tr><th>{% trans "İşlem No" %}</th><td>{{ invoice.process_no }}</td></tr>{% endif %}
+                {% if invoice.buyer_reference %}<tr><th>{% trans "Alıcı referansı / Leitweg-ID" %}</th><td>{{ invoice.buyer_reference }}</td></tr>{% endif %}
+                {% if invoice.created_by %}<tr><th>{% trans "Hazırlayan" %}</th><td>{{ invoice.created_by.get_full_name|default:invoice.created_by.username }}</td></tr>{% endif %}
+            </tbody></table>
+        </div>
+        <div class="inv-paper-buyer"><h3>{% trans "Alıcı" %}{% if invoice.buyer_is_business %} · {% trans "İşletme" %}{% endif %}</h3><b>{{ invoice.buyer_name|default:"—" }}</b>
+            {% if invoice.buyer_street %}<br>{{ invoice.buyer_street }}{% endif %}{% if invoice.buyer_postal_code or invoice.buyer_city %}<br>{{ invoice.buyer_postal_code }} {{ invoice.buyer_city }} · {{ invoice.buyer_country }}{% endif %}
+            {% if invoice.buyer_vat_id %}<br><b>USt-IdNr.:</b> {{ invoice.buyer_vat_id }}{% endif %}{% if invoice.buyer_email %}<br>{{ invoice.buyer_email }}{% endif %}</div>
+        <div class="table-responsive"><table class="inv-lines"><thead><tr><th>#</th><th class="text-start">{% trans "Ürün / Hizmet Açıklaması" %}</th><th>{% trans "Miktar" %}</th><th>{% trans "Birim" %}</th><th>{% trans "Birim fiyat (net)" %}</th><th>{% trans "KDV Oranı" %}</th><th>{% trans "Tutar (KDV Hariç)" %}</th></tr></thead>
+            <tbody>{% for line in lines %}<tr><td class="text-center">{{ line.position }}</td><td><b>{{ line.description }}</b><small>{{ line.get_tax_treatment_display }}</small></td><td class="num">{{ line.quantity|plain_number }}</td><td class="text-center">{{ line.get_unit_display }}</td><td class="num">{{ line.net_unit_price|eur }}</td><td class="num">{% if line.category == 'S' %}{{ line.vat_rate|percent }}{% else %}—{% endif %}</td><td class="num">{{ line.net|eur }}</td></tr>{% endfor %}</tbody></table></div>
+        <div class="inv-paper-bottom">
+            <div class="inv-notes"><b>{% trans "Not" %}:</b> {{ invoice.note|default:"—"|linebreaksbr }}{% for note in notes %}<div class="mt-1">{{ note }}</div>{% endfor %}</div>
+            <table class="inv-totals"><tbody>
+                {% for group in breakdown %}{% if group.category == 'S' %}<tr><th>{% trans "Net" %}</th><td>{{ group.net|eur }}</td></tr><tr><th>{% trans "KDV" %} ({{ group.rate|percent }})</th><td>{{ group.vat|eur }}</td></tr>
+                {% else %}<tr><th>{% trans "KDV gösterilmeyen" %}</th><td>{{ group.net|eur }}</td></tr>{% endif %}{% endfor %}
+                {% if invoice.rounding %}<tr><th>{% trans "Yuvarlama" %}</th><td>{{ invoice.rounding|eur }}</td></tr>{% endif %}
+                <tr class="is-total"><th>{% trans "Genel Toplam" %}</th><td>{{ invoice.total|eur }}</td></tr>
+                {% if invoice.kind == 'INVOICE' %}<tr><th>{% trans "Ödenen" %}</th><td>{{ invoice.paid_amount|eur }}</td></tr><tr><th>{% trans "Açık tutar" %}</th><td>{{ invoice.open_amount|eur }}</td></tr>{% endif %}
+            </tbody></table>
+        </div>
+        {% if seller.iban or seller.register_info %}<div class="inv-paper-foot">{% if seller.iban %}{{ seller.bank_name }} IBAN: {{ seller.iban }}{% if seller.bic %} · BIC: {{ seller.bic }}{% endif %}{% endif %}{% if seller.register_info %}<br>{{ seller.register_info }}{% endif %}</div>{% endif %}
+    </div>
+</div></div>
+{% include 'management/invoices/_preview_modal.html' %}
+{% if returnable %}
+<div class="modal fade" id="invReturnModal" tabindex="-1" aria-hidden="true"><div class="modal-dialog modal-dialog-centered modal-lg">
+    <form class="modal-content" method="post" action="{% url 'invoices:correct' invoice.pk %}">{% csrf_token %}
+        <div class="modal-header"><h5 class="modal-title">{% trans "İade Faturası Kes" %} · {{ invoice.number }}</h5><button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="{% trans "Kapat" %}"></button></div>
+        <div class="modal-body">
+            <p class="text-muted fs-7">{% trans "İade edilen miktarı yazın. Kesilen belge sonradan değiştirilemez. Para iadesi ve stok girişi bu belgeyle yapılmaz; onları işlem ekranından girin." %}</p>
+            <div class="table-responsive"><table class="table align-middle"><thead><tr class="text-muted fs-8"><th>{% trans "Ürün / Hizmet Açıklaması" %}</th><th class="text-end">{% trans "Kalan miktar" %}</th><th class="text-end">{% trans "Kalan tutar" %}</th><th style="width:150px">{% trans "İade miktarı" %}</th></tr></thead>
+                <tbody>{% for line in returnable %}<tr><td>{{ line.description }}</td><td class="text-end">{{ line.left|plain_number }} {{ line.get_unit_display }}</td><td class="text-end">{{ line.left_amount|eur }}</td>
+                    <td><input type="number" class="form-control form-control-sm text-end" name="quantity_{{ line.position }}" min="0" max="{{ line.left|stringformat:"s" }}" step="{% if line.unit == 'C62' %}1{% else %}0.001{% endif %}" placeholder="0" aria-label="{% trans "İade miktarı" %}: {{ line.description }}"></td></tr>{% endfor %}</tbody></table></div>
+            <label class="form-label" for="invReturnReason">{% trans "İade nedeni (belgede yazar)" %}</label>
+            <input type="text" class="form-control" id="invReturnReason" name="reason" maxlength="250" required>
+        </div>
+        <div class="modal-footer"><button type="button" class="btn btn-light" data-bs-dismiss="modal">{% trans "Vazgeç" %}</button><button type="submit" class="btn btn-primary">{% trans "İade Faturası Kes" %}</button></div>
+    </form></div></div>
+{% endif %}
+{% endblock body %}
+{% block footer %}{% include 'management/invoices/_config.html' %}{% endblock footer %}

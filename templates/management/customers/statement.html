@@ -1,0 +1,85 @@
+{% load i18n kp_i18n %}
+<!doctype html>
+{% get_current_language as KP_LC %}<html lang="{{ KP_LC }}">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="robots" content="noindex,nofollow">
+    <title>{% trans "Cari Ekstre" %} - {{ customer.first_name }} {{ customer.last_name }}</title>
+    <style>
+        * { box-sizing: border-box; }
+        body { margin: 0; background: #eef1f5; color: #1e293b; font: 13px/1.45 system-ui, 'Segoe UI', sans-serif; }
+        .slip { max-width: 1040px; margin: 24px auto; background: #fff; border-radius: 12px; padding: 32px; }
+        header { display: flex; justify-content: space-between; gap: 24px; border-bottom: 2px solid #1e293b; padding-bottom: 16px; margin-bottom: 16px; }
+        h1 { font-size: 20px; margin: 0; }
+        .meta { text-align: right; }
+        .muted { color: #64748b; font-size: 12px; }
+        .scroll { overflow-x: auto; }
+        table { width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums; }
+        thead { display: table-header-group; }
+        tr { break-inside: avoid; }
+        th { text-align: left; font-weight: 600; color: #64748b; font-size: 12px; }
+        th, td { padding: 7px 6px; border-bottom: 1px solid #e2e8f0; vertical-align: top; }
+        .n { text-align: right; white-space: nowrap; }
+        .sum td { font-weight: 700; background: #f8fafc; }
+        form { display: flex; flex-wrap: wrap; align-items: end; justify-content: center; gap: 12px; margin: 24px 16px 0; }
+        label { display: flex; flex-direction: column; font-size: 12px; color: #475569; }
+        input, button { font: inherit; padding: 8px 12px; border-radius: 8px; border: 1px solid #cbd5e1; background: #fff; }
+        button { cursor: pointer; }
+        button.main { background: #1e293b; border-color: #1e293b; color: #fff; }
+        @page { size: A4; margin: 12mm; }
+        @media (max-width: 600px) { .slip { margin: 16px 0; border-radius: 0; padding: 16px; } header { flex-direction: column; gap: 8px; } .meta { text-align: left; } }
+        @media print { body { background: #fff; font-size: 11px; } .slip { margin: 0; padding: 0; max-width: none; } form { display: none; } .scroll { overflow: visible; } }
+    </style>
+</head>
+<body>
+<form method="get">
+    <label>{% trans "Başlangıç" %}<input type="date" name="start" value="{{ start|date:'Y-m-d' }}"></label>
+    <label>{% trans "Bitiş" %}<input type="date" name="end" value="{{ end|date:'Y-m-d' }}"></label>
+    <button type="submit">{% trans "Göster" %}</button>
+    <button type="button" class="main" onclick="window.print()">{% trans "Yazdır" %}</button>
+</form>
+<main class="slip">
+    <header>
+        <div>
+            <h1>{{ store.title|default:"" }}</h1>
+            <div>{{ customer.first_name }} {{ customer.last_name }}</div>
+            {% if customer.customer_number %}<div class="muted">{{ customer.customer_number }}</div>{% endif %}
+        </div>
+        <div class="meta">
+            <strong>{% trans "Cari Ekstre" %}</strong><br>
+            {% if start or end %}{{ start|date:"d.m.Y"|default:"…" }} – {{ end|date:"d.m.Y"|default:"…" }}{% else %}{% trans "Tüm hareketler" %}{% endif %}<br>
+            <span class="muted">{{ now|date:"d.m.Y H:i" }}</span>
+        </div>
+    </header>
+    <div class="scroll">
+    <table>
+        <thead><tr>
+            <th>{% trans "Tarih" %}</th><th>{% trans "İşlem" %}</th>
+            <th class="n">{% trans "Borç" %}</th><th class="n">{% trans "Alacak" %}</th><th class="n">{% trans "Bakiye" %}</th>
+        </tr></thead>
+        <tbody>
+        <tr class="sum"><td colspan="4">{% trans "Dönem başı bakiyesi" %}</td>
+            <td class="n">{{ opening.0|floatformat:"3g" }} HS<br><span class="muted">{{ opening.1|floatformat:"2g" }} €</span></td></tr>
+        {% for r in rows %}
+            <tr>
+                <td>{{ r.at|date:"d.m.Y" }}<br><span class="muted">{{ r.no }}</span></td>
+                <td>{{ r.title }}{% if r.text %}<br><span class="muted">{{ r.text }}</span>{% endif %}</td>
+                <td class="n">{% if r.debt_hs is not None %}{{ r.debt_hs|floatformat:"3g" }} HS<br>{% endif %}{% if r.debt_eur is not None %}<span class="muted">{{ r.debt_eur|floatformat:"2g" }} €</span>{% endif %}</td>
+                <td class="n">{% if r.credit_hs is not None %}{{ r.credit_hs|floatformat:"3g" }} HS<br>{% endif %}{% if r.credit_eur is not None %}<span class="muted">{{ r.credit_eur|floatformat:"2g" }} €</span>{% endif %}</td>
+                <td class="n">{{ r.bal_hs|floatformat:"3g" }} HS<br><span class="muted">{{ r.bal_eur|floatformat:"2g" }} €</span></td>
+            </tr>
+        {% empty %}
+            <tr><td colspan="5">{% trans "Bu dönemde cariyi değiştiren hareket yok." %}</td></tr>
+        {% endfor %}
+        <tr class="sum"><td colspan="2">{% trans "Dönem sonu bakiyesi" %}</td>
+            <td class="n">{{ debt.0|floatformat:"3g" }} HS<br><span class="muted">{{ debt.1|floatformat:"2g" }} €</span></td>
+            <td class="n">{{ credit.0|floatformat:"3g" }} HS<br><span class="muted">{{ credit.1|floatformat:"2g" }} €</span></td>
+            <td class="n">{{ closing.0|floatformat:"3g" }} HS<br><span class="muted">{{ closing.1|floatformat:"2g" }} €</span></td></tr>
+        </tbody>
+    </table>
+    </div>
+    <p class="muted">{% trans "Artı bakiye müşterinin borcu, eksi bakiye müşterinin alacağıdır. Peşin kapanan fişler ve emanetler bakiyeyi değiştirmediği için listede yer almaz." %}</p>
+</main>
+</body>
+</html>

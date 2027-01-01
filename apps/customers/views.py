@@ -14,9 +14,11 @@ from apps.helpers.errors import error_text
 from apps.accounts.models import *
 from apps.activity_logs.views import write_log
 from apps.customers.models import Customers, CustomerLedger
-from apps.customers.validators import validate_identification_number
 from apps.helpers.attempts import VERIFY_LIMIT, VERIFY_LIMIT_MESSAGE, clear_attempts, try_attempt
+from apps.customers import money, payment_due
+from apps.customers.listing import staff_options
 from apps.process.models import Process, Payment
+from apps.process.views import generate_process_no as next_process_no
 from apps.roles.decorators import role_required
 from apps.settings.currency import get_store_primary_currency, get_store_primary_currency_symbol
 from apps.settings.models import StoreConfiguration
@@ -268,6 +270,9 @@ def customers_view(request):
         'has_price': float(has_rate),  # Şablon eski adı bekliyor; güvenli
         'has_rate': float(has_rate),   # Yeni semantik isim
         'store_masak_token': getattr(store, 'masak_public_token', ''),
+        'due_enabled': payment_due.is_enabled(store),
+        'due_calls': payment_due.call_count(store),
+        'staff': staff_options(store),
     }
     write_log(request, 'Müşteriler', 'Müşteriler Görüntülendi.')
     return render(request, 'management/customers/index.html', context)
@@ -307,17 +312,6 @@ def add_customer(request):
                 'error': True,
                 'error_msg': _kpt('Bu mağazada telefon numarası zorunludur.')
             })
-
-        # Kimlik numarası girildiyse algoritma + format kontrolü:
-        # 11 hane → TCKN matematiksel doğrulama
-        # 10 hane → VKN format kontrolü (kurumsal müşteri)
-        # diğer  → reddedilir
-        if identification_number:
-            store_country = (getattr(store, 'country', '') or '').strip().lower()
-            if store_country in ('türkiye', 'turkiye', 'turkey', 'tr', ''):
-                is_valid, err_msg = validate_identification_number(identification_number)
-                if not is_valid:
-                    return JsonResponse({'error': True, 'error_msg': err_msg})
 
         if record_id:
             record = get_object_or_404(Customers, id=record_id, store=store, is_deleted=False)
@@ -375,11 +369,29 @@ def add_customer(request):
             if qs_tc.exists():
                 return JsonResponse({
                     'error': True,
-                    'error_msg': _kpt('Bu mağazada bu T.C. Kimlik Numarasıyla kayıtlı bir müşteri zaten var.')
+                    'error_msg': _kpt('Bu mağazada bu kimlik numarasıyla kayıtlı bir müşteri zaten var.')
                 })
 
-        record.first_name = request.POST.get('first_name')
-        record.last_name = request.POST.get('last_name')
+        # Hızlı müşteri ekleyen ekranlar yalnız temel alanları gönderir; gelmeyen alan değişmez.
+        if request.POST.get('customer_type') in Customers.CustomerType.values:
+            record.customer_type = request.POST['customer_type']
+        company = record.customer_type == Customers.CustomerType.COMPANY
+        first_name = (request.POST.get('first_name') or '').strip()
+        last_name = '' if company else (request.POST.get('last_name') or '').strip()
+        if not first_name or not (last_name or company):
+            return JsonResponse({'error': True, 'error_msg': _kpt('Firma adı zorunludur.') if company
+                                 else _kpt('Ad ve soyad zorunludur.')})
+        if len(first_name) > 100 or len(last_name) > 100:
+            return JsonResponse({'error': True, 'error_msg': _kpt('Ad en fazla 100 karakter olabilir.')})
+        record.first_name, record.last_name = first_name, last_name
+        if 'contact_name' in request.POST:
+            record.contact_name = request.POST['contact_name'].strip()[:100] if company else ''
+            record.vat_id = request.POST.get('vat_id', '').replace(' ', '').upper()[:20] if company else ''
+        if 'postal_code' in request.POST:
+            record.postal_code = request.POST['postal_code'].strip()[:10]
+        if 'representative' in request.POST:
+            wanted = request.POST['representative']
+            record.representative = staff_options(store).filter(pk=wanted).first() if wanted.isdigit() else None
         record.identification_number = identification_number
         record.phone = phone
         record.gender = request.POST.get('gender')
@@ -476,150 +488,6 @@ def get_customers(request):
             'balance_eur': str(bal_tl),
         })
     return JsonResponse(rows, safe=False)
-
-
-@login_required(login_url='login')
-def get_all(request):
-    draw = int(request.GET['draw'])
-    length = int(request.GET['length'])
-    start = int(request.GET['start'])
-    search_value = request.GET['search[value]']
-    order_column = request.GET['columns[' + request.GET['order[0][column]'] + '][data]']
-    order = request.GET['order[0][dir]']
-
-    filter_type = request.GET.get('filter_type', 'all')
-    masak_filter = request.GET.get('masak_filter', '')  # '', 'filled', 'missing'
-
-    if order_column is None:
-        order_column = "created_on"
-
-    if order == 'desc':
-        order_column = '-' + order_column
-
-    user_store = request.user.store
-
-    # FAZ 14 UI — A1: Bakiye annotate'i ile SSOT (CustomerLedger).
-    #
-    # NOT: Annotation adı `balance_hs_db`. `balance_hs` adı `Customers`
-    # modelinde @property (setter'sız data descriptor); Django ORM'in
-    # annotation hidrasyonu setattr() çağırdığında AttributeError fırlatır.
-    # Loop içinde de `c.balance_hs_db` kullanılmalı; aksi halde property
-    # tetiklenir ve müşteri başına 1 ek SQL = N+1 oluşur.
-    queryset = (
-        Customers.objects
-        .filter(is_deleted=False, store=user_store)
-        # DE: masak uygulaması kaldırıldı → 'masak_declaration' ilişkisi yok (select_related 500 veriyordu).
-        .annotate(
-            balance_hs_db=Coalesce(_balance_hs_subquery(), Decimal('0')),
-            # FAZ 33.3 — STORED TL bakiye (Σ signed amount_eur)
-            balance_eur_db=Coalesce(
-                _balance_eur_subquery(),
-                Decimal('0'),
-                output_field=DecimalField(max_digits=14, decimal_places=2),
-            ),
-        )
-    )
-
-    # Filter — annotate edilmiş `balance_hs_db` üzerinden:
-    #   debtors  → balance_hs_db > 0  (müşteri mağazaya borçlu)
-    #   creditors→ balance_hs_db < 0  (mağaza müşteriye borçlu)
-    if filter_type == 'debtors':
-        queryset = queryset.filter(balance_hs_db__gt=Decimal('0'))
-    elif filter_type == 'creditors':
-        queryset = queryset.filter(balance_hs_db__lt=Decimal('0'))
-
-    # DE: masak_filter yok sayılır (masak_declaration ilişkisi kaldırıldı).
-
-    total = queryset.count()
-
-    if search_value:
-        # Bug 7 fix: arama first_name/last_name/phone/customer_number/
-        # identification_number alanlarını birlikte tarar.
-        queryset = queryset.filter(
-            Q(first_name__icontains=search_value)
-            | Q(last_name__icontains=search_value)
-            | Q(phone__icontains=search_value)
-            | Q(customer_number__icontains=search_value)
-            | Q(identification_number__icontains=search_value)
-        )
-
-    count = queryset.count()
-
-    # Sıralama — DataTables'tan gelen `order_column` adı receivable_hs ya da
-    # payable_hs olabilir; bunlar artık türetilmiş alanlar olduğu için
-    # `balance_hs_db` üzerinden sıralamaya yönlendiriyoruz.
-    sort_field = order_column
-    sort_field_clean = sort_field.lstrip('-')
-    if sort_field_clean in ('receivable_hs', 'payable_hs', 'balance_hs', 'balance_eur'):
-        sort_field = ('-balance_hs_db' if sort_field.startswith('-')
-                      or sort_field_clean == 'payable_hs'
-                      else 'balance_hs_db')
-
-    if str(length) == '-1':
-        queryset = queryset.order_by(sort_field)
-    else:
-        queryset = queryset.order_by(sort_field)[start:start + length]
-
-    has_rate = get_current_has_rate(user_store) or Decimal('0')
-
-    # Bug 3 fix: `Customers.store` ManyToManyField; instance'ta `store_id`
-    # attribute YOKTUR (M2M için Django _id suffix'i eklemez). Queryset
-    # zaten `store=user_store` filtresi ile çekildiği için listedeki tüm
-    # müşterilerin store'u user_store; ek bir DB sorgusu/M2M traversal
-    # gerekmez.
-    user_store_pk = getattr(user_store, 'store_id', '') or ''
-
-    data = []
-    for c in queryset:
-        bal_hs = Decimal(c.balance_hs_db or 0)
-        # FAZ 33.3 — annotated stored TL (anlık piyasa kuru kullanılmaz)
-        bal_tl = Decimal(c.balance_eur_db or 0).quantize(Decimal('0.01'))
-        data.append({
-            'id': str(c.id),
-            'store__store_id': user_store_pk,
-            'first_name': c.first_name or '',
-            'last_name': c.last_name or '',
-            'identification_number': c.identification_number or '',
-            'customer_number': c.customer_number or '',
-            'phone': c.phone or '',
-            'gender': c.gender or '',
-            'email': c.email or '',
-            'address': c.address or '',
-            'is_active': c.is_active,
-            # Eski client uyumluluğu (DataTable column adları)
-            'receivable_hs': str(bal_hs if bal_hs > 0 else Decimal('0')),
-            'payable_hs': str((-bal_hs) if bal_hs < 0 else Decimal('0')),
-            # Yeni semantik alanlar
-            'balance_hs': str(bal_hs),
-            'balance_eur': str(bal_tl),
-            'masak_declaration__id': None,  # DE: masak ilişkisi yok; JSON şekli korunur
-        })
-
-    return JsonResponse({
-        "draw": draw,
-        "recordsFiltered": count,
-        "recordsTotal": total,
-        "has_rate": str(has_rate),
-        "data": data,
-    })
-
-
-@login_required(login_url='login')
-@role_required('CUSTOMERS_DELETE')
-def delete(request):
-    if request.method == 'POST':
-        ids = request.POST.getlist('ids[]')
-        try:
-            # GUVENLIK: store filtresi zorunlu — sadece kendi magazasinin
-            # musterileri silinebilir; baska magazanin UUID'leri sessizce atlanir.
-            records = Customers.objects.filter(id__in=ids, store=request.user.store)
-            for record in records:
-                record.is_deleted = True
-                record.save()
-            return JsonResponse({'result': True})
-        except Exception as e:
-            return JsonResponse({'result': False, 'error': True, 'error_msg': error_text(e)})
-    return JsonResponse({'result': False, 'error': True, 'error_msg': _kpt('Geçersiz istek.')})
 
 
 @login_required(login_url='login')
@@ -764,6 +632,9 @@ def customer_detail_view(request, customer_id):
         'has_rate_str': str(has_rate),
         'base_currency': get_store_primary_currency(request.user.store),
         'base_currency_symbol': get_store_primary_currency_symbol(request.user.store),
+        'staff': staff_options(request.user.store),
+        **money.panel_context(request.user.store),
+        'due': payment_due.summary(customer, request.user.store) if payment_due.is_enabled(request.user.store) else None,
     }
     write_log(request, 'Müşteriler', f'Müşteri Detayları Görüntülendi. ID= {customer.id}')
     return render(request, 'management/customers/detail.html', context)
@@ -1173,6 +1044,11 @@ def get_customer_detail_json(request):
             'id': str(customer.id),
             'first_name': customer.first_name or '',
             'last_name': customer.last_name or '',
+            'customer_type': customer.customer_type,
+            'contact_name': customer.contact_name,
+            'vat_id': customer.vat_id,
+            'postal_code': customer.postal_code,
+            'representative': customer.representative_id or '',
             'identification_number': customer.identification_number or '',
             'phone': customer.phone or '',
             'email': customer.email or '',
@@ -1197,10 +1073,6 @@ def get_customer_detail_json(request):
         return JsonResponse({'result': False, 'error_msg': _kpt('Müşteri bulunamadı.')}, status=404)
     except Exception as e:
         return JsonResponse({'result': False, 'error_msg': error_text(e)}, status=500)
-
-
-def generate_process_no():
-    return 'P' + ''.join(random.choices('0123456789', k=10))
 
 
 # ════════════════════════════════════════════════════════════════════════════
@@ -1359,24 +1231,24 @@ def _get_process_ledger_balance(customer, process_no):
 
     agg = base_qs.aggregate(
         debt_hs=Coalesce(
-            Sum('amount_hs', filter=Q(transaction_type__in=CustomerLedger.DEBT_INCREASING_TYPES)),
+            Sum('amount_hs', filter=Q(transaction_type__in=Customers.DEBT_INCREASING_TYPES)),
             Decimal('0'),
         ),
         credit_hs=Coalesce(
-            Sum('amount_hs', filter=Q(transaction_type__in=CustomerLedger.DEBT_DECREASING_TYPES)),
+            Sum('amount_hs', filter=Q(transaction_type__in=Customers.DEBT_DECREASING_TYPES)),
             Decimal('0'),
         ),
         rev_debt_hs=Coalesce(
             Sum('amount_hs', filter=Q(
                 transaction_type='REVERSAL',
-                reversal_target_type__in=CustomerLedger.DEBT_INCREASING_TYPES,
+                reversal_target_type__in=Customers.DEBT_INCREASING_TYPES,
             )),
             Decimal('0'),
         ),
         rev_credit_hs=Coalesce(
             Sum('amount_hs', filter=Q(
                 transaction_type='REVERSAL',
-                reversal_target_type__in=CustomerLedger.DEBT_DECREASING_TYPES,
+                reversal_target_type__in=Customers.DEBT_DECREASING_TYPES,
             )),
             Decimal('0'),
         ),
@@ -1385,19 +1257,19 @@ def _get_process_ledger_balance(customer, process_no):
             Decimal('0'),
         ),
         debt_eur=Coalesce(
-            Sum('amount_eur', filter=Q(transaction_type__in=CustomerLedger.DEBT_INCREASING_TYPES)),
+            Sum('amount_eur', filter=Q(transaction_type__in=Customers.DEBT_INCREASING_TYPES)),
             Decimal('0'),
             output_field=_tl_field,
         ),
         credit_eur=Coalesce(
-            Sum('amount_eur', filter=Q(transaction_type__in=CustomerLedger.DEBT_DECREASING_TYPES)),
+            Sum('amount_eur', filter=Q(transaction_type__in=Customers.DEBT_DECREASING_TYPES)),
             Decimal('0'),
             output_field=_tl_field,
         ),
         rev_debt_eur=Coalesce(
             Sum('amount_eur', filter=Q(
                 transaction_type='REVERSAL',
-                reversal_target_type__in=CustomerLedger.DEBT_INCREASING_TYPES,
+                reversal_target_type__in=Customers.DEBT_INCREASING_TYPES,
             )),
             Decimal('0'),
             output_field=_tl_field,
@@ -1405,7 +1277,7 @@ def _get_process_ledger_balance(customer, process_no):
         rev_credit_eur=Coalesce(
             Sum('amount_eur', filter=Q(
                 transaction_type='REVERSAL',
-                reversal_target_type__in=CustomerLedger.DEBT_DECREASING_TYPES,
+                reversal_target_type__in=Customers.DEBT_DECREASING_TYPES,
             )),
             Decimal('0'),
             output_field=_tl_field,
@@ -1782,7 +1654,7 @@ def save_debt_collection(request):
             process.process_type = 'FAST_PROCESS'
             process.transaction_type = 'PAYMENT'
             process.date = timezone.now()
-            process.process_no = generate_process_no()
+            process.process_no = next_process_no(store)
             process.amount = amount_eur
             process.price_hs = amount_hs
             process.hs_rate_sale_eur = rate_val
@@ -1850,7 +1722,9 @@ def save_debt_collection(request):
             target_product = price_products(store).filter(name="TRY - Türk Lirası").first()
 
             if not target_product:
-                target_product = price_products(store).filter(name__icontains="TRY").first()
+                # Döviz ürünü (TRYEUR) kasadan yönetilir; stok hareketi yazılmaz.
+                target_product = price_products(store).filter(
+                    name__icontains="TRY", is_currency=False).first()
 
             quantity_change = amount_eur
 
@@ -1858,7 +1732,7 @@ def save_debt_collection(request):
             # FAZ 4: StockService ile stok güncelleme
             _hs_rate_eur = Decimal('0')
             try:
-                _hs_data = PriceService.get_price('GOLD_24K')
+                _hs_data = PriceService.get_price('GOLD_24K', store=request.user.store)
                 _hs_rate_eur = Decimal(str(_hs_data.get('buy_tl', Decimal('0'))))
             except Exception:
                 pass

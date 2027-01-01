@@ -1,0 +1,13 @@
+{% load i18n kp_i18n %}{# warehouse, kinds, people, staff #}
+<div class="row g-3">
+    <div class="col-md-8"><label class="form-label required">{% trans "Depo adı" %}</label><input class="form-control" name="name" maxlength="120" required value="{{ warehouse.name|default:"" }}" placeholder="{% trans "Örnek: Vitrin 1, Gişe 2" %}"></div>
+    <div class="col-md-4"><label class="form-label">{% trans "Kısa kod" %}</label><input class="form-control" name="code" maxlength="20" value="{{ warehouse.code|default:"" }}"></div>
+    {% if not warehouse.is_main %}<div class="col-12"><label class="form-label required">{% trans "Tür" %}</label><select class="form-select" name="kind" required>
+        {% for key, label in kinds %}<option value="{{ key }}"{% if warehouse.kind == key %} selected{% endif %}>{{ label }}</option>{% endfor %}</select></div>{% endif %}
+    <div class="col-12"><label class="form-label">{% trans "Not" %}</label><input class="form-control" name="note" maxlength="255" value="{{ warehouse.note|default:"" }}"></div>
+    {% if not warehouse.is_main and not has_own_cash %}<div class="col-12"><label class="form-check"><input class="form-check-input" type="checkbox" name="own_cash" value="1"><span class="form-check-label">{% trans "Kendi nakit kasası olsun" %}</span></label>
+        <div class="text-muted fs-8 ms-8">{% trans "Bu depoda çalışan personelin nakit satışları bu kasaya girer." %}</div></div>{% endif %}
+    {% if people %}<div class="col-12"><input type="hidden" name="has_staff" value="1"><label class="form-label">{% trans "Çalışan personel" %}</label>
+        <div class="row g-2">{% for person in people %}<div class="col-sm-6"><label class="form-check"><input class="form-check-input" type="checkbox" name="staff" value="{{ person.pk }}"{% if person in staff %} checked{% endif %}><span class="form-check-label">{% firstof person.get_full_name person.username %}</span></label></div>{% endfor %}</div>
+        <div class="text-muted fs-8 mt-1">{% trans "Mağaza yöneticisi bütün depoları kullanır. Hiçbir depoya atanmayan personel ana depodan çalışır." %}</div></div>{% endif %}
+</div>

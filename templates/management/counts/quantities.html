@@ -1,0 +1,51 @@
+{% extends 'management/base.html' %}
+{% load i18n l10n %}
+{% block header %}{% include 'management/counts/_head.html' %}{% endblock header %}
+{% block body %}
+<div class="app-main flex-column flex-row-fluid px-3 px-md-5" id="kt_app_main">
+    <form method="post">{% csrf_token %}
+    <div class="ct-head">
+        <div><h1>{% trans "Adet ve Gram Girişi" %}</h1><div class="ct-sub">{% trans "Barkodu olmayan ürünleri sayıp yazın. Boş bırakılan ürün sayılmamış kalır; stok ancak sayım bitince ve siz onaylayınca değişir." %}</div></div>
+        <div class="ct-acts"><a class="btn btn-light" href="{% url 'counts:index' %}"><i class="fa-solid fa-arrow-left me-1"></i>{% trans "Sayıma dön" %}</a>
+            <button type="submit" class="btn btn-primary"><i class="fa-solid fa-floppy-disk me-1"></i>{% trans "Kaydet" %}</button></div>
+    </div>
+    <div class="ct-card"><input type="search" id="ctSearch" class="form-control mb-3" placeholder="{% trans "Ürün ara" %}" aria-label="{% trans "Ürün ara" %}">
+        <div class="table-responsive"><table class="table table-row-dashed align-middle gy-2 mb-0">
+        <thead><tr class="fw-bold text-muted fs-8 text-uppercase"><th>{% trans "Ürün" %}</th><th>{% trans "Kategori" %}</th><th>{% trans "Birim" %}</th><th class="ct-num">{% trans "Kayıtlı stok" %}</th><th class="ct-num">{% trans "Sayılan" %}</th><th class="ct-num">{% trans "Fark" %}</th><th>{% trans "Açıklama" %}</th></tr></thead>
+        <tbody>{% for row in rows %}<tr data-row data-expected="{{ row.expected|unlocalize }}" data-places="{% if row.gram %}3{% else %}0{% endif %}">
+            <td class="fw-semibold">{{ row.product.name }}</td><td>{{ row.product.category.name|default:"" }}</td><td>{{ row.unit }}</td>
+            <td class="ct-num">{% if row.gram %}{{ row.expected|floatformat:3 }}{% else %}{{ row.expected|floatformat:0 }}{% endif %}</td>
+            <td class="ct-num"><input type="number" class="form-control form-control-sm ct-qty ms-auto" name="q_{{ row.product.pk }}" min="0" step="{% if row.gram %}0.001{% else %}1{% endif %}" value="{% if row.counted is not None %}{{ row.counted|unlocalize }}{% endif %}" aria-label="{% trans "Sayılan" %}: {{ row.product.name }}"></td>
+            <td class="ct-num" data-diff></td>
+            <td><input type="text" class="form-control form-control-sm ct-note" name="n_{{ row.product.pk }}" maxlength="255" value="{{ row.note|default_if_none:"" }}" placeholder="{% trans "Fark varsa nedeni" %}" aria-label="{% trans "Açıklama" %}: {{ row.product.name }}"></td>
+        </tr>{% empty %}<tr><td colspan="7" class="text-center text-muted py-8">{% trans "Bu kapsamda barkodsuz ürün yok." %}</td></tr>{% endfor %}</tbody>
+    </table></div></div>
+    </form>
+</div>
+{% endblock body %}
+{% block footer %}<script>
+(() => {
+    const rows = [...document.querySelectorAll('[data-row]')];
+    const paint = row => {
+        const [amount, note] = row.querySelectorAll('input'), cell = row.querySelector('[data-diff]');
+        const places = Number(row.dataset.places);
+        const diff = amount.value === '' ? 0 : Number((amount.value - row.dataset.expected).toFixed(places));
+        cell.textContent = amount.value === '' ? '' : (diff > 0 ? '+' : '') + diff.toLocaleString(document.documentElement.lang || 'de', {minimumFractionDigits: places});
+        cell.className = 'ct-num fw-bold ' + (diff < 0 ? 'text-danger' : diff > 0 ? 'text-success' : 'text-muted');
+        note.required = diff !== 0;
+    };
+    rows.forEach(row => {
+        const [amount] = row.querySelectorAll('input');
+        // Tam gelen adet 5.000 değil 5 görünsün
+        if (amount.value) amount.value = Number(amount.value);
+        amount.addEventListener('input', () => paint(row));
+        paint(row);
+    });
+    document.getElementById('ctSearch').addEventListener('input', event => {
+        const text = event.target.value.trim().toLocaleLowerCase();
+        rows.forEach(row => row.hidden = !row.cells[0].textContent.toLocaleLowerCase().includes(text) && !row.cells[1].textContent.toLocaleLowerCase().includes(text));
+    });
+    // Aramada gizlenen satırda eksik açıklama kalmışsa uyarı görünebilsin
+    document.querySelector('form').addEventListener('invalid', event => { event.target.closest('[data-row]').hidden = false; }, true);
+})();
+</script>{% endblock footer %}

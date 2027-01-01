@@ -98,3 +98,27 @@ class CariFlowTests(TwoStoreTestCase):
         self.assertEqual(self.client.post(self._url()).status_code, 405)
         self.client.logout()
         self.assertEqual(self.client.get(self._url()).status_code, 302)
+
+    def test_collection_receipt_prints_existing_rows_only(self):
+        row = self._ledger(CustomerLedger.COLLECTION_TL, '2.500', '250.00', 'T1')
+        url = reverse('customers:collection-receipt', args=[self.customer.pk])
+        before = CustomerLedger.objects.count()
+        self.assertContains(self.client.get(url, {'process_no': 'T1'}), '250,00')
+        self.assertEqual(CustomerLedger.objects.count(), before)
+        for number in ('', 'yok'):
+            self.assertEqual(self.client.get(url, {'process_no': number}).status_code, 404)
+        self._ledger(CustomerLedger.REVERSAL, '2.500', '250.00', 'T1', parent=row,
+                     reversal_target_type=CustomerLedger.COLLECTION_TL)
+        self.assertTrue(self.client.get(url, {'process_no': 'T1'}).context['canceled'])
+        CustomerLedger.objects.filter(pk=row.pk).update(store=self.store_b)
+        self.assertEqual(self.client.get(url, {'process_no': 'T1'}).status_code, 404)
+
+    def test_orders_tab_lists_only_this_customer(self):
+        from apps.customer_orders.models import CustomerOrder
+        other = Customers.objects.create(first_name='C', last_name='D')
+        for number, customer in (('S1', self.customer), ('S2', other)):
+            CustomerOrder.objects.create(order_no=number, store=self.store_a, customer=customer)
+        url = reverse('customer_orders:list')
+        answer = self.client.get(url, {'customer': self.customer.pk}).json()
+        self.assertEqual([row['order_no'] for row in answer['data']], ['S1'])
+        self.assertEqual(self.client.get(url, {'customer': 'x'}).json()['data'], [])

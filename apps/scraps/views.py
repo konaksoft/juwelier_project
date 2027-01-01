@@ -416,6 +416,7 @@ def recalculate_scrap_pool_mileage_after_cancel(product, store):
                 StockLedger.Reason.PURCHASE,
                 StockLedger.Reason.INITIAL,
                 StockLedger.Reason.ADJUSTMENT_PLUS,
+                StockLedger.Reason.CONVERSION_IN,  # atölyeden dönen metal
             ],
         )
         .exclude(ref_type__endswith='_cancel')
@@ -1000,7 +1001,7 @@ def scrap_add(request):
     # supplier=None). Böylece her giriş bağımsız iptal edilebilir.
     # ------------------------------------------------------------------
     supplier_id = (request.POST.get('supplier_id') or '').strip()
-    sp_process_no = generate_process_no()
+    sp_process_no = generate_process_no(store)
     _stock_reason = StockLedger.Reason.PURCHASE if supplier_id else StockLedger.Reason.INITIAL
     _stock_ref_type = 'scrap_add'  # tek tip — tedarikçisiz/tedarikçili ayrımı reason ile yapılır
 
@@ -1769,7 +1770,7 @@ def delete(request):
     try:
         _hs_rate_eur = Decimal('0')
         try:
-            _hs_data = PriceService.get_price('GOLD_24K')
+            _hs_data = PriceService.get_price('GOLD_24K', store=request.user.store)
             _hs_rate_eur = Decimal(str(_hs_data.get('buy_tl', Decimal('0'))))
         except Exception:
             pass

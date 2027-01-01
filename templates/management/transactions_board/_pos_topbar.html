@@ -1,6 +1,6 @@
 {% load i18n kp_i18n %}
 {% load static %}
-{% load role_tags %}
+{% load role_tags warehouse_tags %}
 {% comment %} POS üst barı. Perakende, Toptan ve İşlemler sayfaları kullanır. Stil: kp-pos-shell.css {% endcomment %}
 {% with kp_nav=request.resolver_match.url_name %}
 <header class="fi-topbar">
@@ -8,6 +8,10 @@
         <img src="{% static 'theme/img/new_logo/1.png' %}" alt="Kuyum Plus" class="fi-brand-logo"/>
     </a>
     <nav class="fi-tabs" aria-label="{% trans "İşlem ekranları" %}">
+        {% if request.user|menu_allowed:'ABC1001D' %}
+            <a href="{% url 'transactions-board:fast-index' %}"
+               class="fi-tab{% if kp_nav == 'fast-index' %} is-active{% endif %}">{% trans "Hızlı İşlem" %}</a>
+        {% endif %}
         <a href="{% url 'transactions-board:retail-index' %}"
            class="fi-tab{% if kp_nav == 'retail-index' %} is-active{% endif %}">{% trans "Perakende İşlem" %}</a>
         <a href="{% url 'transactions-board:wholesale-index' %}"
@@ -16,6 +20,7 @@
            class="fi-tab{% if kp_nav == 'operations-index' %} is-active{% endif %}">{% trans "İşlemler" %}</a>
     </nav>
     <div class="fi-topbar-right">
+        {% warehouse_switch %}
         {% if kp_nav == 'retail-index' %}
             <div class="fi-retail-actions">
                 <label for="scrapCheckbox" class="fi-retail-act" title="{% trans "Hurda/Bilezik Giriş" %}">
@@ -27,7 +32,7 @@
             </div>
         {% endif %}
         {% if request.user|menu_allowed:'ABC1002D' %}
-            <a class="fi-icon-btn" href="{% url 'dashboard:index' %}" title="{% trans "Raporlar" %}" aria-label="{% trans "Raporlar" %}">
+            <a class="fi-icon-btn" href="{% url 'reports:center' %}" title="{% trans "Raporlar" %}" aria-label="{% trans "Raporlar" %}">
                 <i class="fa-solid fa-chart-simple" aria-hidden="true"></i></a>
         {% endif %}
         {% if kp_nav != 'retail-index' and request.user|menu_allowed:'ABC1010D' %}

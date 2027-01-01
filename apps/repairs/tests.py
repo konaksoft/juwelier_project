@@ -67,3 +67,25 @@ class RepairIsolationTests(TwoStoreTestCase):
                     'product_type': 'Yüzük', 'price': '1', 'gram': '1'})
                 self.assertEqual(response.status_code, 200 if ok else 404)
                 self.assertEqual(Repairs.objects.count() - before, 1 if ok else 0)
+
+    def test_gram_and_workshop_reports(self):
+        customer = Customers.objects.create(first_name='Eva', last_name='Koch')
+        customer.store.add(self.store_a)
+        workshop = Workshops.objects.create(store=self.store_a, company_name='Gold Werk', person_name='B', person_surname='C')
+        data = {'customer_id': customer.pk, 'workshop_id': workshop.pk, 'product_type': 'ring', 'price': '1',
+                'gram': '5,500', 'incoming_gram': '5,250', 'status': 'workshop'}
+        self.assertTrue(self.client.post(reverse('repairs:add'), data).json()['result'])
+        self.assertTrue(self.client.post(reverse('repairs:add'), {**data, 'incoming_gram': ''}).json()['result'])
+        self.assertTrue(self.client.post(reverse('repairs:add'), {**data, 'incoming_gram': '-1'}).json()['error'])
+        page = self.client.get(reverse('repairs:gram-report'), {'q': 'koch'})
+        totals = page.context['totals']
+        self.assertEqual([float(totals[key]) for key in ('count', 'weighed', 'sent', 'net', 'more')], [2, 1, 5.5, -0.25, 0])
+        for diff, count in (('less', 1), ('any', 1), ('missing', 1), ('more', 0)):
+            self.assertEqual(self.client.get(reverse('repairs:gram-report'), {'q': 'koch', 'diff': diff}).context['totals']['count'], count)
+        self.assertEqual(self.client.get(reverse('repairs:gram-report'), {'staff': 'x', 'start': '2026-99-99'}).status_code, 200)
+        self.assertEqual(self.client.get(reverse('repairs:gram-report-excel')).status_code, 200)
+        Repairs.objects.filter(pk=self.foreign.pk).update(status='workshop')
+        RoleDetail.objects.create(role=self.user.role, permission=Permission.objects.get(code='ABC1012D'), status=True)
+        report = self.client.get(reverse('workshops:report'))
+        self.assertEqual((report.context['count'], float(report.context['gram'])), (2, 11))
+        self.assertContains(report, 'Gold Werk')

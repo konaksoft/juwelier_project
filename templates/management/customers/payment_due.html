@@ -1,0 +1,28 @@
+{% extends 'management/base.html' %}
+{% load i18n kp_i18n %}
+{% block header %}{% include 'management/counts/_head.html' %}{% endblock header %}
+{% block body %}
+<div class="app-main flex-column flex-row-fluid px-3 px-md-5" id="kt_app_main">
+    <div class="ct-head">
+        <div><h1>{% trans "Ödeme Tarihi Takibi" %}</h1><div class="ct-sub">{% trans "Bakiyesi açık müşteriler. Hesabı kapanan müşteri listeden kendiliğinden düşer." %}</div></div>
+        <div class="ct-acts"><a class="btn btn-light" href="{% url 'customers:index' %}">{% trans "Müşteriler" %}</a></div>
+    </div>
+    {% if not enabled %}<div class="ct-card">{% trans "Ödeme tarihi takibi mağaza ayarlarında kapalı." %}</div>{% else %}
+    <div class="ct-card">
+        <ul class="nav nav-pills mb-4">{% for key, label, count in tabs %}<li class="nav-item"><a class="nav-link {% if key == tab %}active{% endif %}" href="?tab={{ key }}">{{ label }} <span class="badge badge-light ms-1">{{ count }}</span></a></li>{% endfor %}</ul>
+        <div class="table-responsive"><table class="table table-row-dashed align-middle gy-3 mb-0">
+            <thead><tr class="fw-bold text-muted fs-8 text-uppercase"><th>{% trans "Müşteri" %}</th><th>{% trans "Telefon" %}</th><th class="ct-num">{% trans "Bakiye" %}</th><th>{% trans "Ödeme tarihi" %}</th><th>{% trans "Son arama" %}</th><th></th></tr></thead>
+            <tbody>{% for row in rows %}<tr>
+                <td><a class="fw-bold text-gray-800" href="{% url 'customers:detail' row.pk %}">{{ row.first_name|default:"" }} {{ row.last_name|default:"" }}</a></td>
+                <td>{% if row.phone %}<a href="tel:{{ row.phone }}">{{ row.phone }}</a>{% else %}—{% endif %}</td>
+                <td class="ct-num"><div class="fw-bold">{{ row.open_hs|floatformat:"3g" }} g</div><div class="text-muted fs-8">{{ row.open_eur|floatformat:"2g" }} {{ symbol }} · {% if row.open_eur < 0 or row.open_hs < 0 %}{% trans "müşteri alacaklı" %}{% else %}{% trans "müşteri borçlu" %}{% endif %}</div></td>
+                <td>{{ row.payment_due|date:"d.m.Y"|default:"—" }} {% include 'management/customers/_due_badge.html' with status=row.due_status days=row.late_days %}</td>
+                <td class="fs-7">{% if row.last_call %}{{ row.last_call.get_kind_display }}<div class="text-muted fs-8">{{ row.last_call.created_on|date:"d.m.Y H:i" }}{% if row.last_call.text %} · {{ row.last_call.text }}{% endif %}</div>{% else %}—{% endif %}</td>
+                <td class="text-end"><button type="button" class="btn btn-sm btn-light-primary" data-due-open="{% url 'customers:payment-due-save' row.pk %}" data-name="{{ row.first_name|default:'' }} {{ row.last_name|default:'' }}">{% trans "Arama ya da tarih gir" %}</button></td>
+            </tr>{% empty %}<tr><td colspan="6" class="text-center text-muted py-8">{% trans "Bu listede müşteri yok." %}</td></tr>{% endfor %}</tbody>
+        </table></div>
+    </div>
+    {% include 'management/customers/_due_modal.html' %}
+    {% endif %}
+</div>
+{% endblock body %}

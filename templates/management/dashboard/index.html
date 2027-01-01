@@ -1,6 +1,6 @@
 {% extends 'management/base.html' %}
 {% load i18n kp_i18n %}
-{% load static %}
+{% load static role_tags %}
 
 {% block header %}
     <style>
@@ -469,18 +469,19 @@
                         <i class="bi bi-bar-chart-line-fill"></i>
                     </div>
                     <div class="header-title">
-                        <h1>{% trans "Raporlar ve Grafikler" %}</h1>
-                        <p>{% trans "Mağaza performansını" %} <span>{% trans "anlık" %}</span> {% trans "takip edin" %}</p>
+                        <h1>{% trans "Mağaza Genel Durumu" %}</h1>
+                        <p>{% trans "Varlık, satış ve grafik özetlerinizi tek ekranda takip edin." %}</p>
                     </div>
                 </div>
             </div>
 
             <div class="kp-tabs-nav">
                 <!-- FAZ 26 (2026-05-01): Patron Odaklı 3 Sekme Mimarisi -->
-                <button class="kp-tab-btn active" onclick="switchTab('assets')">{% trans "Mağaza Varlıkları ve Stok" %}</button>
-                <button class="kp-tab-btn" onclick="switchTab('operations')">{% trans "Satışlar ve İşlemler" %}</button>
+                <button class="kp-tab-btn active" onclick="switchTab('assets')">{% trans "Varlık ve Stok" %}</button>
+                <button class="kp-tab-btn" onclick="switchTab('operations')">{% trans "Satışlar" %}</button>
                 <button class="kp-tab-btn" onclick="switchTab('charts')">{% trans "Grafikler" %}</button>
-                <button class="kp-tab-btn" onclick="switchTab('all-reports')">{% trans "Rapor Merkezi" %}</button>
+                <button class="kp-tab-btn" onclick="switchTab('all-reports')">{% trans "Hazır PDF Raporları" %}</button>
+                <a class="kp-tab-btn text-decoration-none" href="{% url 'reports:center' %}">{% trans "Rapor Merkezi" %}</a>
             </div>
 
             <!-- ════════════════════════════════════════════════════════════════ -->
@@ -490,415 +491,13 @@
             <!-- borç accordion. Veri: GET /dashboard/assets-v2/ (JS: fetchAssetsV2). -->
             <!-- ════════════════════════════════════════════════════════════════ -->
             <div id="tab-assets" class="kp-tab-pane active">
-
-                <!-- ─── A. 3 Hero Kart ─────────────────────────────────────── -->
-                <div class="tab1-hero-grid">
-                    <div class="pixel-card tab1-hero tab1-hero-stok" data-variant="gold">
-                        <canvas class="pixel-canvas"></canvas>
-                        <div class="pixel-card-content tab1-hero-inner">
-                            <div class="tab1-hero-icon"><i class="bi bi-gem"></i></div>
-                            <div class="tab1-hero-label">{% trans "Fiziksel Stok HAS" %}</div>
-                            <div class="tab1-hero-value" id="tab1-stok-has">{% trans "0,00 HS" %}</div>
-                            <div class="tab1-hero-sub tab1-has-eur" id="tab1-stok-has-eur"></div>
-                            <div class="tab1-hero-sub">
-                                <span id="tab1-stok-gram">0,00 gr</span> {% trans "toplam gram" %}
-                            </div>
-                        </div>
+                {% if can_see_assets %}
+                    <div id="kpAssetsPanel" data-url="{% url 'reports:assets' %}">
+                        <div class="text-center text-muted py-5"><i class="fa-solid fa-spinner fa-spin"></i> {% trans "Yükleniyor…" %}</div>
                     </div>
-
-                    <div class="pixel-card tab1-hero tab1-hero-debt" data-variant="gold">
-                        <canvas class="pixel-canvas"></canvas>
-                        <div class="pixel-card-content tab1-hero-inner">
-                            <div class="tab1-hero-icon"><i class="bi bi-truck"></i></div>
-                            <div class="tab1-hero-label">{% trans "Tedarikçi Borcu HAS" %}</div>
-                            <div class="tab1-hero-value" id="tab1-tedarikci-hs">{% trans "0,00 HS" %}</div>
-                            <div class="tab1-hero-sub tab1-has-eur" id="tab1-tedarikci-hs-eur"></div>
-                            <div class="tab1-hero-sub">
-                                <button type="button" id="tab1-debt-toggle" class="tab1-debt-toggle">
-                                    <i class="bi bi-list-ul"></i> {% trans "Detayları Gör" %}
-                                </button>
-                            </div>
-                        </div>
-                    </div>
-
-                    <div class="pixel-card tab1-hero tab1-hero-net" data-variant="gold" id="tab1-net-card">
-                        <canvas class="pixel-canvas"></canvas>
-                        <div class="pixel-card-content tab1-hero-inner">
-                            <div class="tab1-hero-icon"><i class="bi bi-trophy-fill"></i></div>
-                            <div class="tab1-hero-label">{% trans "NET HAS" %}</div>
-                            <div class="tab1-hero-value tab1-hero-net-value" id="tab1-net-has">{% trans "0,00 HS" %}</div>
-                            <div class="tab1-hero-sub tab1-has-eur" id="tab1-net-has-eur"></div>
-                            <div class="tab1-hero-sub" id="tab1-net-sub">{% trans "Stok HAS − Tedarikçi Borcu" %}</div>
-                        </div>
-                    </div>
-                </div>
-
-                <!-- ─── A2. FAZ 48.7: Emanet Stoğu Bilgi Şeridi ─────────────── -->
-                <div class="tab1-custody-strip" style="
-                    display:flex; align-items:center; gap:1rem;
-                    padding:0.55rem 1rem; margin-bottom:0.75rem;
-                    background:#fffaf0; border:1px solid #f0dfb4;
-                    border-radius:10px; font-size:12.5px; color:var(--text-primary);">
-                    <i class="bi bi-safe2" style="color:#92600a; font-size:1.1rem;"></i>
-                    <span>{% trans "Müşteri Emanet Stoğu (satışa kapalı):" %}</span>
-                    <b id="tab1-emanet-gram" style="color:#92600a;">0,000 gr</b>
-                    <span id="tab1-emanet-pieces-wrap" style="display:none;">
-                        / <b id="tab1-emanet-pieces" style="color:#92600a;">{% trans "0 adet" %}</b>
-                    </span>
-                    <span style="font-size:0.75rem; opacity:0.6;">{% trans "— Hızlı İşlem / Perakende / Toptan sayfalarında görünmez" %}</span>
-                </div>
-
-                <!-- ─── B. Mini Kasa / Banka / POS Şeridi ──────────────────── -->
-                <div class="tab1-cash-strip">
-                    <div class="tab1-cash-title">{% trans "Kasa Durumu" %}</div>
-                    <div class="tab1-cash-chips">
-                        <span class="tab1-cash-chip">
-                            <i class="bi bi-cash-stack"></i> <span>{% trans "Nakit (" %}<span id="tab1-kasa-cur">EUR</span>):</span> <b id="tab1-kasa-try">€0,00</b>
-                        </span>
-                        <span class="tab1-cash-chip">
-                            <i class="bi bi-credit-card-2-front-fill"></i> {% trans "Banka / POS:" %} <b id="tab1-banka-pos">€0,00</b>
-                        </span>
-                        <span id="tab1-kasa-fx-wrap" style="display:contents;">
-                            <!-- Döviz nakit chip'leri buraya enjekte edilir -->
-                        </span>
-                    </div>
-                </div>
-
-                <!-- ─── C. Stok Detay Tablosu ──────────────────────────────── -->
-                <div class="pixel-card tab1-stock-card" data-variant="gold">
-                    <canvas class="pixel-canvas"></canvas>
-                    <div class="pixel-card-content">
-                        <div class="chart-header">
-                            <div class="chart-title-wrap">
-                                <div class="chart-icon"><i class="bi bi-boxes"></i></div>
-                                <div>
-                                    <div class="chart-title">{% trans "Stok Detayları" %}</div>
-                                    <div class="chart-subtitle">{% trans "Kategori bazlı gram, has ve adet kırılımı" %}
-                                        <span id="tab1-has-rate" style="margin-left:6px;"></span></div>
-                                </div>
-                            </div>
-                            <div style="display:flex; align-items:center; gap:0.5rem;">
-                                <span id="tab1-generated-at" style="font-size:0.75rem; color:var(--text-muted);"></span>
-                                <button type="button" id="tab1-refresh-btn" class="btn btn-sm tab1-refresh-btn">
-                                    <i class="bi bi-arrow-clockwise"></i> {% trans "Yenile" %}
-                                </button>
-                            </div>
-                        </div>
-                        <div class="tab1-stock-table-wrap">
-                            <table class="tab1-stock-table">
-                                <thead>
-                                    <tr>
-                                        <th style="text-align:left;">{% trans "Tür" %}</th>
-                                        <th style="text-align:right;">{% trans "Toplam Gram" %}</th>
-                                        <th style="text-align:right;">{% trans "Has (HS)" %}</th>
-                                        <th style="text-align:right;">{% trans "Has Değeri (€)" %}</th>
-                                        <th style="text-align:right;">{% trans "Adet" %}</th>
-                                        <th style="text-align:right;">{% trans "Ort. WAC (HS/gr)" %}</th>
-                                    </tr>
-                                </thead>
-                                <tbody id="tab1-stok-tbody">
-                                    <tr><td colspan="6" style="padding:1rem; text-align:center; color:var(--text-muted);">
-                                        {% trans "Yükleniyor…" %}
-                                    </td></tr>
-                                </tbody>
-                                <tfoot>
-                                    <tr id="tab1-stok-tfoot-row" style="display:none;">
-                                        <td style="text-align:left;"><b>{% trans "TOPLAM" %}</b></td>
-                                        <td style="text-align:right;"><b id="tab1-stok-tfoot-gram">0,00</b></td>
-                                        <td style="text-align:right;"><b id="tab1-stok-tfoot-has">0,00</b></td>
-                                        <td style="text-align:right;"><b id="tab1-stok-tfoot-eur">—</b></td>
-                                        <td style="text-align:right;"><b id="tab1-stok-tfoot-pieces">0</b></td>
-                                        <td></td>
-                                    </tr>
-                                </tfoot>
-                            </table>
-                        </div>
-                    </div>
-                </div>
-
-                <!-- ─── D. Tedarikçi Borç Accordion (gizli, butonla açılır) ─ -->
-                <div id="tab1-debt-panel" class="tab1-debt-panel" style="display:none;">
-                    <div class="pixel-card" data-variant="gold">
-                        <canvas class="pixel-canvas"></canvas>
-                        <div class="pixel-card-content">
-                            <div class="chart-header">
-                                <div class="chart-title-wrap">
-                                    <div class="chart-icon"><i class="bi bi-list-columns-reverse"></i></div>
-                                    <div>
-                                        <div class="chart-title">{% trans "Tedarikçi Borç Detayı" %}</div>
-                                        <div class="chart-subtitle">{% trans "Aktif HS ledger satırlarından net hesap" %}</div>
-                                    </div>
-                                </div>
-                                <button type="button" class="tab1-debt-close" onclick="document.getElementById('tab1-debt-panel').style.display='none';">
-                                    <i class="bi bi-x-lg"></i>
-                                </button>
-                            </div>
-                            <div class="tab1-stock-table-wrap">
-                                <table class="tab1-stock-table">
-                                    <thead>
-                                        <tr>
-                                            <th style="text-align:left;">{% trans "Tedarikçi" %}</th>
-                                            <th style="text-align:left;">{% trans "Tip" %}</th>
-                                            <th style="text-align:right;">{% trans "Borç (HS)" %}</th>
-                                            <th style="text-align:right;">{% trans "Alacak (HS)" %}</th>
-                                            <th style="text-align:right;">{% trans "NET (HS)" %}</th>
-                                        </tr>
-                                    </thead>
-                                    <tbody id="tab1-debt-tbody">
-                                        <tr><td colspan="5" style="padding:0.8rem; text-align:center; color:var(--text-muted);">
-                                            {% trans "Yükleniyor…" %}
-                                        </td></tr>
-                                    </tbody>
-                                </table>
-                            </div>
-                        </div>
-                    </div>
-                </div>
-
-                <!-- ─── E. (Korunan) Detay Stok Bölümü — Çoklu Maden Kartları + Mevcut Kategori Tablosu ─ -->
-                <!-- Multi-material kartları (Gümüş/Pırlanta/Saat) ve mevcut karat       -->
-                <!-- chip'leri assets-summary endpoint'inden besleniyor; multi_material   -->
-                <!-- _cards.js modülü ID'lere bağlı olduğundan markup AYNEN korunur.       -->
-                <div id="store-assets-section" style="margin-top:1rem;">
-                    <div class="pixel-card" data-variant="gold">
-                        <canvas class="pixel-canvas"></canvas>
-                        <div class="pixel-card-content">
-                            <div class="chart-header" style="margin-bottom:0.75rem; display:flex; justify-content:space-between; align-items:center;">
-                                <div class="chart-title-wrap" style="display:flex; align-items:center; gap:0.75rem;">
-                                    <div class="chart-icon"><i class="bi bi-safe2-fill"></i></div>
-                                    <div>
-                                        <div class="chart-title">{% trans "Çoklu Maden ve Detay Kırılım" %}</div>
-                                        <div class="chart-subtitle">{% trans "Gümüş, Pırlanta, Saat ve Kategori detayları" %}</div>
-                                    </div>
-                                </div>
-                                <div style="display:flex; align-items:center; gap:0.5rem;">
-                                    <span id="assets-generated-at" style="font-size:0.75rem; color:var(--text-muted);"></span>
-                                    <button type="button" id="assets-refresh-btn" class="btn btn-sm"
-                                            style="background:#fff; color:var(--text-primary); border:1px solid var(--border-gold); padding:6px 12px; font-size:12px; font-weight:600;">
-                                        <i class="bi bi-arrow-clockwise"></i> {% trans "Yenile" %}
-                                    </button>
-                                </div>
-                            </div>
-
-                            <!-- Kasa / Banka / POS Bakiye Grid (legacy IDs — multi_material_cards.js bağımlılığı) -->
-                            <div class="stats-pixel-grid" style="margin-bottom:1rem; grid-template-columns:repeat(auto-fit, minmax(210px, 1fr));">
-                                <div class="pixel-card stat-pixel-card green" data-variant="gold">
-                                    <canvas class="pixel-canvas"></canvas>
-                                    <div class="pixel-card-content">
-                                        <div class="stat-icon-wrap"><i class="bi bi-cash-stack"></i></div>
-                                        <div>
-                                            <div class="stat-value" id="assets-cash-try" style="font-size:1.1rem;">€0</div>
-                                            <div class="stat-label">{% trans "Nakit (" %}<span class="assets-primary-cur">EUR</span>)</div>
-                                        </div>
-                                    </div>
-                                </div>
-                                <div class="pixel-card stat-pixel-card blue" data-variant="gold">
-                                    <canvas class="pixel-canvas"></canvas>
-                                    <div class="pixel-card-content">
-                                        <div class="stat-icon-wrap"><i class="bi bi-credit-card-2-front-fill"></i></div>
-                                        <div>
-                                            <div class="stat-value" id="assets-pos-bank-try" style="font-size:1.1rem;">€0</div>
-                                            <div class="stat-label">{% trans "Banka / POS (" %}<span class="assets-primary-cur">EUR</span>)</div>
-                                        </div>
-                                    </div>
-                                </div>
-                                <div class="pixel-card stat-pixel-card gold" data-variant="gold">
-                                    <canvas class="pixel-canvas"></canvas>
-                                    <div class="pixel-card-content">
-                                        <div class="stat-icon-wrap"><i class="bi bi-gem"></i></div>
-                                        <div>
-                                            <div class="stat-value" id="assets-stock-has" style="font-size:1.1rem;">0 gr</div>
-                                            <div class="stat-label">{% trans "Stok HAS Değeri" %}</div>
-                                        </div>
-                                    </div>
-                                </div>
-                                <div class="pixel-card stat-pixel-card purple" data-variant="gold">
-                                    <canvas class="pixel-canvas"></canvas>
-                                    <div class="pixel-card-content">
-                                        <div class="stat-icon-wrap"><i class="bi bi-boxes"></i></div>
-                                        <div>
-                                            <div class="stat-value" id="assets-stock-gram" style="font-size:1.1rem;">0 gr</div>
-                                            <div class="stat-label">{% trans "Toplam Stok Gram" %}</div>
-                                        </div>
-                                    </div>
-                                </div>
-                            </div>
-
-                            <!-- Döviz Kasa Detayı -->
-                            <div id="assets-fx-wrap" style="margin-bottom:1rem;">
-                                <div style="font-size:0.8rem; color:var(--text-secondary); margin-bottom:0.4rem; font-weight:600;">
-                                    {% trans "Döviz Kasa Bakiyeleri" %}
-                                </div>
-                                <div id="assets-fx-chips" style="display:flex; flex-wrap:wrap; gap:0.5rem;">
-                                    <span style="color:var(--text-muted); font-size:0.8rem;">{% trans "Döviz hesabı yok" %}</span>
-                                </div>
-                            </div>
-
-                            <!-- Ayar / Tip Kırılımı (legacy chips) -->
-                            <div style="margin-bottom:1rem;">
-                                <div style="font-size:0.8rem; color:var(--text-secondary); margin-bottom:0.4rem; font-weight:600;">
-                                    {% trans "Ayar / Tip Kırılımı (Altın)" %}
-                                </div>
-                                <div style="display:flex; flex-wrap:wrap; gap:0.5rem;">
-                                    <span class="assets-chip" data-k="k22"><i class="bi bi-coin"></i> {% trans "22 Ayar:" %} <b id="assets-k22">0 gr</b></span>
-                                    <span class="assets-chip" data-k="k18"><i class="bi bi-coin"></i> {% trans "18 Ayar:" %} <b id="assets-k18">0 gr</b></span>
-                                    <span class="assets-chip" data-k="k14"><i class="bi bi-coin"></i> {% trans "14 Ayar:" %} <b id="assets-k14">0 gr</b></span>
-                                    <span class="assets-chip" data-k="bracelet"><i class="bi bi-circle"></i> {% trans "Bilezik:" %} <b id="assets-bracelet">0 gr</b></span>
-                                    <span class="assets-chip" data-k="scrap"><i class="bi bi-recycle"></i> {% trans "Hurda:" %} <b id="assets-scrap">0 gr</b></span>
-                                    <span class="assets-chip" id="mm-hg-cash-chip" style="display:none; background:rgba(192,192,192,0.15); border:1px solid rgba(192,192,192,0.4);">
-                                        <i class="bi bi-piggy-bank"></i> {% trans "HG Kasa:" %} <b id="mm-hg-cash-value">0 HG</b>
-                                    </span>
-                                </div>
-                            </div>
-
-                            <!-- ═══════════════════════════════════════════════════════════════════════ -->
-                            <!-- FAZ D: ÇOKLU MADEN/ÜRÜN ÖZET KARTLARI — Gümüş · Pırlanta · Saat        -->
-                            <!-- ═══════════════════════════════════════════════════════════════════════ -->
-                            <div id="multi-material-assets-wrap" style="margin-bottom:1rem;">
-                                <div style="font-size:0.8rem; color:var(--text-secondary); margin-bottom:0.4rem; font-weight:600;">
-                                    {% trans "Çoklu Maden / Ürün Stokları" %}
-                                </div>
-                                <div class="stats-pixel-grid" style="margin-top:0.5rem; grid-template-columns:repeat(auto-fit, minmax(210px, 1fr));">
-                                    <div class="pixel-card stat-pixel-card" data-variant="gold">
-                                        <canvas class="pixel-canvas"></canvas>
-                                        <div class="pixel-card-content">
-                                            <div class="stat-icon-wrap" style="--stat-color:#64748b;">
-                                                <i class="bi bi-moon-stars-fill"></i>
-                                            </div>
-                                            <div>
-                                                <div class="stat-value" id="mm-silver-gram" style="font-size:1.05rem;">0 gr</div>
-                                                <div class="stat-label">{% trans "Gümüş (Gram)" %}</div>
-                                                <div style="font-size:0.72rem; color:var(--text-muted); margin-top:0.15rem;">
-                                                    <span id="mm-silver-value-hg">0 HG</span>
-                                                    · <span id="mm-silver-value-tl">€0</span>
-                                                </div>
-                                            </div>
-                                        </div>
-                                    </div>
-
-                                    <div class="pixel-card stat-pixel-card" data-variant="gold">
-                                        <canvas class="pixel-canvas"></canvas>
-                                        <div class="pixel-card-content">
-                                            <div class="stat-icon-wrap" style="--stat-color:#0e7490;">
-                                                <i class="bi bi-gem"></i>
-                                            </div>
-                                            <div>
-                                                <div class="stat-value" id="mm-diamond-pieces" style="font-size:1.05rem;">{% trans "0 adet" %}</div>
-                                                <div class="stat-label">{% trans "Pırlanta" %}</div>
-                                                <div style="font-size:0.72rem; color:var(--text-muted); margin-top:0.15rem;">
-                                                    <span id="mm-diamond-value-tl">€0</span>
-                                                </div>
-                                            </div>
-                                        </div>
-                                    </div>
-
-                                    <div class="pixel-card stat-pixel-card" data-variant="gold">
-                                        <canvas class="pixel-canvas"></canvas>
-                                        <div class="pixel-card-content">
-                                            <div class="stat-icon-wrap" style="--stat-color:#c2660c;">
-                                                <i class="bi bi-watch"></i>
-                                            </div>
-                                            <div>
-                                                <div class="stat-value" id="mm-watch-pieces" style="font-size:1.05rem;">{% trans "0 adet" %}</div>
-                                                <div class="stat-label">{% trans "Saat" %}</div>
-                                                <div style="font-size:0.72rem; color:var(--text-muted); margin-top:0.15rem;">
-                                                    <span id="mm-watch-value-tl">€0</span>
-                                                </div>
-                                            </div>
-                                        </div>
-                                    </div>
-                                </div>
-                            </div>
-
-                            <!-- Kategori Gramaj Tablosu (legacy) -->
-                            <div>
-                                <div style="font-size:0.8rem; color:var(--text-secondary); margin-bottom:0.4rem; font-weight:600;">
-                                    {% trans "Kategori Bazlı Stok" %}
-                                </div>
-                                <table style="width:100%; border-collapse:collapse; font-size:0.85rem;">
-                                    <thead>
-                                        <tr style="border-bottom:1px solid var(--border-gold); color:var(--text-secondary);">
-                                            <th style="text-align:left; padding:0.4rem 0.6rem;">{% trans "Kategori" %}</th>
-                                            <th style="text-align:right; padding:0.4rem 0.6rem;">{% trans "Toplam Gram" %}</th>
-                                            <th style="text-align:right; padding:0.4rem 0.6rem;">{% trans "Adet" %}</th>
-                                        </tr>
-                                    </thead>
-                                    <tbody id="assets-category-table">
-                                        <tr><td colspan="3" style="padding:0.6rem; text-align:center; color:var(--text-muted);">{% trans "Yükleniyor…" %}</td></tr>
-                                    </tbody>
-                                </table>
-                            </div>
-                        </div>
-                    </div>
-                </div>
-
-                <!-- TAB 1 yerel CSS (FAZ 26) -->
-                <style>
-                    .tab1-hero-grid { display: grid; grid-template-columns: 1fr 1fr 1.2fr; gap: 12px; margin-bottom: 12px; }
-                    @media (max-width: 900px) {
-                        .tab1-hero-grid { grid-template-columns: 1fr; }
-                    }
-                    .tab1-hero { min-height: 0; }
-                    .tab1-hero .pixel-card-content.tab1-hero-inner { position: relative; padding: 16px 18px 16px 68px; display: flex; flex-direction: column; gap: 4px; height: 100%; }
-                    .tab1-hero-icon { position: absolute; left: 18px; top: 16px; width: 38px; height: 38px; background: #faf3df; border-radius: 10px; display: flex; align-items: center; justify-content: center; }
-                    .tab1-hero-icon i { font-size: 16px; color: var(--accent-gold); }
-                    .tab1-hero-net .tab1-hero-icon i { color: var(--accent-emerald); }
-                    .tab1-hero-net.is-negative .tab1-hero-icon i { color: var(--accent-red); }
-                    .tab1-hero-debt .tab1-hero-icon i { color: var(--accent-orange); }
-                    .tab1-hero-label { font-size: 12px; color: var(--text-muted); font-weight: 600; }
-                    .tab1-hero-value { font-size: 22px; font-weight: 800; color: var(--text-white); line-height: 1.2; font-variant-numeric: tabular-nums; }
-                    .tab1-hero-net .tab1-hero-icon { background: #e9f7ef; }
-                    .tab1-hero-net .tab1-hero-value { font-size: 26px; }
-                    .tab1-hero-net.is-negative .tab1-hero-icon { background: #fdeded; }
-                    .tab1-hero-net.is-negative .tab1-hero-value { color: var(--accent-red); }
-                    .tab1-hero-net.is-positive .tab1-hero-value { color: var(--accent-emerald); }
-                    .tab1-hero-debt .tab1-hero-icon { background: #fdf1e3; }
-                    .tab1-hero-sub {
-                        font-size: 0.78rem;
-                        color: var(--text-muted);
-                    }
-                    .tab1-debt-toggle { background: #fff; color: var(--accent-orange); border: 1px solid #f0dcc2; border-radius: 999px; padding: 4px 12px; font-size: 12px; font-weight: 600; cursor: pointer; }
-                    .tab1-debt-toggle:hover { background: #fdf1e3; }
-                    .tab1-debt-toggle i { color: inherit; }
-                    .tab1-debt-close {
-                        background: transparent;
-                        border: 1px solid var(--border-gold);
-                        color: var(--text-secondary);
-                        border-radius: 8px;
-                        padding: 0.3rem 0.55rem;
-                        cursor: pointer;
-                    }
-                    .tab1-cash-strip { background: #fff; border: 1px solid var(--border-gold); border-radius: 12px; box-shadow: var(--rp-shadow); padding: 12px 18px 14px; margin-bottom: 12px; }
-                    .tab1-cash-title { font-size: 12px; color: var(--text-muted); font-weight: 600; margin-bottom: 8px; }
-                    .tab1-cash-chips {
-                        display: flex;
-                        flex-wrap: wrap;
-                        gap: 0.5rem;
-                    }
-                    .tab1-cash-chip { background: #f8fafc; border: 1px solid var(--border-gold); border-radius: 8px; padding: 6px 12px; font-size: 12.5px; color: var(--text-primary); display: inline-flex; align-items: center; gap: 6px; }
-                    .tab1-cash-chip b { color: var(--text-white); font-weight: 700; }
-                    .tab1-stock-card { padding: 0; margin-bottom: 1rem; }
-                    .tab1-stock-card .pixel-card-content { padding: 1rem 1.2rem; }
-                    /* Stok tablosu kartı — hover efekti (sarı glow + transform) kaldırıldı */
-                    .pixel-card.tab1-stock-card:hover { border-color: var(--border-gold); }
-                    .tab1-stock-table-wrap { overflow-x: auto; margin-top: 0.6rem; }
-                    .tab1-stock-table {
-                        width: 100%;
-                        border-collapse: collapse;
-                        font-size: 0.88rem;
-                    }
-                    .tab1-stock-table thead tr { border-bottom: 1px solid var(--border-gold); background: #f8fafc; color: var(--text-secondary); font-size: 12px; }
-                    .tab1-stock-table th { padding: 0.55rem 0.7rem; }
-                    .tab1-stock-table tbody tr { border-bottom: 1px solid #f0f3f7; }
-                    .tab1-stock-table tbody tr:last-child { border-bottom: none; }
-                    .tab1-stock-table td { padding: 0.55rem 0.7rem; color: var(--text-primary); }
-                    .tab1-stock-table td.num { text-align: right; font-variant-numeric: tabular-nums; color: var(--text-white); font-weight: 600; }
-                    .tab1-stock-table td.tip-cell { font-weight: 600; color: var(--text-white); }
-                    .tab1-stock-table tfoot tr { border-top: 1px solid var(--border-gold-strong); }
-                    .tab1-stock-table tfoot td { padding: 0.6rem 0.7rem; color: var(--text-white); background: #f8fafc; }
-                    .tab1-refresh-btn { background: #fff; color: var(--text-primary); border: 1px solid var(--border-gold); padding: 6px 12px; font-size: 12px; font-weight: 600; }
-                    .tab1-debt-panel { margin-bottom: 1rem; }
-                </style>
+                {% else %}
+                    {% include 'management/dashboard/_assets_simple.html' %}
+                {% endif %}
             </div>
 
             <div id="tab-operations" class="kp-tab-pane">
@@ -1309,6 +908,23 @@
                         </div>
                     </div>
 
+                    {% if request.user|menu_allowed:'ABC1017D' or request.user|menu_allowed:'ABC1706D' %}
+                    <a class="pixel-card text-decoration-none" href="{% url 'reports:center' %}#bank_balance" data-variant="gold" style="min-height: 100px;">
+                        <canvas class="pixel-canvas"></canvas>
+                        <div class="pixel-card-content">
+                            <div class="chart-header">
+                                <div class="chart-title-wrap">
+                                    <div class="chart-icon"><i class="bi bi-bank"></i></div>
+                                    <div>
+                                        <div class="chart-title">{% trans "Banka Bakiye Raporu" %}</div>
+                                        <div class="chart-subtitle">{% trans "Kasa, banka ve POS bakiyeleri" %}</div>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    </a>
+                    {% endif %}
+
                     <div class="pixel-card rapor-card" data-type="stock" data-variant="gold" style="min-height: 100px;">
                         <canvas class="pixel-canvas"></canvas>
                         <div class="pixel-card-content">
@@ -1443,7 +1059,6 @@
 {% endblock body %}
 
 {% block footer %}
-    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
     <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
     <script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
     <script>
@@ -2053,7 +1668,7 @@
             donutChart = new Chart(ctx, {
                 type: 'doughnut',
                 data: {
-                    labels: ['Satış', 'Alış'],
+                    labels: ["{% tjs 'Satış' %}", "{% tjs 'Alış' %}"],
                     datasets: [{
                         data: [sales, purchases],
                         backgroundColor: ['#16a34a', '#dc2626'],
@@ -2090,7 +1705,7 @@
             radarChart = new Chart(ctx, {
                 type: 'radar',
                 data: {
-                    labels: ['Satış', 'Alış', 'Ürün', 'Müşteri', 'Tedarikçi'],
+                    labels: ["{% tjs 'Satış' %}", "{% tjs 'Alış' %}", "{% tjs 'Ürün' %}", "{% tjs 'Müşteri' %}", "{% tjs 'Tedarikçi' %}"],
                     datasets: [{
                         label: '{% tjs "Performans" %}',
                         data: data,
@@ -2683,12 +2298,27 @@
             }
         });
 
+        {% if can_see_assets %}
+        window.kpReloadAssets = function (store) {
+            const holder = document.getElementById('kpAssetsPanel');
+            const url = kpBuildUrl(holder.dataset.url, store ? {panel: 1, store: store} : {panel: 1});
+            // jQuery'nin html() yöntemi panelin kendi betiğini de çalıştırır.
+            $.ajax({url: url, dataType: 'html'})
+                .done(html => $(holder).html(html))
+                .fail(() => { holder.innerHTML = '<div class="alert alert-danger">{% tjs "Rapor yüklenemedi. Lütfen tekrar deneyin." %}</div>'; });
+        };
+        {% endif %}
+
         document.addEventListener('DOMContentLoaded', () => {
             fetchSummaryData();
             fetchDashboardData(currentPeriod);
             fetchDashboardKPI();
+            {% if can_see_assets %}
+            window.kpReloadAssets('');
+            {% else %}
             fetchStoreAssets();
             fetchAssetsV2();
+            {% endif %}
         });
     </script>
 

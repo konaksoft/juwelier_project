@@ -1,0 +1,75 @@
+{% load i18n l10n %}
+<div data-part="tools" data-wide="{{ wide|yesno:'1,0' }}" data-period="{{ store }} · {{ period }}">
+    {% if spec.dated or filters %}
+    <div class="kp-gd-controls">
+        <button type="button" class="kp-gd-controls-toggle" data-act="controls" aria-expanded="false">
+            <i class="fa-solid fa-sliders"></i>
+            <span class="kp-gd-ct-txt">{% trans "Filtreler" %}<small>{{ period }}</small></span>
+            {% if filtered %}<span class="kp-gd-ct-badge">{{ filtered }}</span>{% endif %}
+            <i class="fa-solid fa-chevron-down kp-gd-ct-chev"></i>
+        </button>
+        <div class="kp-gd-controls-body"><div class="kp-gd-tools">
+            {% if spec.dated %}
+            <div class="kp-gd-period-bar">
+                <div class="kp-gd-period-dates">
+                    <span class="kp-gd-period-lbl">{% trans "Tarih aralığı" %}</span>
+                    <input type="date" id="gdLocalStart" value="{{ start|date:'Y-m-d' }}" aria-label="{% trans "Başlangıç Tarihi" %}">
+                    <span class="rc-dash">–</span>
+                    <input type="date" id="gdLocalEnd" value="{{ end|date:'Y-m-d' }}" aria-label="{% trans "Bitiş Tarihi" %}">
+                    <button type="button" class="kp-gd-chip is-apply" data-act="apply">{% trans "Uygula" %}</button>
+                </div>
+                <div class="kp-gd-period-chips" role="group" aria-label="{% trans "Hızlı tarih aralığı" %}">
+                    <button type="button" class="kp-gd-chip" data-range="today">{% trans "Bugün" %}</button>
+                    <button type="button" class="kp-gd-chip" data-range="yesterday">{% trans "Dün" %}</button>
+                    <button type="button" class="kp-gd-chip" data-range="week">{% trans "Bu Hafta" %}</button>
+                    <button type="button" class="kp-gd-chip" data-range="month">{% trans "Bu Ay" %}</button>
+                    <button type="button" class="kp-gd-chip" data-range="last_month">{% trans "Geçen Ay" %}</button>
+                    <button type="button" class="kp-gd-chip" data-range="year">{% trans "Bu Yıl" %}</button>
+                </div>
+                <div class="kp-gd-period-src">
+                    <span class="kp-gd-period-hint" data-when="page"><i class="fa-solid fa-link"></i> {% trans "Sayfadaki tarihle aynı. Burada değiştirirseniz yalnız bu pencere etkilenir." %}</span>
+                    <span class="kp-gd-period-hint is-local" data-when="local"><i class="fa-solid fa-circle-info"></i> {% trans "Yalnız bu pencere için seçildi; sayfadaki tarih değişmedi." %}</span>
+                    <button type="button" class="kp-gd-linkbtn" data-when="local" data-act="reset"><i class="fa-solid fa-rotate-left"></i> {% trans "Sayfadaki tarihe dön" %}</button>
+                </div>
+            </div>
+            {% endif %}
+            {% if filters %}
+            <div class="kp-gd-filter-row"><div class="kp-gd-filter-bar">
+                {% for filter in filters %}
+                <label class="kp-gd-filter"><span>{{ filter.label }}</span>
+                    <select data-row-filter="{{ filter.key }}">
+                        <option value="">{% trans "Tümü" %}</option>
+                        {% for option in filter.options %}<option value="{{ option }}"{% if option == filter.value %} selected{% endif %}>{{ option }}</option>{% endfor %}
+                    </select>
+                </label>
+                {% endfor %}
+                {% if filtered %}<button type="button" class="kp-gd-chip is-reset" data-act="clear"><i class="fa-solid fa-xmark"></i> {% trans "Filtreleri temizle" %}</button>{% endif %}
+            </div></div>
+            {% endif %}
+        </div></div>
+    </div>
+    {% endif %}
+</div>
+<div data-part="content">
+    {% for note in notes %}<div class="kp-gd-modal-warn info"><i class="fa-solid fa-circle-info"></i> {{ note }}</div>{% endfor %}
+    {% if cards %}
+    <div class="kp-gd-modal-summary">
+        {% for card in cards %}
+        <div class="kp-gd-sumcard"><div class="lbl">{{ card.label }}</div><div class="val{% if card.tone == 'neg' %} is-neg{% endif %}">{{ card.value }}</div>{% if card.sub %}<div class="rc-sumsub">{{ card.sub }}</div>{% endif %}</div>
+        {% endfor %}
+    </div>
+    {% endif %}
+    {% for table in tables %}
+    <h4 class="rc-table-ttl">{{ table.title }}</h4>
+    {% if table.note %}<p class="rc-table-note">{{ table.note }}</p>{% endif %}
+    <div class="kp-gd-tablewrap"><table>
+        <thead><tr>{% for column in table.columns %}<th scope="col" class="{% if column.num %}ralign{% endif %}{% if table.rows and not table.hidden %} kp-gd-sortable{% endif %}"{% if table.rows and not table.hidden %} tabindex="0"{% endif %}>{{ column.label }}{% if table.rows and not table.hidden %}<i class="fa-solid fa-sort kp-gd-sort-ico"></i>{% endif %}</th>{% endfor %}</tr></thead>
+        <tbody>
+            {% for row in table.rows %}<tr>{% for cell in row %}<td class="{% if cell.num %}ralign kp-nowrap{% endif %}{% if cell.tone == 'neg' %} is-neg{% endif %}" data-key="{{ cell.key }}" data-label="{{ cell.label }}" data-v="{{ cell.sort|unlocalize }}">{{ cell.text }}</td>{% endfor %}</tr>
+            {% empty %}<tr><td colspan="{{ table.columns|length }}" class="rc-none">{% trans "Kayıt bulunamadı." %}</td></tr>{% endfor %}
+        </tbody>
+        {% if table.total and table.rows %}<tfoot><tr>{% for cell in table.total %}<td class="{% if cell.num %}ralign kp-nowrap{% endif %}{% if not cell.text %} is-empty{% endif %}" data-label="{{ cell.label }}">{{ cell.text }}</td>{% endfor %}</tr></tfoot>{% endif %}
+    </table></div>
+    {% if table.hidden %}<p class="rc-table-note">{{ table.hidden }}</p>{% endif %}
+    {% endfor %}
+</div>

@@ -1,0 +1,48 @@
+{% extends 'management/base.html' %}
+{% load i18n kp_i18n warehouse_tags %}
+{% block header %}{% include 'management/counts/_head.html' %}{% endblock header %}
+{% block body %}
+<div class="app-main flex-column flex-row-fluid px-3 px-md-5" id="kt_app_main">
+    <div class="ct-head">
+        <div><h1>{{ warehouse.name }}</h1><div class="ct-sub"><a href="{% url 'warehouses:index' %}">{% trans "Depo / Gişe Yönetimi" %}</a> · {{ warehouse.get_kind_display }}{% if warehouse.note %} · {{ warehouse.note }}{% endif %}</div>
+            {% if staff %}<div class="ct-sub"><i class="fa-solid fa-user-group me-1"></i>{% for p in staff %}{% firstof p.get_full_name p.username %}{% if not forloop.last %}, {% endif %}{% endfor %}</div>{% endif %}</div>
+        <div class="ct-acts">
+            {% if warehouse.pk != current.pk and warehouse.is_active and current %}<form data-branch-form method="post" action="{% url 'warehouses:choose' %}">{% csrf_token %}<input type="hidden" name="warehouse" value="{{ warehouse.pk }}"><button type="submit" class="btn btn-primary">{% trans "Bu depoda çalış" %}</button></form>{% endif %}
+            {% if manager %}
+            <button type="button" class="btn btn-light" data-bs-toggle="modal" data-bs-target="#whEdit"><i class="fa-solid fa-pen me-1"></i>{% trans "Düzenle" %}</button>
+            {% if not warehouse.is_main %}<form data-branch-form data-next="{% url 'warehouses:index' %}" data-confirm="{% trans "Depo kapatılsın mı? İçindeki mal ve para ana depoya döner." %}" method="post" action="{% url 'warehouses:close' warehouse.pk %}">{% csrf_token %}<button type="submit" class="btn btn-light-danger">{% trans "Depoyu kapat" %}</button></form>{% endif %}{% endif %}
+        </div>
+    </div>
+    <div class="ct-kpis">
+        <div class="ct-kpi"><span>{% trans "Ürün çeşidi" %}</span><b>{{ rows|length }}</b></div><div class="ct-kpi"><span>{% trans "Adet" %}</span><b>{{ total_pieces }}</b></div>
+        <div class="ct-kpi"><span>{% trans "Gram" %}</span><b>{{ total_gram|num }} g</b></div><div class="ct-kpi"><span>{% trans "Has Karşılığı" %}</span><b>{{ total_has|num }} g</b></div>
+    </div>
+    <div class="ct-card"><div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-2"><h2 class="mb-0">{% trans "Günün hareketleri" %}</h2>
+        <form method="get"><input type="date" class="form-control form-control-sm" name="day" value="{{ day|date:"Y-m-d" }}" max="{{ today|date:"Y-m-d" }}" aria-label="{% trans "Gün" %}" onchange="this.form.submit()"></form></div>
+        {% if cash %}<div class="table-responsive"><table class="table table-row-dashed align-middle gy-2">
+            <thead><tr class="fw-bold text-muted fs-8 text-uppercase"><th>{% trans "Kasa" %}</th><th class="ct-num">{% trans "Gün başı" %}</th><th class="ct-num">{% trans "Giren" %}</th><th class="ct-num">{% trans "Çıkan" %}</th><th class="ct-num">{% trans "Gün sonu" %}</th></tr></thead>
+            <tbody>{% for c in cash %}<tr><td>{{ c.account.name }}</td>{% if c.account.currency == "FX" %}<td colspan="4" class="ct-num">{% trans "Şu an" %}: {% for currency, value in c.balances %}{{ value|num }} {{ currency }}{% if not forloop.last %} · {% endif %}{% empty %}0{% endfor %}</td>
+                {% else %}<td class="ct-num">{{ c.opening|num }}</td><td class="ct-num">{{ c.incoming|num }}</td><td class="ct-num">{{ c.outgoing|num }}</td><td class="ct-num fw-bold">{{ c.closing|num }} {{ c.account.currency }}</td>{% endif %}</tr>{% endfor %}</tbody></table></div>{% endif %}
+        <div class="table-responsive"><table class="table table-row-dashed align-middle gy-2 mb-0">
+            <thead><tr class="fw-bold text-muted fs-8 text-uppercase"><th>{% trans "Saat" %}</th><th>{% trans "Hareket" %}</th><th>{% trans "Ürün" %}</th><th class="ct-num">{% trans "Miktar" %}</th><th>{% trans "Personel" %}</th></tr></thead>
+            <tbody>{% for m in moves %}<tr><td>{{ m.time|date:"H:i" }}</td><td>{{ m.text }}</td><td>{{ m.product.name }}</td><td class="ct-num text-nowrap {% if m.incoming %}text-success{% else %}text-danger{% endif %}">{% if m.incoming %}+{% else %}−{% endif %} {{ m|amount }}</td><td>{% firstof m.user.get_full_name m.user.username "-" %}</td></tr>
+            {% empty %}<tr><td colspan="5" class="text-muted">{% trans "Bu gün stok hareketi yok." %}</td></tr>{% endfor %}</tbody></table></div></div>
+    <div class="ct-card"><div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-2"><h2 class="mb-0">{% trans "Depodaki ürünler" %}</h2><input type="search" class="form-control form-control-sm w-auto" id="whFilter" placeholder="{% trans "Ara" %}" aria-label="{% trans "Ara" %}"></div>
+        <div class="table-responsive"><table class="table table-row-dashed align-middle gy-2 mb-0" id="whStock">
+            <thead><tr class="fw-bold text-muted fs-8 text-uppercase"><th>{% trans "Ürün" %}</th><th>{% trans "Kategori" %}</th><th class="ct-num">{% trans "Adet" %}</th><th class="ct-num">{% trans "Gram" %}</th><th class="ct-num">{% trans "Has Karşılığı" %}</th></tr></thead>
+            <tbody>{% for r in rows %}<tr><td>{{ r.product.name }}{% if r.product.barcode %}<div class="text-muted fs-8">{{ r.product.barcode }}</div>{% endif %}</td><td>{{ r.product.category.name|default:"-" }}</td><td class="ct-num">{{ r.pieces }}</td><td class="ct-num">{{ r.gram|num }}</td><td class="ct-num">{{ r.has|num }}</td></tr>
+            {% empty %}<tr><td colspan="5" class="text-muted">{% trans "Bu depoda ürün yok." %}</td></tr>{% endfor %}</tbody></table></div></div>
+</div>
+{% if manager %}<div class="modal fade" id="whEdit" tabindex="-1" aria-hidden="true"><div class="modal-dialog modal-dialog-centered"><form class="modal-content" data-branch-form method="post" action="{% url 'warehouses:save' warehouse.pk %}">{% csrf_token %}
+    <div class="modal-header"><h5 class="modal-title">{% trans "Depoyu düzenle" %}</h5><button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="{% trans "Kapat" %}"></button></div>
+    <div class="modal-body">{% include 'management/warehouses/_form.html' %}</div>
+    <div class="modal-footer"><button type="button" class="btn btn-light" data-bs-dismiss="modal">{% trans "Vazgeç" %}</button><button type="submit" class="btn btn-primary">{% trans "Kaydet" %}</button></div>
+</form></div></div>{% endif %}
+<script>
+    document.getElementById('whFilter').addEventListener('input', function () {
+        const text = this.value.toLocaleLowerCase();
+        document.querySelectorAll('#whStock tbody tr').forEach(row => { row.hidden = !row.textContent.toLocaleLowerCase().includes(text); });
+    });
+</script>
+{% include 'management/stores/_branch_script.html' %}
+{% endblock body %}

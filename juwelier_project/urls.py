@@ -6,6 +6,7 @@ from apps.contact_forms.views import *
 from apps.dashboard.views import index_view as portal_index
 from apps.helpers.media_access import media_file
 from apps.kuyumplus.views import index_view as theme_index
+from apps.reports.screens.whatsapp import public_report
 from apps.settings.language import set_language as kp_set_language
 
 urlpatterns = [
@@ -19,6 +20,9 @@ urlpatterns = [
     path('accounts/', include('apps.accounts.urls'), name='accounts'),
     path('suppliers/', include('apps.suppliers.urls'), name='suppliers'),
     path('dashboard/', include('apps.dashboard.urls'), name='dashboard'),
+    path('reports/', include('apps.reports.urls'), name='reports'),
+    # Bu adres Meta'daki onaylı WhatsApp şablonunun düğmesinde yazılıdır; değişirse şablon da değişmelidir.
+    path('bericht/<str:token>', public_report, name='whatsapp-report'),
     path('kuyumplus/', include('apps.kuyumplus.urls'), name='kuyumplus'),
     path('locations/', include('apps.definitions.locations.urls'), name='locations'),
     path('categories/', include('apps.definitions.categories.urls'), name='categories'),
@@ -41,6 +45,7 @@ urlpatterns = [
     path('transactions-board/', include('apps.transactions_board.urls'), name='transactions-board'),
     path('process/', include('apps.process.urls'), name='process'),
     path('repairs/', include('apps.repairs.urls'), name='repairs'),
+    path('customer-orders/', include('apps.customer_orders.urls'), name='customer_orders'),
     path('workshops/', include('apps.workshops.urls'), name='workshops'),
     path('counts/', include('apps.counts.urls'), name='counts'),
     path('custody/', include('apps.custody.urls'), name='custody'),
@@ -49,7 +54,8 @@ urlpatterns = [
     path('leads/', include('apps.crm.leads.urls'), name='leads'),
     path('proposals/', include('apps.crm.proposals.urls'), name='proposals'),
     path('devices/', include('apps.crm.devices.urls'), name='devices'),
-    # invoices, pavo, masak URL'leri kaldırıldı — bu app'ler Juwelier Plus'ta yok
+    path('invoices/', include('apps.invoices.urls'), name='invoices'),
+    # pavo, masak URL'leri kaldırıldı — bu app'ler Juwelier Plus'ta yok
     path('orders/', include('apps.orders.urls'), name='orders'),
     path('backups/', include('apps.backups.urls'), name='backups'),
     path('testimonials/', include('apps.testimonials.urls'), name='testimonials'),
@@ -61,6 +67,7 @@ urlpatterns = [
     path('banks/', include('apps.banking.bank_urls'), name='bank-management'),
     # FAZ 46 — Şubeler Arası Transfer (Kasa)
     path('store-transfers/', include('apps.store_transfers.urls'), name='store-transfers'),
+    path('warehouses/', include('apps.warehouses.urls')),
     # Yüklenen dosyalar: özel klasörler yetki ister (bkz. apps/helpers/media_access.py)
     path('media/<path:path>', media_file),
 ]

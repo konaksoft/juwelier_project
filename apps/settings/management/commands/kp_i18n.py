@@ -110,6 +110,8 @@ def write_po(path, lang, entries, sources):
 def write_mo(path, entries):
     """GNU .mo yazar (Python Tools/i18n/msgfmt.py ile aynı biçim)."""
     items = {'': 'Content-Type: text/plain; charset=UTF-8\nPlural-Forms: nplurals=2; plural=(n != 1);\n'}
+    # Django {% trans %} yüzde işaretini iki katıyla arar; yalnız {% tjs %} ve Python tek haliyle
+    items.update({k.replace('%', '%%'): v.replace('%', '%%') for k, v in entries.items() if v and '%' in k})
     items.update({k: v for k, v in entries.items() if k and v})
     keys = sorted(items.keys())
     ids = strs = b''

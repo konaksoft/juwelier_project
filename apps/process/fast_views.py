@@ -16,6 +16,7 @@ from apps.helpers.errors import error_text
 from apps.stores.access import price_products, scope_products, scope_to_store
 from apps.products.models import Products
 from apps.customers.models import Customers
+from apps.process import profit_engine
 from apps.process.models import Process, Payment
 # PavoTerminal, PavoLocalSale kaldırıldı — pavo app Juwelier Plus'ta yok
 from apps.settings.models import StoreConfiguration
@@ -31,13 +32,13 @@ from apps.banking.services import (
     InsufficientFXBalanceError,
     get_currency_code_from_product,
     detect_currency_from_name,
-    PRODUCT_NAME_FROM_CURRENCY,
     SUPPORTED_FX_CURRENCIES,
 )
 
 # --- FAZ 3: StockSnapshot ve PriceService entegrasyonu ---
 from apps.stock_management.models import StockSnapshot
 from apps.stock_management.services.price_service import PriceService
+from apps.warehouses.scope import own_cash_account
 
 # pavo_process ve invoice_process kaldırıldı — pavo/invoices app Juwelier Plus'ta yok
 from apps.process.invoice_process import create_invoice_from_process  # stub
@@ -79,44 +80,16 @@ def _get_store_config(user):
 
 # --- FAZ 17: DÖVİZ KURU YARDIMCI FONKSİYONLARI ---
 
-# Döviz kodu → Ürün adı eşlemesi.
-# Bu ürünlerin sale_price_eur değeri, 1 birim döviz = X TL kurunu verir.
-# Faz 13: SSOT — apps.banking.services.PRODUCT_NAME_FROM_CURRENCY üzerinden okunur.
-# Yeni döviz eklemek yalnızca services.CURRENCY_FROM_PRODUCT_NAME güncellemesi gerektirir.
-_CURRENCY_PRODUCT_MAP = dict(PRODUCT_NAME_FROM_CURRENCY)
-
-
 def _get_exchange_rate_for_currency(currency_code, store):
-    """
-    Verilen döviz kodu için güncel kuru Products tablosundan çeker.
-
-    Döviz ürünlerinin (USDTRY, EURTRY vb.) sale_price_eur değeri
-    1 birim döviz = X TL kurunu temsil eder.
-
-    Args:
-        currency_code: 'USD', 'EUR', 'GBP' vb.
-
-    Returns:
-        Decimal kur değeri veya None (kur bulunamazsa).
-        TRY için Decimal('1') döner.
-    """
-    if not currency_code or currency_code == 'TRY':
+    """1 birim döviz = X mağaza ana parası (satış kuru). Kur yoksa None; ana paranın kendisi 1'dir."""
+    from apps.products.fx_rates import get_fx_rate
+    if not currency_code:
         return Decimal('1')
-
-    product_name_key = _CURRENCY_PRODUCT_MAP.get(currency_code.upper())
-    if not product_name_key:
-        log.warning("FAZ17: Bilinmeyen döviz kodu: %s — kur bulunamadı.", currency_code)
+    rate = get_fx_rate(store, currency_code)
+    if rate is None:
+        log.warning("Döviz kuru bulunamadı: %s", currency_code)
         return None
-
-    prod = price_products(store).filter(name__icontains=product_name_key).first()
-    if prod and prod.sale_price_eur and prod.sale_price_eur > 0:
-        return Decimal(str(prod.sale_price_eur))
-
-    log.warning(
-        "FAZ17: %s ürünü bulunamadı veya sale_price_eur=0. "
-        "Döviz kuru hesaplanamıyor.", product_name_key,
-    )
-    return None
+    return rate.sale
 
 
 def _build_currency_extra(bank_account, amount_eur):
@@ -135,7 +108,8 @@ def _build_currency_extra(bank_account, amount_eur):
         return {}
 
     acct_currency = getattr(bank_account, 'currency', 'TRY') or 'TRY'
-    if acct_currency == 'TRY':
+    # 'TRY': eski kurulumdan kalan ana para kasaları; tutarları zaten ana paradır.
+    if acct_currency in ('TRY', _get_store_primary_currency(bank_account.store)):
         return {}
 
     rate = _get_exchange_rate_for_currency(acct_currency, bank_account.store)
@@ -212,7 +186,8 @@ def _resolve_or_create_cash_account(store, currency=None):
 
         if count == 1:
             return qs.first(), 1
-        return None, count
+        own = own_cash_account(qs, store.pk)
+        return own, 1 if own else count
 
     # Yabancı döviz (birincil olmayan): Merkez Döviz Kasası
     # Tüm yabancı döviz türleri tek bir kasada toplanır (currency='FX')
@@ -241,6 +216,9 @@ def _resolve_or_create_cash_account(store, currency=None):
 
     if fx_count == 1:
         return fx_qs.first(), 1
+    own = own_cash_account(fx_qs, store.pk)
+    if own:
+        return own, 1
 
     # 2+ Merkez Döviz Kasası: kullanıcıya seçim sorulmalı (nadir durum)
     return None, fx_count
@@ -267,7 +245,7 @@ def _get_approval_status(user):
 def _process_currency_exchange(
     process_no, product, qty, unit_price, total_amount_eur,
     operation_type, user, needs_approval,
-    try_bank_account_id=None, fx_bank_account_id=None,
+    try_bank_account_id=None, fx_bank_account_id=None, base_leg=True,
 ):
     """
     FAZ 18 — Döviz Bozma: Çift Taraflı (Double-Entry) Kasa İşlemi.
@@ -283,6 +261,9 @@ def _process_currency_exchange(
     - SALE (Döviz Satışı — müşteriye USD veriyoruz):
         • USD kasasından -qty ÇIKIŞ (currency_amount=qty, amount=total_amount_eur)
         • TRY kasasına +total_amount_eur GİRİŞ
+
+    `base_leg=False`: ana para bacağını çağıran ödeme kaydı olarak kendisi yazar (perakende); burada
+    yalnız döviz kasası hareket eder. İkisi birden yazılırsa aynı euro kasada iki kez görünür.
 
     Args:
         process_no: str — işlem numarası
@@ -310,7 +291,7 @@ def _process_currency_exchange(
     if not fx_currency:
         raise ValidationError(
             f"Döviz kodu tespit edilemedi: '{product.name}'. "
-            "Ürün adı USDTRY, EURTRY, SARTRY, CHFTRY vb. formatında olmalı."
+            "Ürün adı USDEUR, TRYEUR, CHFEUR gibi olmalı."
         )
 
     from apps.banking.models import BankAccount
@@ -339,7 +320,7 @@ def _process_currency_exchange(
             account_type='CASH', currency=_primary_cur,
             is_active=True, is_deleted=False,
         ).first()
-    if not try_account:
+    if not try_account and base_leg:
         try_account, try_count = _resolve_or_create_cash_account(store, _primary_cur)
         if not try_account:
             raise ValidationError(
@@ -372,15 +353,16 @@ def _process_currency_exchange(
             reference=fx_reference,
         )
         # 2) TRY kasasından ÇIKIŞ (-TL tutar)
-        Payment.objects.create(
-            process_no=process_no,
-            payment_type='CASH',
-            amount=total_amount_eur,
-            is_output=True,  # ÇIKIŞ
-            bank_account=try_account,
-            reconciliation_status=Payment.ReconciliationStatus.NOT_REQUIRED,
-            is_approved=_is_approved,
-        )
+        if base_leg:
+            Payment.objects.create(
+                process_no=process_no,
+                payment_type='CASH',
+                amount=total_amount_eur,
+                is_output=True,  # ÇIKIŞ
+                bank_account=try_account,
+                reconciliation_status=Payment.ReconciliationStatus.NOT_REQUIRED,
+                is_approved=_is_approved,
+            )
     else:
         # Döviz SATIŞI: Müşteriye döviz veriyoruz
         # ─── YOL 3 (Acil Guard): Bakiye yeterliliğini Payment yazmadan ÖNCE kontrol et ───
@@ -407,15 +389,16 @@ def _process_currency_exchange(
             reference=fx_reference,
         )
         # 2) TRY kasasına GİRİŞ (+TL tutar)
-        Payment.objects.create(
-            process_no=process_no,
-            payment_type='CASH',
-            amount=total_amount_eur,
-            is_output=False,  # GİRİŞ
-            bank_account=try_account,
-            reconciliation_status=Payment.ReconciliationStatus.NOT_REQUIRED,
-            is_approved=_is_approved,
-        )
+        if base_leg:
+            Payment.objects.create(
+                process_no=process_no,
+                payment_type='CASH',
+                amount=total_amount_eur,
+                is_output=False,  # GİRİŞ
+                bank_account=try_account,
+                reconciliation_status=Payment.ReconciliationStatus.NOT_REQUIRED,
+                is_approved=_is_approved,
+            )
 
     return total_amount_eur, fx_account, try_account
 
@@ -506,7 +489,8 @@ def _fast_normalize_total_to_tl(product, total_amount):
     try:
         price_cur = (getattr(product, 'price_currency', '') or '').upper()
         # Faz 13: TRY hariç desteklenen tüm döviz kodları SSOT'tan okunur.
-        if price_cur and price_cur != 'TRY' and price_cur in SUPPORTED_FX_CURRENCIES:
+        if (price_cur and price_cur not in ('TRY', _get_store_primary_currency(product.store))
+                and price_cur in SUPPORTED_FX_CURRENCIES):
             rate = _get_exchange_rate_for_currency(price_cur, product.store)
             if rate and rate > 0:
                 return total_amount * Decimal(str(rate))
@@ -631,72 +615,6 @@ def _handle_pavo_transaction(raw_pavo, total_amount, pos_reference):
     pavo_inquiry_data = _pavo_pick_inquiry_fields(pavo_obj, pavo_data)
 
     return pavo_data, pavo_paid_total, pavo_inquiry_data, pavo_invoice_no, pavo_sale_number, pavo_terminal_serial, pos_reference
-
-
-def _calculate_and_save_profit(process, operation_type, purchase_amount, sale_amount, qty):
-    """
-    Kar/Zarar Hesaplama ve maliyet mühürleme.
-    - Eğer arayüzden maliyet 0 gelirse, veritabanından Has/TL maliyetini otomatik bulur.
-    """
-    if operation_type == 'SALE':
-        try:
-            p_cost = _dec(purchase_amount)
-            p_sale = _dec(sale_amount)
-
-            # FAZ 3: Maliyet 0 gelirse StockSnapshot WAC'tan dinamik bul
-            if p_cost <= Decimal('0') and process.product:
-
-                # Önce StockSnapshot'tan WAC değerlerini al
-                _snap = StockSnapshot.objects.filter(
-                    product=process.product,
-                    store=process.store
-                ).first()
-
-                urun_has_maliyet = _snap.weighted_avg_cost_hs if _snap else Decimal('0')
-                urun_tl_maliyet = _snap.weighted_avg_cost_eur if _snap else Decimal('0')
-
-                # Fallback: Snapshot yoksa ürün kartından oku
-                if not _snap or (urun_has_maliyet <= Decimal('0') and urun_tl_maliyet <= Decimal('0')):
-                    urun_has_maliyet = getattr(process.product, 'buy_price_hs', 0)
-                    urun_tl_maliyet = getattr(process.product, 'buy_price_eur', 0)
-
-                # 1. Has Maliyeti varsa, işlem anındaki kur ile TL'ye çevir
-                if urun_has_maliyet and _dec(urun_has_maliyet) > Decimal('0'):
-                    kur = _dec(getattr(process, 'hs_rate_buy_eur', 0))
-                    if kur <= Decimal('0'):
-                        kur = _dec(getattr(process, 'hs_rate_sale_eur', 0))
-
-                    if kur > Decimal('0'):
-                        p_cost = _dec(urun_has_maliyet) * kur
-
-                # 2. Direkt TL maliyeti tanımlıysa onu kullan
-                elif urun_tl_maliyet and _dec(urun_tl_maliyet) > Decimal('0'):
-                    p_cost = _dec(urun_tl_maliyet)
-
-            # Maliyet ve Satış 0'dan büyükse veritabanına kârı yaz
-            if p_cost > Decimal('0') and p_sale > Decimal('0'):
-                cost_amount_eur = _dec(p_cost * qty, '0.01')
-                gross_profit_val = (p_sale - p_cost) * qty
-
-                process.gross_profit = _dec(gross_profit_val, '0.01')
-
-                tax_amount = gross_profit_val * _dj_settings.VAT_RATE
-                process.net_profit = _dec(gross_profit_val - tax_amount, '0.01')
-                process.cost_amount_eur = cost_amount_eur
-
-                # cost_amount_hs: TL maliyetini Has'a çevir (hs_rate_buy_eur kullan)
-                hs_rate = _dec(
-                    getattr(process, 'hs_rate_buy_eur', None) or getattr(process, 'hs_rate_sale_eur', None) or 0)
-                if hs_rate > Decimal('0'):
-                    process.cost_amount_hs = _dec(cost_amount_eur / hs_rate, '0.001')
-                else:
-                    process.cost_amount_hs = Decimal('0.000')
-
-                process.save(update_fields=['gross_profit', 'net_profit', 'cost_amount_eur', 'cost_amount_hs'])
-        except Exception as e:
-            # İsteğe bağlı: Hataları görmek için loglayabilirsiniz
-            import logging
-            logging.getLogger(__name__).error(f"Kâr hesaplama hatası: {e}")
 
 
 def _process_payments_and_balances(
@@ -1274,7 +1192,7 @@ def add_fast_process(request):
 
             # --- FAZ 3: HAS ALTIN FİYATLANDIRMA - PriceService ---
             try:
-                hs_data = PriceService.get_price('GOLD_24K')
+                hs_data = PriceService.get_price('GOLD_24K', store=request.user.store)
                 hs_rate_sale_eur = _dec(hs_data.get('sell_tl', Decimal('0')), '0.01')
                 hs_rate_buy_eur = _dec(hs_data.get('buy_tl', hs_rate_sale_eur), '0.01')
             except Exception:
@@ -1379,7 +1297,13 @@ def add_fast_process(request):
                 customer=customer if hasattr(Process, 'customer') else None
             )
 
-            _calculate_and_save_profit(process, operation_type, purchase_amount, sale_amount, qty)
+            if operation_type == 'SALE':
+                profit_engine.include_vat(process)
+                profit_engine.safely(
+                    profit_engine.seal_sale, process, stock_before=profit_engine.stock_of(store, product),
+                    form_cost=_dec(purchase_amount) * qty)
+            elif operation_type == 'PURCHASE':
+                profit_engine.safely(profit_engine.seal_purchase, process)
 
             # --- STOK HAREKETİ ---
             prod_mv = 'ENTRY' if operation_type == 'PURCHASE' else 'EXIT'
@@ -1387,7 +1311,9 @@ def add_fast_process(request):
                 product, prod_mv,
                 int(qty if not is_gram_bullion else 0),
                 _dec(qty if is_gram_bullion else Decimal('0'), '0.001'),
-                0, user, 'Hızlı işlem', process_no
+                0, user, 'Hızlı işlem', process_no,
+                unit_cost_hs=price_hs / qty if operation_type == 'PURCHASE' and qty else Decimal('0'),
+                unit_cost_eur=total_amount / qty if operation_type == 'PURCHASE' and qty else None,
             )
 
             # --- FAZ 18: DÖVİZ BOZMA (ÇİFT TARAFLI) KONTROLÜ ---

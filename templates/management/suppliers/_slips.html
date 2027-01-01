@@ -1,0 +1,71 @@
+{# Tedarikçinin toptan fişleri: süzgeç, toplamlar, 80 mm yazdırma. Veriyi Toptan ekranının uçlarından okur. #}
+{% load i18n kp_i18n %}
+<div class="kp-card">
+    <div class="d-flex flex-wrap align-items-center gap-2 mb-4" id="slipFilters">
+        <input type="search" class="form-control form-control-sm w-auto flex-grow-1" data-slip="q" maxlength="100" placeholder="{% trans 'Fiş no, ürün veya not ara' %}" aria-label="{% trans 'Fiş ara' %}">
+        <select class="form-select form-select-sm w-auto" data-slip="group" aria-label="{% trans 'Tür' %}">
+            <option value="">{% trans "Bütün türler" %}</option><option value="alis">{% trans "Alış" %}</option><option value="satis">{% trans "Satış" %}</option>
+            <option value="iade">{% trans "İade" %}</option><option value="cari">{% trans "Cari İşlem" %}</option><option value="bagla">{% trans "Açıkta Bağlama" %}</option>
+        </select>
+        <select class="form-select form-select-sm w-auto" data-slip="status" aria-label="{% trans 'Durum' %}">
+            <option value="">{% trans "Bütün durumlar" %}</option><option value="COMPLETED">{% trans "Tamamlandı" %}</option><option value="DRAFT">{% trans "Taslak" %}</option>
+            <option value="PARTIAL">{% trans "Kısmi İptal" %}</option><option value="CANCELED">{% trans "İptal Edildi" %}</option>
+        </select>
+        <input type="date" class="form-control form-control-sm w-auto" data-slip="from" aria-label="{% trans 'Başlangıç' %}">
+        <input type="date" class="form-control form-control-sm w-auto" data-slip="to" aria-label="{% trans 'Bitiş' %}">
+        <a class="btn btn-sm btn-light" id="slipExport" href="#"><i class="fa-solid fa-file-excel me-1"></i>{% trans "Excel" %}</a>
+    </div>
+    <div class="row g-3 mb-4" id="slipTotals"></div>
+    <div class="table-responsive">
+        <table class="table align-middle table-row-dashed fs-7 mb-0">
+            <thead><tr class="text-muted fw-bold text-uppercase"><th>{% trans "Tarih" %}</th><th>{% trans "Fiş No" %}</th><th>{% trans "Tür" %}</th><th>{% trans "İçerik" %}</th>
+                <th class="text-end">{% trans "Cari Etkisi" %}</th><th>{% trans "Durum" %}</th><th class="text-end">{% trans "İşlemler" %}</th></tr></thead>
+            <tbody id="slipRows"></tbody>
+        </table>
+    </div>
+    <div class="text-center mt-4"><button type="button" class="btn btn-sm btn-light" id="slipMore" hidden>{% trans "Daha fazla göster" %}</button></div>
+</div>
+<script>
+(function () {
+    const urls = {list: "{% url 'process:ws-receipts' %}", excel: "{% url 'process:ws-export' %}", print: "{% url 'process:ws-print' '00000000-0000-0000-0000-000000000000' %}",
+        screen: "{% url 'transactions-board:wholesale-index' %}?supplier={{ record.pk }}"};
+    const rows = document.getElementById('slipRows'), more = document.getElementById('slipMore'), filters = document.getElementById('slipFilters');
+    const number = new Intl.NumberFormat(document.documentElement.lang || 'de', {maximumFractionDigits: 3});
+    const money = (map, sign) => Object.entries(map || {}).map(([unit, value]) =>
+        `${sign && value > 0 ? '+' : ''}${number.format(value)} ${kpEscape(unit)}`).join('<br>') || '–';
+    let page = 1, ticket = 0;
+    const query = () => {
+        const params = new URLSearchParams({supplier: '{{ record.pk }}'});
+        filters.querySelectorAll('[data-slip]').forEach(field => field.value && params.set(field.dataset.slip, field.value));
+        return params;
+    };
+    const row = slip => `<tr><td class="text-nowrap">${kpEscape(slip.at)}</td>
+        <td class="text-nowrap"><a href="${urls.screen}&receipt=${slip.id}">${kpEscape(slip.no)}</a></td><td>${kpEscape(slip.kind_label)}</td>
+        <td>${slip.lines.slice(0, 3).map(line => kpEscape(line.name)).join(', ')}${slip.lines.length > 3 ? ` +${slip.lines.length - 3}` : ''}${slip.note ? `<div class="text-muted">${kpEscape(slip.note)}</div>` : ''}</td>
+        <td class="text-end text-nowrap fw-bold">${money(slip.effect, true)}</td><td><span class="badge badge-light">${kpEscape(slip.status_label)}</span></td>
+        <td class="text-end text-nowrap"><a class="btn btn-sm btn-icon btn-light" target="_blank" rel="noopener" href="${urls.print.replace('00000000-0000-0000-0000-000000000000', slip.id)}?w=80" title="{% tjs '80 mm fiş' %}"><i class="fa-solid fa-receipt"></i></a>
+        <a class="btn btn-sm btn-icon btn-light" target="_blank" rel="noopener" href="${urls.print.replace('00000000-0000-0000-0000-000000000000', slip.id)}" title="{% tjs 'Yazdır' %}"><i class="fa-solid fa-print"></i></a></td></tr>`;
+    async function load(next) {
+        const mine = ++ticket;
+        page = next;
+        const params = query();
+        document.getElementById('slipExport').href = `${urls.excel}?${params}`;
+        params.set('page', page);
+        const response = await fetch(`${urls.list}?${params}`, {headers: {'X-Requested-With': 'XMLHttpRequest'}});
+        const data = await response.json().catch(() => ({}));
+        if (mine !== ticket) return;
+        const html = data.result ? data.data.map(row).join('') : '';
+        rows.innerHTML = (page > 1 ? rows.innerHTML : '') + html || `<tr><td colspan="7" class="text-center text-muted py-8">${kpEscape(data.error_msg || "{% tjs 'Bu tedarikçide fiş bulunamadı.' %}")}</td></tr>`;
+        more.hidden = !data.more;
+        if (data.summary) document.getElementById('slipTotals').innerHTML = [["{% tjs 'Alınan mal' %}", data.summary.received], ["{% tjs 'Verilen mal' %}", data.summary.given],
+            ["{% tjs 'Ödeme ve çevirme' %}", data.summary.other, 1], ["{% tjs 'Net etki' %}", data.summary.net, 1]].map(([label, map, sign]) =>
+            `<div class="col-6 col-lg-3"><div class="border rounded p-3 h-100"><div class="text-muted fs-8">${label}</div><div class="fw-bold">${money(map, sign)}</div></div></div>`).join('');
+        return data;
+    }
+    let timer;
+    filters.addEventListener('input', () => { clearTimeout(timer); timer = setTimeout(() => load(1), 300); });
+    more.addEventListener('click', () => load(page + 1));
+    document.querySelector('[href="#tab_slips"]').addEventListener('shown.bs.tab', () => rows.children.length || load(1));
+    if (location.hash === '#fisler') bootstrap.Tab.getOrCreateInstance(document.querySelector('[href="#tab_slips"]')).show();
+})();
+</script>

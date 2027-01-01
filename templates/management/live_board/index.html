@@ -1,10 +1,10 @@
-{% load static %}
+{% load static i18n kp_i18n %}
 <!DOCTYPE html>
-<html lang="tr">
+{% get_current_language as LANGUAGE_CODE %}<html lang="{{ LANGUAGE_CODE }}">
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>{{ title|default:"Canlı Piyasalar" }} | Kuyum Plus</title>
+    <title>{{ title }} | Kuyum Plus</title>
 
     <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@fortawesome/fontawesome-free@6.5.1/css/all.min.css">
     <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -293,7 +293,21 @@
             min-height: 0;
         }
 
-        .kp-grid--g   { grid-template-columns: 1fr; }
+        .kp-grid { grid-auto-columns: minmax(0, 1fr); grid-auto-flow: column; }
+        .kp-tv[data-orientation="portrait"] { --u: min(1.7778vw, 1vh); grid-template-columns: minmax(0, 1fr); }
+        .kp-tv[data-orientation="portrait"] .kp-foot-refresh > span { display: none; }
+        .kp-tv[data-orientation="portrait"] .kp-controls { bottom: calc(var(--u) * 5.2); }
+        .kp-tv[data-orientation="portrait"] .kp-grid { grid-auto-flow: row; grid-auto-rows: minmax(0, 1fr); grid-template-columns: minmax(0, 1fr); }
+        .kp-tv[data-orientation="portrait"] .kp-head { grid-template-columns: minmax(0, 1fr) auto; }
+        .kp-tv[data-orientation="portrait"] .kp-head-sep, .kp-tv[data-orientation="portrait"] .kp-market { display: none; }
+        .kp-panel[hidden] { display: none; }
+        .kp-grid:not([data-count="1"]) .kp-row { min-height: calc(var(--u) * 3); max-height: calc(var(--u) * 6); }
+        .kp-grid:not([data-count="1"]) .kp-name { font-size: calc(var(--u) * 1.15); overflow: hidden; text-overflow: ellipsis; }
+        .kp-grid:not([data-count="1"]) .kp-buy, .kp-grid:not([data-count="1"]) .kp-sell { font-size: calc(var(--u) * 1.45); }
+        .kp-grid:not([data-count="1"]) .kp-panel-title { font-size: calc(var(--u) * 1.3); overflow: hidden; }
+        .kp-grid:not([data-count="1"]) .c-time, .kp-grid:not([data-count="1"]) .kp-meta { display: none; }
+        .kp-grid:not([data-count="1"]) .c-buy, .kp-grid:not([data-count="1"]) .c-sell { flex-basis: 26%; }
+        .kp-foot-brand { font-weight: 700; color: var(--kp-gold); }
 
         .kp-panel {
             position: relative;
@@ -671,7 +685,7 @@
 </head>
 
 <body>
-<div class="kp-tv" id="liveWrap" data-theme="dark" data-feed="live">
+<div class="kp-tv" id="liveWrap" data-theme="dark" data-feed="live" data-board-theme="{{ lb.theme|default:'dark' }}" data-board-orientation="{{ lb.orientation|default:'auto' }}" data-orientation="landscape">
 
     <header class="kp-head">
         <div class="kp-brand">
@@ -688,9 +702,9 @@
             {% endif %}
             <div class="kp-brand-text">
                 {% if show_custom_name %}
-                    <div class="kp-store-name" id="kpStoreName">{{ store_display_name|default:store.title|default:"MAĞAZA ADI" }}</div>
+                    <div class="kp-store-name" id="kpStoreName">{{ store_display_name|default:store.title|default:"Kuyum Plus" }}</div>
                 {% endif %}
-                <div class="kp-store-sub">Canlı Piyasa Verileri</div>
+                <div class="kp-store-sub">{% trans "Canlı Piyasa Verileri" %}</div>
             </div>
         </div>
 
@@ -699,9 +713,9 @@
         <div class="kp-market">
             <div class="kp-market-line">
                 <span class="kp-dot"></span>
-                <span id="kpMarketText">PİYASA AÇIK</span>
+                <span id="kpMarketText">{% trans "PİYASA AÇIK" %}</span>
             </div>
-            <div class="kp-market-sub" id="kpMarketSub">Veriler dakikada bir yenilenir.</div>
+            <div class="kp-market-sub" id="kpMarketSub">{% trans "Veriler dakikada bir yenilenir." %}</div>
         </div>
 
         <div class="kp-head-sep"></div>
@@ -712,7 +726,19 @@
         </div>
     </header>
 
-    <main class="kp-grid kp-grid--g">
+    <main class="kp-grid" id="kpGrid" data-count="0">
+        {% if lb.show_gold %}<section class="kp-panel" data-section="gold" hidden>
+            <div class="kp-panel-head"><span class="kp-panel-ico"><i class="fa-solid fa-ring"></i></span><h2 class="kp-panel-title">{% trans "Altın" %} <small data-symbol></small></h2></div>
+            <div class="kp-table"><div class="kp-thead"><span class="c-name">{% trans "Ürün" %}</span><span class="c-buy">{% trans "Alış" %}</span><span class="c-sell th-sell">{% trans "Satış" %}</span></div><div class="kp-tbody"></div></div>
+        </section>{% endif %}
+        {% if lb.show_coins %}<section class="kp-panel" data-section="coin" hidden>
+            <div class="kp-panel-head"><span class="kp-panel-ico"><i class="fa-solid fa-coins"></i></span><h2 class="kp-panel-title">{% trans "Sarrafiye" %} <small data-symbol></small></h2></div>
+            <div class="kp-table"><div class="kp-thead"><span class="c-name">{% trans "Ürün" %}</span><span class="c-buy">{% trans "Alış" %}</span><span class="c-sell th-sell">{% trans "Satış" %}</span></div><div class="kp-tbody"></div></div>
+        </section>{% endif %}
+        {% if lb.show_fx %}<section class="kp-panel" data-section="fx" hidden>
+            <div class="kp-panel-head"><span class="kp-panel-ico"><i class="fa-solid fa-money-bill-transfer"></i></span><h2 class="kp-panel-title">{% trans "Döviz" %} <small data-symbol></small></h2></div>
+            <div class="kp-table"><div class="kp-thead"><span class="c-name">{% trans "Para Birimi" %}</span><span class="c-buy">{% trans "Alış" %}</span><span class="c-sell th-sell">{% trans "Satış" %}</span></div><div class="kp-tbody"></div></div>
+        </section>{% endif %}
         {% if show_kitco_section %}
         <section class="kp-panel kp-panel--gold" id="kitcoSection" aria-live="polite">
             <div class="kp-panel-head">
@@ -723,11 +749,11 @@
                         <path d="M14.2 10.4H20.6L21.6 14.9H13.2Z"/>
                     </svg>
                 </span>
-                <h2 class="kp-panel-title">ULUSLARARASI SPOT FİYATLAR <small>(KITCO)</small></h2>
+                <h2 class="kp-panel-title">{% trans "Uluslararası Spot Fiyatlar" %} <small>(KITCO)</small></h2>
                 <div class="kp-panel-tools kitco-controls"
                      data-initial-currency="{{ kitco_display_currency|default:'EUR' }}"
                      data-initial-unit="{{ kitco_display_unit|default:'GRAM' }}">
-                    <select id="kitcoCurrency" aria-label="Para Birimi">
+                    <select id="kitcoCurrency" aria-label="{% trans "Para Birimi" %}">
                         <option value="EUR" {% if kitco_display_currency == 'EUR' %}selected{% endif %}>EUR</option>
                         <option value="USD" {% if kitco_display_currency == 'USD' %}selected{% endif %}>USD</option>
                         <option value="GBP" {% if kitco_display_currency == 'GBP' %}selected{% endif %}>GBP</option>
@@ -736,56 +762,60 @@
                         <option value="AUD" {% if kitco_display_currency == 'AUD' %}selected{% endif %}>AUD</option>
                         <option value="JPY" {% if kitco_display_currency == 'JPY' %}selected{% endif %}>JPY</option>
                     </select>
-                    <select id="kitcoUnit" aria-label="Birim">
-                        <option value="OZ" {% if kitco_display_unit == 'OZ' %}selected{% endif %}>Troy Ons (OZ)</option>
-                        <option value="GRAM" {% if kitco_display_unit == 'GRAM' %}selected{% endif %}>Gram</option>
+                    <select id="kitcoUnit" aria-label="{% trans "Birim" %}">
+                        <option value="OZ" {% if kitco_display_unit == 'OZ' %}selected{% endif %}>{% trans "Troy Ons" %} (OZ)</option>
+                        <option value="GRAM" {% if kitco_display_unit == 'GRAM' %}selected{% endif %}>{% trans "Gram" %}</option>
                     </select>
                 </div>
             </div>
 
             <div class="kp-table" id="kitcoBody">
                 <div class="kp-thead">
-                    <span class="c-name">METAL</span>
-                    <span class="c-buy">ALIŞ</span>
-                    <span class="c-sell th-sell">SATIŞ</span>
-                    <span class="c-time">PİYASA ZAMANI</span>
+                    <span class="c-name">{% trans "Metal" %}</span>
+                    <span class="c-buy">{% trans "Alış" %}</span>
+                    <span class="c-sell th-sell">{% trans "Satış" %}</span>
+                    <span class="c-time">{% trans "Piyasa zamanı" %}</span>
                 </div>
                 <div class="kp-tbody" id="kitcoTableBody">
-                    <div class="kp-empty">Yükleniyor…</div>
+                    <div class="kp-empty">{% trans "Yükleniyor…" %}</div>
                 </div>
-                <div class="kp-meta" id="kitcoMeta">Veri bekleniyor…</div>
+                <div class="kp-meta" id="kitcoMeta">{% trans "Veri bekleniyor…" %}</div>
             </div>
         </section>
         {% endif %}
+        {% if not show_kitco_section and not has_prices %}<section class="kp-panel"><div class="kp-empty">{% trans "Gösterilecek bölüm seçilmedi." %}</div></section>{% endif %}
     </main>
 
     <footer class="kp-foot">
         <div class="kp-foot-left">
-            <span class="kp-foot-live"><span class="kp-foot-dot"></span><span id="kpFootState">CANLI</span></span>
+            <span class="kp-foot-live"><span class="kp-foot-dot"></span><span id="kpFootState">{% trans "CANLI" %}</span></span>
             <span class="kp-foot-div"></span>
             <span class="kp-foot-refresh">
                 <i class="fa-solid fa-rotate"></i>
-                <span>SON GÜNCELLEME:</span>
+                <span>{% trans "SON GÜNCELLEME:" %}</span>
                 <b id="lastUpdate">--:--:--</b>
             </span>
         </div>
         <div class="kp-foot-right">
             <i class="fa-solid fa-circle-info"></i>
-            <span>Fiyatlar bilgilendirme amaçlıdır.</span>
+            <span>{% trans "Fiyatlar bilgilendirme amaçlıdır." %}</span>
+            {% if lb.show_brand %}<span class="kp-foot-brand">Kuyum Plus</span>{% endif %}
         </div>
     </footer>
 
     <div class="kp-controls" id="kpControls">
+        {% if not is_public %}
         <a href="{% url 'live_board:board_settings' %}" class="header-action-link">
             <i class="fa-solid fa-gear"></i>
-            <span>Ayarlar</span>
+            <span>{% trans "Ayarlar" %}</span>
         </a>
-        <button type="button" class="kp-ctl-btn" onclick="toggleTheme()" id="btnTheme" title="Tema Değiştir">
+        {% endif %}
+        <button type="button" class="kp-ctl-btn" onclick="toggleTheme()" id="btnTheme" title="{% trans "Tema Değiştir" %}">
             <i class="fa-solid fa-moon" id="themeIcon"></i>
         </button>
-        <button type="button" class="kp-ctl-btn" onclick="toggleFullscreen()" title="Tam Ekran">
+        <button type="button" class="kp-ctl-btn" onclick="toggleFullscreen()" title="{% trans "Tam Ekran" %}">
             <i class="fa-solid fa-expand"></i>
-            <span>Tam Ekran</span>
+            <span>{% trans "Tam Ekran" %}</span>
         </button>
     </div>
 
@@ -795,8 +825,17 @@
     /* =============================================
        TEMA YONETIMI
        ============================================= */
+    var BOARD = document.getElementById('liveWrap').dataset;
+    var LOCALE = document.documentElement.lang || 'de';
+    function placeBoard() {
+        BOARD.orientation = BOARD.boardOrientation === 'auto' ? (innerHeight > innerWidth && innerWidth > 900 ? 'portrait' : 'landscape') : BOARD.boardOrientation;
+    }
+    placeBoard();
+    addEventListener('resize', placeBoard);
+
     function initTheme() {
-        var saved = localStorage.getItem('juwelier_project_theme') || 'dark';
+        var saved = localStorage.getItem('juwelier_project_theme')
+            || (BOARD.boardTheme === 'auto' ? (matchMedia('(prefers-color-scheme: light)').matches ? 'light' : 'dark') : BOARD.boardTheme);
         document.getElementById('liveWrap').setAttribute('data-theme', saved);
         updateThemeIcon(saved);
     }
@@ -833,7 +872,7 @@
         document.getElementById('liveTime').innerHTML =
             `${hours}:${minutes}:${seconds}`;
 
-        document.getElementById('liveDate').textContent = now.toLocaleDateString('tr-TR', {
+        document.getElementById('liveDate').textContent = now.toLocaleDateString(LOCALE, {
             weekday: 'long',
             day: 'numeric',
             month: 'long',
@@ -894,7 +933,7 @@
                 v = v / KITCO_OZ_TO_GRAM;
             }
             var decimals = (unitSelection === 'GRAM') ? 3 : 2;
-            return v.toLocaleString('tr-TR', {
+            return v.toLocaleString(LOCALE, {
                 minimumFractionDigits: decimals,
                 maximumFractionDigits: decimals,
             });
@@ -905,16 +944,16 @@
             try {
                 var d = new Date(iso);
                 if (isNaN(d.getTime())) return '—';
-                return d.toLocaleTimeString('tr-TR');
+                return d.toLocaleTimeString(LOCALE);
             } catch (e) { return '—'; }
         }
 
         /* Üst ve alt durum yazıları: canlı / veri gecikiyor / bağlantı hatası */
         function setFeedState(state) {
             var conf = {
-                live: ['PİYASA AÇIK', 'Veriler dakikada bir yenilenir.', 'CANLI'],
-                stale: ['VERİ GECİKİYOR', 'Gösterilen fiyatlar eski olabilir.', 'VERİ GECİKİYOR'],
-                error: ['VERİ ALINAMIYOR', 'Bağlantı yeniden deneniyor.', 'BAĞLANTI HATASI']
+                live: ['{% tjs "PİYASA AÇIK" %}', '{% tjs "Veriler dakikada bir yenilenir." %}', '{% tjs "CANLI" %}'],
+                stale: ['{% tjs "VERİ GECİKİYOR" %}', '{% tjs "Gösterilen fiyatlar eski olabilir." %}', '{% tjs "VERİ GECİKİYOR" %}'],
+                error: ['{% tjs "VERİ ALINAMIYOR" %}', '{% tjs "Bağlantı yeniden deneniyor." %}', '{% tjs "BAĞLANTI HATASI" %}']
             }[state];
             document.getElementById('liveWrap').setAttribute('data-feed', state);
             document.getElementById('kpMarketText').textContent = conf[0];
@@ -935,9 +974,9 @@
         function renderData(payload, currencySel, unitSel) {
             var rows = (payload && payload.data) ? payload.data : [];
             if (!rows.length) {
-                renderEmpty('Henüz veri yok. Kitco arka plan görevi ilk çekimi bekliyor.');
+                renderEmpty('{% tjs "Henüz veri yok. İlk çekim bekleniyor." %}');
                 elMeta.classList.remove('kitco-stale');
-                elMeta.textContent = 'Kayıt bulunamadı.';
+                elMeta.textContent = '{% tjs "Kayıt bulunamadı." %}';
                 setFeedState('stale');
                 return;
             }
@@ -958,11 +997,11 @@
 
             var meta = payload.meta || {};
             var metaParts = [];
-            metaParts.push('Para Birimi: ' + (meta.currency || currencySel));
-            metaParts.push('Birim: ' + (meta.unit === 'OZ' && unitSel === 'GRAM'
-                ? 'Gram (OZ\'den dönüştürüldü)'
-                : (unitSel === 'GRAM' ? 'Gram' : 'Troy Ons')));
-            metaParts.push('Kayıt: ' + rows.length);
+            metaParts.push('{% tjs "Para Birimi" %}: ' + (meta.currency || currencySel));
+            metaParts.push('{% tjs "Birim" %}: ' + (meta.unit === 'OZ' && unitSel === 'GRAM'
+                ? '{% tjs "Gram" %}'
+                : (unitSel === 'GRAM' ? '{% tjs "Gram" %}' : '{% tjs "Troy Ons" %}')));
+            metaParts.push('{% tjs "Kayıt" %}: ' + rows.length);
 
             var stale = false;
             if (meta.last_updated) {
@@ -970,12 +1009,12 @@
                 if (!isNaN(updated.getTime())) {
                     var ageSec = (Date.now() - updated.getTime()) / 1000;
                     if (ageSec > KITCO_STALE_SECS) stale = true;
-                    metaParts.push('DB güncelleme: ' + updated.toLocaleTimeString('tr-TR'));
+                    metaParts.push('{% tjs "Güncelleme" %}: ' + updated.toLocaleTimeString(LOCALE));
                 }
             }
             if (stale) {
                 elMeta.classList.add('kitco-stale');
-                metaParts.push('⚠ Veri eski olabilir');
+                metaParts.push('⚠ {% tjs "Gösterilen fiyatlar eski olabilir." %}');
             } else {
                 elMeta.classList.remove('kitco-stale');
             }
@@ -983,7 +1022,7 @@
             setFeedState(stale ? 'stale' : 'live');
 
             if (elLastUpdate) {
-                elLastUpdate.textContent = new Date().toLocaleTimeString('tr-TR');
+                elLastUpdate.textContent = new Date().toLocaleTimeString(LOCALE);
             }
         }
 
@@ -1004,9 +1043,9 @@
                 })
                 .then(function (payload) {
                     if (!payload || payload.status !== 'success') {
-                        renderError('Kitco verisi yüklenemedi.');
+                        renderError('{% tjs "Kitco verisi yüklenemedi." %}');
                         elMeta.classList.add('kitco-stale');
-                        elMeta.textContent = 'Sunucudan geçersiz yanıt.';
+                        elMeta.textContent = '{% tjs "Sunucudan geçersiz yanıt." %}';
                         setFeedState('error');
                         return;
                     }
@@ -1014,9 +1053,9 @@
                 })
                 .catch(function (err) {
                     console.error('Kitco fetch hatası', err);
-                    renderError('Kitco verisi yüklenemedi. Ağ veya görev durumunu kontrol edin.');
+                    renderError('{% tjs "Kitco verisi yüklenemedi." %}');
                     elMeta.classList.add('kitco-stale');
-                    elMeta.textContent = 'Ağ veya sunucu hatası. Son çekim başarısız.';
+                    elMeta.textContent = '{% tjs "Bağlantı yeniden deneniyor." %}';
                     setFeedState('error');
                 });
         }
@@ -1026,6 +1065,46 @@
 
         fetchKitco();
         setInterval(fetchKitco, KITCO_POLL_MS);
+    })();
+
+    /* Mağazanın kendi fiyatları: 30 saniyede bir */
+    (function () {
+        var grid = document.getElementById('kpGrid');
+        var panels = grid.querySelectorAll('[data-section]');
+        function count() { grid.dataset.count = grid.querySelectorAll('.kp-panel:not([hidden])').length; }
+        count();
+        if (!panels.length) return;
+        var hasKitco = !!document.getElementById('kitcoSection');
+        function price(value, places) {
+            return value === null ? '—' : Number(value).toLocaleString(LOCALE, {minimumFractionDigits: 2, maximumFractionDigits: places});
+        }
+        function cell(name, text) { var el = document.createElement('span'); el.className = name; el.textContent = text; return el; }
+        function draw(data) {
+            panels.forEach(function (panel) {
+                var rows = data.sections[panel.dataset.section] || [], body = panel.querySelector('.kp-tbody');
+                panel.hidden = !rows.length;
+                panel.querySelector('[data-symbol]').textContent = '(' + data.symbol + ')';
+                body.replaceChildren.apply(body, rows.map(function (row) {
+                    var line = document.createElement('div'); line.className = 'kp-row';
+                    var name = cell('c-name', ''); name.appendChild(cell('kp-name', row.name));
+                    line.append(name, cell('c-buy kp-buy num', price(row.buy, row.places)), cell('c-sell kp-sell num', price(row.sale, row.places)));
+                    return line;
+                }));
+            });
+            count();
+            if (!hasKitco) {
+                document.getElementById('liveWrap').dataset.feed = 'live';
+                document.getElementById('lastUpdate').textContent = new Date(data.time).toLocaleTimeString(LOCALE);
+            }
+        }
+        function read() {
+            fetch('{{ data_url }}', {credentials: 'same-origin', headers: {'Accept': 'application/json'}})
+                .then(function (res) { if (!res.ok) throw new Error(res.status); return res.json(); })
+                .then(draw)
+                .catch(function () { document.getElementById('liveWrap').dataset.feed = 'error'; });
+        }
+        read();
+        setInterval(read, 30000);
     })();
 
     /* Düğmeler 5 saniye hareketsizlikte kaybolur, fare/dokunma/klavye ile geri gelir (geniş ekran) */

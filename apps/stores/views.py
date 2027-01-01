@@ -23,7 +23,7 @@ from apps.activity_logs.views import write_log
 from apps.counts.models import *  # Customers vb. için
 from apps.definitions.contracts.models import *
 # --- FAZ 4: StockSnapshot ve StockLedger entegrasyonu ---
-from apps.stock_management.models import StockSnapshot, StockLedger
+from apps.stock_management.models import CostAdjustment, StockSnapshot, StockLedger
 from apps.orders.models import *
 from apps.process.models import Process
 from apps.products.models import Products
@@ -36,7 +36,7 @@ from apps.stores.models import *
 from apps.helpers.attempts import VERIFY_LIMIT, VERIFY_LIMIT_MESSAGE, clear_attempts, try_attempt
 from apps.stores.access import can_view_all_stores, scope_to_store
 from apps.stores.models import Stores, StoreModule
-from apps.stores.services import sync_store_modules, get_store_effective_permission_ids
+from apps.stores.services import open_default_accounts, sync_store_modules, get_store_effective_permission_ids
 from apps.crm.packages.models import SaaSModule
 from apps.suppliers.models import Suppliers
 from apps.whatsapp.models import *
@@ -301,6 +301,7 @@ def add_store(request):
         )
 
         _add_protected_products_to_inventory(store)
+        open_default_accounts(store)
 
         # Modül ataması (paketsiz ise bu tek yetki kaynağı olur)
         if extra_module_ids:
@@ -1048,6 +1049,8 @@ def hard_data_delete(request):
                 CashboxLedger.objects.filter(id__in=cb_root_ids).delete()
 
             # ── 2. IncomeExpenseLedger — child-first ────────────────────────
+            from apps.reports.models import StaffBonusPayment
+            StaffBonusPayment.objects.filter(store=store).delete()
             #     Self-ref parent PROTECT + CustomerLedger'a PROTECT FK var.
             iel_ids = set(
                 IncomeExpenseLedger.objects.filter(store=store).values_list('id', flat=True)
@@ -1083,6 +1086,7 @@ def hard_data_delete(request):
                 Products.objects.filter(store=store).values_list('id', flat=True)
             )
 
+            CostAdjustment.objects.filter(store=store).delete()
             StockLedger.objects.filter(store=store).delete()
             StockSnapshot.objects.filter(store=store).delete()
 
@@ -1268,6 +1272,7 @@ def store_hard_delete(request):
             store = get_object_or_404(Stores, id=store_id)
 
             # Önce bağlı hareketleri temizle (Database integrity hatası almamak için)
+            CostAdjustment.objects.filter(store=store).delete()
             StockLedger.objects.filter(store=store).delete()
             # Diğer modellerde on_delete=CASCADE varsa store.delete() hepsini siler.
             # Ancak garanti olması için yukarıdaki gibi kritik tabloları temizleyebilirsiniz.

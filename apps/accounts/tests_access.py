@@ -102,3 +102,36 @@ class DuplicateIdentityTests(TwoStoreTestCase):
             with self.subTest(data=data):
                 response = self.client.post(reverse('accounts:add'), {**data, 'store_id': self.store_b.pk}).json()
                 self.assertIn('zaten kullanılıyor', response['error_msg'])
+
+
+class OwnPasswordTests(TwoStoreTestCase):
+    def setUp(self):
+        super().setUp()
+        self.old, self.new = 'Eski-Kasa-4711', 'Yeni-Kasa-4712'
+        self.user.set_password(self.old)
+        self.user.save()
+        self.client.force_login(self.user)
+
+    def change(self, current=None, new=None, again=None, expected=200, **extra):
+        new = new or self.new
+        response = self.client.post(reverse('accounts:change-own-password'), {
+            'current': current or self.old, 'new': new, 'again': again or new, **extra})
+        self.assertEqual(response.status_code, expected, response.content[:200])
+        self.user.refresh_from_db()
+
+    def test_change_keeps_this_session_and_only_this_account(self):
+        other = Users.objects.create_user(username='zweite', password=self.old)
+        self.change(record_id=other.pk, user_id=other.pk)
+        self.assertTrue(self.user.check_password(self.new))
+        other.refresh_from_db()
+        self.assertTrue(other.check_password(self.old))
+        self.assertContains(self.client.get(reverse('accounts:profile'), headers={'accept': 'text/html'}), 'ownPassword')
+
+    def test_refusals_leave_the_password(self):
+        for data in ({'again': 'Baska-Sifre-1'}, {'new': '12345678'}, {'new': 'Ab1-x'}, {'new': self.old}):
+            with self.subTest(data=data):
+                self.change(expected=400, **data)
+        for _round in range(5):
+            self.change(current='falsch', expected=400)
+        self.change(expected=429)
+        self.assertTrue(self.user.check_password(self.old))

@@ -1,0 +1,63 @@
+{# Ürün fotoğraf galerisi penceresi; listedeki resme ya da fotoğraf düğmesine basınca açılır. #}
+{% load i18n kp_i18n %}
+<div class="modal fade" id="photoModal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered modal-lg"><div class="modal-content">
+        <div class="modal-header py-4">
+            <h3 class="modal-title">{% trans "Fotoğraflar" %} <span class="text-muted fs-6" id="photoTitle"></span></h3>
+            <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="{% trans 'Kapat' %}"></button>
+        </div>
+        <div class="modal-body">
+            <div class="row g-3" id="photoList"></div>
+            <p class="text-muted mb-0" id="photoEmpty">{% trans "Bu ürünün henüz fotoğrafı yok." %}</p>
+        </div>
+        <div class="modal-footer justify-content-between">
+            <span class="text-muted fs-7">{% trans "Etiket, satış ekranı ve raporlar ana fotoğrafı kullanır." %}</span>
+            <label class="btn btn-primary mb-0"><i class="fa-solid fa-camera me-1"></i>{% trans "Fotoğraf ekle" %}
+                <input type="file" id="photoInput" accept="image/*" multiple hidden></label>
+        </div>
+    </div></div>
+</div>
+<script>
+(function () {
+    const base = "{% url 'products:photos' '00000000-0000-0000-0000-000000000000' %}", list = document.getElementById('photoList');
+    let url = '';
+    function show(data) {
+        document.getElementById('photoEmpty').hidden = data.photos.length > 0;
+        list.innerHTML = data.photos.map(photo => `<div class="col-6 col-md-4"><div class="border rounded p-2 h-100">
+            <a href="${kpEscape(photo.url)}" target="_blank" rel="noopener"><img src="${kpEscape(photo.url)}" alt="" class="w-100 rounded" style="aspect-ratio:1;object-fit:contain"></a>
+            <div class="d-flex justify-content-between align-items-center mt-2">${photo.main ? `<span class="badge badge-light-success">{% tjs 'Ana fotoğraf' %}</span>`
+                : `<button type="button" class="btn btn-sm btn-light" data-photo-main="${photo.id}">{% tjs 'Ana fotoğraf yap' %}</button>`}
+            ${photo.id ? `<button type="button" class="btn btn-sm btn-icon btn-light-danger" data-photo-delete="${photo.id}" title="{% tjs 'Sil' %}"><i class="fa-solid fa-trash-can"></i></button>` : ''}</div>
+        </div></div>`).join('');
+    }
+    async function send(path, form) {
+        form.append('csrfmiddlewaretoken', document.querySelector('[name=csrfmiddlewaretoken]').value);
+        const response = await fetch(url + path, {method: 'POST', body: form, headers: {'X-Requested-With': 'XMLHttpRequest'}});
+        const data = await response.json().catch(() => ({}));
+        if (!data.result) return Swal.fire("{% tjs 'Hata' %}", data.error_msg || "{% tjs 'İşlem yapılamadı.' %}", 'error');
+        show(data);
+        dt.ajax.reload(null, false);
+    }
+    document.getElementById('photoInput').addEventListener('change', event => {
+        const form = new FormData();
+        [...event.target.files].forEach(file => form.append('photos', file));
+        event.target.value = '';
+        send('/add', form);
+    });
+    list.addEventListener('click', event => {
+        const main = event.target.closest('[data-photo-main]'), remove = event.target.closest('[data-photo-delete]');
+        if (main) send(`/${main.dataset.photoMain}/main`, new FormData());
+        if (remove) Swal.fire({title: "{% tjs 'Fotoğraf silinsin mi?' %}", icon: 'warning', showCancelButton: true,
+            confirmButtonText: "{% tjs 'Evet, Sil' %}", cancelButtonText: "{% tjs 'Vazgeç' %}"})
+            .then(answer => { if (answer.isConfirmed || answer.value) send(`/${remove.dataset.photoDelete}/delete`, new FormData()); });
+    });
+    $(document).on('click', '.btn-photos', async function () {
+        url = base.replace('00000000-0000-0000-0000-000000000000', this.dataset.product);
+        document.getElementById('photoTitle').textContent = this.dataset.barcode || '';
+        show({photos: []});
+        $('#photoModal').modal('show');
+        const response = await fetch(url, {headers: {'X-Requested-With': 'XMLHttpRequest'}});
+        if (response.ok) show(await response.json());
+    });
+})();
+</script>

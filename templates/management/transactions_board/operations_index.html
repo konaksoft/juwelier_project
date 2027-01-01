@@ -1260,7 +1260,7 @@
         .txc-btn.gold { background: var(--accent-gold, #FFD700); border-color: transparent; color: #10192A; }
         .txc-btn.danger { border-color: rgba(239, 68, 68, .4); background: rgba(239, 68, 68, .12); color: #fca5a5; }
         .txc-pop-hint { font-size: .74rem; color: rgba(226, 232, 240, .55); flex: 1 1 220px; }
-        .txc-tabsrow { display: flex; align-items: center; margin-bottom: 12px; position: relative; z-index: 1; overflow-x: auto; scrollbar-width: none; }
+        .txc-tabsrow { flex: 0 0 auto; display: flex; align-items: center; margin-bottom: 12px; position: relative; z-index: 1; overflow-x: auto; scrollbar-width: none; }
         .txc-tabsrow::-webkit-scrollbar { display: none; }
         .txc-tabs { display: inline-flex; gap: 4px; border-bottom: 1px solid rgba(255, 255, 255, .08); }
         .txc-tab { border: 0; background: transparent; color: rgba(226, 232, 240, .65); font-size: .82rem; font-weight: 600; padding: 9px 12px; display: inline-flex; align-items: center; gap: 7px; border-bottom: 2px solid transparent; margin-bottom: -1px; white-space: nowrap; }
@@ -1281,13 +1281,27 @@
         .ops-table tbody tr.is-canceled .txc-main { text-decoration: line-through; }
         .txc-pno { cursor: pointer; color: #93c5fd; font-weight: 700; letter-spacing: .02em; font-size: .75rem; }
         .txc-pno:hover { text-decoration: underline; }
-        .txc-summary { display: flex; align-items: center; gap: 18px; flex-wrap: wrap; padding: 12px 18px; border-radius: 14px; background: rgba(15, 27, 43, .75); border: 1px solid rgba(255, 255, 255, .07); position: relative; z-index: 1; }
+        .txc-summary { flex: 0 0 auto; display: flex; align-items: center; gap: 18px; flex-wrap: wrap; padding: 12px 18px; border-radius: 14px; background: rgba(15, 27, 43, .75); border: 1px solid rgba(255, 255, 255, .07); position: relative; z-index: 1; }
         .txc-sum-item { display: flex; flex-direction: column; }
         .txc-sum-label { font-size: .68rem; font-weight: 700; text-transform: uppercase; letter-spacing: .05em; color: rgba(226, 232, 240, .55); }
         .txc-sum-value { font-size: 1.05rem; font-weight: 800; color: #fff; font-variant-numeric: tabular-nums; }
         .txc-sum-value.buy { color: #4ade80; }
         .txc-sum-value.sell { color: #fbbf24; }
         .txc-sum-sep { width: 1px; height: 30px; background: rgba(255, 255, 255, .1); }
+        .txc-seg { display: inline-flex; gap: 2px; padding: 3px; border-radius: 11px; background: rgba(15, 27, 43, .7); border: 1px solid rgba(255, 255, 255, .08); }
+        .txc-tab-n { min-width: 20px; padding: 1px 6px; border-radius: 999px; background: rgba(255, 255, 255, .09); font-size: .68rem; font-weight: 700; text-align: center; font-variant-numeric: tabular-nums; }
+        .txc-tab-n:empty { display: none; }
+        .txc-field select { height: 38px; border-radius: 9px; border: 1px solid rgba(255, 255, 255, .12); background: rgba(10, 18, 30, .95); color: #fff; padding: 0 10px; font-size: .85rem; }
+        .txc-live { height: 38px; padding: 0 12px; border-radius: 10px; border: 1px solid rgba(255, 255, 255, .14); background: transparent; color: rgba(226, 232, 240, .7); font-size: .78rem; font-weight: 700; display: inline-flex; align-items: center; gap: 7px; }
+        .txc-live::before { content: ''; width: 8px; height: 8px; border-radius: 50%; background: #64748b; }
+        .txc-live[aria-pressed="true"] { color: #4ade80; border-color: rgba(74, 222, 128, .4); }
+        .txc-live[aria-pressed="true"]::before { background: #4ade80; }
+        .txc-cols { display: flex; flex-wrap: wrap; gap: 14px; }
+        .txc-cols label { display: inline-flex; align-items: center; gap: 6px; font-size: .8rem; color: #e2e8f0; }
+        .txc-pos { color: #4ade80; } .txc-neg { color: #f87171; }
+        .txc-chip.wait { background: rgba(245, 158, 11, .15); color: #fbbf24; }
+        .txc-sum-actions { display: flex; gap: 8px; margin-left: auto; }
+        .hide-party .c-party, .hide-pay .c-pay, .hide-profit .c-profit, .hide-eur .c-eur { display: none; }
         /* Simge boyutları sabit (sayfadaki genel ikon kuralları büyütmesin) */
         .ops-wrap .txc-tab i, .ops-wrap .txc-date-btn i, .ops-wrap .txc-advbtn i, .ops-wrap .txc-btn i { font-size: .85rem !important; width: auto; }
         .ops-wrap .txc-search-ico { font-size: .85rem !important; }
@@ -1328,6 +1342,7 @@
             </div>
             <div class="txc-head-right">
                 <span class="txc-updated-wrap">{% trans "Son güncelleme:" %} <b id="txcUpdated">—</b></span>
+                <button type="button" class="txc-live" id="txcLive" aria-pressed="false" title="{% trans "Açıkken liste 20 saniyede bir yenilenir" %}">{% trans "Canlı" %}</button>
                 <button type="button" class="txc-icon-btn" id="btnList" title="{% trans "Listele / Yenile" %}">
                     <i class="fa-solid fa-rotate"></i>
                 </button>
@@ -1368,7 +1383,7 @@
             <div class="txc-kpi txc-kpi-status">
                 <span class="txc-kpi-ico cancel"><i class="fa-solid fa-circle-xmark"></i></span>
                 <div class="txc-kpi-body">
-                    <span class="txc-kpi-label">{% trans "İptal" %}</span>
+                    <span class="txc-kpi-label">{% trans "İptaller" %}</span>
                     <span class="txc-kpi-value" id="txcKpiCancel">0</span>
                 </div>
             </div>
@@ -1378,7 +1393,7 @@
             <div class="txc-search">
                 <i class="fa-solid fa-magnifying-glass txc-search-ico"></i>
                 <label for="f_process_no" class="visually-hidden">{% trans "İşlem No" %}</label>
-                <input type="text" id="f_process_no" autocomplete="off" placeholder="{% trans "İşlem No ile ara (Enter)…" %}">
+                <input type="text" id="f_process_no" autocomplete="off" placeholder="{% trans "İşlem no, müşteri, tedarikçi, ürün, barkod…" %}">
                 <button type="button" class="txc-search-clear" id="txcSearchClear" title="{% trans "Temizle" %}"><i class="fa-solid fa-xmark"></i></button>
             </div>
             <div class="txc-dates" role="tablist" aria-label="{% trans "Tarih aralığı" %}">
@@ -1388,6 +1403,17 @@
                 <button type="button" class="txc-date-btn" data-preset="MONTH">{% trans "Bu Ay" %}</button>
                 <button type="button" class="txc-date-btn" data-preset="CUSTOM"><i class="fa-solid fa-calendar-days"></i>{% trans "Özel Tarih" %}</button>
                 <button type="button" class="txc-date-btn" data-preset="ALL"><i class="fa-solid fa-infinity"></i>{% trans "Tümü" %}</button>
+            </div>
+            <div class="txc-seg" role="group" aria-label="{% trans "Ödeme türü" %}">
+                <button type="button" class="txc-date-btn active" data-pay="">{% trans "Tümü" %}</button>
+                <button type="button" class="txc-date-btn" data-pay="CASH">{% trans "Nakit" %}</button>
+                <button type="button" class="txc-date-btn" data-pay="CARD">{% trans "Kart" %}</button>
+                <button type="button" class="txc-date-btn" data-pay="BANK">{% trans "Havale" %}</button>
+            </div>
+            <div class="txc-seg" role="group" aria-label="{% trans "İşlem yönü" %}">
+                <button type="button" class="txc-date-btn active" data-direction="">{% trans "Tümü" %}</button>
+                <button type="button" class="txc-date-btn" data-direction="PURCHASE">{% trans "Alış" %}</button>
+                <button type="button" class="txc-date-btn" data-direction="SALE">{% trans "Satış" %}</button>
             </div>
             <div class="txc-tb-spacer"></div>
             <button type="button" class="txc-advbtn" id="txcAdvBtn" aria-expanded="false">
@@ -1402,6 +1428,15 @@
         </div>
 
         <div id="txcAdvPop" class="txc-pop-row" hidden>
+            <div class="txc-field"><label for="f_invoice">{% trans "Fatura Durumu" %}</label><select id="f_invoice">
+                <option value="">{% trans "Tümü" %}</option><option value="YES">{% trans "Faturası kesilmiş" %}</option><option value="NO">{% trans "Faturası kesilmemiş satışlar" %}</option></select></div>
+            <div class="txc-field"><label for="f_approval">{% trans "Kasa Onayı" %}</label><select id="f_approval">
+                <option value="">{% trans "Tümü" %}</option><option value="1">{% trans "Onay bekleyenler" %}</option></select></div>
+            <div class="txc-field"><label>{% trans "Sütunlar" %}</label><div class="txc-cols">
+                <label><input type="checkbox" data-col="party" checked>{% trans "Müşteri / Tedarikçi" %}</label>
+                <label><input type="checkbox" data-col="pay" checked>{% trans "Ödeme" %}</label>
+                <label><input type="checkbox" data-col="eur" checked>{% trans "Karşılık" %}</label>
+                <label><input type="checkbox" data-col="profit" checked>{% trans "Maliyet / Kâr" %}</label></div></div>
             <div class="txc-field"><label for="f_supplier_id">{% trans "Tedarikçi ID (Bağlama için)" %}</label><input type="text" id="f_supplier_id" placeholder="{% trans "Tedarikçi ID" %}"></div>
             <button type="button" class="txc-btn gold" id="txcAdvApply">{% trans "Uygula" %}</button>
             <button type="button" class="txc-btn" id="txcAdvReset">{% trans "Temizle" %}</button>
@@ -1413,12 +1448,13 @@
 
         <section class="txc-tabsrow">
             <div class="txc-tabs" role="tablist" aria-label="{% trans "İşlem türü" %}">
-                <button type="button" class="txc-tab active" data-kind="ALL"><i class="fa-solid fa-list-ul"></i>{% trans "Tümü" %}</button>
-                <button type="button" class="txc-tab" data-kind="RETAIL"><i class="fa-solid fa-shop"></i>{% trans "Perakende" %}</button>
-                <button type="button" class="txc-tab" data-kind="WHOLESALE"><i class="fa-solid fa-truck"></i>{% trans "Toptan" %}</button>
-                <button type="button" class="txc-tab" data-kind="OB"><i class="fa-solid fa-link"></i>{% trans "Açık Bağlama" %}</button>
-                <button type="button" class="txc-tab" data-kind="CONV"><i class="fa-solid fa-arrows-rotate"></i>{% trans "Borç Çevirme" %}</button>
-                <button type="button" class="txc-tab" data-kind="CANCELED"><i class="fa-solid fa-circle-xmark"></i>{% trans "İptal" %}</button>
+                <button type="button" class="txc-tab active" data-kind="ALL"><i class="fa-solid fa-list-ul"></i>{% trans "Tümü" %}<span class="txc-tab-n" data-count="ALL"></span></button>
+                <button type="button" class="txc-tab" data-kind="RETAIL"><i class="fa-solid fa-shop"></i>{% trans "Perakende" %}<span class="txc-tab-n" data-count="RETAIL"></span></button>
+                <button type="button" class="txc-tab" data-kind="WHOLESALE"><i class="fa-solid fa-truck"></i>{% trans "Toptan" %}<span class="txc-tab-n" data-count="WHOLESALE"></span></button>
+                <button type="button" class="txc-tab" data-kind="OB"><i class="fa-solid fa-link"></i>{% trans "Açık Bağlama" %}<span class="txc-tab-n" data-count="OB"></span></button>
+                <button type="button" class="txc-tab" data-kind="CONV"><i class="fa-solid fa-arrows-rotate"></i>{% trans "Borç Çevirme" %}<span class="txc-tab-n" data-count="CONV"></span></button>
+                <button type="button" class="txc-tab" data-kind="TRANSFER" hidden><i class="fa-solid fa-right-left"></i>{% trans "Transfer" %}<span class="txc-tab-n" data-count="TRANSFER"></span></button>
+                <button type="button" class="txc-tab" data-kind="CANCELED"><i class="fa-solid fa-circle-xmark"></i>{% trans "İptaller" %}<span class="txc-tab-n" data-count="CANCELED"></span></button>
             </div>
         </section>
 
@@ -1439,21 +1475,42 @@
                     <thead>
                     <tr>
                         <th class="text-start">{% trans "İşlem" %}</th>
+                        <th class="text-start c-party">{% trans "Müşteri / Tedarikçi" %}</th>
                         <th class="text-start">{% trans "Ürün" %}</th>
                         <th class="text-end">{% trans "Miktar" %}</th>
                         <th class="text-end">{% trans "Tutar" %}</th>
-                        <th class="text-end">{% trans "Karşılık" %}</th>
+                        <th class="text-end c-eur">{% trans "Karşılık" %}</th>
+                        <th class="text-start c-pay">{% trans "Ödeme" %}</th>
+                        <th class="text-end c-profit">{% trans "Maliyet / Kâr" %}</th>
                         <th class="text-end">{% trans "Tarih" %}</th>
                         <th class="text-end" style="width:120px">{% trans "İşlemler" %}</th>
                     </tr>
                     </thead>
                     <tbody id="tblProcBody">
                     <tr class="ops-muted">
-                        <td colspan="7" class="text-center py-4">
+                        <td colspan="10" class="text-center py-4">
                             <i class="bi bi-hourglass-split me-2"></i>{% trans "Kayıtlar yükleniyor…" %}
                         </td>
                     </tr>
                     </tbody>
+                </table>
+            </div>
+        </div>
+
+        <div class="ops-card" id="transferCard" style="display:none;">
+            <div class="table-responsive">
+                <table class="table table-sm align-middle text-nowrap w-100 ops-table mb-0">
+                    <thead><tr>
+                        <th class="text-start">{% trans "Transfer No" %}</th>
+                        <th class="text-start">{% trans "Yön" %}</th>
+                        <th class="text-start">{% trans "Şube" %}</th>
+                        <th class="text-start">{% trans "Tür" %}</th>
+                        <th class="text-end">{% trans "Kalem" %}</th>
+                        <th class="text-end">{% trans "Tutar" %}</th>
+                        <th class="text-start">{% trans "Durum" %}</th>
+                        <th class="text-end">{% trans "Tarih" %}</th>
+                    </tr></thead>
+                    <tbody id="tblTransferBody"></tbody>
                 </table>
             </div>
         </div>
@@ -1504,6 +1561,12 @@
             <div class="txc-sum-item"><span class="txc-sum-label">{% trans "Satış (HAS)" %}</span><span class="txc-sum-value sell" id="txcSumSell">0,000</span></div>
             <div class="txc-sum-sep"></div>
             <div class="txc-sum-item" title="{% trans "Alış (HAS) − Satış (HAS)" %}"><span class="txc-sum-label">{% trans "Net HAS" %}</span><span class="txc-sum-value" id="txcSumNet">0,000</span></div>
+            <div class="txc-sum-sep txc-profit" hidden></div>
+            <div class="txc-sum-item txc-profit" hidden title="{% trans "Süzülen satış ve iadelerin kârı; maliyeti bilinmeyen satışlar hariç" %}"><span class="txc-sum-label">{% trans "Kâr" %}</span><span class="txc-sum-value" id="txcSumProfit">0,00</span></div>
+            <div class="txc-sum-actions">
+                <a class="txc-btn" id="txcPrint" target="_blank" rel="noopener"><i class="fa-solid fa-print"></i>{% trans "Yazdır" %}</a>
+                <a class="txc-btn" id="txcExcel"><i class="fa-solid fa-file-excel"></i>{% trans "Excel İndir" %}</a>
+            </div>
         </footer>
 
         <!-- Working Overlay -->
@@ -1587,8 +1650,7 @@
         const stat_profit = document.getElementById('stat_profit');
         const CUR = "{{ store_currency_symbol|default:'€' }}";
 
-        // Liste durumu: sekme (işlem türü) + tarih ön ayarı. "İptal" sekmesi sunucuya
-        // kind=ALL olarak gider; iptal edilmiş satırlar yanıttan ayıklanır (uç değişmedi).
+        // Liste durumu: sekme (işlem türü) + tarih ön ayarı. Süzme ve sekme sayıları sunucudadır.
         let curKind = 'ALL';
         let curPreset = 'TODAY';
 
@@ -1602,7 +1664,8 @@
             kindButtons.forEach(b => b.classList.toggle('active', b.dataset.kind === k));
             bindCard.style.display = (['ALL', 'WHOLESALE', 'OB', 'CONV'].includes(k)) ? '' : 'none';
             const procCard = document.querySelector('.ops-card');
-            if (procCard) procCard.style.display = (k === 'OB' || k === 'CONV') ? 'none' : '';
+            if (procCard) procCard.style.display = ['OB', 'CONV', 'TRANSFER'].includes(k) ? 'none' : '';
+            document.getElementById('transferCard').style.display = k === 'TRANSFER' ? '' : 'none';
         }
 
         function presetRange(pr) {
@@ -1638,9 +1701,30 @@
             advPop.classList.toggle('is-open', open);
             advBtn.setAttribute('aria-expanded', open ? 'true' : 'false');
         });
-        function syncAdvDot() { advBtn.classList.toggle('has-filter', !!(f_supplier_id.value || '').trim()); }
+        const f_invoice = document.getElementById('f_invoice'), f_approval = document.getElementById('f_approval');
+        const quick = {pay: '', direction: ''};
+        Object.keys(quick).forEach(name => {
+            const buttons = [...document.querySelectorAll(`[data-${name}]`)];
+            buttons.forEach(b => b.addEventListener('click', () => {
+                quick[name] = b.dataset[name];
+                buttons.forEach(x => x.classList.toggle('active', x === b));
+                btnList.click();
+            }));
+        });
+        const wrap = document.querySelector('.ops-wrap');
+        document.querySelectorAll('[data-col]').forEach(box => {
+            const key = 'kp_ops_hide_' + box.dataset.col;
+            const apply = () => wrap.classList.toggle('hide-' + box.dataset.col, !box.checked);
+            try { box.checked = localStorage.getItem(key) !== '1'; } catch (e) {}
+            apply();
+            box.addEventListener('change', () => {
+                apply();
+                try { localStorage.setItem(key, box.checked ? '0' : '1'); } catch (e) {}
+            });
+        });
+        function syncAdvDot() { advBtn.classList.toggle('has-filter', !!((f_supplier_id.value || '').trim() || f_invoice.value || f_approval.value)); }
         document.getElementById('txcAdvApply').addEventListener('click', () => { syncAdvDot(); btnList.click(); });
-        document.getElementById('txcAdvReset').addEventListener('click', () => { f_supplier_id.value = ''; syncAdvDot(); btnList.click(); });
+        document.getElementById('txcAdvReset').addEventListener('click', () => { f_supplier_id.value = f_invoice.value = f_approval.value = ''; syncAdvDot(); btnList.click(); });
         const searchWrap = f_process_no.closest('.txc-search');
         f_process_no.addEventListener('input', () => searchWrap.classList.toggle('has-val', !!f_process_no.value));
         f_process_no.addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); btnList.click(); } });
@@ -1681,16 +1765,12 @@
         }
 
         function renderProc(allRows) {
-            const canceled = allRows.filter(isCanceledRow).length;
-            document.getElementById('txcKpiCount').textContent = allRows.length;
-            document.getElementById('txcKpiCountFoot').textContent = canceled ? (canceled + ' {% tjs "iptal dahil" %}') : '\u00a0';
-            document.getElementById('txcKpiCancel').textContent = canceled;
-            const rows = curKind === 'CANCELED' ? allRows.filter(isCanceledRow) : allRows;
+            const rows = allRows;
             procCountEl.textContent = rows.length;
             document.getElementById('txcHint').textContent = allRows.length >= 500 ? '{% tjs "En yeni 500 satır gösteriliyor" %}' : '';
             if (!rows.length) {
                 const msg = curKind === 'CANCELED' ? '{% tjs "Bu aralıkta iptal edilmiş işlem yok." %}' : '{% tjs "Bu aralıkta kayıt bulunamadı." %}';
-                tblProcBody.innerHTML = '<tr class="ops-muted"><td colspan="7" class="text-center py-4"><i class="bi bi-clipboard2-x me-2"></i>' + msg + '</td></tr>';
+                tblProcBody.innerHTML = '<tr class="ops-muted"><td colspan="10" class="text-center py-4"><i class="bi bi-clipboard2-x me-2"></i>' + msg + '</td></tr>';
                 return;
             }
             tblProcBody.innerHTML = rows.map(r => {
@@ -1703,7 +1783,7 @@
                 } else {
                     const dis = r.can_cancel ? '' : 'disabled';
                     const tip = r.can_cancel ? '{% tjs "Satırı iptal et" %}' : (r.disable_reason || '{% tjs "İptal edilemez." %}');
-                    actionHtml = `<button class="btn btn-danger btn-sm ${dis}" data-action="cancel-proc" data-id="${r.row_id}" title="${kpEscape(tip)}"><i class="bi bi-x-octagon me-1"></i>{% tjs "İptal" %}</button>`;
+                    actionHtml = `<button class="btn btn-danger btn-sm ${dis}" data-action="cancel-proc" data-id="${r.row_id}" title="${kpEscape(tip)}"><i class="bi bi-x-octagon me-1"></i>{% tjs "İptal Et" %}</button>`;
                 }
                 const pno = r.process_no
                     ? `<span class="txc-pno js-open-process-modal" data-process-no="${kpEscape(r.process_no)}" title="{% tjs "İşlem röntgenini görüntüle" %}"><i class="fa-solid fa-magnifying-glass-chart me-1"></i>${kpEscape(r.process_no)}</span>`
@@ -1711,10 +1791,13 @@
                 const dt = (r.date || '-').split(' ');
                 return `<tr class="${cancel ? 'is-canceled' : ''}">
                         <td class="text-start"><div class="txc-cell"><span><span class="txc-chip ${txChipCls(r.tx)}">${kpEscape(tTx(r.tx))}</span> <span class="txc-meta">${kpEscape(r.process_type || '')}</span></span>${pno}</div></td>
+                        <td class="text-start c-party">${kpEscape(r.party || '-')}</td>
                         <td class="text-start"><span class="txc-main">${kpEscape(r.name || '-')}</span></td>
                         <td class="text-end">${kpEscape(r.qty || '-')}</td>
                         <td class="text-end"><div class="txc-cell end"><span class="txc-main">${amt}</span><span class="txc-meta">${kpEscape(r.currency || '-')}</span></div></td>
-                        <td class="text-end fw-bold text-success">${amtEur} ${CUR}</td>
+                        <td class="text-end fw-bold text-success c-eur">${amtEur} ${CUR}</td>
+                        <td class="text-start c-pay">${kpEscape(r.payment || '-')}${r.approval ? ' <span class="txc-chip wait">{% tjs "Onay bekliyor" %}</span>' : ''}</td>
+                        <td class="text-end c-profit"><div class="txc-cell end"><span class="${r.profit > 0 ? 'txc-pos' : r.profit < 0 ? 'txc-neg' : ''}">${r.profit === null ? '-' : fmtTr(r.profit, 2) + ' ' + CUR}</span><span class="txc-meta">${r.cost === null ? '' : fmtTr(r.cost, 2) + ' ' + CUR}</span></div></td>
                         <td class="text-end"><div class="txc-cell end"><span>${kpEscape(dt[1] || '')}</span><span class="txc-meta">${kpEscape(dt[0] || '')}</span></div></td>
                         <td class="text-end">${actionHtml}</td>
                     </tr>`;
@@ -1724,6 +1807,8 @@
 
         function renderBind(rows) {
             bindCountEl.textContent = rows.length;
+            // Karışık sekmelerde boş bağlama kartı yer kaplamasın
+            if (['ALL', 'WHOLESALE'].includes(curKind)) bindCard.style.display = rows.length ? '' : 'none';
             if (!rows.length) {
                 tblBindBody.innerHTML = '<tr class="ops-muted"><td colspan="8" class="text-center py-4"><i class="bi bi-info-circle me-2"></i>{% tjs "Tedarikçi filtresi ile listeleyebilirsiniz." %}</td></tr>';
                 return
@@ -1750,7 +1835,7 @@
                               <i class="fa-solid fa-magnifying-glass-chart me-1"></i>${kpEscape(r.process_no)}
                            </span>`
                         : '-'}</td>
-                    <td><button class="btn btn-danger btn-sm ${dis}" data-action="cancel-bind" data-id="${r.row_id}" title="${kpEscape(tip)}"><i class="bi bi-x-circle me-1"></i>{% tjs "İptal" %}</button></td>
+                    <td><button class="btn btn-danger btn-sm ${dis}" data-action="cancel-bind" data-id="${r.row_id}" title="${kpEscape(tip)}"><i class="bi bi-x-circle me-1"></i>{% tjs "İptal Et" %}</button></td>
                 </tr>`
             }).join('');
             tblBindBody.innerHTML = html;
@@ -1782,35 +1867,86 @@
             return BIND_TR[key] || v || '-'
         }
 
-        btnList.addEventListener('click', () => {
-            const pn = (f_process_no.value || '').trim();
-            const sid = (f_supplier_id.value || '').trim();
-            const params = new URLSearchParams();
-            params.append('kind', curKind === 'CANCELED' ? 'ALL' : curKind);
-            if (curPreset === 'ALL') {
-                params.append('scope', 'ALL');
-            } else {
-                params.append('scope', curPreset === 'TODAY' ? 'TODAY' : 'RANGE');
-                if (f_date_from.value) params.append('date_from', f_date_from.value);
-                if (f_date_to.value) params.append('date_to', f_date_to.value);
-            }
-            if (pn) params.append('process_no', pn);
-            if (sid) params.append('supplier_id', sid);
+        const URL_EXPORT = "{% url 'process:ops_export' %}";
+        function listParams() {
+            const params = new URLSearchParams({kind: curKind, scope: curPreset === 'ALL' ? 'ALL' : 'RANGE'});
+            const add = (key, value) => { if ((value || '').trim()) params.append(key, value.trim()); };
+            if (curPreset !== 'ALL') { add('date_from', f_date_from.value); add('date_to', f_date_to.value); }
+            add('q', f_process_no.value); add('supplier_id', f_supplier_id.value);
+            add('pay', quick.pay); add('direction', quick.direction);
+            add('invoice', f_invoice.value); add('approval', f_approval.value);
+            return params;
+        }
 
-            showBusy(true);
+        function renderTransfers(rows) {
+            document.getElementById('tblTransferBody').innerHTML = rows.map(r => `<tr>
+                <td class="text-start"><a class="txc-pno" href="{% url 'store_transfers:index' %}">${kpEscape(r.no)}</a></td>
+                <td class="text-start"><span class="txc-chip ${r.out ? 'sale' : 'buy'}">${r.out ? '{% tjs "Giden" %}' : '{% tjs "Gelen" %}'}</span></td>
+                <td class="text-start">${kpEscape(r.store)}</td>
+                <td class="text-start">${kpEscape(r.type)}</td>
+                <td class="text-end">${r.lines}</td>
+                <td class="text-end">${[r.eur ? fmtTr(r.eur, 2) + ' ' + CUR : '', r.hs ? fmtTr(r.hs, 3) + ' HS' : ''].filter(Boolean).join(' · ') || '-'}</td>
+                <td class="text-start">${kpEscape(r.status)}</td>
+                <td class="text-end">${kpEscape(r.date)}</td></tr>`).join('')
+                || '<tr class="ops-muted"><td colspan="8" class="text-center py-4">{% tjs "Bu aralıkta kayıt bulunamadı." %}</td></tr>';
+        }
+
+        function renderCounts(counts, totals) {
+            document.querySelectorAll('[data-count]').forEach(el => {
+                const n = counts[el.dataset.count];
+                el.textContent = n === undefined ? '' : fmtTr(n, 0);
+            });
+            document.querySelector('[data-kind="TRANSFER"]').hidden = counts.TRANSFER === undefined;
+            document.getElementById('txcKpiCount').textContent = fmtTr(counts.ALL, 0);
+            document.getElementById('txcKpiCountFoot').textContent = counts.CANCELED ? (counts.CANCELED + ' {% tjs "iptal dahil" %}') : '\u00a0';
+            document.getElementById('txcKpiCancel').textContent = fmtTr(counts.CANCELED, 0);
+            const known = totals.profit !== null;
+            document.querySelectorAll('.txc-profit').forEach(el => { el.hidden = !known; });
+            document.querySelectorAll('.c-profit').forEach(el => { el.hidden = !known; });
+            if (known) {
+                const el = document.getElementById('txcSumProfit');
+                el.textContent = fmtTr(totals.profit, 2) + ' ' + CUR;
+                el.style.color = totals.profit < 0 ? '#f87171' : '#4ade80';
+            }
+        }
+
+        // Canlı: açıkken 20 saniyede bir sessizce yeniler; pencere ya da onay kutusu açıkken bekler.
+        const live = document.getElementById('txcLive');
+        const setLive = on => {
+            live.setAttribute('aria-pressed', on ? 'true' : 'false');
+            try { localStorage.setItem('kp_ops_live', on ? '1' : '0'); } catch (e) {}
+        };
+        live.addEventListener('click', () => setLive(live.getAttribute('aria-pressed') !== 'true'));
+        try { if (localStorage.getItem('kp_ops_live') === '1') setLive(true); } catch (e) {}
+        setInterval(() => {
+            if (live.getAttribute('aria-pressed') !== 'true' || document.hidden) return;
+            if (document.querySelector('.modal.show, .swal2-container')) return;
+            load(true);
+        }, 20000);
+
+        let turn = 0;
+        btnList.addEventListener('click', () => load(false));
+        function load(quiet) {
+            const mine = ++turn, params = listParams();
+            document.getElementById('txcExcel').href = `${URL_EXPORT}?${params}`;
+            document.getElementById('txcPrint').href = `${URL_EXPORT}?${params}&format=print`;
+            if (!quiet) showBusy(true);
             fetch(`${URL_DETAIL}?${params.toString()}`, {headers: {'X-Requested-With': 'XMLHttpRequest'}})
                 .then(r => r.ok ? r.json() : r.json().then(j => Promise.reject(j)))
                 .then(data => {
+                    if (mine !== turn) return;
                     updateStats(data.stats || {});
                     renderProc(data.proc || []);
+                    renderTransfers(data.transfers || []);
+                    renderCounts(data.counts, data.totals);
                     renderBind(data.bind || []);
                     const n = new Date();
                     document.getElementById('txcUpdated').textContent =
                         String(n.getHours()).padStart(2, '0') + ':' + String(n.getMinutes()).padStart(2, '0');
                 })
-                .catch(err => toastErr(err?.error_msg || '{% tjs "Listeleme başarısız." %}'))
-                .finally(() => showBusy(false))
-        });
+                .catch(err => { if (!quiet) toastErr(err?.error_msg || '{% tjs "Listeleme başarısız." %}'); })
+                .finally(() => { if (!quiet && mine === turn) showBusy(false); });
+        }
 
         document.addEventListener('click', function (e) {
             const el = e.target.closest('[data-action]');

@@ -25,7 +25,9 @@ from apps.gold_purchases.models import GoldPurchases, ProductCategory, BarcodeTe
 from apps.helpers.image_resize import process_image
 from apps.helpers.media_access import remember_report_owner
 from apps.helpers.uploads import check_zip
-from apps.products.importers import import_excel_as_products_and_purchases
+from apps.gold_purchases import excel_import
+from apps.gold_purchases.listing import filtered
+from apps.products.importers import _norm, import_excel_as_products_and_purchases
 from apps.products.models import Products
 from apps.products.mileage import normalize_mileage
 from apps.roles.decorators import MENU_BARCODE, menu_required, role_required
@@ -838,6 +840,12 @@ def gold_purchase_add(request):
             record.sale_price_hs = parse_decimal_locale(request.POST.get('sale_price_hs'))
             record.gram = parse_decimal_locale(request.POST.get('gram'), default="0.000")
             record.ring_size = (request.POST.get('ring_size') or '').strip()
+            if 'model_name' in request.POST:
+                record.model_name = request.POST['model_name'].strip()[:100]
+            if 'min_sale_price_hs' in request.POST:
+                record.min_sale_price_hs = parse_decimal_locale(request.POST['min_sale_price_hs']) or None
+            if record.min_sale_price_hs and (record.min_sale_price_hs < 0 or record.min_sale_price_hs > record.sale_price_hs):
+                return JsonResponse({'error': True, 'error_msg': _kpt('En düşük satış fiyatı, satış fiyatından yüksek olamaz.')})
             record.is_gram_bullion = False
 
             image = request.FILES.get('image')
@@ -927,7 +935,7 @@ def gold_purchase_add(request):
                     # Has Altın TL kuru (WAC hesabı için)
                     hs_rate_eur = Decimal('0.0000')
                     try:
-                        hs_data = PriceService.get_price('GOLD_24K')
+                        hs_data = PriceService.get_price('GOLD_24K', store=request.user.store)
                         hs_rate_eur = hs_data.get('buy_tl', Decimal('0'))
                         if hs_rate_eur <= 0:
                             hs_prod = price_products(record.store).filter(name__icontains='Has Altın').only('buy_price_eur').first()
@@ -1001,7 +1009,7 @@ def gold_purchase_add(request):
                             # Has maliyeti — yuvarlama YOK, tam Decimal hassasiyeti korunur
                             ledger_amount_hs = record.buy_price_hs or Decimal('0')
                             if ledger_amount_hs > 0:
-                                gp_process_no = generate_process_no()
+                                gp_process_no = generate_process_no(store)
 
                                 # 1. SupplierLedger (Cari Borç)
                                 # PIVOT FAZ E (2026-04-23): currency='HS' hardcode kaldırıldı.
@@ -1154,50 +1162,18 @@ def get_all(request):
 
         store = request.user.store
 
-        gold_rate_param = request.GET.get('gold_rate', '')
-        date_from = request.GET.get('date_from', '').strip()
-        date_to = request.GET.get('date_to', '').strip()
-        status_filter = request.GET.get('status_filter', 'all')
-        label_status = request.GET.get('label_status', 'not_printed')
-        # FAZ E UI FIX v2 (2026-04-23): Materyal tipi filtresi.
-        # Boş/None → filtre uygulanmaz (tüm tipler; eski davranış = regression yok).
-        # Geçersiz değer de yoksayılır (whitelist kontrolü).
-        material_type_param = (request.GET.get('material_type') or '').upper().strip()
-
-        qs = GoldPurchases.objects.filter(is_deleted=False, store=store)
-
+        # Ekran sütun adını tek başına yollar; bütün sütun bilgisi adrese sığmayacak kadar uzundur.
+        order_column = request.GET.get('order_by') or order_column
         if order_direction == 'desc':
             order_column = f'-{order_column}'
-
-        qs = GoldPurchases.objects.filter(is_deleted=False, store=store)
-        # --- SEKME FİLTRESİ ---
-        if label_status == 'printed':
-            qs = qs.filter(is_labeled=True)
-        elif label_status == 'not_printed':
-            qs = qs.filter(is_labeled=False)
-
-        # FAZ 9.8: Satıldı = is_status=False VEYA product.is_completed=True
-        sold_q = Q(is_status=False) | Q(product__is_completed=True)
-        if status_filter == 'on_shelf':
-            qs = qs.exclude(sold_q)
-        elif status_filter == 'sold':
-            qs = qs.filter(sold_q)
-
-        # FAZ E UI FIX v2 (2026-04-23): Materyal tipi filtresi uygulaması.
-        # Whitelist ile korunur; geçersiz değer sessizce yoksayılır.
-        if material_type_param in ('GOLD', 'SILVER', 'DIAMOND', 'WATCH'):
-            qs = qs.filter(product__material_type=material_type_param)
-
-        df = _parse_tr_date(date_from) if date_from else None
-        dt_ = _parse_tr_date(date_to) if date_to else None
-        if df: qs = qs.filter(created_on__date__gte=df)
-        if dt_: qs = qs.filter(created_on__date__lte=dt_)
-        if gold_rate_param: qs = qs.filter(product__gold_rate__in=_gold_rate_filter_values(gold_rate_param))
+        qs = filtered(store, request.GET)
 
         queryset = qs.values(
             'product__id', 'supplier_id', 'id',
             'product__name', 'product__image', 'product__barcode', 'product__gram',
             'product__jewelry_type', 'created_on',
+            'product__model_name', 'product__ring_size', 'product__min_sale_price_hs',
+            'product__watch_detail__brand', 'product__watch_detail__model_name',
             'product__buy_price_hs', 'supplier__company_name',
             'product__sale_price_hs', 'product__is_active',
             'product__profit', 'product__gold_rate',
@@ -1227,7 +1203,8 @@ def get_all(request):
         total_records = queryset.count()
 
         if search_value:
-            q_basic = (Q(product__name__icontains=search_value) | Q(product__barcode__icontains=search_value))
+            q_basic = (Q(product__name__icontains=search_value) | Q(product__barcode__icontains=search_value)
+                       | Q(product__model_name__icontains=search_value) | Q(product__rfid_code__iexact=search_value))
             queryset = queryset.annotate(
                 name_tr_norm=Lower(
                     Replace(Replace(F('product__jewelry_type'), Value('İ'), Value('i')), Value('I'), Value('ı')))
@@ -1284,7 +1261,7 @@ def delete(request):
                             if piece > 0 or gram > 0:
                                 _hs_rate_eur = Decimal('0')
                                 try:
-                                    _hs_data = PriceService.get_price('GOLD_24K')
+                                    _hs_data = PriceService.get_price('GOLD_24K', store=request.user.store)
                                     _hs_rate_eur = Decimal(str(_hs_data.get('buy_tl', Decimal('0'))))
                                 except Exception:
                                     pass
@@ -1331,7 +1308,7 @@ def delete(request):
                             if snap and snap.stock_gram > 0:
                                 _hs_rate_eur = Decimal('0')
                                 try:
-                                    _hs_data = PriceService.get_price('GOLD_24K')
+                                    _hs_data = PriceService.get_price('GOLD_24K', store=request.user.store)
                                     _hs_rate_eur = Decimal(str(_hs_data.get('buy_tl', Decimal('0'))))
                                 except Exception:
                                     pass
@@ -1440,35 +1417,37 @@ class RoundDecimal(Func):
 @require_http_methods(["POST"])
 @menu_required(MENU_BARCODE)
 def gold_purchases_import_excel(request):
-    """
-    Kullanıcının yüklediği Excel dosyasından barkodlu ürün toplu import işlemi.
-    Mevcut import_excel_as_products_and_purchases() fonksiyonunu kullanır.
-    """
-    excel_file = request.FILES.get('excel_file')
-    if not excel_file:
-        return JsonResponse({
-            'result': False, 'error_msg': _kpt('Lütfen bir Excel dosyası seçiniz.')
-        }, status=400)
-
-    allowed_ext = ('.xlsx', '.xls')
-    if not excel_file.name.lower().endswith(allowed_ext):
-        return JsonResponse({
-            'result': False,
-            'error_msg': _kpt('Sadece .xlsx ve .xls dosyaları kabul edilir.')
-        }, status=400)
-
+    """Excel'den toplu ürün yükleme. 'save' gönderilmezse dosya yalnız denetlenir, hiçbir şey kaydedilmez."""
+    store, file = request.user.store, request.FILES.get('excel_file')
+    if store is None or not file or not file.name.lower().endswith('.xlsx'):
+        return JsonResponse({'result': False, 'error_msg': _kpt('Lütfen .xlsx uzantılı bir Excel dosyası seçin.')}, status=400)
     try:
-        result = import_excel_as_products_and_purchases(
-            file_obj_or_path=excel_file,
-            store_id=request.user.store_id,
-            created_by=request.user,
-            default_price_currency="HS",
-        )
-        return JsonResponse({'result': True, **result})
-    except Exception as exc:
-        return JsonResponse({
-            'result': False, 'error_msg': error_text(exc)
-        }, status=500)
+        if 'save' in request.POST:
+            done = excel_import.commit(file, store, request.user)
+            write_log(request, 'Barkodlu Ürünler', f"Excel ile {done['created']} ürün yüklendi.")
+            return JsonResponse({'result': True, 'saved': True, **done})
+        rows = excel_import.analyze(file, store)
+    except ValidationError_DjangoCore as error:
+        return JsonResponse({'result': False, 'error_msg': ' '.join(error.messages)}, status=400)
+    known = {_norm(name) for name in Suppliers.objects.filter(store=store, is_deleted=False)
+             .values_list('company_name', flat=True)}
+    good = [row for row in rows if not row['errors']]
+    # Hatalı satırlar önce; uzun dosyada ekrana en çok 200 satır gelir
+    return JsonResponse({
+        'result': True, 'good': len(good), 'bad': len(rows) - len(good),
+        'gram': str(sum((row['gram'] for row in good), Decimal('0'))),
+        'new_suppliers': sorted({row['supplier'] for row in good if row['supplier'] and _norm(row['supplier']) not in known}),
+        'rows': [{key: '' if value is None else value if isinstance(value, (list, int)) else str(value)
+                  for key, value in row.items()} for row in sorted(rows, key=lambda row: not row['errors'])[:200]]})
+
+
+@login_required(login_url='login')
+@menu_required(MENU_BARCODE)
+def gold_purchases_import_template(request):
+    response = HttpResponse(excel_import.template(),
+                            content_type='application/vnd.openxmlformats-officedocument.spreadsheetml.sheet')
+    response['Content-Disposition'] = 'attachment; filename="KuyumPlus_Import.xlsx"'
+    return response
 
 
 @login_required(login_url='login')
@@ -2055,6 +2034,8 @@ def get_details(request):
         'profit': str(p.profit or ''),
         'supplier_id': str(gp.supplier_id) if gp.supplier_id else '',
         'ring_size': p.ring_size or '',
+        'model_name': p.model_name,
+        'min_sale_price_hs': str(p.min_sale_price_hs or ''),
         'image': image_url,
         'barcode': p.barcode or '',
         'rfid_code': p.rfid_code or '',
@@ -3293,6 +3274,7 @@ def multi_material_product_add(request):
             # (Önceki products/views.py::product_add bug'ı burada YOK.)
             record.material_type = mat_type
 
+            record.model_name = (request.POST.get('model_name') or '').strip()[:100]
             record.name = (
                 request.POST.get('name')
                 or request.POST.get('jewelry_type')
@@ -3533,7 +3515,7 @@ def multi_material_product_add(request):
                     buy_tl = record.buy_price_eur or Decimal('0')
 
                     if buy_tl > 0:
-                        gp_process_no = generate_process_no()
+                        gp_process_no = generate_process_no(store)
 
                         # get_ledger_currency: WATCH/DIAMOND -> fiat (TRY/USD/...)
                         # Metal bazlı (GOLD/SILVER) buradan geçmez — zaten farklı endpoint.
@@ -3837,6 +3819,8 @@ def multi_material_product_update(request):
                 record.name = record.jewelry_type
             if 'brand' in request.POST:
                 record.brand = request.POST.get('brand') or ''
+            if 'model_name' in request.POST:
+                record.model_name = request.POST['model_name'].strip()[:100]
             if 'description' in request.POST:
                 record.description = request.POST.get('description') or ''
             if 'piece_labor' in request.POST:

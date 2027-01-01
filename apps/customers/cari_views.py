@@ -19,6 +19,7 @@ import json
 from decimal import Decimal, InvalidOperation
 
 from django.contrib.auth.decorators import login_required
+from django.db import transaction
 from django.http import JsonResponse
 from django.shortcuts import get_object_or_404, render
 from django.views.decorators.http import require_http_methods, require_POST, require_GET
@@ -33,6 +34,7 @@ from apps.customers.models import Customers, CustomerLedger
 from apps.custody.models import CustomerCustodyLedger
 from apps.customers.services.collection import normalize_payment_currency
 from apps.settings.currency import get_store_primary_currency
+from apps.customers.services import customer_virman
 from apps.customers.services import (
     CollectionService,
     CustodyOffsetService,
@@ -257,11 +259,11 @@ def cari_reverse(request, customer_id):
     audit = extract_audit_context(request)
 
     try:
-        rev = LedgerService.reverse_entry(
-            original=original,
-            audit=audit,
-            reason=reason,
-        )
+        with transaction.atomic():
+            # Virmanın iki satırı birlikte iptal edilir; tek satır iki müşterinin toplamını bozardı.
+            revs = [LedgerService.reverse_entry(original=leg, audit=audit, reason=reason)
+                    for leg in customer_virman.legs(original)]
+        rev = next(r for r in revs if r.parent_id == original.pk)
     except LedgerError as exc:
         return _ledger_error_response(exc)
 

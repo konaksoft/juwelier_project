@@ -20,6 +20,7 @@ from apps.settings.currency import get_store_primary_currency
 from apps.definitions.categories.models import Categories
 # --- FAZ 4: StockSnapshot ve StockLedger entegrasyonu ---
 from apps.stock_management.models import StockSnapshot, StockLedger
+from apps.stock_management.services.stock_service import piece_weight, wac_per_unit
 from apps.stock_management.services.price_service import PriceService
 from apps.accounts.models import Users
 from django.db.models.functions import TruncDate
@@ -28,6 +29,7 @@ from django.conf import settings
 from django.http import HttpResponse
 from django.template import engines
 from django.utils import timezone
+from apps.reports.pages import PAGES, can_open_page
 from apps.roles.decorators import MENU_STORE, has_menu, role_required
 from django.template.loader import render_to_string
 from reportlab.pdfbase import pdfmetrics
@@ -63,7 +65,8 @@ def index_view(request):
     context = {
         'title': 'Çalışma Alanı',
         'categories': Categories.objects.filter(is_deleted=False),
-        'default_category': ziynet_category.id if ziynet_category else None
+        'default_category': ziynet_category.id if ziynet_category else None,
+        'can_see_assets': can_open_page(request.user, PAGES['assets']),
     }
 
     return render(request, 'management/dashboard/index.html', context)
@@ -287,7 +290,7 @@ def assets_v2_view(request):
     # Cache dışında tutulur ki fiyat her istekte güncel olsun.
     payload = dict(payload)
     try:
-        _hp = PriceService.get_price('GOLD_24K')
+        _hp = PriceService.get_price('GOLD_24K', store=request.user.store)
         payload['has_eur_per_gram'] = float(_hp.get('sell_tl') or 0)
         payload['has_price_source'] = _hp.get('source') or ''
     except Exception:
@@ -1368,7 +1371,7 @@ def generate_profit_report(request):
 
             satis_has_toplam = Decimal(str(p.price_hs or 0))
 
-            birim_maliyet_has = inv_map.get(p.product_id, Decimal('0.000'))
+            birim_maliyet_has = wac_per_unit(p.product, inv_map.get(p.product_id))
 
             # Fallback: weighted yoksa ürün kartından al
             # FAZ 44 — 1.05 EŞİK KURALI:
@@ -1378,7 +1381,7 @@ def generate_profit_report(request):
             if birim_maliyet_has <= Decimal('0') and p.product:
                 raw_buy = Decimal(str(p.product.buy_price_hs or 0))
                 prod_gram = Decimal(str(getattr(p.product, 'gram', 0) or 0))
-                if raw_buy > Decimal('1.05') and prod_gram > Decimal('0'):
+                if raw_buy > Decimal('1.05') and prod_gram > Decimal('0') and not piece_weight(p.product):
                     birim_maliyet_has = (raw_buy / prod_gram).quantize(
                         Decimal('0.0001'), rounding=ROUND_HALF_UP
                     )
@@ -1902,7 +1905,7 @@ def api_inventory_value(request):
 
     # Anlık Has Altın kuru
     try:
-        has_price = PriceService.get_price('GOLD_24K')
+        has_price = PriceService.get_price('GOLD_24K', store=request.user.store)
         has_kur = has_price.get('sell_tl', Decimal('0'))
     except Exception:
         has_kur = Decimal('0')
@@ -2149,7 +2152,7 @@ def api_dashboard_kpi(request):
 
     # ── 3. Anlık stok değeri + Has kuru ──
     try:
-        has_price = PriceService.get_price('GOLD_24K')
+        has_price = PriceService.get_price('GOLD_24K', store=request.user.store)
         has_kur_sell = str(has_price.get('sell_tl', Decimal('0')))
         has_kur_buy = str(has_price.get('buy_tl', Decimal('0')))
     except Exception:

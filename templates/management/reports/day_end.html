@@ -1,0 +1,418 @@
+{% extends 'management/base.html' %}
+{% load i18n kp_i18n %}
+
+{% block header %}
+<style>
+    .de-head { display: flex; align-items: flex-end; justify-content: space-between; gap: 1rem; flex-wrap: wrap; margin: .75rem 0 1rem;
+        background: var(--bs-body-bg); border: 1px solid var(--bs-border-color); border-radius: .75rem; padding: 1rem 1.25rem; }
+    .de-head h1 { font-size: 1.35rem; font-weight: 700; margin: 0; }
+    .de-head .de-sub { color: var(--bs-gray-600); font-size: .85rem; margin-top: .15rem; }
+    .de-kpis { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: .75rem; margin-bottom: 1rem; }
+    .de-kpi { background: var(--bs-body-bg); border: 1px solid var(--bs-border-color); border-left: 4px solid var(--bs-gray-400);
+        border-radius: .75rem; padding: .8rem 1rem; min-width: 0; }
+    .de-kpi .lbl { font-size: .72rem; font-weight: 700; letter-spacing: .04em; text-transform: uppercase; color: var(--bs-gray-600);
+        display: flex; align-items: center; gap: .4rem; }
+    .de-kpi .val { font-size: 1.3rem; font-weight: 800; margin-top: .2rem; font-variant-numeric: tabular-nums; white-space: nowrap;
+        overflow: hidden; text-overflow: ellipsis; }
+    .de-kpi .sub { font-size: .78rem; color: var(--bs-gray-600); margin-top: .1rem; }
+    .de-kpi.is-primary { border-left-color: var(--bs-primary); }
+    .de-kpi.is-ok { border-left-color: var(--bs-success); }
+    .de-kpi.is-warn { border-left-color: var(--bs-warning); }
+    .de-kpi.is-zero .val { color: var(--bs-gray-500); }
+    .de-tools { display: flex; flex-wrap: wrap; gap: .6rem; align-items: flex-end; padding: .75rem 0 .5rem; }
+    .de-tools label { font-size: .72rem; font-weight: 600; color: var(--bs-gray-600); display: block; margin-bottom: .15rem; }
+    .de-tools .form-control, .de-tools .form-select { min-width: 9.5rem; }
+    .de-tools .de-search { min-width: 14rem; flex: 1 1 14rem; max-width: 22rem; }
+    .de-foot { display: flex; flex-wrap: wrap; gap: .75rem; align-items: center; justify-content: space-between; padding-top: .75rem;
+        font-size: .82rem; color: var(--bs-gray-600); }
+    .de-pager { display: flex; align-items: center; gap: .35rem; }
+    .de-pager .de-pageinfo { min-width: 5.5rem; text-align: center; font-weight: 600; color: var(--bs-body-color); }
+    .de-table td, .de-table th { font-variant-numeric: tabular-nums; }
+    .de-table tbody tr:hover { background: var(--bs-gray-100); }
+    .de-nav { display: flex; align-items: center; gap: .35rem; }
+    .de-nav .de-day { font-weight: 700; min-width: 11rem; text-align: center; font-size: .95rem; }
+    .de-progress { background: var(--bs-body-bg); border: 1px solid var(--bs-border-color); border-radius: .75rem; padding: .8rem 1rem; margin-bottom: 1rem; }
+    .de-progress .bar { display: flex; height: .6rem; border-radius: 999px; overflow: hidden; background: var(--bs-gray-200); margin: .5rem 0; }
+    .de-progress .bar span { display: block; flex-basis: 0; }
+    .de-progress .bar .ok { background: var(--bs-success); } .de-progress .bar .open { background: var(--bs-warning); }
+    .de-progress .bar .cancel { background: var(--bs-gray-400); }
+    .de-progress .legend { display: flex; flex-wrap: wrap; gap: 1rem; font-size: .8rem; color: var(--bs-gray-700); }
+    .de-progress .legend i { font-size: .55rem; vertical-align: middle; margin-right: .3rem; }
+    .de-chips { display: flex; flex-wrap: wrap; gap: .4rem; padding-bottom: .5rem; }
+    .de-chip { border: 1px solid var(--bs-border-color); background: var(--bs-body-bg); color: var(--bs-gray-700); border-radius: 999px;
+        padding: .25rem .7rem; font-size: .78rem; font-weight: 600; cursor: pointer; }
+    .de-chip b { font-weight: 800; margin-left: .3rem; color: var(--bs-body-color); }
+    .de-chip:hover { border-color: var(--bs-primary); }
+    .de-chip.is-active { background: var(--bs-primary); border-color: var(--bs-primary); color: #fff; }
+    .de-chip.is-active b { color: #fff; }
+    .de-ico { font-size: 1rem; }
+    .de-pill { display: inline-block; padding: .1rem .55rem; border-radius: 999px; font-size: .72rem; font-weight: 700; }
+    .de-pill.warn { background: var(--bs-warning-bg-subtle, #fff4de); color: var(--bs-warning-text-emphasis, #b45309); }
+    .de-pill.mute { background: var(--bs-gray-200); color: var(--bs-gray-700); }
+    .de-age { font-size: .72rem; color: var(--bs-gray-600); }
+    .de-age.is-old { color: var(--bs-danger); font-weight: 600; }
+    .de-table thead th { position: sticky; top: 0; background: var(--bs-body-bg); z-index: 1; }
+    .de-count { font-size: .78rem; font-weight: 600; color: var(--bs-gray-600); margin-left: .4rem; }
+    @media (max-width: 991px) { .de-kpis { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+    @media (max-width: 480px) { .de-kpi .val { font-size: 1.05rem; } }
+    .de-nav .btn { width: auto !important; flex: 0 0 auto; margin: 0 !important; }
+    @media (max-width: 480px) { .de-nav .de-day { min-width: 0; font-size: .85rem; } .de-head { padding: .9rem 1rem; } }
+</style>
+{% endblock header %}
+
+{% block body %}
+<div class="container-fluid px-2 px-md-5" id="dayEndRoot" data-day="{{ day|date:'Y-m-d' }}">
+    <div class="de-head">
+        <div>
+            <h1>{% trans "Gün Sonu Mutabakat" %}</h1>
+            <div class="de-sub">{% trans "Günün işlemleri, tahsilatı, kasaları ve belgeleri; önceki günlerden devreden açık kalemler." %}</div>
+        </div>
+        <div class="de-nav" id="dayEndNav">
+            <button type="button" class="btn btn-sm btn-light" data-de-shift="-1" aria-label="{% trans "Önceki gün" %}"><i class="fa-solid fa-chevron-left"></i></button>
+            <span class="de-day" id="dayEndDayLabel"></span>
+            <button type="button" class="btn btn-sm btn-light" data-de-shift="1" aria-label="{% trans "Sonraki gün" %}"><i class="fa-solid fa-chevron-right"></i></button>
+            <button type="button" class="btn btn-sm btn-light-primary" data-de-shift="today">{% trans "Bugün" %}</button>
+        </div>
+    </div>
+
+    <div class="card mb-4"><div class="card-body py-4">
+        <form method="get" class="row g-3 align-items-end">
+            <div class="col-sm-4 col-md-3">
+                <label class="form-label fw-semibold fs-7" for="deDate">{% trans "Gün" %}</label>
+                <input type="date" id="deDate" name="date" value="{{ day|date:'Y-m-d' }}" max="{{ today|date:'Y-m-d' }}" class="form-control form-control-sm">
+            </div>
+            {% if stores|length > 1 %}
+            <div class="col-sm-5 col-md-4">
+                <label class="form-label fw-semibold fs-7" for="deStore">{% trans "Şube" %}</label>
+                <select id="deStore" name="store" class="form-select form-select-sm">
+                    {% for s in stores %}<option value="{{ s.pk }}" {% if s.pk == store.pk %}selected{% endif %}>{{ s.title }}</option>{% endfor %}
+                </select>
+            </div>
+            {% endif %}
+            <div class="col-sm-3 col-md-2"><button type="submit" class="btn btn-sm btn-primary w-100">{% trans "Görüntüle" %}</button></div>
+        </form>
+    </div></div>
+
+    {% if error %}<div class="alert alert-warning">{{ error }}</div>{% endif %}
+    {% if ready %}
+
+    <div class="card mb-4" id="dayEndState"><div class="card-body py-4 d-flex justify-content-between align-items-center flex-wrap gap-3">
+        <div>
+            {% if closing.is_closed %}<span class="badge badge-light-success fs-7"><i class="fa-solid fa-lock text-success me-1"></i>{% trans "Gün kapatıldı" %}</span>
+                {% if closing.open_count %}<span class="text-warning fw-semibold fs-8 ms-1">{% blocktrans with n=closing.open_count %}{{ n }} açık fişle kapatıldı{% endblocktrans %}</span>{% endif %}
+            {% elif closing %}<span class="badge badge-light-warning fs-7"><i class="fa-solid fa-lock-open text-warning me-1"></i>{% trans "Gün yeniden açıldı" %}</span>
+            {% else %}<span class="badge badge-light fs-7">{% trans "Gün henüz kapatılmadı" %}</span>{% endif %}
+            {% for event in history %}<div class="text-muted fs-8 mt-1">{% if event.closed %}{% trans "Kapatan" %}{% else %}{% trans "Yeniden açan" %}{% endif %}: {{ event.user }} · {{ event.at|date:"d.m.Y H:i" }}{% if event.note %} · {{ event.note }}{% endif %}</div>{% endfor %}
+            {% if closing.is_closed %}<div class="fs-8 mt-2">{% trans "Kapatma anında" %}: {% trans "Satış" %} {{ frozen.sale|floatformat:"2g" }} {{ symbol }} · {% trans "Alış" %} {{ frozen.purchase|floatformat:"2g" }} {{ symbol }} · {% trans "Nakit" %} {{ frozen.channels.CASH|floatformat:"2g" }} {{ symbol }}</div>{% endif %}
+        </div>
+        {% if can_close %}<button type="button" class="btn btn-sm {% if closing.is_closed %}btn-light-warning{% else %}btn-success{% endif %}" data-bs-toggle="modal" data-bs-target="#dayEndModal">
+            {% if closing.is_closed %}{% trans "Yeniden Aç" %}{% else %}{% trans "Günü Kapat" %}{% endif %}</button>{% endif %}
+    </div></div>
+    {% if can_close %}
+    <div class="modal fade" id="dayEndModal" tabindex="-1" aria-hidden="true"><div class="modal-dialog modal-dialog-centered">
+        <form class="modal-content" method="post" action="{% url 'reports:day_end_close' %}">{% csrf_token %}
+            <input type="hidden" name="date" value="{{ day|date:'Y-m-d' }}">
+            <input type="hidden" name="action" value="{% if closing.is_closed %}reopen{% else %}close{% endif %}">
+            <div class="modal-header"><h5 class="modal-title">{% if closing.is_closed %}{% trans "Günü yeniden aç" %}{% else %}{% trans "Günü Kapat" %}{% endif %} · {{ day|date:"d.m.Y" }}</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="{% trans "Kapat" %}"></button></div>
+            <div class="modal-body">
+                {% if not closing.is_closed %}<p>{% if open_count %}{% blocktrans %}{{ open_count }} açık fiş var; bunlar sonraki günlere devreder.{% endblocktrans %}{% else %}{% trans "Açık fiş yok." %}{% endif %}
+                    {% trans "Günün rakamları bu haliyle saklanır. Kapatmak yeni işlem girmeyi engellemez." %}</p>{% endif %}
+                <label class="form-label" for="dayEndNote">{% if closing.is_closed %}{% trans "Neden açılıyor?" %}{% else %}{% trans "Not (isteğe bağlı)" %}{% endif %}</label>
+                <textarea class="form-control form-control-solid" rows="3" maxlength="500" name="note" id="dayEndNote" {% if closing.is_closed %}required{% endif %}></textarea>
+            </div>
+            <div class="modal-footer"><button type="button" class="btn btn-light" data-bs-dismiss="modal">{% trans "Vazgeç" %}</button>
+                <button type="submit" class="btn {% if closing.is_closed %}btn-warning{% else %}btn-success{% endif %}">{% if closing.is_closed %}{% trans "Yeniden Aç" %}{% else %}{% trans "Günü Kapat" %}{% endif %}</button></div>
+        </form></div></div>
+    {% endif %}
+
+    {% if rows %}
+    <div class="de-progress">
+        <div class="d-flex justify-content-between align-items-baseline flex-wrap gap-2">
+            <div class="fw-bold fs-6">{% if open_count %}{% blocktrans %}{{ open_count }} fiş hâlâ açık{% endblocktrans %}{% else %}{% trans "Günün bütün fişleri kapandı" %}{% endif %}</div>
+            <div class="text-muted fs-8">{% trans "Açık fiş: tamamlanmamış, tahsilatı tutmayan ya da incelenmesi gereken işlem" %}</div>
+        </div>
+        <div class="bar"><span class="ok" style="flex-grow: {{ closed }}"></span><span class="open" style="flex-grow: {{ open_count }}"></span><span class="cancel" style="flex-grow: {{ canceled }}"></span></div>
+        <div class="legend">
+            <span><i class="fa-solid fa-circle text-success"></i>{% trans "Kapanan" %}: <b>{{ closed }}</b></span>
+            <span><i class="fa-solid fa-circle text-warning"></i>{% trans "Açık" %}: <b>{{ open_count }}</b></span>
+            {% if canceled %}<span><i class="fa-solid fa-circle text-gray-400"></i>{% trans "İptal" %}: <b>{{ canceled }}</b></span>{% endif %}
+        </div>
+    </div>
+    {% endif %}
+
+    <div class="de-kpis">
+      <div class="de-kpi is-primary"><div class="lbl"><i class="fa-solid fa-receipt"></i>{% trans "Satış (KDV dahil)" %}</div>
+        <div class="val">{{ totals.sale.0|floatformat:"2g" }} {{ symbol }}</div><div class="sub">{{ totals.sale.1 }} {% trans "fiş" %}{% if totals.back.1 %} · {% trans "İade" %}: {{ totals.back.0|floatformat:"2g" }} {{ symbol }}{% endif %}</div></div>
+      <div class="de-kpi "><div class="lbl"><i class="fa-solid fa-cart-shopping"></i>{% trans "Alış" %}</div>
+        <div class="val">{{ totals.purchase.0|floatformat:"2g" }} {{ symbol }}</div><div class="sub">{{ totals.purchase.1 }} {% trans "fiş" %}</div></div>
+      <div class="de-kpi "><div class="lbl"><i class="fa-solid fa-money-bill-wave"></i>{% trans "Nakit" %}</div>
+        <div class="val">{{ channels.CASH.net|floatformat:"2g" }} {{ symbol }}</div><div class="sub">{% trans "Giren" %}: {{ channels.CASH.in|floatformat:"2g" }} {{ symbol }} · {% trans "Çıkan" %}: {{ channels.CASH.out|floatformat:"2g" }} {{ symbol }}</div></div>
+      <div class="de-kpi "><div class="lbl"><i class="fa-solid fa-credit-card"></i>{% trans "Kart" %}</div>
+        <div class="val">{{ channels.CREDIT_CARD.net|floatformat:"2g" }} {{ symbol }}</div><div class="sub">{% trans "Giren" %}: {{ channels.CREDIT_CARD.in|floatformat:"2g" }} {{ symbol }} · {% trans "Çıkan" %}: {{ channels.CREDIT_CARD.out|floatformat:"2g" }} {{ symbol }}</div></div>
+      <div class="de-kpi "><div class="lbl"><i class="fa-solid fa-building-columns"></i>{% trans "Havale" %}</div>
+        <div class="val">{{ channels.TRANSFER.net|floatformat:"2g" }} {{ symbol }}</div><div class="sub">{% trans "Giren" %}: {{ channels.TRANSFER.in|floatformat:"2g" }} {{ symbol }} · {% trans "Çıkan" %}: {{ channels.TRANSFER.out|floatformat:"2g" }} {{ symbol }}</div></div>
+      <div class="de-kpi {% if open_count %}is-warn{% else %}is-ok{% endif %}"><div class="lbl"><i class="fa-solid fa-circle-check"></i>{% trans "Kapanan İşlem" %}</div>
+        <div class="val">{{ closed }}</div><div class="sub">{% trans "Açık" %}: {{ open_count }}{% if canceled %} · {% trans "İptal" %}: {{ canceled }}{% endif %}</div></div>
+      <div class="de-kpi {% if not uninvoiced %}is-zero{% endif %}"><div class="lbl"><i class="fa-solid fa-file-invoice"></i>{% trans "Faturası Kesilmemiş Satış" %}</div>
+        <div class="val">{{ uninvoiced }}</div><div class="sub">{% trans "Kesilmiş" %}: {{ issued }}{% if drafts %} · {% trans "Taslak" %}: {{ drafts }}{% endif %}</div></div>
+      <div class="de-kpi {% if count_gap %}is-warn{% elif counts %}is-ok{% else %}is-zero{% endif %}"><div class="lbl"><i class="fa-solid fa-calculator"></i>{% trans "Kasa Sayımı" %}</div>
+        <div class="val">{{ counts|length }}</div><div class="sub">{% if not counts %}{% trans "Bu gün sayım yapılmadı" %}{% elif count_gap %}{% trans "Farklı çıkan" %}: {{ count_gap }}{% else %}{% trans "Fark yok" %}{% endif %}</div></div>
+    </div>
+
+    <div class="card mb-4">
+        <div class="card-header py-3"><h3 class="card-title fs-5 mb-0">{% trans "Günün İşlemleri" %} <span class="de-count" data-de-count></span></h3></div>
+        <div class="card-body pt-2" data-de-list>
+          {% if rows %}<div class="de-chips" data-de-chips></div>
+          <div class="de-tools">
+            <div class="de-search"><label for="deDaySearch">{% trans "Ara" %}</label><input type="search" id="deDaySearch" class="form-control form-control-sm" data-de-search placeholder="{% trans "Fiş no veya müşteri" %}"></div>
+            <div><label for="deDayStatus">{% trans "Durum" %}</label><select id="deDayStatus" class="form-select form-select-sm" data-de-status><option value="">{% trans "Tümü" %}</option></select></div>
+          </div>{% endif %}
+          <div class="table-responsive"><table class="table table-row-bordered align-middle fs-7 mb-0 de-table">
+            <thead><tr class="fw-semibold text-muted fs-8 text-uppercase">
+              <th>{% trans "Fiş / Müşteri" %}</th><th class="text-end">{% trans "Ticari Tutar" %}</th><th class="text-end">{% trans "Tahsilat" %}</th>
+              <th class="text-center">{% trans "İşlem" %}</th><th class="text-center">{% trans "Tahsilat" %}</th><th class="text-center">{% trans "Banka" %}</th><th class="text-center">{% trans "Fatura" %}</th><th>{% trans "Durum" %}</th>
+            </tr></thead>
+            <tbody>
+            {% for g in rows %}
+            <tr data-de-row data-status="{{ g.label }}" data-amount="{{ g.total|stringformat:'.2f' }}">
+              <td>
+                {% if g.no %}<a href="#" class="fw-semibold js-open-process-modal" data-process-no="{{ g.no }}" title="{% trans "İşlem detayını aç" %}">{{ g.no }}</a>{% else %}<span class="text-muted">—</span>{% endif %}
+                {% if g.party %}<div class="text-muted fs-8">{{ g.party }}</div>{% endif %}
+                {% for d in g.documents %}<div class="fs-8"><a href="{% url 'invoices:detail' d.pk %}">{{ d.number }}</a></div>{% endfor %}
+              </td>
+              <td class="text-end">{{ g.total|floatformat:"2g" }}</td>
+              <td class="text-end">{{ g.paid|floatformat:"2g" }}
+                {% if g.commission %}<div class="fs-8 text-muted">{% trans "Kart komisyonu (müşteri ödedi)" %}: {{ g.commission|floatformat:"2g" }}</div>{% endif %}
+                {% if g.difference %}<div class="fs-8 {% if g.difference < 0 %}text-danger{% else %}text-warning{% endif %}">{% trans "Fark" %}: {{ g.difference|floatformat:"2g" }}</div>{% endif %}
+                {% if g.note %}<div class="fs-8 text-muted">{{ g.note }}</div>{% endif %}
+              </td>
+              <td class="text-center">{% if g.completed %}<i class="fa-solid fa-circle-check text-success de-ico" title="{% trans "Tamam" %}"></i>{% else %}<i class="fa-solid fa-circle-xmark text-gray-400 de-ico" title="{% trans "Tamamlanmadı" %}"></i>{% endif %}</td>
+              <td class="text-center">{% if g.settled %}<i class="fa-solid fa-circle-check text-success de-ico" title="{% trans "Tamam" %}"></i>{% else %}<i class="fa-solid fa-circle-exclamation text-warning de-ico" title="{% trans "Tahsilat eksik ya da fazla" %}"></i>{% endif %}</td>
+              <td class="text-center">{% if not g.transfer %}<span class="text-muted">—</span>{% elif g.bank_ok %}<i class="fa-solid fa-circle-check text-success de-ico" title="{% trans "Tamam" %}"></i>{% else %}<span class="de-pill warn">{% trans "bekliyor" %}</span>{% endif %}</td>
+              <td class="text-center">{% if g.issued %}<i class="fa-solid fa-circle-check text-success de-ico" title="{% trans "Tamam" %}"></i>{% elif g.draft %}<span class="de-pill mute">{% trans "taslak" %}</span>{% elif g.sale %}<span class="de-pill mute">{% trans "yok" %}</span>{% else %}<span class="text-muted">—</span>{% endif %}</td>
+              <td><span class="badge badge-light-{{ g.tone }} fs-8">{{ g.label }}</span></td>
+            </tr>
+            {% empty %}<tr><td colspan="8" class="text-center text-muted py-6">{% trans "Bu gün için işlem bulunamadı." %}</td></tr>
+            {% endfor %}
+            </tbody>
+          </table></div>
+          {% if rows %}<div class="text-center text-muted py-5" data-de-empty style="display:none">{% trans "Süzgece uyan kalem yok." %}</div>
+          <div class="de-foot"><div data-de-summary></div><div class="de-pager">
+            <select class="form-select form-select-sm" data-de-size aria-label="{% trans "Sayfa başına kalem" %}" style="width:auto"><option value="25" selected>25</option><option value="50">50</option><option value="100">100</option></select>
+            <button type="button" class="btn btn-sm btn-light" data-de-prev aria-label="{% trans "Önceki sayfa" %}"><i class="fa-solid fa-chevron-left"></i></button>
+            <span class="de-pageinfo" data-de-pageinfo>1 / 1</span>
+            <button type="button" class="btn btn-sm btn-light" data-de-next aria-label="{% trans "Sonraki sayfa" %}"><i class="fa-solid fa-chevron-right"></i></button>
+          </div></div>{% endif %}
+        </div>
+    </div>
+
+    <div class="card mb-4">
+        <div class="card-header py-3"><h3 class="card-title fs-5 mb-0">{% trans "Kasa ve Hesaplar" %}</h3></div>
+        <div class="card-body pt-2">
+          <div class="table-responsive"><table class="table table-row-bordered align-middle fs-7 mb-0 de-table">
+            <thead><tr class="fw-semibold text-muted fs-8 text-uppercase"><th>{% trans "Hesap" %}</th><th>{% trans "Tür" %}</th><th>{% trans "Para Birimi" %}</th>
+              <th class="text-end">{% trans "Gün Başı" %}</th><th class="text-end">{% trans "Giren" %}</th><th class="text-end">{% trans "Çıkan" %}</th><th class="text-end">{% trans "Gün Sonu" %}</th></tr></thead>
+            <tbody>
+            {% for a in accounts %}<tr><td class="fw-semibold">{{ a.account }}</td><td class="text-muted">{{ a.type_name }}</td><td>{{ a.code }}</td>
+              <td class="text-end">{{ a.open|floatformat:"2g" }}</td><td class="text-end">{{ a.in|floatformat:"2g" }}</td><td class="text-end">{{ a.out|floatformat:"2g" }}</td><td class="text-end fw-bold">{{ a.close|floatformat:"2g" }}</td></tr>
+            {% empty %}<tr><td colspan="7" class="text-center text-muted py-6">{% trans "Hesap hareketi yok." %}</td></tr>{% endfor %}
+            </tbody>
+          </table></div>
+        </div>
+    </div>
+
+    {% if counts %}
+    <div class="card mb-4">
+        <div class="card-header py-3"><h3 class="card-title fs-5 mb-0">{% trans "Kasa Sayımları" %}</h3></div>
+        <div class="card-body pt-2">
+          <div class="table-responsive"><table class="table table-row-bordered align-middle fs-7 mb-0 de-table">
+            <thead><tr class="fw-semibold text-muted fs-8 text-uppercase"><th>{% trans "Hesap" %}</th><th class="text-end">{% trans "Sistem Bakiyesi" %}</th><th class="text-end">{% trans "Sayılan" %}</th>
+              <th class="text-end">{% trans "Fark" %}</th><th>{% trans "Kapatan" %}</th><th>{% trans "Not" %}</th></tr></thead>
+            <tbody>{% for c in counts %}<tr><td class="fw-semibold">{{ c.account }} <span class="text-muted">{{ c.code }}</span></td><td class="text-end">{{ c.system|floatformat:"2g" }}</td><td class="text-end">{{ c.counted|floatformat:"2g" }}</td>
+              <td class="text-end {% if c.difference %}text-danger fw-bold{% endif %}">{{ c.difference|floatformat:"2g" }}</td><td>{{ c.user|default:"—" }}</td><td>{{ c.note }}</td></tr>{% endfor %}</tbody>
+          </table></div>
+        </div>
+    </div>
+    {% endif %}
+
+    <div class="card mb-4">
+        <div class="card-header py-3"><h3 class="card-title fs-5 mb-0">{% trans "Devreden Açık Kalemler" %}
+            <span class="text-muted fs-8 fw-normal ms-1">({% blocktrans %}önceki {{ carry_days }} gün{% endblocktrans %})</span> <span class="de-count" data-de-count></span></h3></div>
+        <div class="card-body pt-2" data-de-list>
+          {% if carried %}<div class="de-chips" data-de-chips></div>
+          <div class="de-tools">
+            <div><label for="deCarryFrom">{% trans "Başlangıç" %}</label><input type="date" id="deCarryFrom" class="form-control form-control-sm" data-de-from></div>
+            <div><label for="deCarryTo">{% trans "Bitiş" %}</label><input type="date" id="deCarryTo" class="form-control form-control-sm" data-de-to></div>
+            <div class="de-search"><label for="deCarrySearch">{% trans "Ara" %}</label><input type="search" id="deCarrySearch" class="form-control form-control-sm" data-de-search placeholder="{% trans "Fiş no veya müşteri" %}"></div>
+            <div><label for="deCarryStatus">{% trans "Durum" %}</label><select id="deCarryStatus" class="form-select form-select-sm" data-de-status><option value="">{% trans "Tümü" %}</option></select></div>
+            <div><button type="button" class="btn btn-sm btn-light" data-de-clear><i class="fa-solid fa-eraser"></i> {% trans "Temizle" %}</button></div>
+          </div>
+          <div class="table-responsive"><table class="table table-row-bordered align-middle fs-7 mb-0 de-table">
+            <thead><tr class="fw-semibold text-muted fs-8 text-uppercase"><th>{% trans "Tarih" %}</th><th>{% trans "Fiş / Müşteri" %}</th><th class="text-end">{% trans "Ticari Tutar" %}</th><th class="text-end">{% trans "Tahsilat" %}</th><th>{% trans "Durum" %}</th></tr></thead>
+            <tbody>
+            {% for g in carried %}
+            <tr data-de-row data-date="{{ g.date|date:'Y-m-d' }}" data-status="{{ g.label }}" data-amount="{{ g.total|stringformat:'.2f' }}">
+              <td class="text-muted">{{ g.date|date:"d.m.Y" }}<div class="de-age" data-de-age></div></td>
+              <td>
+                {% if g.no %}<a href="#" class="fw-semibold js-open-process-modal" data-process-no="{{ g.no }}" title="{% trans "İşlem detayını aç" %}">{{ g.no }}</a>{% else %}<span class="text-muted">—</span>{% endif %}
+                {% if g.party %}<div class="text-muted fs-8">{{ g.party }}</div>{% endif %}
+                {% for d in g.documents %}<div class="fs-8"><a href="{% url 'invoices:detail' d.pk %}">{{ d.number }}</a></div>{% endfor %}
+              </td>
+              <td class="text-end">{{ g.total|floatformat:"2g" }}</td>
+              <td class="text-end">{{ g.paid|floatformat:"2g" }}
+                {% if g.commission %}<div class="fs-8 text-muted">{% trans "Kart komisyonu (müşteri ödedi)" %}: {{ g.commission|floatformat:"2g" }}</div>{% endif %}
+                {% if g.difference %}<div class="fs-8 {% if g.difference < 0 %}text-danger{% else %}text-warning{% endif %}">{% trans "Fark" %}: {{ g.difference|floatformat:"2g" }}</div>{% endif %}
+                {% if g.note %}<div class="fs-8 text-muted">{{ g.note }}</div>{% endif %}
+              </td>
+              <td><span class="badge badge-light-{{ g.tone }} fs-8">{{ g.label }}</span></td>
+            </tr>
+            {% endfor %}
+            </tbody>
+          </table></div>
+          <div class="text-center text-muted py-5" data-de-empty style="display:none">{% trans "Süzgece uyan kalem yok." %}</div>
+          <div class="de-foot"><div data-de-summary></div><div class="de-pager">
+            <select class="form-select form-select-sm" data-de-size aria-label="{% trans "Sayfa başına kalem" %}" style="width:auto"><option value="25" selected>25</option><option value="50">50</option><option value="100">100</option></select>
+            <button type="button" class="btn btn-sm btn-light" data-de-prev aria-label="{% trans "Önceki sayfa" %}"><i class="fa-solid fa-chevron-left"></i></button>
+            <span class="de-pageinfo" data-de-pageinfo>1 / 1</span>
+            <button type="button" class="btn btn-sm btn-light" data-de-next aria-label="{% trans "Sonraki sayfa" %}"><i class="fa-solid fa-chevron-right"></i></button>
+          </div></div>
+          {% else %}<div class="text-muted py-4">{% trans "Önceki günlerden sarkan açık kalem yok." %}</div>{% endif %}
+        </div>
+    </div>
+    {% endif %}
+</div>
+{% endblock body %}
+
+{% block footer %}
+<script>
+(function () {
+    "use strict";
+    var root = document.getElementById('dayEndRoot');
+    if (!root) return;
+    var DAY = root.getAttribute('data-day') || '';
+
+    // ── Gün gezinme: önceki / sonraki / bugün (diğer süzgeçler korunur) ──
+    (function () {
+        var nav = document.getElementById('dayEndNav'), lbl = document.getElementById('dayEndDayLabel');
+        if (!nav || !DAY) return;
+        var cur = new Date(DAY + 'T00:00:00');
+        if (isNaN(cur.getTime())) return;
+        var today = new Date('{{ today|date:"Y-m-d" }}T00:00:00');
+        function iso(d) {
+            return d.getFullYear() + '-' + ('0' + (d.getMonth() + 1)).slice(-2) + '-' + ('0' + d.getDate()).slice(-2);
+        }
+        if (lbl) lbl.textContent = cur.toLocaleDateString('{% kp_js_locale %}', {day: 'numeric', month: 'long', year: 'numeric', weekday: 'long'});
+        Array.prototype.forEach.call(nav.querySelectorAll('[data-de-shift]'), function (b) {
+            var v = b.getAttribute('data-de-shift'), target;
+            if (v === 'today') { target = today; }
+            else { target = new Date(cur); target.setDate(target.getDate() + (parseInt(v, 10) || 0)); }
+            if (target > today || iso(target) === DAY) { b.disabled = true; return; }
+            b.addEventListener('click', function () {
+                var q = new URLSearchParams(window.location.search);
+                q.set('date', iso(target));
+                window.location.search = q.toString();
+            });
+        });
+    })();
+
+    // ── Liste araçları: arama, tarih aralığı, durum süzgeci, sayfalama ──
+    // Her `[data-de-list]` kutusu bağımsızdır; eksik öğe sayfayı düşürmez.
+    function money(n) {
+        return n.toLocaleString('{% kp_js_locale %}', {minimumFractionDigits: 2, maximumFractionDigits: 2}) + ' {{ symbol|escapejs }}';
+    }
+    function norm(t) { return (t || '').toLocaleLowerCase('{% kp_js_locale %}'); }
+    Array.prototype.forEach.call(root.querySelectorAll('[data-de-list]'), function (box) {
+        var rows = Array.prototype.slice.call(box.querySelectorAll('tr[data-de-row]'));
+        var card = box.closest('.card');
+        var countEl = card ? card.querySelector('[data-de-count]') : null;
+        if (!rows.length) return;
+        var q = box.querySelector('[data-de-search]'), from = box.querySelector('[data-de-from]'),
+            to = box.querySelector('[data-de-to]'), st = box.querySelector('[data-de-status]'),
+            clr = box.querySelector('[data-de-clear]'), size = box.querySelector('[data-de-size]'),
+            prev = box.querySelector('[data-de-prev]'), next = box.querySelector('[data-de-next]'),
+            info = box.querySelector('[data-de-pageinfo]'), sumEl = box.querySelector('[data-de-summary]'),
+            empty = box.querySelector('[data-de-empty]');
+        var page = 1;
+        rows.forEach(function (r) { r._text = norm(r.textContent); });
+        var chipBox = box.querySelector('[data-de-chips]'), chips = [];
+        if (st) {
+            var seen = {}, order = [];
+            rows.forEach(function (r) {
+                var v = r.getAttribute('data-status') || '';
+                if (!v) return;
+                if (!seen[v]) { seen[v] = 0; order.push(v); var o = document.createElement('option'); o.value = v; o.textContent = v; st.appendChild(o); }
+                seen[v]++;
+            });
+            // Durum çipleri: seçim kutusu kaynak olarak kalır, çipler onu sürer.
+            if (chipBox && order.length > 1) {
+                [''].concat(order).forEach(function (v) {
+                    var b = document.createElement('button');
+                    b.type = 'button'; b.className = 'de-chip'; b.setAttribute('data-value', v);
+                    b.appendChild(document.createTextNode(v || '{% tjs "Tümü" %}'));
+                    var n = document.createElement('b'); n.textContent = v ? seen[v] : rows.length; b.appendChild(n);
+                    b.addEventListener('click', function () { st.value = v; reset(); });
+                    chipBox.appendChild(b); chips.push(b);
+                });
+                if (st.parentNode) st.parentNode.style.display = 'none';
+            }
+        }
+        // Devreden kalemin yaşı (seçili güne göre).
+        var base = DAY ? new Date(DAY + 'T00:00:00') : null;
+        rows.forEach(function (r) {
+            var el = r.querySelector('[data-de-age]'), d = r.getAttribute('data-date');
+            if (!el || !d || !base) return;
+            var days = Math.round((base - new Date(d + 'T00:00:00')) / 86400000);
+            if (!isFinite(days) || days <= 0) return;
+            el.textContent = days + ' {% tjs "gün önce" %}';
+            if (days >= 7) el.className += ' is-old';
+        });
+        if (from || to) {
+            var ds = rows.map(function (r) { return r.getAttribute('data-date') || ''; }).filter(Boolean).sort();
+            if (ds.length) {
+                [from, to].forEach(function (el) { if (el) { el.min = ds[0]; el.max = ds[ds.length - 1]; } });
+            }
+        }
+        function render() {
+            var term = q ? norm(q.value.trim()) : '', f = from ? from.value : '', t = to ? to.value : '', s = st ? st.value : '';
+            var hit = rows.filter(function (r) {
+                var d = r.getAttribute('data-date') || '';
+                if (f && d && d < f) return false;
+                if (t && d && d > t) return false;
+                if (s && r.getAttribute('data-status') !== s) return false;
+                return !term || r._text.indexOf(term) !== -1;
+            });
+            var per = size ? (parseInt(size.value, 10) || 25) : 25;
+            var pages = Math.max(1, Math.ceil(hit.length / per));
+            if (page > pages) page = pages;
+            var a = (page - 1) * per, b = a + per;
+            rows.forEach(function (r) { r.style.display = 'none'; });
+            hit.forEach(function (r, i) { if (i >= a && i < b) r.style.display = ''; });
+            var total = hit.reduce(function (acc, r) { return acc + (parseFloat(r.getAttribute('data-amount')) || 0); }, 0);
+            if (countEl) countEl.textContent = hit.length === rows.length ? rows.length + ' {% tjs "kalem" %}' : hit.length + ' / ' + rows.length + ' {% tjs "kalem" %}';
+            if (sumEl) sumEl.textContent = hit.length
+                ? (Math.min(a + 1, hit.length) + '–' + Math.min(b, hit.length) + ' / ' + hit.length + ' · {% tjs "Ticari Tutar" %}: ' + money(total))
+                : '';
+            if (info) info.textContent = page + ' / ' + pages;
+            if (prev) prev.disabled = page <= 1;
+            if (next) next.disabled = page >= pages;
+            if (empty) empty.style.display = hit.length ? 'none' : '';
+            chips.forEach(function (b) {
+                b.classList.toggle('is-active', b.getAttribute('data-value') === (st ? st.value : ''));
+            });
+        }
+        function reset() { page = 1; render(); }
+        [q, from, to, st, size].forEach(function (el) {
+            if (el) { el.addEventListener('input', reset); el.addEventListener('change', reset); }
+        });
+        if (clr) clr.addEventListener('click', function () {
+            [q, from, to, st].forEach(function (el) { if (el) el.value = ''; });
+            reset();
+        });
+        if (prev) prev.addEventListener('click', function () { if (page > 1) { page--; render(); } });
+        if (next) next.addEventListener('click', function () { page++; render(); });
+        render();
+    });
+})();
+</script>
+{% endblock footer %}

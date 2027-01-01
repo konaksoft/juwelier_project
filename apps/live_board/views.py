@@ -6,11 +6,16 @@ from django.shortcuts import render, redirect
 from apps.helpers.image_resize import clean_image_upload
 from apps.helpers.uploads import InvalidUpload
 from django.http import JsonResponse
+from django.urls import reverse
+from django.utils.translation import gettext as _
 from django.contrib.auth.decorators import login_required
 
 from apps.live_board.models import LiveBoardSettings, KitcoPriceCache
+from apps.live_board.prices import board_items, public_url
+from apps.settings.currency import get_store_primary_currency
 from apps.settings.models import StoreConfiguration
 from apps.stores.models import Stores
+from apps.stores.services import compute_store_has_tl
 
 logger = logging.getLogger('live_board')
 
@@ -37,14 +42,18 @@ def _get_store_and_config(request):
 
 @login_required(login_url='login')
 def index_view(request):
-    current_store, config = _get_store_and_config(request)
+    current_store, _config = _get_store_and_config(request)
+    return render_board(request, current_store)
 
+
+def render_board(request, current_store, token=None):
+    """Ekran; `token` varsa herkese açık bağlantıdan açılmıştır ve ayar düğmesi yoktur."""
     display_name = ''
     custom_logo_url = ''
 
     lb_settings = None
     if current_store:
-        lb_settings, _ = LiveBoardSettings.objects.get_or_create(store=current_store)
+        lb_settings, _created = LiveBoardSettings.objects.get_or_create(store=current_store)
 
     if lb_settings and lb_settings.custom_board_name:
         display_name = lb_settings.custom_board_name
@@ -57,12 +66,15 @@ def index_view(request):
         custom_logo_url = lb_settings.custom_board_logo.url
 
     context = {
-        'title': 'Canli Piyasalar',
+        'title': _('Canlı Piyasalar'),
+        'lb': lb_settings,
+        'has_prices': bool(lb_settings and (lb_settings.show_gold or lb_settings.show_coins or lb_settings.show_fx)),
+        'data_url': reverse('live_board:public_data', args=[token]) if token else reverse('live_board:prices'),
+        'is_public': bool(token),
         'store': current_store,
         'store_display_name': display_name,
         'custom_logo_url': custom_logo_url,
         'store_id': str(current_store.id) if current_store else '',
-        'is_superuser': request.user.is_superuser,
         # Görünürlük ayarları
         'show_custom_name': lb_settings.show_custom_name if lb_settings else True,
         'show_custom_logo': lb_settings.show_custom_logo if lb_settings else True,
@@ -86,13 +98,16 @@ def board_settings_view(request):
     if not current_store:
         return redirect('live_board:index')
 
-    lb_settings, _ = LiveBoardSettings.objects.get_or_create(store=current_store)
+    lb_settings, _created = LiveBoardSettings.objects.get_or_create(store=current_store)
 
-    active_mode = 'API Modu'
-    active_mode_desc = 'Fiyatlar otomatik olarak Kitco spot verisinden çekilmektedir.'
+    active_mode = _('Canlı kur')
+    active_mode_desc = _('Fiyatlar otomatik olarak Kitco spot verisinden çekilmektedir.')
 
     context = {
-        'title': 'Canli Ekran Ayarlari',
+        'title': _('Canlı Ekran Ayarları'),
+        'items': board_items(current_store),
+        'section_names': {'gold': _('Altın'), 'coin': _('Sarrafiye'), 'fx': _('Döviz')},
+        'public_link': public_url(request, lb_settings),
         'store': current_store,
         'is_superuser': request.user.is_superuser,
         'lb_settings': lb_settings,
@@ -127,9 +142,9 @@ def live_board_settings_api(request):
     current_store, config = _get_store_and_config(request)
 
     if not current_store:
-        return JsonResponse({'status': 'error', 'message': 'Magaza bulunamadi.'}, status=404)
+        return JsonResponse({'status': 'error', 'message': _('Mağaza bulunamadı.')}, status=404)
 
-    lb_settings, _ = LiveBoardSettings.objects.get_or_create(store=current_store)
+    lb_settings, _created = LiveBoardSettings.objects.get_or_create(store=current_store)
 
     if request.method == 'GET':
         return JsonResponse({
@@ -171,7 +186,7 @@ def live_board_settings_api(request):
         try:
             body = json.loads(request.body)
         except (json.JSONDecodeError, ValueError):
-            return JsonResponse({'status': 'error', 'message': 'Gecersiz JSON formati.'}, status=400)
+            return JsonResponse({'status': 'error', 'message': _('Ayarlar okunamadı.')}, status=400)
 
         if 'custom_board_name' in body:
             lb_settings.custom_board_name = str(body['custom_board_name']).strip()
@@ -198,7 +213,7 @@ def live_board_settings_api(request):
 
     return JsonResponse({
         'status': 'success',
-        'message': 'Ayarlar basariyla kaydedildi.',
+        'message': _('Ayarlar kaydedildi.'),
     })
 
 
@@ -248,6 +263,10 @@ def api_get_live_kitco_data(request):
     )
 
     want_gram = (unit == KitcoPriceCache.Unit.GRAM)
+    store = getattr(request.user, 'store', None) if request.user.is_authenticated else None
+    for_store = bool(want_gram and store and request.GET.get('store') == '1'
+                     and currency == get_store_primary_currency(store))
+    store_rates = compute_store_has_tl(store) if for_store else (0, 0)
     data = []
     newest_db_update = None
     newest_source_time = None
@@ -283,6 +302,9 @@ def api_get_live_kitco_data(request):
                 row.source_timestamp.isoformat() if row.source_timestamp else None
             ),
         })
+        # İşlem ekranı mağazanın kendi has kurunu ister (marj ya da elle girilen kur)
+        if for_store and row.metal_type == KitcoPriceCache.MetalType.GOLD:
+            data[-1].update(bid_price=str(store_rates[0]), ask_price=str(store_rates[1]))
         if row.last_updated and (
             newest_db_update is None or row.last_updated > newest_db_update
         ):
@@ -291,6 +313,13 @@ def api_get_live_kitco_data(request):
             newest_source_time is None or row.source_timestamp > newest_source_time
         ):
             newest_source_time = row.source_timestamp
+
+    # Canlı kur gelmese de elle girilen kur ya da ürün fiyatı işlem ekranına gider
+    gold = KitcoPriceCache.MetalType.GOLD
+    if store_rates[1] > 0 and not any(item['metal_type'] == gold for item in data):
+        data.append({'metal_type': gold, 'metal_label': str(metal_labels[gold]), 'currency': currency,
+                     'unit': KitcoPriceCache.Unit.GRAM, 'bid_price': str(store_rates[0]),
+                     'ask_price': str(store_rates[1]), 'last_updated': None, 'source_timestamp': None})
 
     return JsonResponse({
         'status': 'success',

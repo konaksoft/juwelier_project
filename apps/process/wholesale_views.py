@@ -40,6 +40,7 @@ from apps.bracelets.models import Bracelets
 from apps.helpers.numbers import parse_decimal_locale
 # Faz 13: Kasa Çoklu-Döviz SSOT (sentinel rate yazma yolu)
 from apps.banking.services import FX_SENTINEL_MAP
+from apps.settings.currency import get_store_primary_currency
 
 RAW_CODES = {
     'AUDTRY': 'AUD', 'CADTRY': 'CAD', 'CHFTRY': 'CHF', 'EURTRY': 'EUR',
@@ -50,6 +51,8 @@ RAW_CODES = {
     'USDKG': 'USDKG',
     'Has Altın': 'HS',
     'TRY - Türk Lirası': 'TRY',
+    # Ana parası euro olan mağazaların kur ürünleri
+    'USDEUR': 'USD', 'GBPEUR': 'GBP', 'CHFEUR': 'CHF', 'TRYEUR': 'TRY',
 }
 
 TOLERANCE = Decimal('0.05')
@@ -147,7 +150,8 @@ def book_supplier_tx(*, supplier, transaction_type, amount_value, currency, proc
                      description='', product=None, quantity_piece=0, quantity_gram=Decimal('0'),
                      auto_setoff: bool = True, source_process_id=None):
     """
-    Cari kayıt açar; auto_setoff=True ise OB hariç karşı taraftaki açıkları FIFO kapatır.
+    Cari kayıt açar. Satırlar birbirini kapatmaz: bakiye toplamdan okunur, böylece her satır
+    sonradan tam tutarıyla iptal edilebilir. `auto_setoff` eski çağrılar için durur, etkisizdir.
 
     FAZ 21 / Bug 2B: source_process_id parametresi eklendi. Toptan seans gibi
     çoklu kalemli senaryolarda her satırın Process UUID'si bu alanda saklanır;
@@ -171,56 +175,8 @@ def book_supplier_tx(*, supplier, transaction_type, amount_value, currency, proc
         is_active=True
     )
 
-    if not auto_setoff:
-        return new_row
-
-    rest = amount_value
-    opposite = 'EXIT' if transaction_type == 'ENTRY' else 'ENTRY'
-
-    # ── FAZ 11 / BL-01-HARDEN-04: Deterministik FIFO Sıralaması ──
-    # Önceki sıralama: order_by('created_on', 'id')
-    #   Sorun: id alanı UUID v4 (rastgele); aynı created_on'a sahip kayıtlar
-    #   arasında iş anlamlı olmayan, rastgele bir sıralama uygular. FIFO
-    #   "en eski açık kayıt önce kapatılır" prensibinin alt-saniye granülaritede
-    #   determinizmini bozar; aynı saniyede yazılmış iki kaydın hangisinin
-    #   önce kapatıldığı her sorguda tutarlı olsa da iş anlamı taşımaz.
-    #
-    # Yeni sıralama: order_by('created_on', 'process_no', 'id')
-    #   process_no birincil tiebreaker — process_no formatları (ADJ-, OB-, P-,
-    #   WHL- vb.) zaman damgası içerir, bu da business-meaningful FIFO sağlar.
-    #   id (UUID) yine de son tiebreaker olarak kalır → tüm sıralama her
-    #   zaman tam (total order) ve deterministik garanti.
-    #
-    # Etki: Sıradan günlük operasyonda görünür bir fark olmaz; sadece audit
-    # ve kenar durumlarda (aynı saniyede çoklu satır) tutarlılık sağlanır.
-    qs = (SupplierLedger.objects
-          .select_for_update()
-          .filter(
-        supplier=supplier,
-        currency=new_row.currency,
-        transaction_type=opposite,
-        is_active=True
-    )
-          .exclude(process_no__startswith='OB')
-          .order_by('created_on', 'process_no', 'id'))
-
-    for row in qs:
-        if rest <= 0:
-            break
-        use = min(row.amount_value, rest)
-        row.amount_value -= use
-        rest -= use
-        if row.amount_value <= 0:
-            row.amount_value = Decimal('0')
-            row.is_active = False
-        row.save(update_fields=['amount_value', 'is_active'])
-
-    if rest <= 0:
-        new_row.amount_value = Decimal('0')
-        new_row.is_active = False
-    else:
-        new_row.amount_value = rest
-    new_row.save(update_fields=['amount_value', 'is_active'])
+    from apps.process.wholesale_engine import ensure_receipt
+    ensure_receipt(new_row)
     return new_row
 
 
@@ -324,7 +280,7 @@ def add_scrap_to_wholesale_process(request):
         # 1. Kategori Bul veya Oluştur
         category = Categories.objects.filter(name__icontains='Hurda').first()
         if not category:
-            category = Categories.objects.create(name='Hurda', store=store)
+            category = Categories.objects.create(name='Hurda')
 
         # Birim has hesabı (FAZ 19.1: işçilik milyem dahil)
         # Örn: 585 + 220 işçilik → effective_mileage=805 → 100g'da total_hs=80.5
@@ -508,7 +464,7 @@ def add_scrap_to_wholesale_process(request):
 
         # 3. Process Kaydı Oluştur (IN_PROGRESS)
         # FAZ 19.1: _iscilik_milyem yukarıda parse edildi ve total_hs'ye dahil.
-        Process.objects.create(
+        line = Process.objects.create(
             store=store,
             process_no=process_no,
             process_type='WHOLESALE',
@@ -518,7 +474,7 @@ def add_scrap_to_wholesale_process(request):
             piece=0,
             gram=gram,
             process_mileage=str(product_mileage),
-            price_hs=total_hs,
+            price_hs=total_hs.quantize(HS_PREC, rounding=ROUND_HALF_UP),
             unit_price=Decimal('0'),
             amount=Decimal('0'),
             iscilik_milyem=_iscilik_milyem,
@@ -527,6 +483,7 @@ def add_scrap_to_wholesale_process(request):
 
         return JsonResponse({
             'result': True,
+            'line_id': str(line.pk),
             'wholesale_process_no': process_no,
             'message': _kpt('Hurda listeye eklendi. Stok, işlem tamamlandığında güncellenecek.')
         })
@@ -610,7 +567,7 @@ def add_bracelet_to_wholesale_process(request):
         # 1. Kategori
         category = Categories.objects.filter(name__icontains='Bilezik').first()
         if not category:
-            category = Categories.objects.create(name='Bilezik', store=store)
+            category = Categories.objects.create(name='Bilezik')
 
         # FAZ 19.1 — Opsiyonel işçilik milyem (has hesabına DAHİL).
         _iscilik_raw = request.POST.get('iscilik_milyem')
@@ -770,7 +727,7 @@ def add_bracelet_to_wholesale_process(request):
             row_piece = piece_count
             row_gram = gram * Decimal(piece_count) if gram > 0 else Decimal('0')
 
-        Process.objects.create(
+        line = Process.objects.create(
             store=store,
             process_no=process_no,
             process_type='WHOLESALE',
@@ -780,7 +737,7 @@ def add_bracelet_to_wholesale_process(request):
             piece=row_piece,
             gram=row_gram,
             process_mileage=str(mileage),
-            price_hs=total_hs,
+            price_hs=total_hs.quantize(HS_PREC, rounding=ROUND_HALF_UP),
             unit_price=Decimal('0'),
             amount=Decimal('0'),
             iscilik_milyem=_iscilik_milyem,
@@ -789,6 +746,7 @@ def add_bracelet_to_wholesale_process(request):
 
         return JsonResponse({
             'result': True,
+            'line_id': str(line.pk),
             'wholesale_process_no': process_no,
             'message': 'Bilezik toptan listesine eklendi.'
         })
@@ -881,7 +839,7 @@ def get_parities(request):
     hs_buy_tl = 0
     hs_sale_tl = 0
     try:
-        _hs_data = PriceService.get_price('GOLD_24K')
+        _hs_data = PriceService.get_price('GOLD_24K', store=request.user.store)
         hs_buy_tl = _hs_data.get('buy_tl', 0)
         hs_sale_tl = _hs_data.get('sell_tl', 0)
     except Exception:
@@ -922,7 +880,7 @@ def get_parities(request):
         if key.endswith('KG'):
             obj['gold_buy'] = buy
             obj['gold_sale'] = sell
-        elif r['name'].endswith('TRY'):
+        elif r['name'].endswith(('TRY', get_store_primary_currency(request.user.store))):
             obj['tl_buy'] = buy
             obj['tl_sale'] = sell
         else:
@@ -1040,14 +998,11 @@ def convert_debt(request):
     if tx_type not in ('ENTRY', 'EXIT') or amt <= 0 or rate <= 0 or f_cur == t_cur:
         return JsonResponse({'error': True, 'error_msg': _kpt('Veri hatalı')})
 
-    total_active = (SupplierLedger.objects
-                    .filter(supplier=s,
-                            currency=f_cur,
-                            transaction_type=tx_type,
-                            is_active=True)
-                    .aggregate(total=Sum('amount_value'))['total'] or Decimal('0'))
-
-    if (amt - total_active) > TOLERANCE:
+    from apps.process.wholesale_engine import lock_suppliers, nets
+    s, = lock_suppliers(s)
+    net = nets(s).get(f_cur, Decimal('0'))
+    available = net if tx_type == 'EXIT' else -net
+    if (amt - available) > TOLERANCE:
         return JsonResponse({'error': True,
                              'error_msg': _kpt('%(f_cur)s içinde çevrilebilir tutar yetersiz.') % {'f_cur': f_cur}})
 
@@ -1073,45 +1028,10 @@ def convert_debt(request):
     desc = 'CONV|' + json.dumps(meta, separators=(',', ':'))
 
     opposite = 'ENTRY' if tx_type == 'EXIT' else 'EXIT'
-    closer_row = book_supplier_tx(
-        supplier=s,
-        transaction_type=opposite,
-        amount_value=amt,
-        currency=f_cur,
-        process_no=no,
-        description=desc,
-        auto_setoff=True
+    book_supplier_tx(
+        supplier=s, transaction_type=opposite, amount_value=amt, currency=f_cur,
+        process_no=no, description=desc,
     )
-
-    rest = closer_row.amount_value or Decimal('0')
-    if rest > Decimal('0.000'):
-        ob_qs = (SupplierLedger.objects
-                 .select_for_update()
-                 .filter(supplier=s,
-                         currency=f_cur,
-                         transaction_type=tx_type,
-                         is_active=True,
-                         process_no__startswith='OB')
-                 .order_by('created_on', 'id'))
-
-        for l in ob_qs:
-            if rest <= Decimal('0.000'):
-                break
-            use = min(l.amount_value, rest)
-            l.amount_value -= use
-            if l.amount_value <= 0:
-                l.amount_value = Decimal('0')
-                l.is_active = False
-            l.save(update_fields=['amount_value', 'is_active'])
-            rest -= use
-            closer_row.amount_value -= use
-
-        if rest <= Decimal('0.000'):
-            closer_row.amount_value = Decimal('0')
-            closer_row.is_active = False
-
-        closer_row.save(update_fields=['amount_value', 'is_active'])
-
     book_supplier_tx(
         supplier=s,
         transaction_type=tx_type,
@@ -1175,12 +1095,12 @@ def add_wholesale_cash_item(request):
         )
 
         # İşlem yönü
-        transaction_type = 'PURCHASE' if str(cash_select) == '1' else 'SALE'
+        is_cash_out = str(cash_select) != '1'
 
         # --- BAKİYE KONTROLÜ (SADECE ÇIKIŞ İÇİN) ---
         # GİRİŞ (PURCHASE): Tedarikçi kasaya para getiriyor, bakiye kontrolü gereksiz.
         # ÇIKIŞ (SALE): Kasadan para çıkışı, bakiye yeterli olmalı.
-        if transaction_type == 'SALE':
+        if is_cash_out:
             qs = get_bank_balance_qs(store).filter(id=ba.id)
             acc_row = qs.first()
             if acc_row:
@@ -1198,7 +1118,8 @@ def add_wholesale_cash_item(request):
             store=store,
             process_no=process_no,
             process_type='WHOLESALE',
-            transaction_type=transaction_type,
+            transaction_type='PAYMENT',
+            is_cash_out=is_cash_out,
             product=None,
             bank_account=ba,
             payment_currency=currency,
@@ -1350,7 +1271,7 @@ def add_wholesale_process(request):
             piece=calculated_piece,
             gram=calculated_gram,
             process_mileage=final_process_mileage,
-            price_hs=total_hs,
+            price_hs=total_hs.quantize(HS_PREC, rounding=ROUND_HALF_UP),
             unit_price=price_hs,
 
             # TL ürünleri için carinin işlemesi adına tutarı kaydediyoruz
@@ -1393,308 +1314,35 @@ def complete_process_wholesale(request):
         if not supplier:
             return JsonResponse({'error': True, 'error_msg': _kpt('Tedarikçi bulunamadı.')}, status=404)
 
-        # 1. İşlenecek satırları bul ve kilitle
-        if proc_no == 'ALL':
-            base_qs = Process.objects.filter(
-                process_type='WHOLESALE', is_status='IN_PROGRESS',
-                is_deleted=False, store=request.user.store)
-        else:
+        open_rows = Process.objects.filter(
+            process_type='WHOLESALE', is_status='IN_PROGRESS', is_deleted=False, store=request.user.store)
+        if proc_no != 'ALL':
             if not proc_no:
                 return JsonResponse({'error': True, 'error_msg': _kpt('İşlem numarası yok.')}, status=400)
-            base_qs = Process.objects.filter(
-                process_no=proc_no, process_type='WHOLESALE',
-                is_status='IN_PROGRESS', is_deleted=False,
-                store=request.user.store, employee=request.user)
-
-        locked_ids = list(base_qs.select_for_update().order_by('date', 'id').values_list('id', flat=True))
-        if not locked_ids:
+            open_rows = open_rows.filter(process_no=proc_no, employee=request.user)
+        numbers = sorted(set(open_rows.values_list('process_no', flat=True)))
+        if not numbers:
             return JsonResponse({'error': True, 'error_msg': _kpt('Tamamlanacak işlem bulunamadı.')}, status=404)
 
-        rows = Process.objects.filter(id__in=locked_ids).select_related(
-            'product', 'bank_account',
-        ).order_by('date', 'id')
-
-        # FAZ 23: Kasa kalemleri adet/gram 0 kontrolünden muaf tutulmalı
-        # Bu yüzden yukarıdaki kontrol sadece ürün satırları için geçerli olmalı
-        if Process.objects.filter(
-            id__in=locked_ids, bank_account__isnull=True, piece__lte=0, gram__lte=0
-        ).exists():
-            return JsonResponse(
-                {'error': True, 'error_msg': _kpt('Adet/gram 0 olan ürün satırları var. Lütfen düzeltin.')},
-                status=400
-            )
-
-        # ════════════════════════════════════════════════════════════════════
-        # FAZ 31 / BUG-7 — PRICE_HS PRE-FLIGHT KONTROLÜ (2026-05-01)
-        # ════════════════════════════════════════════════════════════════════
-        # Sorun: book_supplier_product_tx → book_supplier_tx, amount_value <= 0
-        #        olduğunda satır 150'de sessizce return None yapıyordu. Stok
-        #        güncellemesi başarılı olduktan sonra cari kaydı sessizce
-        #        atlanıyor → "stoğum düştü ama cari çalışmadı" şikayeti.
-        # Çözüm: Döngüye girmeden önce, ürün satırlarının (kasa kalemleri
-        #        hariç) price_hs > 0 olduğunu doğrula. Hatalı satır varsa
-        #        atomik blok hiç başlatılmadan, açık hata mesajıyla geri dön.
-        # ════════════════════════════════════════════════════════════════════
-        for _row in rows:
-            if _row.bank_account_id is not None:
-                continue  # kasa kalemleri price_hs zorunluluğundan muaf
-            try:
-                _phs = Decimal(str(_row.price_hs or 0))
-            except (InvalidOperation, ValueError, TypeError):
-                _phs = Decimal('0')
-            if _phs <= Decimal('0'):
-                _prod_name = _row.product.name if _row.product else '-'
-                return JsonResponse(
-                    {
-                        'error': True,
-                        'error_msg': (
-                            _kpt('Has fiyatı (price_hs) 0 veya girilmemiş satır var: "%(prod_name)s" (process_no=%(row_process_no)s). İşlemi tamamlamadan önce satırı düzeltin veya silin.') % {'prod_name': _prod_name, 'row_process_no': _row.process_no}
-                        ),
-                    },
-                    status=400,
-                )
-
-        # Fatura oluşturmak için işlenen satırları bellekte tutacağız
-        processed_rows = []
-
-        # ════════════════════════════════════════════════════════════════════
-        # FAZ 11 / CAT-03 — KISMİ BAŞARI ŞEFFAFLIĞI (2026-04-24)
-        # ════════════════════════════════════════════════════════════════════
-        # Her kalem işlenirken hangi satırın hangi tipte olduğunu loglar.
-        # Hata anında 'failed_line' ile hangi satırın bozduğu mesajda görünür.
-        # ════════════════════════════════════════════════════════════════════
-        import logging as _cat03_log
-        _logger = _cat03_log.getLogger('apps.process.wholesale')
-        _processing_index = 0
-        _processing_summary = []  # [{'idx', 'process_no', 'kind', 'product_id', 'status'}, ...]
-
-        # 2. Döngü: Stok ve Cari İşlemleri
-        for p in rows:
-            _processing_index += 1
-            _kind = 'CASH_PAYMENT' if p.bank_account_id is not None else 'PRODUCT'
-            _logger.info(
-                f"[wholesale-complete] idx={_processing_index} "
-                f"process_no={p.process_no} kind={_kind} "
-                f"product_id={getattr(p.product, 'id', None)} "
-                f"piece={p.piece} gram={p.gram} amount={p.amount}"
-            )
-
-            # ═══ FAZ 23: KASA / ÖDEME KALEMİ ═══
-            if p.bank_account_id is not None:
-                from apps.process.models import Payment
-
-                pay_currency = p.payment_currency or (
-                    p.bank_account.currency if p.bank_account else 'TRY'
-                )
-                is_fx = (p.bank_account.currency == 'FX') if p.bank_account else False
-
-                # 1) Payment kaydı (kasadan çıkış)
-                _pay_extra = {}
-                if is_fx and pay_currency != 'TRY':
-                    # Faz 13: SSOT — services.FX_SENTINEL_MAP. Yazma ve okuma
-                    # yolları aynı haritayı paylaşır (eskiden bu blok kendi
-                    # haritasını tutuyordu; bank_views._SENTINEL_MAP ile çakışıyordu:
-                    # CHF=0.04 yazılıp CAD okunuyor, CAD=0.05 yazılıp QAR okunuyordu).
-                    _pay_extra['currency_amount'] = p.amount
-                    _pay_extra['exchange_rate'] = FX_SENTINEL_MAP.get(
-                        pay_currency, Decimal('0.09')
-                    )
-
-                # GİRİŞ (PURCHASE) → kasaya para GİRER → is_output=False
-                # ÇIKIŞ (SALE)     → kasadan para ÇIKAR → is_output=True
-                is_cash_out = (p.transaction_type != 'PURCHASE')
-
-                Payment.objects.create(
-                    process_no=p.process_no,
-                    payment_type='CASH',
-                    amount=p.amount,
-                    is_output=is_cash_out,
-                    bank_account=p.bank_account,
-                    is_approved=True,
-                    is_cancelled=False,
-                    reconciliation_status='NOT_REQUIRED',
-                    reference=f'[{pay_currency}] Tedarikçi: {supplier.company_name} — Toptan',
-                    **_pay_extra,
-                )
-
-                # 2) SupplierLedger kaydı
-                # GİRİŞ (PURCHASE) → Tedarikçi kasaya para getiriyor → ENTRY (alacak)
-                # ÇIKIŞ (SALE)     → Tedarikçiye ödeme yapılıyor   → EXIT  (borç)
-                ledger_dir = 'ENTRY' if p.transaction_type == 'PURCHASE' else 'EXIT'
-
-                # FAZ 21 / Bug 2B — source_process_id=p.id: kasa ödemesi de
-                # satır-bazlı bağlanıyor. Tek satırın iptali yalnızca o satırın
-                # carisini etkilesin (eski: process_no toplu pasifleştirme).
-                book_supplier_tx(
-                    supplier=supplier,
-                    transaction_type=ledger_dir,
-                    amount_value=p.amount,
-                    currency=pay_currency,
-                    process_no=p.process_no,
-                    description=f'Toptan kasa ödemesi ({pay_currency})',
-                    auto_setoff=True,
-                    source_process_id=p.id,
-                )
-
-                # 3) Process durumunu güncelle (stok/fatura yok)
-                p.supplier_id = supplier.id
-                p.is_status = 'COMPLETED'
-                p.save(update_fields=['supplier_id', 'is_status'])
-
-                # Kasa kalemleri processed_rows'a eklenmez (fatura oluşmaz)
-                _processing_summary.append({
-                    'idx': _processing_index, 'process_no': p.process_no,
-                    'kind': 'CASH_PAYMENT', 'status': 'OK',
-                })
-                continue
-
-            # ═══ ÜRÜN KALEMİ (mevcut akış, değişmez) ═══
-            # Giriş mi Çıkış mı?
-            mv = 'ENTRY' if p.transaction_type in ('PURCHASE', 'STOCK_IN', 'RETURN', 'ORDER_IN') else 'EXIT'
-
-            # --- YENİ: Birim Has Maliyeti Hesaplama ---
-            qty_for_cost = Decimal(str(p.gram)) if p.gram > 0 else Decimal(str(p.piece))
-            unit_cost_hs = Decimal(str(p.price_hs)) / qty_for_cost if qty_for_cost > 0 else Decimal('0.000')
-
-            # --- FAZ HURDA-WAC: Hurda havuz milyemini ağırlıklı ortalama ile güncelle ---
-            # Yalnızca hurda (is_scrap=True) ve GİRİŞ (ENTRY) kalemlerinde uygulanır.
-            # update_product_stock'tan ÖNCE çağrılır; formül fiilî mevcut snapshot
-            # gramını kullandığı için yeni gram eklenmeden hesaplanmalıdır.
-            if p.product and bool(getattr(p.product, 'is_scrap', False)) and mv == 'ENTRY' and Decimal(str(p.gram or 0)) > 0:
-                try:
-                    from apps.scraps.views import update_scrap_pool_weighted_mileage
-                    _new_mileage_raw = p.process_mileage or p.product.product_mileage or 0
-                    update_scrap_pool_weighted_mileage(
-                        product=p.product, store=request.user.store,
-                        new_gram=Decimal(str(p.gram)),
-                        new_mileage=Decimal(str(_new_mileage_raw)),
-                    )
-                except Exception:
-                    # Milyem WAC güncellemesi başarısız olsa bile stok hareketi devam eder.
-                    pass
-
-            # --- B-FAZ 5: Bilezik havuz milyemini ağırlıklı ortalama ile güncelle ---
-            # Hurda WAC bloğuyla aynı paradigma; tetikleyici: kayıtın bir
-            # Bracelets satırı varsa (havuz bilezik). is_scrap olanlar hariç
-            # (zaten yukarıda işlendi). update_product_stock'tan ÖNCE çağrılır.
-            elif (p.product and mv == 'ENTRY' and Decimal(str(p.gram or 0)) > 0
-                    and not bool(getattr(p.product, 'is_scrap', False))):
-                _is_bracelet = Bracelets.objects.filter(
-                    product=p.product, store=request.user.store,
-                ).exists()
-                if _is_bracelet:
-                    try:
-                        from apps.bracelets.views import update_bracelet_pool_weighted_mileage
-                        _new_mileage_raw = p.process_mileage or p.product.product_mileage or 0
-                        update_bracelet_pool_weighted_mileage(
-                            product=p.product, store=request.user.store,
-                            new_gram=Decimal(str(p.gram)),
-                            new_mileage=Decimal(str(_new_mileage_raw)),
-                        )
-                    except Exception:
-                        # WAC güncellemesi başarısız olsa bile stok hareketi devam eder.
-                        pass
-
-            # A) Stok Güncelleme (unit_cost_hs parametresi eklendi)
-            # FAZ 21 / Bug 2A — process_id=p.id eklendi: StockLedger.ref_id artık
-            # Process satırının UUID'si olur (process_no yerine). Çoklu satırlı
-            # toptan seansda tek satır iptal edildiğinde yalnızca o satırın stok
-            # hareketi geri sarılır; eski davranış tüm seansın stoğunu reverse
-            # ediyordu (cancel_stock_entry ref_id=process_no eşleşmesinden).
-            update_product_stock(
-                p.product, mv, p.piece, p.gram,
-                False, request.user, 'Toptan işlem', p.process_no,
-                unit_cost_hs=unit_cost_hs,
-                process_id=p.id,
-            )
-
-            # ── FAZ 9.6: Tekil barkodlu ürünler için is_completed güncelleme ──
-            prod = p.product
-            if prod and prod.barcode and not bool(getattr(prod, 'is_scrap', False)):
-                prod.is_completed = (mv == 'EXIT')
-                prod.save(update_fields=['is_completed'])
-
-            # B) Cari Hareket (Ledger) — FAZ 21 / Bug 2B: source_process_id=p.id
-            # Çoklu kalemli toptan seansda satır-bazlı pasifleştirme için kritik.
-            book_supplier_product_tx(
-                supplier=supplier, product=p.product, process_no=p.process_no,
-                tx_type=mv, piece=p.piece, gram=Decimal(str(p.gram or 0)),
-                tl_total=Decimal(str(p.amount or 0)),
-                price_hs=Decimal(str(p.price_hs or 0)),
-                user=request.user,
-                source_process_id=p.id,
-            )
-
-            # C) Process Durumunu Güncelle - Değişmedi
-            p.supplier_id = supplier.id
-            p.is_status = 'COMPLETED'
-            p.save(update_fields=['supplier_id', 'is_status'])
-
-            # Listeye ekle
-            processed_rows.append(p)
-
-            # FAZ 11 / CAT-03: kalemin başarıyla işlendiğini özet listesine ekle
-            _processing_summary.append({
-                'idx': _processing_index, 'process_no': p.process_no,
-                'kind': 'PRODUCT', 'status': 'OK',
-                'product_id': str(getattr(p.product, 'id', '') or ''),
-            })
-
-        # 3. GİDER PUSULASI — sadece alış yönlü ürün kalemleri
-        purchase_items = [
-            x for x in processed_rows
-            if x.transaction_type in ('PURCHASE', 'STOCK_IN', 'RETURN')
-        ]
-        invoice = None
-        if purchase_items:
-            # Bu sürümde fatura modülü yok; fonksiyon None döner ve belge oluşmaz.
-            invoice = create_expense_voucher_from_processes(
-                processes=purchase_items, user=request.user, note=f'Toptan İşlem No: {proc_no}')
-            if invoice:
-                for pp in purchase_items:
-                    pp.invoice_no = invoice.invoice_no
-                    pp.save(update_fields=['invoice_no'])
-
+        from apps.process import wholesale_engine
+        with transaction.atomic():
+            for number in numbers:
+                receipt = wholesale_engine.draft_for(number, user=request.user)
+                wholesale_engine.complete(receipt.pk, user=request.user, supplier=supplier)
         return JsonResponse({
-            'result': True,
-            'message': (_kpt('İşlem tamamlandı, cariye işlendi ve gider pusulası oluştu.') if invoice
-                        else _kpt('İşlem tamamlandı ve cariye işlendi.')),
-            'invoice_id': str(invoice.id) if invoice else None,
-            'has_invoice': bool(invoice),
+            'result': True, 'message': _kpt('İşlem tamamlandı ve cariye işlendi.'),
+            'invoice_id': None, 'has_invoice': False,
         })
 
     except ValidationError as e:
-        msg = e.message if hasattr(e, 'message') else error_text(e)
-        if hasattr(e, 'messages'):
-            msg = '<br>'.join(e.messages)
-        # FAZ 11 / CAT-03: Hata anında hangi kalemde olduğunu mesaja ekle
-        try:
-            _failed_idx = _processing_index if '_processing_index' in locals() else None
-            if _failed_idx:
-                msg = f'[Kalem #{_failed_idx}] {msg}'
-        except Exception:
-            pass
-        return JsonResponse({'error': True, 'error_msg': msg}, status=400)
+        return JsonResponse({'error': True, 'error_msg': '<br>'.join(e.messages)}, status=400)
 
     except Exception as e:
-        # FAZ 11 / CAT-03: Loglara hangi kalemde patlandığı + özet liste yazılır
-        import logging as _err_log
-        _err_logger = _err_log.getLogger('apps.process.wholesale')
-        try:
-            _failed_idx = _processing_index if '_processing_index' in locals() else 'N/A'
-            _err_logger.error(
-                f"[wholesale-complete] FAILED at idx={_failed_idx} — "
-                f"summary={_processing_summary if '_processing_summary' in dir() else []} — "
-                f"error={e}"
-            )
-        except Exception:
-            _err_logger.error(f"[wholesale-complete] FAILED — error={e}")
-        return JsonResponse({
-            'error': True,
-            'error_msg': _kpt('Sunucu Hatası: %(error_text_e)s') % {'error_text_e': error_text(e)},
-            # Hangi kalemin patlattığı kullanıcıya da gösterilir
-            'failed_at_index': _processing_index if '_processing_index' in locals() else None,
-        }, status=500)
+        import logging
+        logging.getLogger('apps.process.wholesale').exception('wholesale-complete failed')
+        return JsonResponse({'error': True,
+                             'error_msg': _kpt('Sunucu Hatası: %(error_text_e)s') % {'error_text_e': error_text(e)}},
+                            status=500)
 
 
 # ──────────────────────────────────────────────────────
@@ -1765,7 +1413,7 @@ def supplier_cash_payment(request):
         return JsonResponse({'error': True, 'error_msg': _kpt('%(currency)s kasası bulunamadı.') % {'currency': currency}})
 
     # 1. Cari kaydı — Tedarikçiye ödeme (borç azaltma)
-    process_no = generate_process_no()
+    process_no = generate_process_no(store)
     book_supplier_tx(
         supplier=supplier,
         transaction_type='EXIT',  # Tedarikçiye ödeme = EXIT (biz ödüyoruz)
@@ -1838,7 +1486,7 @@ def add_scrap_multi_to_wholesale_process(request):
     # Kategori
     category = Categories.objects.filter(name__icontains='Hurda').first()
     if not category:
-        category = Categories.objects.create(name='Hurda', store=store)
+        category = Categories.objects.create(name='Hurda')
 
     created_count = 0
     skipped_rows = []  # FAZ 11 / CAT-02: Hatalı satırlar burada raporlanır
@@ -2008,7 +1656,7 @@ def add_scrap_multi_to_wholesale_process(request):
             piece=0,
             gram=gram,
             process_mileage=str(product_mileage),
-            price_hs=total_hs,
+            price_hs=total_hs.quantize(HS_PREC, rounding=ROUND_HALF_UP),
             unit_price=Decimal('0'),
             amount=Decimal('0'),
             is_status='IN_PROGRESS'

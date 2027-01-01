@@ -1,0 +1,25 @@
+{% load i18n %}
+<div class="d-flex flex-wrap gap-4 mb-4 text-muted">
+    <span>{{ batch.workshop.company_name }}</span><span>{{ batch.get_work_display }}</span><span>{{ batch.get_status_display }}</span><span>{{ batch.created_on|date:"d.m.Y H:i" }}</span>
+    {% if batch.expected_on %}<span>{% trans "Beklenen dönüş" %}: {{ batch.expected_on|date:"d.m.Y" }}</span>{% endif %}{% if batch.expected_loss %}<span>{% trans "Beklenen fire" %}: {{ batch.expected_loss|floatformat:"3g" }}</span>{% endif %}
+</div>
+{% if batch.note %}<p>{{ batch.note }}</p>{% endif %}
+<div class="ct-kpis">
+    <div class="ct-kpi"><span>{% trans "Gönderilen has" %}</span><b>{{ figures.sent.has|floatformat:"3g" }}</b></div>
+    <div class="ct-kpi"><span>{% trans "Dönen has" %}</span><b>{{ figures.back.has|floatformat:"3g" }}</b></div>
+    {% if active %}<div class="ct-kpi"><span>{% trans "Atölyede kalan has" %}</span><b>{{ figures.open_has|floatformat:"3g" }}</b></div>
+    {% elif batch.status == 'DONE' %}<div class="ct-kpi"><span>{% if figures.difference > 0 %}{% trans "Fazla gelen has" %}{% else %}{% trans "Fire (has)" %}{% endif %}</span><b class="{% if figures.difference < 0 %}text-danger{% endif %}">{{ figures.difference|floatformat:"3g" }}</b></div>{% endif %}
+</div>
+<h4>{% trans "Gönderilenler" %}</h4>
+<div class="table-responsive mb-4"><table class="table table-row-dashed gy-2 mb-0"><thead><tr class="fw-bold text-muted fs-8 text-uppercase"><th>{% trans "Havuz" %}</th><th class="ct-num">{% trans "Gram" %}</th><th class="ct-num">{% trans "Milyem" %}</th><th class="ct-num">{% trans "Has" %}</th></tr></thead>
+    <tbody>{% for item in batch.items.all %}<tr><td>{% trans item.product.name %}</td><td class="ct-num">{{ item.gram|floatformat:"3g" }}</td><td class="ct-num">{{ item.mileage|floatformat:"0" }}</td><td class="ct-num">{{ item.has|floatformat:"3g" }}</td></tr>{% endfor %}</tbody></table></div>
+<h4>{% trans "Dönenler" %}</h4>
+<div class="table-responsive"><table class="table table-row-dashed align-middle gy-2 mb-0"><thead><tr class="fw-bold text-muted fs-8 text-uppercase"><th>{% trans "Tarih" %}</th><th>{% trans "Havuz" %}</th><th class="ct-num">{% trans "Gram" %}</th><th class="ct-num">{% trans "Milyem" %}</th><th class="ct-num">{% trans "Has" %}</th><th class="ct-num">{% trans "İşçilik" %}</th><th>{% trans "Not" %}</th><th></th></tr></thead>
+    <tbody>{% for row in batch.returns.all %}<tr class="{% if row.undone_on %}text-muted text-decoration-line-through{% endif %}"><td>{{ row.created_on|date:"d.m.Y H:i" }}</td><td>{% trans row.product.name %}</td><td class="ct-num">{{ row.gram|floatformat:"3g" }}</td><td class="ct-num">{{ row.mileage|floatformat:"0" }}</td><td class="ct-num">{{ row.has|floatformat:"3g" }}</td><td class="ct-num">{% if row.labor_entry %}{{ row.labor_entry.amount_eur|floatformat:"2g" }}{% else %}–{% endif %}</td><td>{{ row.note }}</td>
+        <td class="text-end">{% if not row.undone_on %}<button type="button" class="btn btn-sm btn-light-danger" data-post="{% url 'scraps:workshop-undo' row.pk %}" data-ask="{% trans 'Dönüş geri alınsın mı? Gram havuzdan çıkar, işçilik gideri de iptal edilir.' %}">{% trans "Geri al" %}</button>{% endif %}</td></tr>
+    {% empty %}<tr><td colspan="8" class="text-center text-muted py-4">{% trans "Henüz dönüş yok." %}</td></tr>{% endfor %}</tbody></table></div>
+{% if active %}<div class="d-flex flex-wrap gap-2 mt-4">
+    <button type="button" class="btn btn-primary" data-receive="{% url 'scraps:workshop-receive' batch.pk %}" data-open="{{ figures.open_has|floatformat:"3g" }}">{% trans "Dönüş al" %}</button>
+    {% if figures.count %}<button type="button" class="btn btn-light-warning" data-post="{% url 'scraps:workshop-close' batch.pk %}" data-ask="{% trans 'Kalan has fire sayılıp fiş kapatılsın mı?' %}">{% trans "Kalanı fire say ve kapat" %}</button>
+    {% else %}<button type="button" class="btn btn-light-danger" data-post="{% url 'scraps:workshop-cancel' batch.pk %}" data-ask="{% trans 'Gönderim iptal edilsin mi? Gramlar havuzlara geri döner.' %}">{% trans "Gönderimi iptal et" %}</button>{% endif %}
+</div>{% endif %}

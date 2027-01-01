@@ -5,15 +5,13 @@ fast_views.py'den taşındı — Pavo/Invoice bağımlılığı olmayan saf yard
 from django.utils.translation import gettext as _kpt
 import logging
 from decimal import Decimal, ROUND_HALF_UP
-from django.conf import settings as _dj_settings
 
 from django.core.exceptions import ValidationError
 
 from apps.process.models import Payment
 from apps.products.models import Products
-from apps.stores.access import price_products
+from apps.settings.currency import get_store_primary_currency
 from apps.settings.models import StoreConfiguration
-from apps.stock_management.models import StockSnapshot
 from apps.banking.services import FXBalanceGuard
 
 log = logging.getLogger(__name__)
@@ -34,33 +32,19 @@ def _get_store_config(user):
     return config
 
 
-_CURRENCY_PRODUCT_MAP = {
-    'USD': 'USDTRY',
-    'EUR': 'EURTRY',
-    'GBP': 'GBPTRY',
-    'CAD': 'CADTRY',
-    'QAR': 'QARTRY',
-}
-
-
 def _get_exchange_rate_for_currency(currency_code, store):
-    if not currency_code or currency_code == 'TRY':
+    from apps.products.fx_rates import get_fx_rate
+    if not currency_code:
         return Decimal('1')
-    product_name_key = _CURRENCY_PRODUCT_MAP.get(currency_code.upper())
-    if not product_name_key:
-        log.warning("Bilinmeyen döviz kodu: %s — kur bulunamadı.", currency_code)
-        return None
-    prod = price_products(store).filter(name__icontains=product_name_key).first()
-    if prod and prod.sale_price_eur and prod.sale_price_eur > 0:
-        return Decimal(str(prod.sale_price_eur))
-    return None
+    rate = get_fx_rate(store, currency_code)
+    return rate.sale if rate else None
 
 
 def _build_currency_extra(bank_account, amount_eur):
     if not bank_account:
         return {}
     acct_currency = getattr(bank_account, 'currency', 'TRY') or 'TRY'
-    if acct_currency == 'TRY':
+    if acct_currency in ('TRY', get_store_primary_currency(bank_account.store)):
         return {}
     rate = _get_exchange_rate_for_currency(acct_currency, bank_account.store)
     if not rate or rate <= 0:
@@ -234,53 +218,3 @@ def _process_barter_currency_entry(process_no, product, qty, unit_price, total_a
         is_approved=_is_approved,
     )
     return fx_account, qty
-
-
-def _calculate_and_save_profit(process, operation_type, purchase_amount, sale_amount, qty):
-    if operation_type != 'SALE':
-        return
-    try:
-        p_cost = _dec(purchase_amount)
-        p_sale = _dec(sale_amount)
-
-        if p_cost <= Decimal('0') and process.product:
-            _snap = StockSnapshot.objects.filter(
-                product=process.product, store=process.store
-            ).first()
-            urun_has_maliyet = _snap.weighted_avg_cost_hs if _snap else Decimal('0')
-            urun_tl_maliyet = _snap.weighted_avg_cost_eur if _snap else Decimal('0')
-
-            if not _snap or (urun_has_maliyet <= Decimal('0') and urun_tl_maliyet <= Decimal('0')):
-                urun_has_maliyet = getattr(process.product, 'buy_price_hs', 0)
-                urun_tl_maliyet = getattr(process.product, 'buy_price_eur', 0)
-
-            if urun_has_maliyet and _dec(urun_has_maliyet) > Decimal('0'):
-                kur = _dec(getattr(process, 'hs_rate_buy_eur', 0))
-                if kur <= Decimal('0'):
-                    kur = _dec(getattr(process, 'hs_rate_sale_eur', 0))
-                if kur > Decimal('0'):
-                    p_cost = _dec(urun_has_maliyet) * kur
-            elif urun_tl_maliyet and _dec(urun_tl_maliyet) > Decimal('0'):
-                p_cost = _dec(urun_tl_maliyet)
-
-        if p_cost > Decimal('0') and p_sale > Decimal('0'):
-            cost_amount_eur = _dec(p_cost * qty, '0.01')
-            gross_profit_val = (p_sale - p_cost) * qty
-            process.gross_profit = _dec(gross_profit_val, '0.01')
-            tax_amount = gross_profit_val * _dj_settings.VAT_RATE
-            process.net_profit = _dec(gross_profit_val - tax_amount, '0.01')
-            process.cost_amount_eur = cost_amount_eur
-
-            hs_rate = _dec(
-                getattr(process, 'hs_rate_buy_eur', None)
-                or getattr(process, 'hs_rate_sale_eur', None)
-                or 0
-            )
-            if hs_rate > Decimal('0'):
-                process.cost_amount_hs = _dec(cost_amount_eur / hs_rate, '0.001')
-            else:
-                process.cost_amount_hs = Decimal('0.000')
-
-            process.save(update_fields=['gross_profit', 'net_profit', 'cost_amount_eur', 'cost_amount_hs'])
-    except Exception as e:
-        log.error("Kâr hesaplama hatası: %s", e)

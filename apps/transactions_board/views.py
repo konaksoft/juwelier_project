@@ -1,4 +1,5 @@
-from django.shortcuts import redirect, render
+from django.conf import settings
+from django.shortcuts import render
 from django.contrib.auth.decorators import login_required
 from django.http import HttpResponseForbidden
 from apps.process.models import Process
@@ -6,6 +7,8 @@ from apps.stores.access import price_products
 from apps.customers.models import Customers
 from apps.settings.models import StoreConfiguration  # Bu importu eklediğinizden emin olun
 from apps.roles.decorators import role_required
+from apps.settings.currency import get_store_primary_currency
+from apps.stores.services import compute_store_has_tl
 
 
 def _get_common_context(request):
@@ -61,8 +64,12 @@ def _get_common_context(request):
 @login_required
 @role_required('TRANSACTIONS_BOARD_FAST_INDEX_VIEW')
 def fast_index_view(request):
-    # Hızlı işlem ekranı bu sürümde yok; eski bağlantılar perakende ekranına gider.
-    return redirect('transactions-board:retail-index')
+    context, error = _get_common_context(request)
+    if error: return HttpResponseForbidden(error)
+
+    has_buy, has_sale = compute_store_has_tl(context['store'])
+    context.update(title='Hızlı İşlem', has_buy=has_buy or 0, has_sale=has_sale or 0, vat_rate=settings.VAT_RATE)
+    return render(request, 'management/transactions_board/fast_index.html', context)
 
 
 @login_required
@@ -83,20 +90,7 @@ def wholesale_index_view(request):
 
     context['title'] = 'Toptan İşlem'
 
-    # FAZ 21: Toptancı ekranına kasa listesi ekle (Kasa Seçimi dropdown için)
-    import json
-    from apps.banking.models import BankAccount
-    store = context.get('store')
-    bank_accounts_list = []
-    if store:
-        ba_qs = BankAccount.objects.filter(
-            store=store, is_deleted=False, is_active=True,
-        ).values('id', 'name', 'account_type', 'currency')
-        bank_accounts_list = list(ba_qs)
-        # UUID'leri string'e çevir
-        for ba in bank_accounts_list:
-            ba['id'] = str(ba['id'])
-    context['bank_accounts_json'] = json.dumps(bank_accounts_list)
+    context['ws_base'] = get_store_primary_currency(request.user.store)
 
     return render(request, 'management/transactions_board/wholesale_index.html', context)
 

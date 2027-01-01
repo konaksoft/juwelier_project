@@ -64,7 +64,8 @@ logger = logging.getLogger('definitions.rates.ecb')
 # bu altı para birimi için USD bazlı kur arar; ECB beslemesi tam
 # bunları üretir.
 # ─────────────────────────────────────────────────────────────────────────────
-TARGET_CURRENCIES = ('EUR', 'GBP', 'CHF', 'CAD', 'AUD', 'JPY')
+# TRY yalnız döviz alış satışı içindir; Kitco türetimi onu okumaz.
+TARGET_CURRENCIES = ('EUR', 'GBP', 'CHF', 'CAD', 'AUD', 'JPY', 'TRY')
 
 
 # -----------------------------------------------------------------------------

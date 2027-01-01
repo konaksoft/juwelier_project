@@ -1,11 +1,13 @@
 from django.urls import path
 
+from apps.repairs.reports import workshop_report
 from apps.workshops.views import *
 
 app_name = 'workshops'
 
 urlpatterns = [
     path('index', workshops_view, name='index'),
+    path('report', workshop_report, name='report'),
     path('detail/<uuid:record_id>', workshop_detail, name='detail'),
     path('add', add_workshop, name='add'),
     path('delete', delete, name='delete'),
